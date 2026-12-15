@@ -40,7 +40,7 @@
     "@carlinacms/core": "workspace:0.8.2",
     "@carlinacms/sveltekit": "workspace:0.8.2",
     "@lucide/svelte": "1.24.0",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "zod": "4.4.3"
   },
   "peerDependencies": {
