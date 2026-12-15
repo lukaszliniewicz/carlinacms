@@ -40,7 +40,7 @@
     "better-auth": "1.6.25",
     "drizzle-orm": "0.45.2",
     "sharp": "0.35.3",
-    "svelte": "5.56.5"
+    "svelte": "5.60.2"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "5.5.7",
