@@ -70,10 +70,11 @@ export GITHUB_TOKEN="$(gh auth token)"
 Do not print the token or write it to the repository. Remove the temporary
 environment variable after versioning.
 
-From an up-to-date, clean `main`, run `pnpm release:version`, review the
-result, run `pnpm release:verify`, and commit the synchronized version change
-directly to `main` after the applicable scoped gates below. A release branch or pull request is used only when a
-maintainer explicitly requests one. The version command:
+From an up-to-date, clean `main`, create a branch, run
+`pnpm release:version`, review the result, run `pnpm release:verify`, and open
+a pull request with the synchronized version change once the applicable scoped
+gates below pass. Merge it after CI, then publish from `main`. The version
+command:
 
 1. advances the complete fixed release train;
 2. generates changelogs;
@@ -97,8 +98,7 @@ lists, and installs those tarballs into a clean generated starter outside the
 pnpm workspace. It then runs CarlinaCMS doctor, migration drift validation,
 type checks, tests, and production builds for the starter and generic
 reference consumer. Each affected installation verifies the same candidate
-through an isolated packed/prerelease dependency update before deployment;
-branches are created only when explicitly requested.
+through an isolated packed/prerelease dependency update before deployment.
 
 This default command is not the complete optional-module release matrix.
 Booking/Payments/Calendar changes additionally require their relevant generated
