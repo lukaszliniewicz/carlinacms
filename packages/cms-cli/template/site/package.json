@@ -49,7 +49,7 @@
     "@carlinacms/sveltekit": "0.8.2",
     "@sveltejs/kit": "2.70.1",
     "better-auth": "1.6.25",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "prosemirror-model": "1.25.11",
     "prosemirror-state": "1.4.4",
     "sharp": "0.35.3",

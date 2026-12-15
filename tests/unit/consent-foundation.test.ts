@@ -67,7 +67,7 @@ describe('Consent foundation package', () => {
     expect(packageJson.dependencies).toMatchObject({
       '@carlinacms/core': `workspace:${version}`,
       '@carlinacms/sveltekit': `workspace:${version}`,
-      'drizzle-orm': '0.45.2'
+      'drizzle-orm': '0.45.4'
     });
     expect(packageJson.exports['./server/*']).toBe('./src/server/*.ts');
     expect(index).toContain("export * from './definition';");
