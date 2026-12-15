@@ -97,7 +97,7 @@
     "@types/node": "26.1.1",
     "@types/nodemailer": "8.0.1",
     "altcha-lib": "2.3.2",
-    "better-auth": "1.6.25",
+    "better-auth": "1.6.35",
     "dependency-cruiser": "18.4.0",
     "devalue": "5.8.1",
     "drizzle-kit": "0.31.10",

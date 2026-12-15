@@ -23,7 +23,7 @@
       "count": 1
     },
     {
-      "fingerprint": "93ec9acc1eb1a3a2e7152ddcbd76034b8d80761ecc917ef87ad904ed822b524d",
+      "fingerprint": "ddb843e0480421d599e5f59527d75db2a105afb07e89060416912598810c050b",
       "path": "package.json",
       "rule": "dependencies",
       "message": "@better-auth/oauth-provider",
