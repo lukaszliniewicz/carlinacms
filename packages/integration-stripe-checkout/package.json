@@ -43,7 +43,7 @@
     "@carlinacms/core": "workspace:0.8.2",
     "@carlinacms/module-payments": "workspace:0.8.2",
     "@carlinacms/sveltekit": "workspace:0.8.2",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "stripe": "22.6.0"
   }
 }

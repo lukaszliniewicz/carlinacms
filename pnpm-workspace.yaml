@@ -10,14 +10,14 @@ overrides:
   cookie: 0.7.2
   esbuild@<=0.24.2: 0.25.12
 minimumReleaseAgeExclude:
-  - '@better-auth/core@1.6.25'
-  - '@better-auth/drizzle-adapter@1.6.25'
-  - '@better-auth/kysely-adapter@1.6.25'
-  - '@better-auth/memory-adapter@1.6.25'
-  - '@better-auth/mongo-adapter@1.6.25'
-  - '@better-auth/oauth-provider@1.6.25'
-  - '@better-auth/prisma-adapter@1.6.25'
-  - '@better-auth/telemetry@1.6.25'
-  - better-auth@1.6.25
-  - knip@6.38.0
+  - '@better-auth/core@1.6.35'
+  - '@better-auth/drizzle-adapter@1.6.35'
+  - '@better-auth/kysely-adapter@1.6.35'
+  - '@better-auth/memory-adapter@1.6.35'
+  - '@better-auth/mongo-adapter@1.6.35'
+  - '@better-auth/oauth-provider@1.6.35'
+  - '@better-auth/prisma-adapter@1.6.35'
+  - '@better-auth/telemetry@1.6.35'
+  - better-auth@1.6.35
+  - knip@6.55.0
   - prettier@3.9.9

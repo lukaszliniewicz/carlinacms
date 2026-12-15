@@ -42,18 +42,18 @@
     "media:manifest": "tsx scripts/media-manifest.ts"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.6.25",
+    "@better-auth/oauth-provider": "1.6.35",
     "@carlinacms/agent": "0.8.2",
     "@carlinacms/core": "0.8.2",
     "@carlinacms/media": "0.8.2",
     "@carlinacms/sveltekit": "0.8.2",
     "@sveltejs/kit": "2.70.1",
-    "better-auth": "1.6.25",
-    "drizzle-orm": "0.45.2",
+    "better-auth": "1.6.35",
+    "drizzle-orm": "0.45.4",
     "prosemirror-model": "1.25.11",
     "prosemirror-state": "1.4.4",
     "sharp": "0.35.3",
-    "svelte": "5.56.5"
+    "svelte": "5.60.2"
   },
   "devDependencies": {
     "@carlinacms/cli": "0.8.2",
@@ -67,7 +67,7 @@
     "eslint": "10.11.0",
     "eslint-plugin-svelte": "3.23.0",
     "globals": "17.12.0",
-    "knip": "6.38.0",
+    "knip": "6.55.0",
     "prettier": "3.9.9",
     "prettier-plugin-svelte": "4.1.1",
     "svelte-check": "4.7.3",
