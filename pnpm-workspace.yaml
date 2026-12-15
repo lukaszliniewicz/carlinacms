@@ -19,5 +19,5 @@ minimumReleaseAgeExclude:
   - '@better-auth/prisma-adapter@1.6.25'
   - '@better-auth/telemetry@1.6.25'
   - better-auth@1.6.25
-  - knip@6.38.0
+  - knip@6.55.0
   - prettier@3.9.9

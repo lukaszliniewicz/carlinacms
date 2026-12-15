@@ -1,20 +1,13 @@
 {
   "schemaVersion": 1,
   "tool": "unused",
-  "version": "knip@6.38.0",
+  "version": "knip@6.55.0",
   "owner": "CarlinaCMS maintainer",
   "reason": "Initial Knip rollout: installed framework peers, published compatibility aliases, and optional installation integration hooks must retain their supported contracts until a consumer audit proves removal safe. Exact manifest declarations and export identities are reviewed separately from runtime correctness.",
   "createdAt": "2026-09-23",
   "reviewBy": "2026-12-22",
   "removalCondition": "Fix or explicitly resolve each exact finding, run the corresponding gate, and prune stale entries. No new findings, count growth, automatic renewal, or rule-wide exclusions are authorized.",
   "entries": [
-    {
-      "fingerprint": "3d6053324fb309ee1cbecfbf1f1c9382dbb428dbe7f28120b97fdc846099fa73",
-      "path": "package.json",
-      "rule": "devDependencies",
-      "message": "@sveltejs/adapter-node",
-      "count": 1
-    },
     {
       "fingerprint": "8c1383c4e53b936e0f4eee10ee5d7df05b678f6fdbc012d843c4a2c60e27667b",
       "path": "apps/reference-site/package.json",
