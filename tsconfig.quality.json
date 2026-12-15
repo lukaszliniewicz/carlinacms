@@ -2,6 +2,7 @@
   "extends": "./tsconfig.packages.json",
   "compilerOptions": {
     "esModuleInterop": true,
+    "noUncheckedSideEffectImports": false,
     "paths": {
       "$lib": ["./apps/reference-site/src/lib"],
       "$lib/*": ["./apps/reference-site/src/lib/*"]
