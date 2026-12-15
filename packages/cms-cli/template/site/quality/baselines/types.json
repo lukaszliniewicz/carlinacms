@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "types",
-  "version": "typescript@5.9.3",
+  "version": "typescript@6.0.3",
   "owner": "CarlinaCMS maintainer",
   "reason": "Initial supplemental typing rollout: legacy test fixtures and verification mocks were outside the previous production package check. Fix contract-specific fixtures without weakening runtime types. Pinned downstream package-source diagnostics belong to their exact installed release and must be removed through a reviewed upgrade.",
   "createdAt": "2026-09-23",
