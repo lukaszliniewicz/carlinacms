@@ -56,7 +56,7 @@
     "@carlinacms/sveltekit": "workspace:0.8.2",
     "altcha": "3.2.2",
     "altcha-lib": "2.3.2",
-    "drizzle-orm": "0.45.2"
+    "drizzle-orm": "0.45.4"
   },
   "peerDependencies": {
     "svelte": "^5.56.5"
