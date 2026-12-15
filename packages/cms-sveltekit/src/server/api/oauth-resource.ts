@@ -18,7 +18,7 @@ function getResourceClient() {
 }
 
 export async function verifyMcpAccessToken(token: string) {
-  return getResourceClient().verifyAccessToken(token, {
+  return getResourceClient().verifyBearerToken(token, {
     verifyOptions: { audience: mcpResource() }
   });
 }
