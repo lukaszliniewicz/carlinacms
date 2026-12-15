@@ -1,0 +1,49 @@
+{
+  "name": "@carlinacms/integration-stripe-checkout",
+  "version": "0.8.2",
+  "description": "Server-only hosted Stripe Checkout adapter for CarlinaCMS Payments.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/integration-stripe-checkout"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "integration",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./server": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./definition": {
+      "types": "./src/definition.ts",
+      "default": "./src/definition.ts"
+    }
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/module-payments": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "drizzle-orm": "0.45.2",
+    "stripe": "22.6.0"
+  }
+}

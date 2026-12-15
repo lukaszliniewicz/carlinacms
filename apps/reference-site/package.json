@@ -1,0 +1,58 @@
+{
+  "name": "@carlinacms/reference-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "carlinacms": {
+    "role": "site",
+    "schema": {
+      "journal": "drizzle/meta/_journal.json",
+      "adoptionManifest": "carlinacms.schema.json",
+      "owners": {
+        "@carlinacms/sveltekit": 8
+      }
+    }
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
+    "users": "node --import tsx scripts/users.ts",
+    "media:worker": "tsx scripts/media-worker.ts",
+    "test:public": "node scripts/verify-public.mjs",
+    "media:manifest": "tsx scripts/media-manifest.ts"
+  },
+  "dependencies": {
+    "@carlinacms/agent": "workspace:0.8.2",
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/media": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "@sveltejs/kit": "2.70.1",
+    "better-auth": "1.6.25",
+    "drizzle-orm": "0.45.2",
+    "sharp": "0.35.3",
+    "svelte": "5.56.5"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "5.5.7",
+    "@sveltejs/vite-plugin-svelte": "7.2.0",
+    "@types/node": "26.1.1",
+    "dotenv": "17.4.2",
+    "drizzle-kit": "0.31.10",
+    "svelte-check": "4.7.3",
+    "tsx": "4.23.1",
+    "typescript": "5.9.3",
+    "vite": "8.1.4",
+    "vitest": "4.1.10",
+    "@carlinacms/cli": "workspace:0.8.2"
+  }
+}

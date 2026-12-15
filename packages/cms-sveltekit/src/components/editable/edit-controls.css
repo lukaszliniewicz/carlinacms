@@ -1,0 +1,599 @@
+/*
+ * In-place editing. These controls sit inside the site's own layout, so they
+ * set their own type and spacing and never restyle the site's elements.
+ */
+
+/* Inline blocks keep the editable area, and what it catches, within the
+   site's own line boxes, even under a tight line height. */
+.cms-edit-text {
+  position: relative;
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.cms-edit-text-value {
+  display: inline-block;
+  max-inline-size: 100%;
+  border-radius: 0.12em;
+  outline: 1px dashed color-mix(in srgb, var(--cms-admin-link) 30%, transparent);
+  outline-offset: 0.14em;
+  cursor: text;
+  transition:
+    outline-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.cms-edit-text-value:hover {
+  outline-color: color-mix(in srgb, var(--cms-admin-link) 70%, transparent);
+}
+
+.cms-edit-text-value:focus {
+  outline: 2px solid var(--cms-admin-focus);
+  background: color-mix(in srgb, var(--cms-admin-focus) 7%, transparent);
+}
+
+/* At rest the text wraps as the site renders it; while typing, line breaks
+   show so the editor can see them. */
+.cms-edit-text-multiline:focus {
+  white-space: pre-line;
+}
+
+.cms-edit-text-value[data-empty] {
+  min-inline-size: 6ch;
+}
+
+.cms-edit-text-value[data-empty]::before {
+  content: attr(data-placeholder);
+  opacity: 0.5;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.cms-edit-invalid > .cms-edit-text-value,
+.cms-edit-invalid.cms-edit-media :is(img, picture, video),
+.cms-edit-invalid.cms-edit-rich {
+  outline: 2px solid var(--cms-admin-danger);
+  outline-offset: 0.14em;
+}
+
+.cms-edit-counter {
+  position: absolute;
+  z-index: 6;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  color: var(--cms-admin-muted);
+  background: var(--cms-admin-panel);
+  box-shadow: 0 0.2rem 0.6rem
+    color-mix(in srgb, var(--cms-admin-ink) 16%, transparent);
+  font: 650 0.72rem / 1.2 var(--cms-admin-font);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.cms-edit-counter-over {
+  color: var(--cms-admin-danger);
+}
+
+/* The counter hangs below the field while it is focused; reserve its
+   height in the flow so it cannot cover the text that follows. */
+.cms-edit-text:has(> .cms-edit-counter) {
+  margin-block-end: 1.6rem;
+}
+
+.cms-edit-issues {
+  display: grid;
+  gap: 0.2rem;
+  margin-block: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  border-inline-start: 4px solid var(--cms-admin-danger);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-danger);
+  background: var(--cms-admin-danger-surface);
+  font: 650 0.85rem / 1.35 var(--cms-admin-font);
+  font-style: normal;
+  letter-spacing: normal;
+  text-align: start;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.cms-edit-chip {
+  position: absolute;
+  z-index: 6;
+  inset-block-start: 0.6rem;
+  inset-inline-end: 0.6rem;
+  display: inline-flex;
+  min-block-size: 2.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+  box-shadow: 0 0.25rem 0.8rem
+    color-mix(in srgb, var(--cms-admin-ink) 22%, transparent);
+  font: 700 0.78rem / 1 var(--cms-admin-font);
+  letter-spacing: normal;
+  text-decoration: none;
+  text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cms-edit-chip svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+.cms-edit-chip:focus-visible,
+.cms-edit-media-empty:focus-visible,
+.cms-edit-more:focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+  outline-offset: 2px;
+}
+
+.cms-edit-media,
+.cms-edit-link {
+  display: contents;
+}
+
+.cms-edit-media :is(img, picture, video):hover {
+  outline: 2px dashed var(--cms-admin-link);
+  outline-offset: -2px;
+  cursor: pointer;
+}
+
+/* Placed by the site inside the positioned element that frames the image. */
+.cms-edit-media-controls {
+  position: absolute;
+  z-index: 6;
+  inset-block-start: 0.6rem;
+  inset-inline-end: 0.6rem;
+  display: grid;
+  justify-items: end;
+  gap: 0.4rem;
+  max-inline-size: calc(100% - 1.2rem);
+}
+
+.cms-edit-media-controls > .cms-edit-chip,
+.cms-edit-link-controls > .cms-edit-chip {
+  position: static;
+}
+
+.cms-edit-link-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: 0.6rem;
+  vertical-align: middle;
+}
+
+.cms-edit-link :is(a):hover {
+  outline: 2px dashed var(--cms-admin-link);
+  outline-offset: 0.2em;
+}
+
+.cms-edit-panel-media {
+  position: relative;
+  display: block;
+}
+
+.cms-edit-media-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: end;
+  gap: 0.5rem;
+  min-block-size: 2.5rem;
+  padding: 0.5rem 0.9rem;
+  border: 2px dashed color-mix(in srgb, var(--cms-admin-link) 60%, transparent);
+  border-radius: 999px;
+  color: var(--cms-admin-link);
+  background: color-mix(in srgb, var(--cms-admin-panel) 80%, transparent);
+  font: 700 0.85rem / 1.2 var(--cms-admin-font);
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.cms-edit-media-empty svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+}
+
+.cms-edit-visible > .cms-edit-chip {
+  position: static;
+}
+
+.cms-edit-rich {
+  position: relative;
+}
+
+/* Rich text keeps the site's flow and the same quiet outline as text. */
+.cms-edit-rich .inline-prosemirror-shell .ProseMirror {
+  border-radius: 0.12em;
+  outline: 1px dashed color-mix(in srgb, var(--cms-admin-link) 30%, transparent);
+  outline-offset: 0.35em;
+  transition: outline-color 120ms ease;
+}
+
+.cms-edit-rich .inline-prosemirror-shell .ProseMirror:hover {
+  outline-color: color-mix(in srgb, var(--cms-admin-link) 70%, transparent);
+}
+
+.cms-edit-rich .inline-prosemirror-shell .ProseMirror:focus {
+  outline: 2px solid var(--cms-admin-focus);
+}
+
+.cms-edit-item-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: 0.5rem;
+  /* The editor's colours, whatever the site's background. */
+  color: var(--cms-admin-ink);
+  font: 600 0.8rem / 1.2 var(--cms-admin-font);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.cms-edit-collection-add {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 2px dashed color-mix(in srgb, var(--cms-admin-link) 45%, transparent);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: 650 0.85rem / 1.3 var(--cms-admin-font);
+}
+
+/* Buttons too, set on the buttons themselves: the site's background may be
+   dark, and its rules (a caption's spans, a bar's buttons) reach controls
+   placed inside its elements. */
+.cms-edit-item-controls .structured-collection-controls button,
+.cms-edit-collection-add .structured-collection-controls button {
+  border-color: var(--cms-admin-line);
+  background: var(--cms-admin-panel);
+}
+
+.cms-edit-item-controls .structured-collection-controls button:not(.danger),
+.cms-edit-collection-add .structured-collection-controls button {
+  color: var(--cms-admin-ink);
+}
+
+.cms-edit-collection-add:not(:has(button)) {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.cms-edit-visible {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cms-edit-visible > .cms-edit-chip input {
+  margin: 0;
+  accent-color: var(--cms-admin-primary-contrast);
+}
+
+.cms-edit-hidden > .cms-edit-chip {
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-subtle);
+}
+
+.cms-edit-hidden > .cms-edit-visible-content {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+.cms-edit-more {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cms-edit-panel {
+  position: fixed;
+  z-index: calc(var(--cms-editor-toolbar-z, 140) + 1);
+  inset-block: 1rem
+    var(
+      --cms-editor-toolbar-clearance,
+      calc(var(--cms-editor-toolbar-space, 6.5rem) + 1rem)
+    );
+  inset-inline-end: 1rem;
+  display: grid;
+  align-content: start;
+  gap: 1.1rem;
+  inline-size: min(28rem, calc(100vw - 2rem));
+  overflow: auto;
+  padding: 1.1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  box-shadow: var(--cms-admin-shadow);
+  font: 1rem / 1.45 var(--cms-admin-font);
+  overscroll-behavior: contain;
+}
+
+.cms-edit-panel:focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+}
+
+.cms-edit-panel-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cms-edit-panel-header h2 {
+  margin: 0;
+  font: 760 1.15rem / 1.2 var(--cms-admin-heading-font);
+}
+
+.cms-edit-panel-header p {
+  margin: 0.3rem 0 0;
+  color: var(--cms-admin-muted);
+  font-size: 0.88rem;
+}
+
+.cms-edit-panel-close {
+  display: grid;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  place-items: center;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cms-edit-panel-section {
+  display: grid;
+  gap: 0.85rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--cms-admin-line);
+}
+
+.cms-edit-panel-section h3 {
+  margin: 0;
+  font: 720 0.95rem / 1.3 var(--cms-admin-heading-font);
+}
+
+.cms-edit-panel :where(.field) {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cms-edit-panel :where(.field label, .cms-edit-panel-label) {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.cms-edit-panel
+  :where(
+    input:not([type='checkbox'], [type='radio'], [type='range']),
+    textarea,
+    select
+  ) {
+  inline-size: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+}
+
+.cms-edit-panel-preview {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--cms-admin-radius-small);
+}
+
+.cms-edit-panel-collection {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius-small);
+}
+
+.cms-edit-panel-collection legend {
+  padding-inline: 0.3rem;
+  font-weight: 720;
+}
+
+.cms-edit-panel-item {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.65rem;
+  border-radius: var(--cms-admin-radius-small);
+  background: var(--cms-admin-subtle);
+}
+
+.cms-edit-panel-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cms-edit-media-dialog {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.cms-edit-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* The editor's own utilities, inside controls that sit in the site's page. */
+.cms-edit-rich .visually-hidden,
+.cms-edit-panel .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cms-edit-rich :focus-visible,
+.cms-edit-panel :focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cms-edit-text-value {
+    transition: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .cms-edit-panel {
+    inset-inline: 0.5rem;
+    inline-size: auto;
+  }
+}
+
+/* A preview shows the draft as visitors will see it. The editors stay
+   mounted, so their state survives; only their chrome goes. */
+:root.cms-previewing
+  :is(
+    .cms-edit-controls,
+    .cms-edit-chip,
+    .cms-edit-item-controls,
+    .cms-edit-collection-add,
+    .cms-edit-media-empty,
+    .cms-edit-issues,
+    .cms-edit-counter,
+    .cms-edit-hidden,
+    .inline-field-issues,
+    .inline-block-toolbar,
+    .inline-text-toolbar
+  ) {
+  display: none;
+}
+
+:root.cms-previewing :is(.cms-edit-visible, .cms-edit-visible-content) {
+  display: contents;
+}
+
+:root.cms-previewing
+  :is(
+    .cms-edit-text-value,
+    .cms-edit-rich .inline-prosemirror-shell .ProseMirror,
+    .cms-edit-media :is(img, picture, video),
+    .cms-edit-link a
+  ) {
+  outline: none;
+  cursor: auto;
+}
+
+:root.cms-previewing .cms-edit-text-value[data-empty]::before {
+  content: none;
+}
+
+:root.cms-previewing .cms-edit-rich .ProseMirror[data-empty]::before {
+  content: none;
+}
+
+.cms-undo-notice {
+  position: fixed;
+  z-index: var(--cms-editor-toolbar-z, 1000);
+  inset-block-end: calc(var(--cms-editor-toolbar-space, 0px) + 0.75rem);
+  inset-inline-start: 50%;
+  display: flex;
+  max-inline-size: min(calc(100vw - 2rem), 34rem);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  box-shadow: var(--cms-admin-shadow);
+  font: 600 0.88rem / 1.3 var(--cms-admin-font);
+  letter-spacing: normal;
+  text-transform: none;
+  transform: translateX(-50%);
+}
+
+.cms-undo-notice p {
+  margin: 0;
+}
+
+.cms-undo-notice button {
+  display: inline-flex;
+  min-block-size: 2.25rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-link);
+  background: transparent;
+  font: inherit;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.cms-undo-notice button:hover,
+.cms-undo-notice button:focus-visible {
+  border-color: var(--cms-admin-link);
+}
+
+.cms-undo-notice button:focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+  outline-offset: 1px;
+}
+
+.cms-undo-notice .cms-undo-dismiss {
+  min-inline-size: 2.25rem;
+  justify-content: center;
+  padding-inline: 0.4rem;
+  color: var(--cms-admin-muted);
+}
+
+.cms-undo-notice svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cms-undo-notice {
+    animation: cms-undo-in 160ms ease-out;
+  }
+}
+
+@keyframes cms-undo-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.5rem);
+  }
+}

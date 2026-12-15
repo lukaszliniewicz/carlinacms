@@ -1,0 +1,56 @@
+{
+  "name": "@carlinacms/core",
+  "version": "0.8.2",
+  "description": "Framework-independent contracts and composition primitives for CarlinaCMS.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/cms-core"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "engine",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./application-context": "./src/application-context.ts",
+    "./application-runtime": "./src/application-runtime.ts",
+    "./block-kit": "./src/block-kit.ts",
+    "./brand": "./src/brand.ts",
+    "./capabilities": "./src/capabilities.ts",
+    "./calendar-channel-capabilities": "./src/calendar-channel-capabilities.ts",
+    "./cms-registry": "./src/cms-registry.ts",
+    "./content-types": "./src/content-types.ts",
+    "./core-module": "./src/core-module.ts",
+    "./editable-field-paths": "./src/editable-field-paths.ts",
+    "./editable-surfaces": "./src/editable-surfaces.ts",
+    "./localized-record-operations": "./src/localized-record-operations.ts",
+    "./mail-delivery": "./src/mail-delivery.ts",
+    "./migrations": "./src/migrations.ts",
+    "./media-derivatives": "./src/media-derivatives.ts",
+    "./media-localization": "./src/media-localization.ts",
+    "./media-storage": "./src/media-storage.ts",
+    "./message-keys": "./src/message-keys.ts",
+    "./page-editor-profile": "./src/page-editor-profile.ts",
+    "./page-fields": "./src/page-fields.ts",
+    "./private-domain-capabilities": "./src/private-domain-capabilities.ts",
+    "./settings": "./src/settings.ts",
+    "./site-definition": "./src/site-definition.ts",
+    "./site-seo": "./src/site-seo.ts",
+    "./theme": "./src/theme.ts"
+  }
+}

@@ -1,0 +1,23 @@
+node_modules/
+.svelte-kit/
+build/
+dist/
+artifacts/
+graphify-out/
+.temp/
+coverage/
+pnpm-lock.yaml
+**/drizzle/**
+**/migrations/**
+packages/cms-cli/template/**
+quality/baselines/**
+
+.quality-reports
+.platform-source
+var
+
+.carlinacms-profile.json
+carlinacms.schema.json
+
+# Documentation formatting/link lint remains a separate staged lane.
+**/*.md

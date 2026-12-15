@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-calendar",
+  "schemaVersion": 2,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-calendar:0001",
+      "introducedIn": "0.6.0",
+      "checksum": "1e333e91d9088978069912106ce571e743eaadf15988d2573f6ad81ca96ed5bb",
+      "file": "migrations/0001-calendar-sync-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add provider-neutral private calendar connections, encrypted sync cursors and provider references, normalized date-only availability events, outbound publication state, command receipts, and transition audit evidence.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-calendar-sync-foundation.preflight.sql",
+          "checksum": "31ede108e00b6e0ac9f654acd5a5fe20bdc38585ed792ae697f94bbc94c7fae1"
+        },
+        "postflight": {
+          "file": "migrations/0001-calendar-sync-foundation.postflight.sql",
+          "checksum": "2fa85f158c347bb69b4e6eb71c4c698632e81ca4b7e32d25d877bcc437d13af4"
+        },
+        "rollback": {
+          "file": "migrations/0001-calendar-sync-foundation.rollback.sql",
+          "checksum": "adbf445e95f7a53de85cbab36a19240298296e858992a7345a12840c6c14d1eb"
+        },
+        "postRollback": {
+          "file": "migrations/0001-calendar-sync-foundation.post-rollback.sql",
+          "checksum": "e6193d0054e688f08ef0c1f1c1ab47fbde22c2086e9dc8cbd5e445536efb1f45"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-calendar:0001"
+        ],
+        "postflight": {
+          "file": "migrations/0001-calendar-sync-foundation.adoption-postflight.sql",
+          "checksum": "2fa85f158c347bb69b4e6eb71c4c698632e81ca4b7e32d25d877bcc437d13af4"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-calendar:0002",
+      "introducedIn": "0.6.0",
+      "checksum": "7826a237cfcd1f0b7b5551786f6ab842d41cd7885cbac84a70203fcc68ac30f2",
+      "file": "migrations/0002-publication-range-evidence.sql",
+      "dependsOn": [
+        "@carlinacms/module-calendar:0001"
+      ],
+      "description": "Add exclusive civil-date range evidence to outbound Calendar publications while preserving unknown legacy rows.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-publication-range-evidence.preflight.sql",
+          "checksum": "287a83e3d64ead4eb5d2420c0e0e34f2848b7af4680c3e0dc5a4acc4ccf153ab"
+        },
+        "postflight": {
+          "file": "migrations/0002-publication-range-evidence.postflight.sql",
+          "checksum": "e13c3a92109ff6503bdef55e38f58cee4b42f8ac8bb425b6e89622c7cb2c4438"
+        },
+        "rollback": {
+          "file": "migrations/0002-publication-range-evidence.rollback.sql",
+          "checksum": "647327c14572f9d0d44762aacbd0656af78f5b7501bd620d1c69e3d69440083d"
+        },
+        "postRollback": {
+          "file": "migrations/0002-publication-range-evidence.post-rollback.sql",
+          "checksum": "76a3492b81844b38b6dd5a53250cbee92f5aab0cda1cb41ba8dcf76f96d463cc"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-calendar:0001",
+          "@carlinacms/module-calendar:0002"
+        ],
+        "postflight": {
+          "file": "migrations/0002-publication-range-evidence.adoption-postflight.sql",
+          "checksum": "e13c3a92109ff6503bdef55e38f58cee4b42f8ac8bb425b6e89622c7cb2c4438"
+        }
+      }
+    }
+  ]
+}

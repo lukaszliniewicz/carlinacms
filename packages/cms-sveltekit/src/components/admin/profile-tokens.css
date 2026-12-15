@@ -1,0 +1,73 @@
+:root {
+  --cms-admin-ink: var(--cms-color-text, #211f25);
+  --cms-admin-muted: var(--cms-color-muted-text, #625d69);
+  --cms-admin-canvas: var(--cms-color-background, #f5f6f8);
+  --cms-admin-panel: var(--cms-color-surface, #ffffff);
+  --cms-admin-line: var(--cms-color-border, #d9d4de);
+  --cms-admin-primary: var(--cms-color-primary, #51406b);
+  --cms-admin-primary-contrast: var(--cms-color-primary-contrast, #ffffff);
+  --cms-admin-link: var(--cms-color-primary, #51406b);
+  --cms-admin-accent: var(--cms-color-accent, #d7a62b);
+  --cms-admin-accent-contrast: var(--cms-color-accent-contrast, #241a03);
+  --cms-admin-focus: var(--cms-color-focus, #1264a3);
+  --cms-admin-danger: var(--cms-color-danger, #a32638);
+  --cms-admin-warning: var(--cms-color-warning, #926200);
+  --cms-admin-success: var(--cms-color-success, #167447);
+  --cms-admin-radius: var(--cms-shape-radius-medium, 0.75rem);
+  --cms-admin-radius-small: var(--cms-shape-radius-small, 0.35rem);
+  --cms-admin-border-width: var(--cms-shape-border-width, 1px);
+  --cms-admin-font: var(
+    --cms-typography-body-font,
+    ui-sans-serif,
+    system-ui,
+    sans-serif
+  );
+  --cms-admin-heading-font: var(
+    --cms-typography-heading-font,
+    var(--cms-admin-font)
+  );
+  --cms-admin-subtle: var(--cms-admin-panel);
+  --cms-admin-selected: var(--cms-admin-panel);
+  --cms-admin-warning-surface: var(--cms-admin-panel);
+  --cms-admin-danger-surface: var(--cms-admin-panel);
+  --cms-admin-success-surface: var(--cms-admin-panel);
+  --cms-admin-overlay: rgb(0 0 0 / 72%);
+  --cms-admin-shadow: 0 1rem 3rem rgb(0 0 0 / 18%);
+}
+
+@supports (color: color-mix(in srgb, #000, #fff)) {
+  :root {
+    --cms-admin-subtle: color-mix(
+      in srgb,
+      var(--cms-admin-panel) 88%,
+      var(--cms-admin-ink) 12%
+    );
+    --cms-admin-selected: color-mix(
+      in srgb,
+      var(--cms-admin-panel) 84%,
+      var(--cms-admin-primary) 16%
+    );
+    --cms-admin-warning-surface: color-mix(
+      in srgb,
+      var(--cms-admin-panel) 84%,
+      var(--cms-admin-warning) 16%
+    );
+    --cms-admin-danger-surface: color-mix(
+      in srgb,
+      var(--cms-admin-panel) 84%,
+      var(--cms-admin-danger) 16%
+    );
+    --cms-admin-success-surface: color-mix(
+      in srgb,
+      var(--cms-admin-panel) 84%,
+      var(--cms-admin-success) 16%
+    );
+    --cms-admin-overlay: color-mix(
+      in srgb,
+      var(--cms-admin-ink) 78%,
+      transparent
+    );
+    --cms-admin-shadow: 0 1rem 3rem
+      color-mix(in srgb, var(--cms-admin-ink) 18%, transparent);
+  }
+}

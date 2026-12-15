@@ -1,0 +1,55 @@
+{
+  "name": "@carlinacms/agent",
+  "version": "0.8.2",
+  "description": "REST, OpenAPI, MCP, and shared operation adapters for CarlinaCMS.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/cms-agent"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "engine",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./admin/*": "./src/admin/*.ts",
+    "./agent-operations": "./src/agent-operations.ts",
+    "./api-operations": "./src/api-operations.ts",
+    "./editable-surface-rest": "./src/editable-surface-rest.ts",
+    "./site-operation-rest": "./src/site-operation-rest.ts",
+    "./auth": "./src/auth.ts",
+    "./block-input": "./src/block-input.ts",
+    "./capabilities": "./src/capabilities.ts",
+    "./contracts": "./src/contracts.ts",
+    "./mcp-config": "./src/mcp-config.ts",
+    "./mcp-server": "./src/mcp-server.ts",
+    "./media-rest": "./src/media-rest.ts",
+    "./oauth-resource": "./src/oauth-resource.ts",
+    "./scopes": "./src/scopes.ts",
+    "./operations": "./src/operations/index.ts",
+    "./operations/*": "./src/operations/*.ts",
+    "./mcp/*": "./src/mcp/*.ts"
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1"
+  }
+}

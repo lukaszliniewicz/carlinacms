@@ -1,0 +1,63 @@
+{
+  "name": "@carlinacms/module-booking",
+  "version": "0.8.2",
+  "description": "Reusable private resource, revisioned external availability, deterministic pricing, quote-bound policy, immutable quote, hold, reservation, trusted intake, and privacy-retention evidence foundations for CarlinaCMS booking installations.",
+  "type": "module",
+  "svelte": "./src/index.ts",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src",
+    "migrations"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/modules/booking"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "module",
+    "releaseTrain": "platform",
+    "schemaVersion": 23,
+    "migrationManifest": "migrations/manifest.json"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./pricing": {
+      "types": "./src/pricing/index.ts",
+      "svelte": "./src/pricing/index.ts",
+      "default": "./src/pricing/index.ts"
+    },
+    "./definition": "./src/definition.ts",
+    "./admin-screens": "./src/admin-screens.ts",
+    "./types": "./src/types.ts",
+    "./components/*": "./src/components/*",
+    "./public": "./src/public/index.ts",
+    "./public/*": "./src/public/*.ts",
+    "./server/*": "./src/server/*.ts",
+    "./server/repository-internals/*": null
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "drizzle-orm": "0.45.2",
+    "@modelcontextprotocol/server": "2.0.0-beta.4",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1",
+    "svelte": "^5.56.5"
+  }
+}

@@ -1,0 +1,345 @@
+import { createHash } from 'node:crypto';
+import {
+  access,
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  rmdir,
+  writeFile
+} from 'node:fs/promises';
+import path from 'node:path';
+
+export const PROFILE_STATE_FILE = '.carlinacms-profile.json';
+const DEFAULT_PROFILE_ID = 'default-editorial';
+
+async function pathExists(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fileHash(target) {
+  return createHash('sha256')
+    .update(await readFile(target))
+    .digest('hex');
+}
+
+async function walkFiles(root, relative = '') {
+  const directory = path.join(root, relative);
+  const entries = await readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries.sort((left, right) =>
+    left.name.localeCompare(right.name)
+  )) {
+    const child = path.join(relative, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkFiles(root, child)));
+    } else if (entry.isFile()) {
+      files.push(child.replaceAll(path.sep, '/'));
+    }
+  }
+  return files;
+}
+
+/**
+ * The profile deliberately owns framework mounting points, not public site
+ * routes or site identity. New thin mounts are discovered from the packaged
+ * starter automatically and become safe, additive profile updates.
+ */
+async function defaultProfileFiles(packageDirectory) {
+  const templateRoot = path.join(packageDirectory, 'template', 'site');
+  const routeRoot = path.join(templateRoot, 'src', 'routes');
+  const routeFiles = await walkFiles(routeRoot);
+  const candidates = routeFiles
+    .filter(
+      (relativePath) =>
+        relativePath.startsWith('admin/') ||
+        relativePath.startsWith('api/') ||
+        relativePath.startsWith('media/') ||
+        relativePath.startsWith('.well-known/') ||
+        relativePath.startsWith('healthz/') ||
+        relativePath.startsWith('robots.txt/') ||
+        relativePath.startsWith('sitemap.xml/')
+    )
+    .map((relativePath) => `src/routes/${relativePath}`);
+  const managedRoutes = [];
+  for (const relativePath of candidates) {
+    const payload = await readFile(
+      path.join(templateRoot, relativePath),
+      'utf8'
+    );
+    if (!/__[A-Z0-9_]+__/.test(payload)) {
+      managedRoutes.push(relativePath);
+    }
+  }
+  const optionalManagedFiles = [
+    'src/hooks.server.ts',
+    ['src', 'lib', 'site', 'server', 'health-readiness.ts'].join('/'),
+    'scripts/media-worker.ts',
+    'scripts/media-manifest.ts',
+    'scripts/verify-public.mjs',
+    'quality/public-site.json',
+    'quality/browser-scenarios.json'
+  ];
+  const presentManagedFiles = [];
+  for (const relativePath of optionalManagedFiles) {
+    if (await pathExists(path.join(templateRoot, relativePath))) {
+      presentManagedFiles.push(relativePath);
+    }
+  }
+  return [...managedRoutes, ...presentManagedFiles].sort();
+}
+
+/** Remove now-empty directories from `relative` up to, not including, `src/routes`. */
+async function removeEmptyDirectories(projectDirectory, relative) {
+  let current = relative;
+  while (current.startsWith('src/routes/')) {
+    const directory = path.join(projectDirectory, current);
+    if ((await readdir(directory)).length > 0) return;
+    await rmdir(directory);
+    current = path.posix.dirname(current);
+  }
+}
+
+async function readState(projectDirectory) {
+  const target = path.join(projectDirectory, PROFILE_STATE_FILE);
+  if (!(await pathExists(target))) return undefined;
+  const state = JSON.parse(await readFile(target, 'utf8'));
+  if (
+    state?.formatVersion !== 1 ||
+    state.profile !== DEFAULT_PROFILE_ID ||
+    !state.files ||
+    typeof state.files !== 'object'
+  ) {
+    throw new Error(`${PROFILE_STATE_FILE} has unsupported profile metadata.`);
+  }
+  for (const [relativePath, metadata] of Object.entries(state.files)) {
+    if (
+      !relativePath ||
+      path.isAbsolute(relativePath) ||
+      relativePath.includes('\\') ||
+      path.posix.normalize(relativePath) !== relativePath ||
+      relativePath
+        .split('/')
+        .some((segment) => !segment || segment === '.' || segment === '..') ||
+      !/^[a-f0-9]{64}$/.test(metadata?.sha256 ?? '')
+    ) {
+      throw new Error(
+        `${PROFILE_STATE_FILE} contains an unsafe or invalid file record.`
+      );
+    }
+  }
+  return state;
+}
+
+export async function inspectProfile({ projectDirectory, packageDirectory }) {
+  const templateRoot = path.join(packageDirectory, 'template', 'site');
+  const files = await defaultProfileFiles(packageDirectory);
+  const state = await readState(projectDirectory);
+  const records = [];
+  for (const relativePath of files) {
+    const source = path.join(templateRoot, relativePath);
+    const target = path.join(projectDirectory, relativePath);
+    const templateSha256 = await fileHash(source);
+    const targetPresent = await pathExists(target);
+    const localSha256 = targetPresent ? await fileHash(target) : undefined;
+    const baselineSha256 = state?.files?.[relativePath]?.sha256;
+    let status;
+    if (!targetPresent) {
+      status = baselineSha256 ? 'missing' : 'new';
+    } else if (!state) {
+      status = 'unmanaged';
+    } else if (!baselineSha256) {
+      status = localSha256 === templateSha256 ? 'synchronized' : 'untracked';
+    } else if (localSha256 === templateSha256) {
+      status = 'synchronized';
+    } else if (localSha256 === baselineSha256) {
+      status = 'update_available';
+    } else {
+      status = 'customized';
+    }
+    records.push({
+      path: relativePath,
+      status,
+      templateSha256,
+      ...(localSha256 ? { localSha256 } : {}),
+      ...(baselineSha256 ? { baselineSha256 } : {})
+    });
+  }
+  const activeFiles = new Set(files);
+  const retired = Object.keys(state?.files ?? {})
+    .filter((relativePath) => !activeFiles.has(relativePath))
+    .sort();
+  /*
+   * A retired mount is one an earlier release generated and this release no
+   * longer does, usually because the engine now serves it. An unchanged copy
+   * would keep shadowing the engine (a more specific route wins), so sync
+   * removes it; a customized one stays as the site's own override.
+   */
+  const retiredRecords = [];
+  for (const relativePath of retired) {
+    const target = path.join(projectDirectory, relativePath);
+    const baselineSha256 = state.files[relativePath].sha256;
+    let status = 'removed';
+    if (await pathExists(target)) {
+      status =
+        (await fileHash(target)) === baselineSha256
+          ? 'unchanged'
+          : 'customized';
+    }
+    retiredRecords.push({ path: relativePath, status, baselineSha256 });
+  }
+  const counts = Object.fromEntries(
+    [
+      'synchronized',
+      'update_available',
+      'customized',
+      'missing',
+      'new',
+      'untracked',
+      'unmanaged'
+    ].map((status) => [
+      status,
+      records.filter((record) => record.status === status).length
+    ])
+  );
+  return {
+    profile: DEFAULT_PROFILE_ID,
+    statePresent: Boolean(state),
+    stateRelease: state?.release,
+    counts,
+    records,
+    retired,
+    retiredRecords
+  };
+}
+
+async function writeState(projectDirectory, state) {
+  await writeFile(
+    path.join(projectDirectory, PROFILE_STATE_FILE),
+    `${JSON.stringify(state, null, 2)}\n`,
+    'utf8'
+  );
+}
+
+export async function adoptProfile({
+  projectDirectory,
+  packageDirectory,
+  release,
+  apply = false
+}) {
+  const profile = await inspectProfile({
+    projectDirectory,
+    packageDirectory
+  });
+  const adopted = profile.records.filter((record) => record.localSha256);
+  const protectedRecords = adopted.filter(
+    (record) => record.localSha256 !== record.templateSha256
+  );
+  if (apply) {
+    await writeState(projectDirectory, {
+      formatVersion: 1,
+      profile: DEFAULT_PROFILE_ID,
+      release,
+      files: Object.fromEntries(
+        adopted.map((record) => [
+          record.path,
+          /*
+           * A mount that already differs from this release's template must
+           * begin life as customized. Treating its local hash as a trusted
+           * baseline would let the first sync overwrite pre-existing site
+           * behavior without review.
+           */
+          { sha256: record.templateSha256 }
+        ])
+      )
+    });
+  }
+  return {
+    applied: apply,
+    adopted: adopted.length,
+    protected: protectedRecords.map((record) => record.path),
+    missing: profile.records.length - adopted.length
+  };
+}
+
+export async function syncProfile({
+  projectDirectory,
+  packageDirectory,
+  release,
+  apply = false
+}) {
+  const state = await readState(projectDirectory);
+  if (!state) {
+    throw new Error(
+      `Profile sync requires ${PROFILE_STATE_FILE}. Review the current mounts and run "carlinacms profile adopt --apply" first.`
+    );
+  }
+  const profile = await inspectProfile({
+    projectDirectory,
+    packageDirectory
+  });
+  const safe = profile.records.filter(
+    (record) =>
+      record.status === 'update_available' ||
+      record.status === 'new' ||
+      record.status === 'synchronized'
+  );
+  const changed = safe.filter(
+    (record) => record.status === 'update_available' || record.status === 'new'
+  );
+  const removed = profile.retiredRecords.filter(
+    (record) => record.status === 'unchanged'
+  );
+  if (apply) {
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    for (const record of changed) {
+      const target = path.join(projectDirectory, record.path);
+      await mkdir(path.dirname(target), { recursive: true });
+      await copyFile(path.join(templateRoot, record.path), target);
+    }
+    for (const record of removed) {
+      await rm(path.join(projectDirectory, record.path));
+      await removeEmptyDirectories(projectDirectory, path.dirname(record.path));
+    }
+    const nextFiles = { ...state.files };
+    for (const record of safe) {
+      nextFiles[record.path] = {
+        sha256: record.templateSha256
+      };
+    }
+    for (const record of profile.retiredRecords) {
+      if (record.status !== 'customized') delete nextFiles[record.path];
+    }
+    await writeState(projectDirectory, {
+      formatVersion: 1,
+      profile: DEFAULT_PROFILE_ID,
+      release,
+      files: nextFiles
+    });
+  }
+  return {
+    applied: apply,
+    changed: changed.map((record) => record.path),
+    protected: profile.records
+      .filter(
+        (record) =>
+          record.status === 'customized' ||
+          record.status === 'untracked' ||
+          record.status === 'missing'
+      )
+      .map((record) => ({
+        path: record.path,
+        status: record.status
+      })),
+    removed: removed.map((record) => record.path),
+    retired: profile.retiredRecords
+      .filter((record) => record.status === 'customized')
+      .map((record) => record.path)
+  };
+}

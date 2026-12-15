@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto';
+
+import type { PaymentsCompleteRefundInput } from './contracts';
+import {
+  PAYMENTS_MAX_CORRELATION_ID,
+  PAYMENTS_MAX_IDEMPOTENCY_KEY,
+  PAYMENTS_MAX_MINOR,
+  PAYMENTS_MAX_PROVIDER_REFERENCE
+} from './contracts';
+
+export const PAYMENTS_REFUND_COMPLETION_ACTION = 'payments.refund.complete';
+
+export interface NormalizedPaymentsRefundCompletion {
+  readonly refundId: string;
+  readonly settlementId: string;
+  readonly providerKey: string;
+  readonly providerRefundReference: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly evidenceHash: string;
+  readonly requestId: string;
+  readonly correlationId: string;
+}
+
+export type PaymentsRefundCompletionEvidence = Omit<
+  NormalizedPaymentsRefundCompletion,
+  'requestId' | 'correlationId'
+>;
+
+const FIELDS = [
+  'refundId',
+  'settlementId',
+  'providerKey',
+  'providerRefundReference',
+  'amountMinor',
+  'currency',
+  'evidenceHash',
+  'requestId',
+  'correlationId'
+] as const;
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const SHA256 = /^[0-9a-f]{64}$/u;
+
+function token(value: unknown, maximum: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= maximum &&
+    /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u.test(value)
+  );
+}
+
+/** Rejects inherited, accessor, symbol, and surplus evidence before reading it. */
+export function normalizePaymentsRefundCompletionInput(
+  input: PaymentsCompleteRefundInput | unknown
+): NormalizedPaymentsRefundCompletion | null {
+  try {
+    if (
+      input === null ||
+      typeof input !== 'object' ||
+      (Object.getPrototypeOf(input) !== Object.prototype &&
+        Object.getPrototypeOf(input) !== null)
+    )
+      return null;
+    const keys = Reflect.ownKeys(input);
+    if (
+      keys.length !== FIELDS.length ||
+      keys.some((key) => !FIELDS.includes(key as (typeof FIELDS)[number]))
+    )
+      return null;
+    const fields = Object.getOwnPropertyDescriptors(input) as Record<
+      string,
+      PropertyDescriptor | undefined
+    >;
+    if (
+      FIELDS.some(
+        (key) => !fields[key]?.enumerable || !('value' in fields[key])
+      )
+    )
+      return null;
+    const value = Object.fromEntries(
+      FIELDS.map((key) => [key, fields[key]!.value])
+    ) as unknown as NormalizedPaymentsRefundCompletion;
+    if (
+      typeof value.refundId !== 'string' ||
+      !UUID_V4.test(value.refundId) ||
+      typeof value.settlementId !== 'string' ||
+      !UUID_V4.test(value.settlementId) ||
+      !token(value.providerKey, 64) ||
+      !token(value.providerRefundReference, PAYMENTS_MAX_PROVIDER_REFERENCE) ||
+      typeof value.amountMinor !== 'number' ||
+      !Number.isSafeInteger(value.amountMinor) ||
+      value.amountMinor <= 0 ||
+      value.amountMinor > PAYMENTS_MAX_MINOR ||
+      typeof value.currency !== 'string' ||
+      !/^[A-Z]{3}$/u.test(value.currency) ||
+      typeof value.evidenceHash !== 'string' ||
+      !SHA256.test(value.evidenceHash) ||
+      !token(value.requestId, PAYMENTS_MAX_IDEMPOTENCY_KEY) ||
+      !token(value.correlationId, PAYMENTS_MAX_CORRELATION_ID)
+    )
+      return null;
+    return Object.freeze(value);
+  } catch {
+    return null;
+  }
+}
+
+/** The hash commits to adapter evidence; it does not verify a provider claim. */
+export function createPaymentsRefundCompletionFingerprint(
+  evidence: PaymentsRefundCompletionEvidence
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        PAYMENTS_REFUND_COMPLETION_ACTION,
+        evidence.refundId,
+        evidence.settlementId,
+        evidence.providerKey,
+        evidence.providerRefundReference,
+        evidence.amountMinor,
+        evidence.currency,
+        evidence.evidenceHash
+      ]),
+      'utf8'
+    )
+    .digest('hex');
+}

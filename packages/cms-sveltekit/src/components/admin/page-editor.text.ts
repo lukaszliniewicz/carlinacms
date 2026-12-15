@@ -1,0 +1,158 @@
+import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
+
+/** Words for the admin page editor: its heading, saves, publication and panels. */
+export const pageEditorText = defineInterfaceText({
+  en: {
+    editTitle: 'Edit: {title}',
+    liveWithDraftChanges: 'Published · the draft has unpublished changes',
+    live: 'Published',
+    notPublished: 'Not published',
+    translationMissing: 'No translation yet',
+    translationInProgress: 'Translation in progress',
+    translationNeedsReview: 'Translation needs review',
+    translationCurrent: 'Translation is up to date',
+    translationOutdated: 'Translation is out of date',
+    originalVersion: 'Original version {number}',
+    publishing: 'Publishing…',
+    unpublishing: 'Unpublishing…',
+    savingDraft: 'Saving draft…',
+    publishedLabel: 'Published',
+    draftSavedLabel: 'Draft saved',
+    conflictStatus: 'Not saved: a newer version exists',
+    couldNotSave: 'Could not save',
+    savedIdle: 'All changes saved',
+    standardEditor: 'Standard editor',
+    translationView: 'Translation view',
+    translateReview: 'Translate and review',
+    preview: 'Preview',
+    history: 'History',
+    saveBothDrafts: 'Save both drafts',
+    publishOriginal: 'Publish original',
+    publishTranslation: 'Publish translation',
+    publishBoth: 'Publish both',
+    saveDraft: 'Save draft',
+    publish: 'Publish',
+    unpublishToDraft: 'Unpublish to draft',
+    reviewNavigation: 'Review menus',
+    unpublishHelp:
+      'This affects only this language: {language}. The published page is removed; its draft and its menu entry stay for you to review.',
+    unpublishConfirm:
+      'Unpublish this page in one language only? Language: {language}. Title: “{title}”. The published page is removed and the draft is kept. Menus are changed separately.',
+    unpublishedFallback:
+      'This page is now a draft. Its published version was removed and the draft was kept.',
+    sharedImageControls: 'Shared image controls',
+    sharedImageControlsHelp:
+      'The image description is translated above. These crop and decorative settings apply to this language only.',
+    searchVisibility: 'Search visibility',
+    bodyBlocks: 'Text and blocks',
+    bodyBlocksHelp:
+      'Add paragraphs, headings, lists, media or managed sections as separate blocks. Drag a block by its handle to reorder it; the arrow buttons provide a keyboard-accessible alternative. Use heading level 2 for sections and heading level 3 only within a section at heading level 2.',
+    structuredHeading: 'Page sections',
+    structuredHelp: 'These fields fill the sections of this site’s layout.',
+    originalSide: 'Original: {language}',
+    translationSide: 'Translation: {language}'
+  },
+  pl: {
+    editTitle: 'Edytuj: {title}',
+    liveWithDraftChanges:
+      'Opublikowana · są nieopublikowane zmiany w wersji roboczej',
+    live: 'Opublikowana',
+    notPublished: 'Nieopublikowana',
+    translationMissing: 'Brak tłumaczenia',
+    translationInProgress: 'Tłumaczenie w toku',
+    translationNeedsReview: 'Tłumaczenie wymaga sprawdzenia',
+    translationCurrent: 'Tłumaczenie jest aktualne',
+    translationOutdated: 'Tłumaczenie jest nieaktualne',
+    originalVersion: 'Wersja oryginału {number}',
+    publishing: 'Publikowanie…',
+    unpublishing: 'Wycofywanie z publikacji…',
+    savingDraft: 'Zapisywanie wersji roboczej…',
+    publishedLabel: 'Opublikowano',
+    draftSavedLabel: 'Zapisano wersję roboczą',
+    conflictStatus: 'Nie zapisano: istnieje nowsza wersja',
+    couldNotSave: 'Nie można zapisać',
+    savedIdle: 'Wszystkie zmiany zapisano',
+    standardEditor: 'Standardowy edytor',
+    translationView: 'Widok tłumaczenia',
+    translateReview: 'Przetłumacz i sprawdź',
+    preview: 'Podgląd',
+    history: 'Historia',
+    saveBothDrafts: 'Zapisz obie wersje robocze',
+    publishOriginal: 'Opublikuj oryginał',
+    publishTranslation: 'Opublikuj tłumaczenie',
+    publishBoth: 'Opublikuj obie strony',
+    saveDraft: 'Zapisz wersję roboczą',
+    publish: 'Opublikuj',
+    unpublishToDraft: 'Wycofaj z publikacji',
+    reviewNavigation: 'Sprawdź menu',
+    unpublishHelp:
+      'Dotyczy to tylko tego języka: {language}. Opublikowana strona zostanie usunięta; jej wersja robocza i wpis w menu pozostają do sprawdzenia.',
+    unpublishConfirm:
+      'Wycofać tę stronę z publikacji tylko w jednym języku? Język: {language}. Tytuł: „{title}”. Opublikowana strona zostanie usunięta, a wersja robocza zostanie zachowana. Menu zmienia się osobno.',
+    unpublishedFallback:
+      'Ta strona jest teraz wersją roboczą. Jej opublikowana wersja została usunięta, a wersja robocza została zachowana.',
+    sharedImageControls: 'Wspólne ustawienia obrazu',
+    sharedImageControlsHelp:
+      'Opis obrazu jest tłumaczony powyżej. Te ustawienia przycięcia i dekoracyjności dotyczą tylko tego języka.',
+    searchVisibility: 'Widoczność w wyszukiwarkach',
+    bodyBlocks: 'Tekst i bloki',
+    bodyBlocksHelp:
+      'Dodawaj akapity, nagłówki, listy, media lub zarządzane sekcje jako osobne bloki. Przeciągnij blok za uchwyt, aby zmienić jego kolejność; przyciski ze strzałkami zapewniają alternatywę dostępną z klawiatury. Użyj poziomu nagłówka 2 dla sekcji i poziomu 3 tylko wewnątrz sekcji poziomu 2.',
+    structuredHeading: 'Sekcje strony',
+    structuredHelp: 'Te pola wypełniają sekcje układu tej witryny.',
+    originalSide: 'Oryginał: {language}',
+    translationSide: 'Tłumaczenie: {language}'
+  },
+  de: {
+    editTitle: 'Bearbeiten: {title}',
+    liveWithDraftChanges:
+      'Veröffentlicht · der Entwurf enthält unveröffentlichte Änderungen',
+    live: 'Veröffentlicht',
+    notPublished: 'Nicht veröffentlicht',
+    translationMissing: 'Noch keine Übersetzung',
+    translationInProgress: 'Übersetzung in Bearbeitung',
+    translationNeedsReview: 'Die Übersetzung muss geprüft werden',
+    translationCurrent: 'Die Übersetzung ist aktuell',
+    translationOutdated: 'Die Übersetzung ist veraltet',
+    originalVersion: 'Originalversion {number}',
+    publishing: 'Wird veröffentlicht …',
+    unpublishing: 'Veröffentlichung wird zurückgezogen …',
+    savingDraft: 'Entwurf wird gespeichert …',
+    publishedLabel: 'Veröffentlicht',
+    draftSavedLabel: 'Entwurf gespeichert',
+    conflictStatus: 'Nicht gespeichert: Eine neuere Version ist vorhanden',
+    couldNotSave: 'Speichern nicht möglich',
+    savedIdle: 'Alle Änderungen gespeichert',
+    standardEditor: 'Standard-Editor',
+    translationView: 'Übersetzungsansicht',
+    translateReview: 'Übersetzen und prüfen',
+    preview: 'Vorschau',
+    history: 'Verlauf',
+    saveBothDrafts: 'Beide Entwürfe speichern',
+    publishOriginal: 'Original veröffentlichen',
+    publishTranslation: 'Übersetzung veröffentlichen',
+    publishBoth: 'Beide veröffentlichen',
+    saveDraft: 'Entwurf speichern',
+    publish: 'Veröffentlichen',
+    unpublishToDraft: 'Veröffentlichung zurückziehen',
+    reviewNavigation: 'Menüs prüfen',
+    unpublishHelp:
+      'Dies betrifft nur diese Sprache: {language}. Die veröffentlichte Seite wird entfernt; ihr Entwurf und ihr Menüeintrag bleiben zur Prüfung bestehen.',
+    unpublishConfirm:
+      'Diese Seite nur in einer Sprache zurückziehen? Sprache: {language}. Titel: „{title}“. Die veröffentlichte Seite wird entfernt und der Entwurf bleibt erhalten. Menüs werden separat geändert.',
+    unpublishedFallback:
+      'Diese Seite ist jetzt ein Entwurf. Ihre veröffentlichte Version wurde entfernt, und der Entwurf wurde beibehalten.',
+    sharedImageControls: 'Gemeinsame Bildeinstellungen',
+    sharedImageControlsHelp:
+      'Die Bildbeschreibung wird oben übersetzt. Diese Zuschneide- und Dekorationseinstellungen gelten nur für diese Sprache.',
+    searchVisibility: 'Sichtbarkeit in Suchmaschinen',
+    bodyBlocks: 'Text und Blöcke',
+    bodyBlocksHelp:
+      'Fügen Sie Absätze, Überschriften, Listen, Medien oder verwaltete Abschnitte als separate Blöcke hinzu. Ziehen Sie einen Block an seinem Griff, um ihn neu anzuordnen; die Pfeilschaltflächen bieten eine über die Tastatur zugängliche Alternative. Verwenden Sie Überschriftenebene 2 für Abschnitte und Ebene 3 nur innerhalb eines Abschnitts der Ebene 2.',
+    structuredHeading: 'Seitenabschnitte',
+    structuredHelp:
+      'Diese Felder füllen die Abschnitte des Layouts dieser Website.',
+    originalSide: 'Original: {language}',
+    translationSide: 'Übersetzung: {language}'
+  }
+});

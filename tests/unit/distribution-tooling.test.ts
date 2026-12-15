@@ -1,0 +1,1026 @@
+import { compactCode } from '../helpers/source-contracts';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  adoptProfile,
+  inspectProfile,
+  syncProfile
+} from '../../packages/cms-cli/src/profile-manager.mjs';
+import { carlinaCmsCodeSplitting } from '../../packages/cms-sveltekit/src/vite.js';
+
+const execute = promisify(execFile);
+const packageRoots = [
+  'packages/cms-core',
+  'packages/cms-sveltekit',
+  'packages/cms-agent',
+  'packages/cms-media',
+  'packages/cms-cli',
+  'packages/integration-altcha',
+  'packages/integration-google-calendar',
+  'packages/integration-icalendar',
+  'packages/integration-stripe-checkout',
+  'packages/integration-turnstile',
+  'packages/modules/calendar',
+  'packages/modules/documentation',
+  'packages/modules/news',
+  'packages/modules/people',
+  'packages/modules/contact',
+  'packages/modules/consent',
+  'packages/modules/crm',
+  'packages/modules/booking',
+  'packages/modules/payments'
+] as const;
+
+async function manifest(root: string) {
+  return JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+}
+
+async function releaseTrainPackageRoots(): Promise<string[]> {
+  const roots: string[] = [];
+  for (const parent of ['packages', 'packages/modules']) {
+    for (const entry of await readdir(parent, { withFileTypes: true })) {
+      if (
+        !entry.isDirectory() ||
+        (parent === 'packages' && entry.name === 'modules')
+      ) {
+        continue;
+      }
+      const root = path.join(parent, entry.name);
+      try {
+        const item = await manifest(root);
+        if (item.carlinacms?.releaseTrain === 'platform') roots.push(root);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    }
+  }
+  return roots.sort();
+}
+
+describe('CarlinaCMS distribution tooling', () => {
+  it('keeps module engine ranges and recipe dependencies on the current train', async () => {
+    const { version } = await manifest('packages/cms-core');
+    for (const root of packageRoots.filter(
+      (root) =>
+        root.startsWith('packages/modules/') ||
+        root.startsWith('packages/integration-')
+    )) {
+      const source = await readFile(
+        path.join(root, 'src/definition.ts'),
+        'utf8'
+      );
+      expect(
+        source.match(/engineVersion:\s*['"]([^'"]+)['"]/u)?.[1],
+        root
+      ).toBe(`^${version}`);
+    }
+    const recipeRoot = 'packages/cms-cli/template/recipes';
+    for (const entry of await readdir(recipeRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const recipe = JSON.parse(
+        await readFile(path.join(recipeRoot, entry.name, 'recipe.json'), 'utf8')
+      );
+      expect(recipe.platformVersion, entry.name).toBe(version);
+      for (const [label, fragment] of [
+        ['base', recipe],
+        ...Object.entries(recipe.with ?? {})
+      ] as [string, { dependencies?: Record<string, string> }][]) {
+        for (const [name, declared] of Object.entries(
+          fragment.dependencies ?? {}
+        )) {
+          expect(declared, `${entry.name} ${label}: ${name}`).toBe(version);
+        }
+      }
+    }
+  });
+  it('enumerates every platform package in every release gate', async () => {
+    const discovered = await releaseTrainPackageRoots();
+    expect([...packageRoots].sort()).toEqual(discovered);
+
+    for (const scriptPath of [
+      'scripts/sync-release-metadata.mjs',
+      'scripts/verify-package-artifacts.mjs',
+      'scripts/verify-release-tags.mjs'
+    ]) {
+      const source = await readFile(scriptPath, 'utf8');
+      for (const root of discovered) expect(source).toContain(root);
+    }
+
+    const releaseSync = await readFile(
+      'scripts/sync-release-metadata.mjs',
+      'utf8'
+    );
+    expect(releaseSync).toContain(`engineVersion: ['"]\\^[^'"]+['"]`);
+
+    const crmStarterVerifier = await readFile(
+      'scripts/verify-crm-starter.mjs',
+      'utf8'
+    );
+    expect(crmStarterVerifier).toContain('releaseTrainPackageNames');
+    expect(crmStarterVerifier).not.toContain('expectedPackageCount');
+  });
+
+  it('keeps registry credentials out of committed configuration', async () => {
+    const workflow = await readFile(
+      '.github/workflows/publish-packages.yml',
+      'utf8'
+    );
+    const root = await manifest('.');
+
+    await expect(readFile('.npmrc', 'utf8')).rejects.toMatchObject({
+      code: 'ENOENT'
+    });
+    expect(workflow).toContain('id-token: write');
+    expect(workflow).toContain('registry-url: https://registry.npmjs.org');
+    expect(workflow).toContain('npm install -g npm@^11.5.1');
+    expect(workflow).not.toContain('NODE_AUTH_TOKEN');
+    expect(workflow).not.toContain('secrets.');
+    expect(workflow.match(/registry-url: \S+/gu)).toEqual([
+      'registry-url: https://registry.npmjs.org'
+    ]);
+    expect(workflow).toContain(
+      'git config user.name "CarlinaCMS release workflow"'
+    );
+    expect(workflow).toContain(
+      'git config user.email "release@carlinacms.invalid"'
+    );
+    // Publication uploads the verified archives; it must never repack them.
+    expect(root.scripts['release:publish']).toBe(
+      'node scripts/publish-package-artifacts.mjs && changeset tag'
+    );
+    expect(root.scripts['release:publish']).not.toContain('changeset publish');
+    expect(workflow).toContain('node scripts/publish-package-artifacts.mjs');
+    expect(workflow).not.toContain('changeset publish');
+    expect(workflow).not.toMatch(/pnpm (?:release:)?(?:publish|pack)\b/);
+    // The archives are packed once, by starter:verify, then pinned by digest;
+    // the workflow runs the same gates release:verify does.
+    for (const gate of [
+      'pnpm quality:static',
+      'pnpm starter:verify',
+      'pnpm test',
+      'pnpm reference:verify'
+    ]) {
+      expect(workflow).toContain(gate);
+      expect(root.scripts['release:verify']).toContain(gate);
+    }
+    expect(workflow.match(/pnpm starter:verify/g)).toHaveLength(1);
+    expect(workflow).toContain('--expect-set-digest');
+    expect(workflow.indexOf('pnpm starter:verify')).toBeLessThan(
+      workflow.indexOf('--expect-set-digest')
+    );
+    expect(workflow.lastIndexOf('--expect-set-digest')).toBeGreaterThan(
+      workflow.indexOf('pnpm reference:verify')
+    );
+    expect(workflow).toContain('node-version: 24');
+  });
+
+  it('publishes one public immutable release train', async () => {
+    const manifests = await Promise.all(
+      packageRoots.map((root) => manifest(root))
+    );
+    expect(new Set(manifests.map((item) => item.version)).size).toBe(1);
+    for (const item of manifests) {
+      expect(item.name).toMatch(/^@carlinacms\//);
+      expect(item.private).not.toBe(true);
+      expect(item.license).toBe('MIT');
+      expect(item.publishConfig).toEqual({ access: 'public' });
+      expect(item.publishConfig).not.toHaveProperty('registry');
+      expect(item.repository.url).toBe(
+        'git+https://github.com/lukaszliniewicz/carlinacms.git'
+      );
+      expect(item.homepage).toBe(
+        'https://github.com/lukaszliniewicz/carlinacms'
+      );
+      expect(item.bugs).toBe(
+        'https://github.com/lukaszliniewicz/carlinacms/issues'
+      );
+      expect(item.carlinacms.releaseTrain).toBe('platform');
+      expect(item.engines.node).toBe('>=22');
+    }
+
+    const changesets = JSON.parse(
+      await readFile('.changeset/config.json', 'utf8')
+    );
+    expect(changesets.access).toBe('public');
+    expect(changesets.changelog[1].repo).toBe('lukaszliniewicz/carlinacms');
+    expect(new Set(changesets.fixed[0])).toEqual(
+      new Set(manifests.map((item) => item.name))
+    );
+  });
+
+  it('ships immutable migration manifests for schema owners', async () => {
+    for (const root of packageRoots) {
+      const item = await manifest(root);
+      const migrationPath = item.carlinacms?.migrationManifest;
+      if (!migrationPath) continue;
+      const migration = JSON.parse(
+        await readFile(path.join(root, migrationPath), 'utf8')
+      );
+      expect(migration).toMatchObject({
+        formatVersion: 1,
+        owner: item.name,
+        schemaVersion: item.carlinacms.schemaVersion
+      });
+      expect(Array.isArray(migration.migrations)).toBe(true);
+      for (const entry of migration.migrations) {
+        const release = item.version.split('.').map(Number);
+        const introduced = entry.introducedIn.split('.').map(Number);
+        const differing = introduced.findIndex(
+          (part: number, index: number) => part !== release[index]
+        );
+        expect(
+          differing === -1 || introduced[differing] < release[differing],
+          `${entry.id} cannot be introduced after its distributed package version`
+        ).toBe(true);
+        expect(entry.id).toMatch(
+          new RegExp(`^${item.name.replace('/', '\\/')}:`)
+        );
+        expect(entry.safety.backup).toMatchObject({
+          required: true,
+          restoreVerificationRequired: expect.any(Boolean)
+        });
+        for (const artifact of [
+          {
+            file: entry.file,
+            checksum: entry.checksum
+          },
+          entry.safety.preflight,
+          entry.safety.postflight,
+          entry.safety.rollback,
+          entry.safety.postRollback
+        ]) {
+          const payload = await readFile(path.join(root, artifact.file));
+          expect(createHash('sha256').update(payload).digest('hex')).toBe(
+            artifact.checksum
+          );
+        }
+      }
+    }
+  });
+
+  it('keeps the starter site-owned and exactly versioned', async () => {
+    const templateRoot = 'packages/cms-cli/template/site';
+    const template = await manifest(templateRoot);
+    const cli = await manifest('packages/cms-cli');
+    const dependencies = {
+      ...template.dependencies,
+      ...template.devDependencies
+    };
+    for (const [name, version] of Object.entries(dependencies)) {
+      if (name.startsWith('@carlinacms/')) {
+        expect(version).toBe(cli.version);
+      }
+    }
+    expect(
+      await readFile(
+        path.join(templateRoot, 'src/lib/site/registry.ts'),
+        'utf8'
+      )
+    ).not.toMatch(/module-(?:news|people|contact|crm)/);
+    expect(
+      await readFile(
+        path.join(templateRoot, 'src/lib/site/definition.ts'),
+        'utf8'
+      )
+    ).not.toMatch(/\bBeyond\b|\bNorthstar\b/);
+    expect(
+      (await manifest('packages/cms-sveltekit')).dependencies
+    ).toMatchObject({
+      '@types/nodemailer': '8.0.1',
+      '@types/sanitize-html': '2.16.1'
+    });
+    expect(template.devDependencies).not.toHaveProperty('@types/nodemailer');
+    expect(template.devDependencies).not.toHaveProperty('@types/sanitize-html');
+    // The production server must resolve Sharp from its native package context.
+    expect(template.dependencies.sharp).toBe(
+      (await manifest('packages/cms-sveltekit')).dependencies.sharp
+    );
+    const verifier = await readFile('scripts/verify-starter.mjs', 'utf8');
+    expect(verifier).toContain('mkdtemp');
+    expect(verifier).toContain('carlinacms-starter-verification-');
+    expect(verifier).not.toContain("artifactRoot,\n  'starter-verification'");
+    const crmVerifier = (
+      await Promise.all(
+        [
+          'scripts/verify-crm-starter.mjs',
+          'scripts/verification/crm-starter/process.mjs',
+          'scripts/verification/crm-starter/public-verification.mjs',
+          'scripts/verification/crm-starter/source-verification.mjs'
+        ].map((file) => readFile(file, 'utf8'))
+      )
+    ).join('\n');
+    expect(crmVerifier).toContain('mariadb:11.8');
+    expect(crmVerifier).toContain('carlinacms-crm-starter-verification-');
+    expect(crmVerifier).toContain(
+      'await rm(verificationDirectory, { recursive: true, force: true });'
+    );
+    expect(crmVerifier).toContain('CRM_LOOKUP_KEYS_JSON');
+    expect(crmVerifier).toContain('MARIADB_ROOT_PASSWORD');
+    expect(crmVerifier).toContain('sensitiveValues');
+    expect(crmVerifier).toContain(
+      'options.env?.STRIPE_CHECKOUT_RESTRICTED_API_KEY'
+    );
+    expect(crmVerifier).toContain(
+      'const protectedOutput = sensitiveValues.length > 0;'
+    );
+    expect(crmVerifier).toContain('await assertSecretFailureRedaction();');
+    expect(crmVerifier).toContain(
+      'entries.sort((left, right) => compareBinary(left.name, right.name));'
+    );
+    expect(crmVerifier).toContain('args.push(`--with=${creationFeature}`)');
+    expect(crmVerifier).toContain("else args.push('--with', creationFeature)");
+    expect(crmVerifier).toContain('(mariadb?|mysql):');
+    expect(crmVerifier).toContain(
+      '(?:PASSWORD|SECRET|TOKEN|PRIVATE_KEY|HMAC_KEY|LOOKUP_KEYS_JSON|DATABASE_URL)'
+    );
+    expect(crmVerifier).toContain('generatedMigration.length > 0');
+    expect(crmVerifier).not.toContain('console.log(JSON.stringify(process.env');
+    const consumerTest = await readFile(
+      'packages/cms-cli/template/site/tests/application.test.ts',
+      'utf8'
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        "import { selectedCmsModules } from '../src/lib/site/selected-modules';"
+      )
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        "import { siteComposition } from '../src/lib/site/server/composition';"
+      )
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode("['altcha', '@carlinacms/integration-altcha']")
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        "['google-calendar', '@carlinacms/integration-google-calendar']"
+      )
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        "['icalendar-availability', '@carlinacms/integration-icalendar']"
+      )
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        "['stripe-checkout', '@carlinacms/integration-stripe-checkout']"
+      )
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode("['turnstile', '@carlinacms/integration-turnstile']")
+    );
+    expect(compactCode(consumerTest)).toContain(
+      compactCode(
+        'integrationPackages.get(module.id) ?? `@carlinacms/module-${module.id}`'
+      )
+    );
+  });
+
+  it('keeps ProseMirror in the editor-only production chunk', () => {
+    const splitting = carlinaCmsCodeSplitting();
+    const editorGroup = splitting.groups[0];
+
+    expect(editorGroup.name).toBe('carlinacms-rich-text-editor');
+    expect(
+      editorGroup.test(
+        '/workspace/node_modules/.pnpm/prosemirror-model@1.25.11/node_modules/prosemirror-model/dist/index.js'
+      )
+    ).toBe(true);
+    expect(
+      editorGroup.test(
+        'C:\\workspace\\node_modules\\prosemirror-view\\dist\\index.js'
+      )
+    ).toBe(true);
+    expect(
+      editorGroup.test('/workspace/src/components/admin/RichTextEditor.svelte')
+    ).toBe(false);
+    expect(
+      editorGroup.test(
+        '/workspace/node_modules/@lucide/svelte/dist/lucide-svelte.js'
+      )
+    ).toBe(false);
+  });
+
+  it('diagnoses the reference workspace without changing it', async () => {
+    const releaseVersion = (await manifest('packages/cms-core')).version;
+    const result = await execute(
+      process.execPath,
+      [
+        'packages/cms-cli/src/cli.mjs',
+        'doctor',
+        '--cwd',
+        'apps/reference-site',
+        '--workspace',
+        '--json'
+      ],
+      {
+        cwd: process.cwd(),
+        env: process.env
+      }
+    );
+    const report = JSON.parse(result.stdout);
+    expect(report).toMatchObject({
+      ok: true,
+      projectName: '@carlinacms/reference-site',
+      releaseTrainVersion: releaseVersion,
+      errors: 0
+    });
+    expect(report.packages.map((item: any) => item.name)).toEqual([
+      '@carlinacms/agent',
+      '@carlinacms/cli',
+      '@carlinacms/core',
+      '@carlinacms/media',
+      '@carlinacms/sveltekit'
+    ]);
+    expect(report.checks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: 'ok',
+          code: 'default-profile-mounts'
+        }),
+        expect.objectContaining({
+          status: 'ok',
+          code: 'media-worker'
+        }),
+        expect.objectContaining({
+          status: 'ok',
+          code: 'site-module-engine-version'
+        })
+      ])
+    );
+  });
+
+  it('dispatches user maintenance to the installation-owned entry point', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(process.cwd(), '.carlinacms-users-test-')
+    );
+    try {
+      await mkdir(path.join(temporaryRoot, 'scripts'), { recursive: true });
+      await writeFile(
+        path.join(temporaryRoot, 'scripts', 'users.ts'),
+        `console.log(JSON.stringify(process.argv.slice(2)));\n`
+      );
+      const result = await execute(
+        process.execPath,
+        [
+          'packages/cms-cli/src/cli.mjs',
+          'users',
+          'reset-password',
+          'admin@example.test',
+          '--cwd',
+          temporaryRoot,
+          '--password-stdin',
+          '--json'
+        ],
+        {
+          cwd: process.cwd(),
+          env: process.env
+        }
+      );
+      expect(JSON.parse(result.stdout.trim())).toEqual([
+        'reset-password',
+        'admin@example.test',
+        '--password-stdin',
+        '--json'
+      ]);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the generated user adapter on the plain-Node server boundary', async () => {
+    const source = await readFile(
+      'packages/cms-cli/template/site/scripts/users.ts',
+      'utf8'
+    );
+    expect(source).toContain("import '../src/lib/site/server/auth';");
+    expect(source).not.toContain("import '../src/lib/site/application';");
+  });
+
+  it('previews a synchronized upgrade without writing files', async () => {
+    const manifestPath = 'apps/reference-site/package.json';
+    const before = await readFile(manifestPath, 'utf8');
+    const releaseVersion = (await manifest('packages/cms-core')).version;
+    const result = await execute(
+      process.execPath,
+      [
+        'packages/cms-cli/src/cli.mjs',
+        'upgrade',
+        '--cwd',
+        'apps/reference-site',
+        '--workspace',
+        '--to',
+        '0.1.0'
+      ],
+      {
+        cwd: process.cwd(),
+        env: process.env
+      }
+    );
+    expect(result.stdout).toContain('Preview only');
+    expect(result.stdout).toContain('Database migrations will not be executed');
+    expect(result.stdout).toContain(
+      `src/lib/site/module.ts engineVersion: ^${releaseVersion} -> ^0.1.0`
+    );
+    expect(await readFile(manifestPath, 'utf8')).toBe(before);
+  });
+
+  it('renders only the wrapped upgrade diagnostic when module planning fails', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-upgrade-error-test-')
+    );
+    try {
+      await mkdir(path.join(temporaryRoot, 'src/lib/site'), {
+        recursive: true
+      });
+      await writeFile(
+        path.join(temporaryRoot, 'package.json'),
+        `${JSON.stringify({
+          name: 'fixture-site',
+          dependencies: { '@carlinacms/core': '0.1.0' }
+        })}\n`
+      );
+      await writeFile(
+        path.join(temporaryRoot, 'src/lib/site/module.ts'),
+        'export const siteModule = {};\n'
+      );
+
+      await expect(
+        execute(
+          process.execPath,
+          [
+            'packages/cms-cli/src/cli.mjs',
+            'upgrade',
+            '--cwd',
+            temporaryRoot,
+            '--to',
+            '0.2.0'
+          ],
+          {
+            cwd: process.cwd(),
+            env: process.env
+          }
+        )
+      ).rejects.toMatchObject({
+        code: 1,
+        stdout: '',
+        stderr:
+          'CarlinaCMS: Unable to plan src/lib/site/module.ts compatibility update: No static engineVersion string was found.\n'
+      });
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('updates only unchanged profile mounts and protects site customizations', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const unchangedPath = 'src/routes/admin/unchanged/+server.ts';
+    const customizedPath = 'src/routes/admin/customized/+server.ts';
+    const workerPath = 'scripts/media-worker.ts';
+    try {
+      for (const relativePath of [unchangedPath, customizedPath, workerPath]) {
+        await mkdir(path.dirname(path.join(templateRoot, relativePath)), {
+          recursive: true
+        });
+        await mkdir(path.dirname(path.join(projectDirectory, relativePath)), {
+          recursive: true
+        });
+        await writeFile(
+          path.join(templateRoot, relativePath),
+          `template:${relativePath}:v1\n`
+        );
+        await writeFile(
+          path.join(projectDirectory, relativePath),
+          `template:${relativePath}:v1\n`
+        );
+      }
+      await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      await writeFile(
+        path.join(templateRoot, unchangedPath),
+        'framework update\n'
+      );
+      await writeFile(
+        path.join(projectDirectory, customizedPath),
+        'site customization\n'
+      );
+
+      const preview = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(preview.changed).toEqual([unchangedPath]);
+      expect(preview.protected).toContainEqual({
+        path: customizedPath,
+        status: 'customized'
+      });
+      await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0',
+        apply: true
+      });
+      expect(
+        await readFile(path.join(projectDirectory, unchangedPath), 'utf8')
+      ).toBe('framework update\n');
+      expect(
+        await readFile(path.join(projectDirectory, customizedPath), 'utf8')
+      ).toBe('site customization\n');
+      const inspection = await inspectProfile({
+        projectDirectory,
+        packageDirectory
+      });
+      expect(inspection.counts.synchronized).toBe(2);
+      expect(inspection.counts.customized).toBe(1);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('removes unchanged retired mounts the engine now serves and keeps customized ones', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-retired-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const unchangedPath = 'src/routes/admin/pages/+page.svelte';
+    const customizedPath = 'src/routes/admin/edit/[locale]/[slug]/+page.svelte';
+    const deletedPath = 'src/routes/api/v1/site/+server.ts';
+    const mountPath = 'src/routes/admin/[...path]/+page.svelte';
+    try {
+      for (const relativePath of [unchangedPath, customizedPath, deletedPath]) {
+        for (const root of [templateRoot, projectDirectory]) {
+          await mkdir(path.dirname(path.join(root, relativePath)), {
+            recursive: true
+          });
+          await writeFile(
+            path.join(root, relativePath),
+            `v1:${relativePath}\n`
+          );
+        }
+      }
+      await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      // The next release serves these screens from the engine mount.
+      await rm(path.join(templateRoot, 'src', 'routes'), {
+        recursive: true
+      });
+      await mkdir(path.dirname(path.join(templateRoot, mountPath)), {
+        recursive: true
+      });
+      await writeFile(path.join(templateRoot, mountPath), 'engine mount\n');
+      await writeFile(
+        path.join(projectDirectory, customizedPath),
+        'site editor override\n'
+      );
+      await rm(path.join(projectDirectory, deletedPath));
+
+      const inspection = await inspectProfile({
+        projectDirectory,
+        packageDirectory
+      });
+      expect(
+        inspection.retiredRecords.map(({ path, status }) => ({ path, status }))
+      ).toEqual([
+        { path: customizedPath, status: 'customized' },
+        { path: unchangedPath, status: 'unchanged' },
+        { path: deletedPath, status: 'removed' }
+      ]);
+
+      const preview = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(preview.removed).toEqual([unchangedPath]);
+      expect(preview.changed).toEqual([mountPath]);
+      await expect(
+        readFile(path.join(projectDirectory, unchangedPath), 'utf8')
+      ).resolves.toBe(`v1:${unchangedPath}\n`);
+
+      const applied = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0',
+        apply: true
+      });
+      expect(applied.removed).toEqual([unchangedPath]);
+      expect(applied.retired).toEqual([customizedPath]);
+      await expect(
+        readFile(path.join(projectDirectory, unchangedPath))
+      ).rejects.toThrow();
+      // The emptied screen directory goes; the override and the mount stay.
+      await expect(
+        readFile(path.join(projectDirectory, 'src/routes/admin/pages'))
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(
+        readFile(path.join(projectDirectory, customizedPath), 'utf8')
+      ).resolves.toBe('site editor override\n');
+      await expect(
+        readFile(path.join(projectDirectory, mountPath), 'utf8')
+      ).resolves.toBe('engine mount\n');
+      const state = JSON.parse(
+        await readFile(
+          path.join(projectDirectory, '.carlinacms-profile.json'),
+          'utf8'
+        )
+      );
+      expect(Object.keys(state.files).sort()).toEqual(
+        [customizedPath, mountPath].sort()
+      );
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('manages the server hook as an additive framework mount without overwriting customizations', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-hook-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const hookPath = 'src/hooks.server.ts';
+    try {
+      await mkdir(path.join(templateRoot, 'src', 'routes'), {
+        recursive: true
+      });
+      await mkdir(path.dirname(path.join(templateRoot, hookPath)), {
+        recursive: true
+      });
+      await mkdir(path.dirname(path.join(projectDirectory, hookPath)), {
+        recursive: true
+      });
+      await writeFile(path.join(templateRoot, hookPath), 'framework hook v1\n');
+      await writeFile(
+        path.join(projectDirectory, hookPath),
+        'framework hook v1\n'
+      );
+
+      await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      const adoptedState = JSON.parse(
+        await readFile(
+          path.join(projectDirectory, '.carlinacms-profile.json'),
+          'utf8'
+        )
+      );
+      expect(adoptedState.files).toHaveProperty(hookPath);
+
+      await writeFile(path.join(templateRoot, hookPath), 'framework hook v2\n');
+      const update = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0',
+        apply: true
+      });
+      expect(update.changed).toEqual([hookPath]);
+      expect(
+        await readFile(path.join(projectDirectory, hookPath), 'utf8')
+      ).toBe('framework hook v2\n');
+
+      await writeFile(
+        path.join(projectDirectory, hookPath),
+        'installation-specific hook\n'
+      );
+      await writeFile(path.join(templateRoot, hookPath), 'framework hook v3\n');
+      const protectedSync = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.2.0',
+        apply: true
+      });
+      expect(protectedSync.changed).toEqual([]);
+      expect(protectedSync.protected).toContainEqual({
+        path: hookPath,
+        status: 'customized'
+      });
+      expect(
+        await readFile(path.join(projectDirectory, hookPath), 'utf8')
+      ).toBe('installation-specific hook\n');
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('protects mounts that differ when a profile is first adopted', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-adopt-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const relativePath = 'src/routes/admin/existing/+server.ts';
+    const workerPath = 'scripts/media-worker.ts';
+    try {
+      await mkdir(
+        path.dirname(
+          path.join(packageDirectory, 'template', 'site', relativePath)
+        ),
+        { recursive: true }
+      );
+      await mkdir(path.dirname(path.join(projectDirectory, relativePath)), {
+        recursive: true
+      });
+      await mkdir(
+        path.join(packageDirectory, 'template', 'site', 'src', 'routes'),
+        { recursive: true }
+      );
+      await writeFile(
+        path.join(packageDirectory, 'template', 'site', relativePath),
+        'current framework mount\n'
+      );
+      await writeFile(
+        path.join(projectDirectory, relativePath),
+        'pre-existing site mount\n'
+      );
+      await mkdir(
+        path.dirname(
+          path.join(packageDirectory, 'template', 'site', workerPath)
+        ),
+        { recursive: true }
+      );
+      await mkdir(path.dirname(path.join(projectDirectory, workerPath)), {
+        recursive: true
+      });
+      await writeFile(
+        path.join(packageDirectory, 'template', 'site', workerPath),
+        'framework worker\n'
+      );
+      await writeFile(
+        path.join(projectDirectory, workerPath),
+        'framework worker\n'
+      );
+      const adoption = await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      expect(adoption.protected).toEqual([relativePath]);
+
+      const profile = await inspectProfile({
+        projectDirectory,
+        packageDirectory
+      });
+      expect(profile.records).toContainEqual(
+        expect.objectContaining({
+          path: relativePath,
+          status: 'customized'
+        })
+      );
+      const preview = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0'
+      });
+      expect(preview.changed).toEqual([]);
+      expect(preview.protected).toContainEqual({
+        path: relativePath,
+        status: 'customized'
+      });
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects profile records that can escape the project directory', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-path-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    try {
+      await mkdir(
+        path.join(packageDirectory, 'template', 'site', 'src', 'routes'),
+        { recursive: true }
+      );
+      await mkdir(projectDirectory, { recursive: true });
+      await writeFile(
+        path.join(projectDirectory, '.carlinacms-profile.json'),
+        `${JSON.stringify({
+          formatVersion: 1,
+          profile: 'default-editorial',
+          release: '1.0.0',
+          files: {
+            '..\\outside.ts': { sha256: 'a'.repeat(64) }
+          }
+        })}\n`
+      );
+      await expect(
+        inspectProfile({
+          projectDirectory,
+          packageDirectory
+        })
+      ).rejects.toThrow(/unsafe or invalid file record/);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('escapes branded names according to each generated file type', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-cli-test-')
+    );
+    const target = path.join(temporaryRoot, 'site');
+    const brandedName = `Mary's "Cottage" & Spa {East}`;
+    try {
+      await execute(
+        process.execPath,
+        [
+          'packages/cms-cli/src/cli.mjs',
+          'create',
+          target,
+          '--name',
+          brandedName,
+          '--site-id',
+          '2026-cottage',
+          '--package-name',
+          '@example/cottage',
+          '--site-url',
+          'https://cottage.example',
+          '--country-code',
+          'gb',
+          '--mail-from',
+          'website@cottage.example'
+        ],
+        {
+          cwd: process.cwd(),
+          env: process.env
+        }
+      );
+
+      const definition = await readFile(
+        path.join(target, 'src/lib/site/definition.ts'),
+        'utf8'
+      );
+      const mark = await readFile(path.join(target, 'static/mark.svg'), 'utf8');
+      const environment = await readFile(
+        path.join(target, '.env.production.example'),
+        'utf8'
+      );
+      const agentGuidance = await readFile(
+        path.join(target, 'AGENTS.md'),
+        'utf8'
+      );
+      const generatedManifest = JSON.parse(
+        await readFile(path.join(target, 'package.json'), 'utf8')
+      );
+      const profileState = JSON.parse(
+        await readFile(path.join(target, '.carlinacms-profile.json'), 'utf8')
+      );
+      expect(definition).toContain(`name: 'Mary\\'s "Cottage" & Spa {East}'`);
+      expect(definition).toContain(`id: 'site-2026-cottage'`);
+      expect(definition).toContain(`countryCode: 'GB'`);
+      expect(definition).toContain(`defaultFrom: 'website@cottage.example'`);
+      expect(environment).toContain('ORIGIN=https://cottage.example');
+      expect(mark).toContain(
+        'aria-label="Mary&#39;s &quot;Cottage&quot; &amp; Spa &#123;East&#125;"'
+      );
+      expect(agentGuidance).toContain(`Mary's "Cottage" & Spa {East} identity`);
+      expect(generatedManifest.name).toBe('@example/cottage');
+      expect(profileState).toMatchObject({
+        formatVersion: 1,
+        profile: 'default-editorial'
+      });
+      const content = await readFile(
+        path.join(target, 'src/lib/site/content.ts'),
+        'utf8'
+      );
+      expect(content).toMatch(/site-[a-f0-9]{12}-group-about/);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  }, 90_000);
+});

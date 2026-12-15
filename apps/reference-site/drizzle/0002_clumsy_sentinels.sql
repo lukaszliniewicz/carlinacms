@@ -1,0 +1,1 @@
+ALTER TABLE `pages` ADD `structured_content` json;

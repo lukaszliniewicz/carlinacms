@@ -1,0 +1,44 @@
+{
+  "extends": "./tsconfig.packages.json",
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "paths": {
+      "$lib": ["./apps/reference-site/src/lib"],
+      "$lib/*": ["./apps/reference-site/src/lib/*"]
+    },
+    "rootDirs": [
+      "apps/reference-site",
+      "apps/reference-site/.svelte-kit/types"
+    ],
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "apps/reference-site/.svelte-kit/ambient.d.ts",
+    "apps/reference-site/.svelte-kit/env.d.ts",
+    "apps/reference-site/.svelte-kit/non-ambient.d.ts",
+    "apps/reference-site/src/app.d.ts",
+    "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.svelte",
+    "packages/modules/*/src/**/*.ts",
+    "packages/modules/*/src/**/*.svelte",
+    "tests/**/*.ts",
+    "tests/**/*.svelte",
+    "scripts/**/*.ts",
+    "apps/reference-site/src/**/*.ts",
+    "apps/reference-site/src/**/*.svelte",
+    "apps/reference-site/.svelte-kit/types/**/*.d.ts",
+    "*.ts",
+    "apps/reference-site/src/routes/.well-known/**/*.ts",
+    "apps/reference-site/*.ts"
+  ],
+  "exclude": [
+    "node_modules/**",
+    "packages/cms-cli/template/**",
+    "**/migrations/**",
+    "**/generated/**",
+    "**/dist/**",
+    "**/build/**"
+  ]
+}

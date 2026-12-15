@@ -1,0 +1,67 @@
+{
+  "formatVersion": 1,
+  "profile": "default-editorial",
+  "release": "0.7.14",
+  "files": {
+    "scripts/media-worker.ts": {
+      "sha256": "5f236733e2fb152d14e7b60c84f2adcc3428463d3397f98083e9367ef1ec10d7"
+    },
+    "src/hooks.server.ts": {
+      "sha256": "ea28d962e62134f3074d627455a62c73e1702d1a100879767c124f74b209e797"
+    },
+    "src/lib/site/server/health-readiness.ts": {
+      "sha256": "b2d3d40cd75a7ed4af78d36e97bdf1a994281336f8434dabe21e8528f93c928a"
+    },
+    "src/routes/.well-known/oauth-authorization-server/+server.ts": {
+      "sha256": "220288deb57c1a2a49b5b477cff8cb3fef64401cfe65142d038c7d2dbe503bf5"
+    },
+    "src/routes/.well-known/oauth-authorization-server/api/auth/+server.ts": {
+      "sha256": "220288deb57c1a2a49b5b477cff8cb3fef64401cfe65142d038c7d2dbe503bf5"
+    },
+    "src/routes/.well-known/oauth-protected-resource/+server.ts": {
+      "sha256": "1390bfcc3a8ff0278b2ff8e7d14ab152bb9afd24e18cd6c30ecc5cc39fc8056c"
+    },
+    "src/routes/.well-known/oauth-protected-resource/api/mcp/+server.ts": {
+      "sha256": "1390bfcc3a8ff0278b2ff8e7d14ab152bb9afd24e18cd6c30ecc5cc39fc8056c"
+    },
+    "src/routes/.well-known/opencode/+server.ts": {
+      "sha256": "569c76fc62f58c6b8bf6915ddb0ca1bed5c2a7090c3efca6db6e6b9e2f7a03e1"
+    },
+    "src/routes/admin/+layout.svelte": {
+      "sha256": "80eaf3013b9c8b4be704e242c4eef2ff171ecbc65daf55861b0ca60a14964f29"
+    },
+    "src/routes/healthz/+server.ts": {
+      "sha256": "08329fd2de50bbb85783a41e04675f4d29f51447561eeb8b3bab5ce1743acbab"
+    },
+    "src/routes/media/[id]/+server.ts": {
+      "sha256": "d8d5b24cc088ece7ff6f1eb831b601bdf9a11e2940b32e01cee56e5b254da82f"
+    },
+    "src/routes/media/[id]/[variant]/+server.ts": {
+      "sha256": "bd7cc6b6ccbf2c689c681a75579eaf841a993ec12355118e6b1a130950975d75"
+    },
+    "src/routes/robots.txt/+server.ts": {
+      "sha256": "0790fa5788383cd25cdd30765278499244c3cebd56506b3e241ef424ba3771ef"
+    },
+    "src/routes/sitemap.xml/+server.ts": {
+      "sha256": "b975cbe286ca41027cec2d4ff0e893e1e2439122b357cbdfbd963a7d85c98a6f"
+    },
+    "quality/browser-scenarios.json": {
+      "sha256": "4c0e528e40be175645edfdceff19358280987462c429b81cef025902df4b3926"
+    },
+    "quality/public-site.json": {
+      "sha256": "e085b35c5281137c2087eada81492b46eeeb50a806f4aba136531f589be55520"
+    },
+    "scripts/media-manifest.ts": {
+      "sha256": "35720b098dd459f4f0b6e0136d32baa2cb09b21dcfd708d92b3756ea2cdb6192"
+    },
+    "scripts/verify-public.mjs": {
+      "sha256": "1b6f9afdc3b4b50a4a03c9f2be8114c16cd8d6bd7fe805fe6756367db06d100b"
+    },
+    "src/routes/admin/[...path]/+page.svelte": {
+      "sha256": "b7a9f134caa5eb15086825d010bd7048fecb952d42b23d7009418d7b7e8ff604"
+    },
+    "src/routes/admin/[...path]/+page.ts": {
+      "sha256": "728eb8772d73e5f3d9aeefa7f5e0d7522e9735759c1f01538554139b4637b218"
+    }
+  }
+}

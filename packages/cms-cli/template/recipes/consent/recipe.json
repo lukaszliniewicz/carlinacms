@@ -1,0 +1,114 @@
+{
+  "formatVersion": 1,
+  "id": "consent",
+  "platformVersion": "0.8.2",
+  "summary": "Consent evidence, privacy settings and legal document routes.",
+  "rank": 20,
+  "requires": [
+    "crm"
+  ],
+  "dependencies": {
+    "@carlinacms/module-consent": "0.8.2"
+  },
+  "schemaOwners": {
+    "@carlinacms/module-consent": {
+      "schemaVersion": 8,
+      "mode": "site-history",
+      "sourceJournal": "drizzle/meta/_journal.json",
+      "adoptedMigrations": [
+        "@carlinacms/module-consent:0001",
+        "@carlinacms/module-consent:0002",
+        "@carlinacms/module-consent:0003",
+        "@carlinacms/module-consent:0004",
+        "@carlinacms/module-consent:0005",
+        "@carlinacms/module-consent:0006",
+        "@carlinacms/module-consent:0007",
+        "@carlinacms/module-consent:0008"
+      ]
+    }
+  },
+  "env": {
+    "CONSENT_CSRF_ACTIVE_KEY_ID": "replace-with-active-key-id",
+    "CONSENT_CSRF_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-distinct-base64url-32-byte-or-longer-key\"}]",
+    "CONSENT_LEGAL_HOLD_REASON_CODE": "replace-with-controller-owned-reason-code",
+    "CONSENT_PUBLIC_PROTOCOL_HMAC_KEY": "replace-with-a-distinct-base64url-32-byte-or-longer-key",
+    "CONSENT_SUBJECT_TOKEN_ACTIVE_KEY_ID": "replace-with-active-key-id",
+    "CONSENT_SUBJECT_TOKEN_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-distinct-base64url-32-byte-or-longer-key\"}]"
+  },
+  "registry": [
+    {
+      "name": "consentCmsModule",
+      "from": "@carlinacms/module-consent/definition",
+      "order": 40
+    }
+  ],
+  "adminScreens": [
+    {
+      "name": "consentAdminScreenComponents",
+      "from": "@carlinacms/module-consent/admin-screens"
+    }
+  ],
+  "schemaExports": [
+    "@carlinacms/module-consent/server/db-schema"
+  ],
+  "contributions": [
+    {
+      "id": "data-subject-retention",
+      "from": "@carlinacms/sveltekit/server/data-subject-retention-contribution",
+      "factory": "dataSubjectRetentionContribution",
+      "slot": 0
+    },
+    {
+      "id": "consent",
+      "from": "@carlinacms/module-consent/server/contribution",
+      "factory": "consentContribution",
+      "slot": 10,
+      "options": [
+        {
+          "name": "preferencePolicy",
+          "code": "consentPreferencePolicy"
+        },
+        {
+          "name": "presentation",
+          "code": "consentPreferencePresentation"
+        },
+        {
+          "name": "providerGateBindings",
+          "code": "consentProviderGateBindings"
+        }
+      ],
+      "imports": [
+        {
+          "from": "../consent-preference-policy",
+          "names": [
+            "consentPreferencePolicy",
+            "consentPreferencePresentation",
+            "consentProviderGateBindings"
+          ]
+        }
+      ],
+      "exportAs": "consent",
+      "comment": "The public privacy routes read this contribution's services."
+    }
+  ],
+  "files": [
+    {
+      "target": "src/lib/site/consent-preference-policy.ts"
+    },
+    {
+      "target": "src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts"
+    },
+    {
+      "target": "src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.svelte"
+    },
+    {
+      "target": "src/routes/[locale]/privacy-settings/+page.server.ts"
+    },
+    {
+      "target": "src/routes/[locale]/privacy-settings/+page.svelte"
+    },
+    {
+      "target": "src/routes/[locale]/privacy-settings/submit/+server.ts"
+    }
+  ]
+}

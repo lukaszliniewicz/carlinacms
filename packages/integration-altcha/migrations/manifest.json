@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/integration-altcha",
+  "schemaVersion": 1,
+  "migrations": [
+    {
+      "id": "@carlinacms/integration-altcha:0001",
+      "introducedIn": "0.6.0",
+      "checksum": "021ebcbe3c8fcae5f392faa546b9e18257ee5fcfe975f5621665cee049dece79",
+      "file": "migrations/0001-altcha-challenge-ledger.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add a privacy-minimal durable ledger for signed ALTCHA challenge issuance, expiry, and atomic single-use consumption.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-altcha-challenge-ledger.preflight.sql",
+          "checksum": "5b112ade2d5bb29868d4081c15290292aeddf43240f21d433987bc017a83e0e4"
+        },
+        "postflight": {
+          "file": "migrations/0001-altcha-challenge-ledger.postflight.sql",
+          "checksum": "63ab98eb98c0a9be9a1996d9e2f82f2bf80e8032f294d9ed0f951c37d4d2349c"
+        },
+        "rollback": {
+          "file": "migrations/0001-altcha-challenge-ledger.rollback.sql",
+          "checksum": "01e87d677ee8df6387385f88dcfa08c3a42c3ddebca82f9a875f71bc27351871"
+        },
+        "postRollback": {
+          "file": "migrations/0001-altcha-challenge-ledger.post-rollback.sql",
+          "checksum": "4b0279915202516077dfc761b11aafa385bdfbab13ca9c999273b904a0ec601f"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/integration-altcha:0001"
+        ],
+        "postflight": {
+          "file": "migrations/0001-altcha-challenge-ledger.adoption-postflight.sql",
+          "checksum": "63ab98eb98c0a9be9a1996d9e2f82f2bf80e8032f294d9ed0f951c37d4d2349c"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,1006 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Dialog, type Page } from '@playwright/test';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  FIXTURE_IMAGE,
+  gotoPages,
+  saveAuthState,
+  signInWithTemporaryPassword,
+  withSignedInPage
+} from './helpers';
+
+const fixtureDirectory = path.dirname(fileURLToPath(import.meta.url));
+const fixtureImagePath = path.join(fixtureDirectory, 'fixtures', FIXTURE_IMAGE);
+
+const PAGE_SLUG = 'browser-suite-page';
+const TRANSLATION_SLUG = 'browser-suite-page-de';
+const HEADING = 'Browser suite page, edited in the browser';
+const INTRODUCTION =
+  'This introduction was edited by the browser suite before publishing.';
+const BODY_TEXT = 'Added from the block palette by the browser suite.';
+const HERO_ALT = 'Teal square used as the hero image by the browser suite';
+const TRANSLATION_HEADING = 'Im Browser bearbeitete Seite';
+const TRANSLATION_INTRODUCTION =
+  'Diese Einleitung wurde von der Browser-Suite vor der Veröffentlichung bearbeitet.';
+
+function editingToolbar(page: Page) {
+  return page.getByRole('complementary', { name: 'Editing controls' });
+}
+
+function replaceText(
+  page: Page,
+  locator: ReturnType<Page['getByLabel']>,
+  text: string
+) {
+  return (async () => {
+    await locator.click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type(text);
+    await expect(locator).toHaveText(text);
+  })();
+}
+
+/**
+ * Click Publish in the frontend editing toolbar and wait for the publish
+ * request itself, rather than for a status label that may also mean a
+ * plain draft save.
+ */
+async function publishFromToolbar(page: Page) {
+  const published = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      (response.request().postData() ?? '').includes('publish'),
+    { timeout: 30_000 }
+  );
+  await editingToolbar(page)
+    .getByRole('button', { name: 'Publish', exact: true })
+    .click();
+  const response = await published;
+  expect(response.ok(), 'the publish request succeeded').toBe(true);
+}
+
+// The tests share one disposable database and administrator, and run in
+// declaration order on one worker (see playwright.config.ts). The main
+// path changes the temporary password first; the later tests sign in with
+// the chosen password.
+//
+// The main path edits in the frontend editor, which is the editor a
+// created page opens in and the one P2.1 built the panels around. A later
+// test checks that the full admin page editor loads.
+test.describe.serial('browser suite', () => {
+  test('editor main path: sign in, create, edit, translate and publish', async ({
+    page,
+    browser
+  }) => {
+    await test.step('sign in and change the temporary password', async () => {
+      await signInWithTemporaryPassword(page);
+      // Later tests reuse this one session (see withSignedInPage).
+      await saveAuthState(page);
+    });
+
+    await test.step('upload the fixture image to the media library', async () => {
+      await page.goto('/admin/media');
+      await expect(
+        page.getByRole('heading', { name: 'Media library', exact: true })
+      ).toBeVisible();
+      await page
+        .getByLabel('Choose a file', { exact: true })
+        .setInputFiles(fixtureImagePath);
+      await page
+        .getByRole('button', { name: 'Upload selected file', exact: true })
+        .click();
+      await expect(
+        page.getByText(FIXTURE_IMAGE, { exact: true }).first()
+      ).toBeVisible();
+    });
+
+    await test.step('create the original page', async () => {
+      await gotoPages(page);
+      await page
+        .getByLabel('Page heading', { exact: true })
+        .fill('Browser suite page');
+      await page
+        .getByLabel('Address after /en/', { exact: true })
+        .fill(PAGE_SLUG);
+      await page
+        .getByLabel('Introduction', { exact: true })
+        .fill('Created by the browser suite.');
+      await page
+        .getByRole('button', { name: 'Create original draft', exact: true })
+        .click();
+      // Creation opens the page in the frontend editor.
+      await expect(page).toHaveURL(
+        new RegExp(`/en/${PAGE_SLUG}\\?edit=1$`, 'u')
+      );
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+    });
+
+    await test.step('edit its text, insert a block and choose the hero image', async () => {
+      await replaceText(
+        page,
+        page.getByLabel('Page heading', { exact: true }),
+        HEADING
+      );
+      await replaceText(
+        page,
+        page.getByLabel('Introduction', { exact: true }),
+        INTRODUCTION
+      );
+
+      // ProseMirror's editable element carries no textbox role, so select
+      // it by its contenteditable attribute inside the labelled group.
+      const body = page
+        .getByRole('group', { name: 'Page content' })
+        .locator('[contenteditable="true"]');
+      await expect(body).toBeVisible();
+      await editingToolbar(page)
+        .getByRole('button', { name: 'Add block', exact: true })
+        .click();
+      const palette = page.getByRole('complementary', { name: 'Add block' });
+      await expect(palette).toBeVisible();
+      await palette
+        .getByRole('button', { name: /Paragraph/u })
+        .first()
+        .click();
+      await body.click();
+      await page.keyboard.type(BODY_TEXT);
+      await expect(body).toContainText(BODY_TEXT);
+
+      await page
+        .getByRole('button', { name: /Hero image/u })
+        .first()
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Hero image' });
+      await dialog
+        .getByRole('button', { name: `Use: ${FIXTURE_IMAGE}`, exact: true })
+        .click();
+      await dialog
+        .getByLabel('Image description', { exact: true })
+        .fill(HERO_ALT);
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(dialog).toBeHidden();
+    });
+
+    await test.step('publish the original page', async () => {
+      await publishFromToolbar(page);
+    });
+
+    await test.step('create the German translation', async () => {
+      await gotoPages(page);
+      const pair = page.getByRole('article').filter({
+        has: page.getByRole('heading', { name: HEADING, exact: true })
+      });
+      await pair
+        .getByLabel('Address after /de/', { exact: true })
+        .fill(TRANSLATION_SLUG);
+      await pair
+        .getByRole('button', {
+          name: 'Create translation: German',
+          exact: true
+        })
+        .click();
+      // Creation redirects into the admin translation workspace.
+      await expect(page).toHaveURL(
+        new RegExp(
+          `/admin/edit/de/${TRANSLATION_SLUG}\\?translation=1&target=de$`,
+          'u'
+        )
+      );
+    });
+
+    await test.step('edit and publish the translation', async () => {
+      await page
+        .getByText('Page heading, introduction and hero image', {
+          exact: true
+        })
+        .click();
+      // Each unit's target field is labelled by its unit heading and side.
+      await page
+        .getByRole('textbox', {
+          name: 'Page heading Translation:',
+          exact: true
+        })
+        .fill(TRANSLATION_HEADING);
+      await page
+        .getByRole('textbox', {
+          name: 'Introduction Translation:',
+          exact: true
+        })
+        .fill(TRANSLATION_INTRODUCTION);
+
+      // Publishing a translation whose parts are not all marked reviewed
+      // asks first (the site's advisory review policy).
+      const acceptPublishAnyway = (dialog: Dialog) => {
+        void dialog.accept();
+      };
+      page.on('dialog', acceptPublishAnyway);
+      try {
+        const published = page.waitForResponse(
+          (response) =>
+            ['PATCH', 'POST'].includes(response.request().method()) &&
+            (response.request().postData() ?? '').includes('publish'),
+          { timeout: 30_000 }
+        );
+        const publishTranslation = page.getByRole('button', {
+          name: 'Publish translation',
+          exact: true
+        });
+        if (await publishTranslation.isVisible().catch(() => false))
+          await publishTranslation.click();
+        else
+          await page
+            .getByRole('button', { name: 'Publish', exact: true })
+            .click();
+        const response = await published;
+        expect(response.ok(), 'the publish request succeeded').toBe(true);
+      } finally {
+        page.off('dialog', acceptPublishAnyway);
+      }
+    });
+
+    await test.step('show the new text on both public pages', async () => {
+      const anonymous = await browser.newContext();
+      try {
+        const publicPage = await anonymous.newPage();
+
+        await publicPage.goto(`/en/${PAGE_SLUG}`);
+        await expect(
+          publicPage.getByRole('heading', { name: HEADING, exact: true })
+        ).toBeVisible();
+        await expect(
+          publicPage.getByText(INTRODUCTION, { exact: true })
+        ).toBeVisible();
+        await expect(
+          publicPage.getByText(BODY_TEXT, { exact: true })
+        ).toBeVisible();
+        await expect(
+          publicPage.getByRole('img', { name: HERO_ALT, exact: true })
+        ).toBeVisible();
+
+        await publicPage.goto(`/de/${TRANSLATION_SLUG}`);
+        await expect(
+          publicPage.getByRole('heading', {
+            name: TRANSLATION_HEADING,
+            exact: true
+          })
+        ).toBeVisible();
+        await expect(
+          publicPage.getByText(TRANSLATION_INTRODUCTION, { exact: true })
+        ).toBeVisible();
+      } finally {
+        await anonymous.close();
+      }
+    });
+  });
+
+  // This suite found the full admin page editor returning HTTP 500 in the
+  // production build: the server bundle held two copies of prosemirror-model,
+  // and the editor's schema failed with "Schema is missing its top node
+  // type". `carlinaCmsSsrNoExternal` in the site's Vite config fixes it.
+  test('full admin page editor loads', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/admin/edit/en/${PAGE_SLUG}`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+    });
+  });
+
+  // Serious and critical axe violations the maintainer has seen and not yet
+  // decided on. Anything not listed here fails the suite. The P2.6 baselines
+  // (pill and paired-link contrast, the hidden fallback textareas, the media
+  // card's name) are fixed in the engine, so the list is empty again.
+  const axeBaseline: ReadonlyArray<{
+    page: string;
+    id: string;
+    reason: string;
+  }> = [];
+
+  async function expectNoSeriousAxe(page: Page, pageName: string) {
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    const serious = results.violations.filter(
+      (violation) =>
+        violation.impact === 'serious' || violation.impact === 'critical'
+    );
+    for (const violation of serious) {
+      const baselined = axeBaseline.some(
+        (entry) => entry.page === pageName && entry.id === violation.id
+      );
+      const targets = violation.nodes
+        .slice(0, 5)
+        .map((node) => node.target.join(' '))
+        .join('; ');
+      console.log(
+        `axe ${pageName}: ${violation.impact} ${violation.id} (${violation.help})${targets ? ` at ${targets}` : ''}${baselined ? ' [baselined]' : ''}`
+      );
+      test.info().annotations.push({
+        type: `${pageName} axe ${violation.impact} ${violation.id}${baselined ? ' (baselined)' : ''}`,
+        description: violation.help
+      });
+    }
+    const unbaselined = serious.filter(
+      (violation) =>
+        !axeBaseline.some(
+          (entry) => entry.page === pageName && entry.id === violation.id
+        )
+    );
+    expect(
+      unbaselined.map((violation) => `${violation.impact} ${violation.id}`),
+      `${pageName} has unbaselined serious or critical axe violations`
+    ).toEqual([]);
+  }
+
+  test('axe: sign-in page', async ({ page }) => {
+    await page.goto('/admin/login');
+    await expect(
+      page.getByRole('heading', { name: 'Sign in', exact: true })
+    ).toBeVisible();
+    await expectNoSeriousAxe(page, 'sign-in');
+  });
+
+  test('axe: dashboard', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/admin');
+      await expectNoSeriousAxe(page, 'dashboard');
+    });
+  });
+
+  test('axe: page list', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await gotoPages(page);
+      await expectNoSeriousAxe(page, 'page-list');
+    });
+  });
+
+  test('axe: page editor', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expectNoSeriousAxe(page, 'page-editor');
+    });
+  });
+
+  test('axe: translation view', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/de/${TRANSLATION_SLUG}?edit=1&translate=1`);
+      await expect(
+        page.getByRole('heading', {
+          name: 'Original: English · Translation: German',
+          exact: true
+        })
+      ).toBeVisible();
+      await expectNoSeriousAxe(page, 'translation-view');
+    });
+  });
+
+  test('axe: media library', async ({ browser }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/admin/media');
+      await expect(
+        page.getByRole('heading', { name: 'Media library', exact: true })
+      ).toBeVisible();
+      await expectNoSeriousAxe(page, 'media-library');
+    });
+  });
+
+  test('axe: public page', async ({ browser }) => {
+    const anonymous = await browser.newContext();
+    try {
+      const publicPage = await anonymous.newPage();
+      await publicPage.goto(`/en/${PAGE_SLUG}`);
+      await expect(
+        publicPage.getByRole('heading', { name: HEADING, exact: true })
+      ).toBeVisible();
+      await expectNoSeriousAxe(publicPage, 'public-page');
+    } finally {
+      await anonymous.close();
+    }
+  });
+
+  async function tabUntilButtonFocused(
+    page: Page,
+    accessibleName: string,
+    key: 'Tab' | 'Shift+Tab',
+    maximumAttempts: number
+  ) {
+    for (let attempt = 0; attempt < maximumAttempts; attempt += 1) {
+      await page.keyboard.press(key);
+      const focused = await page.evaluate((name) => {
+        const active = document.activeElement;
+        return (
+          active instanceof HTMLButtonElement &&
+          (active.textContent ?? '').trim() === name
+        );
+      }, accessibleName);
+      if (focused) return true;
+    }
+    return false;
+  }
+
+  test('keyboard: the block palette opens and closes with the keyboard', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expect(editingToolbar(page)).toBeVisible();
+
+      // The editing toolbar is last in the page, so its controls are a few
+      // Shift+Tabs away; then Tab forward to the palette's close button.
+      const addBlockFocused = await tabUntilButtonFocused(
+        page,
+        'Add block',
+        'Shift+Tab',
+        40
+      );
+      expect(addBlockFocused, 'Add block button reachable by keyboard').toBe(
+        true
+      );
+      await page.keyboard.press('Enter');
+
+      const palette = page.getByRole('complementary', { name: 'Add block' });
+      await expect(palette).toBeVisible();
+
+      const closeFocused = await tabUntilButtonFocused(
+        page,
+        'Close block palette',
+        'Tab',
+        250
+      );
+      expect(closeFocused, 'Close block palette reachable by Tab').toBe(true);
+      await page.keyboard.press('Enter');
+      await expect(palette).toBeHidden();
+    });
+  });
+
+  test('keyboard: Escape closes the block palette and focus returns', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      const addBlock = editingToolbar(page).getByRole('button', {
+        name: 'Add block',
+        exact: true
+      });
+      await addBlock.click();
+      const palette = page.getByRole('complementary', { name: 'Add block' });
+      await expect(palette).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(palette).toBeHidden();
+      await expect(addBlock).toBeFocused();
+    });
+  });
+
+  test('320px: dashboard and page editor do not scroll sideways', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.goto('/admin');
+      await expect(
+        page.getByRole('heading', { name: 'Dashboard', exact: true })
+      ).toBeVisible();
+
+      const noSidewaysScroll = () =>
+        page.evaluate(() => {
+          const root = document.documentElement;
+          return root.scrollWidth <= window.innerWidth + 1;
+        });
+      await expect.poll(noSidewaysScroll).toBe(true);
+
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expect.poll(noSidewaysScroll).toBe(true);
+    });
+  });
+
+  // P2.6 finding: at 1280 px the field chips covered the text they label
+  // and one was clipped. The media chip sits on its image by design, so
+  // its text box is a caption when the site shows one; the link and
+  // visibility chips must clear the text they label, and no chip may be
+  // cut by an overflow-hidden ancestor.
+  test('1280px: field chips cover no field text and none is clipped', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      for (const path of [
+        `/en/${PAGE_SLUG}?edit=1`,
+        '/en?edit=1',
+        '/en/features?edit=1',
+        '/en/privacy?edit=1'
+      ]) {
+        await page.goto(path);
+        await expect(
+          page.getByLabel('Page heading', { exact: true })
+        ).toBeVisible();
+        const report = await page.evaluate(() => {
+          interface Box {
+            x: number;
+            y: number;
+            right: number;
+            bottom: number;
+            width: number;
+            height: number;
+          }
+          const box = (element: Element): Box => {
+            const rect = element.getBoundingClientRect();
+            return {
+              x: rect.x,
+              y: rect.y,
+              right: rect.right,
+              bottom: rect.bottom,
+              width: rect.width,
+              height: rect.height
+            };
+          };
+          const intersects = (a: Box, b: Box) =>
+            a.x < b.right - 1 &&
+            a.right > b.x + 1 &&
+            a.y < b.bottom - 1 &&
+            a.bottom > b.y + 1;
+          const chips = [
+            ...document.querySelectorAll<HTMLElement>('.cms-edit-chip')
+          ].filter((chip) => chip.getClientRects().length > 0);
+          return chips.map((chip) => {
+            const controls =
+              chip.closest('.cms-edit-controls') ??
+              chip.closest('.cms-edit-visible') ??
+              chip.parentElement;
+            let field: Element | null = null;
+            if (controls?.classList.contains('cms-edit-media-controls'))
+              field =
+                controls.parentElement?.querySelector('figcaption') ?? null;
+            else if (controls?.classList.contains('cms-edit-link-controls'))
+              field =
+                controls.parentElement?.querySelector('a') ??
+                controls.parentElement ??
+                null;
+            else if (controls?.classList.contains('cms-edit-visible'))
+              field =
+                controls.querySelector('.cms-edit-visible-content') ?? null;
+            const chipBox = box(chip);
+            let clipped = false;
+            let ancestor = chip.parentElement;
+            while (ancestor && ancestor !== document.body) {
+              const style = getComputedStyle(ancestor);
+              if (/(hidden|clip)/u.test(style.overflowX + style.overflowY)) {
+                const ancestorBox = box(ancestor);
+                clipped =
+                  chipBox.x < ancestorBox.x - 1 ||
+                  chipBox.right > ancestorBox.right + 1 ||
+                  chipBox.y < ancestorBox.y - 1 ||
+                  chipBox.bottom > ancestorBox.bottom + 1;
+                break;
+              }
+              ancestor = ancestor.parentElement;
+            }
+            const fieldBox = field ? box(field) : null;
+            return {
+              path: location.pathname,
+              label: chip.textContent?.trim().replace(/\s+/gu, ' '),
+              chip: chipBox,
+              fieldTag: field?.tagName ?? null,
+              fieldText: field?.textContent?.trim().slice(0, 40) ?? null,
+              overlapsField: fieldBox ? intersects(chipBox, fieldBox) : false,
+              clipped
+            };
+          });
+        });
+        console.log(`field chips at ${path}: ${JSON.stringify(report)}`);
+        expect(report.length, 'the editor shows field chips').toBeGreaterThan(
+          0
+        );
+        for (const entry of report) {
+          expect(
+            entry.overlapsField,
+            `chip "${entry.label}" covers its field text on ${entry.path}: ${JSON.stringify(entry)}`
+          ).toBe(false);
+          expect(
+            entry.clipped,
+            `chip "${entry.label}" is clipped on ${entry.path}: ${JSON.stringify(entry)}`
+          ).toBe(false);
+        }
+      }
+
+      // The focused text field's counter is a chip too: it must not cover
+      // the heading under the eyebrow it counts.
+      await page.goto('/en?edit=1');
+      await page
+        .getByRole('textbox', { name: 'Label above the heading', exact: true })
+        .click();
+      const counter = page.locator('.cms-edit-counter');
+      await expect(counter).toBeVisible();
+      const counterReport = await page.evaluate(() => {
+        const counterElement = document.querySelector('.cms-edit-counter');
+        const heading = document.querySelector('h1');
+        if (!counterElement || !heading) return null;
+        const counterRect = counterElement.getBoundingClientRect();
+        const headingRect = heading.getBoundingClientRect();
+        const overlaps =
+          counterRect.x < headingRect.right - 1 &&
+          counterRect.right > headingRect.x + 1 &&
+          counterRect.y < headingRect.bottom - 1 &&
+          counterRect.bottom > headingRect.y + 1;
+        let clipped = false;
+        let ancestor = counterElement.parentElement;
+        while (ancestor && ancestor !== document.body) {
+          const style = getComputedStyle(ancestor);
+          if (/(hidden|clip)/u.test(style.overflowX + style.overflowY)) {
+            const box = ancestor.getBoundingClientRect();
+            clipped =
+              counterRect.x < box.x - 1 ||
+              counterRect.right > box.right + 1 ||
+              counterRect.y < box.y - 1 ||
+              counterRect.bottom > box.bottom + 1;
+            break;
+          }
+          ancestor = ancestor.parentElement;
+        }
+        return {
+          counter: {
+            x: counterRect.x,
+            y: counterRect.y,
+            right: counterRect.right,
+            bottom: counterRect.bottom
+          },
+          heading: {
+            x: headingRect.x,
+            y: headingRect.y,
+            right: headingRect.right,
+            bottom: headingRect.bottom
+          },
+          overlaps,
+          clipped
+        };
+      });
+      console.log(`field counter: ${JSON.stringify(counterReport)}`);
+      expect(counterReport, 'counter and heading boxes').not.toBeNull();
+      expect(
+        counterReport!.overlaps,
+        'the counter covers no following text'
+      ).toBe(false);
+      expect(counterReport!.clipped, 'the counter is not clipped').toBe(false);
+    });
+  });
+
+  test('dark theme: editor dialog fields keep AA contrast', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await page
+        .getByRole('button', { name: /Hero image/u })
+        .first()
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Hero image' });
+      const input = dialog.getByLabel('Image description', { exact: true });
+      await expect(input).toBeVisible();
+      const ratio = await input.evaluate((element) => {
+        const parse = (value: string) => {
+          const channels = /[\d.]+/gu.exec(value)?.[0]
+            ? value
+                .replace(/[^\d.,]/gu, '')
+                .split(',')
+                .map(Number)
+            : [];
+          return channels.slice(0, 3);
+        };
+        const luminance = (channels: number[]) => {
+          const linear = channels.map((channel) => {
+            const s = channel / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        };
+        const style = getComputedStyle(element);
+        const foreground = luminance(parse(style.color));
+        const background = luminance(parse(style.backgroundColor));
+        const [hi, lo] = [foreground, background].sort((a, b) => b - a);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+      expect(
+        ratio,
+        'dialog input text meets 4.5:1 in the dark theme'
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  test('empty body shows a placeholder until text is typed', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await gotoPages(page);
+      await page
+        .getByLabel('Page heading', { exact: true })
+        .fill('Placeholder page');
+      await page
+        .getByLabel('Address after /en/', { exact: true })
+        .fill('browser-suite-placeholder');
+      await page
+        .getByLabel('Introduction', { exact: true })
+        .fill('Created to check the empty body placeholder.');
+      await page
+        .getByRole('button', { name: 'Create original draft', exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/en\/browser-suite-placeholder\?edit=1$/u);
+
+      const body = page
+        .getByRole('group', { name: 'Page content' })
+        .locator('[contenteditable="true"]');
+      await expect(body).toBeVisible();
+      await expect
+        .poll(() => body.getAttribute('aria-placeholder'))
+        .toBe('Start writing');
+      await expect.poll(() => body.getAttribute('data-empty')).toBe('true');
+      const pseudo = await body.evaluate(
+        (element) => getComputedStyle(element, '::before').content
+      );
+      expect(pseudo).toContain('Start writing');
+
+      await body.click();
+      await page.keyboard.type('Now there is text.');
+      await expect.poll(() => body.getAttribute('data-empty')).toBeNull();
+      const after = await body.evaluate(
+        (element) => getComputedStyle(element, '::before').content
+      );
+      expect(after).not.toContain('Start writing');
+    });
+  });
+
+  test('inline toolbar stays by the selection inside a transformed ancestor', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      // A transformed ancestor becomes the containing block for fixed
+      // descendants; the toolbar must still sit by the selection.
+      await page.addStyleTag({
+        content: 'main { transform: translate(48px, 48px); }'
+      });
+      const body = page
+        .getByRole('group', { name: 'Page content' })
+        .locator('[contenteditable="true"]');
+      await body.click();
+      await page.keyboard.down('Shift');
+      for (let index = 0; index < 5; index += 1)
+        await page.keyboard.press('ArrowRight');
+      await page.keyboard.up('Shift');
+
+      const toolbar = page.getByRole('toolbar', {
+        name: 'Contextual editing controls',
+        exact: true
+      });
+      await expect(toolbar).toBeVisible();
+      const boxes = await page.evaluate(() => {
+        const toolbarElement = document.querySelector('.inline-text-toolbar');
+        const selection = window.getSelection();
+        const range = selection?.rangeCount
+          ? selection.getRangeAt(0).getBoundingClientRect()
+          : null;
+        const toolbarRect = toolbarElement?.getBoundingClientRect();
+        if (!toolbarRect || !range) return null;
+        return {
+          toolbar: {
+            x: toolbarRect.x,
+            y: toolbarRect.y,
+            right: toolbarRect.right,
+            bottom: toolbarRect.bottom
+          },
+          selection: {
+            x: range.x,
+            y: range.y,
+            right: range.right,
+            bottom: range.bottom
+          }
+        };
+      });
+      expect(boxes, 'toolbar and selection boxes').not.toBeNull();
+      const { toolbar: toolbarBox, selection: selectionBox } = boxes!;
+      expect(
+        Math.abs(
+          (toolbarBox.x + toolbarBox.right) / 2 -
+            (selectionBox.x + selectionBox.right) / 2
+        ),
+        'toolbar centred on the selection'
+      ).toBeLessThan(48);
+      expect(
+        toolbarBox.bottom,
+        'toolbar sits just above the selection'
+      ).toBeLessThanOrEqual(selectionBox.y + 8);
+      expect(selectionBox.y - toolbarBox.bottom).toBeLessThan(48);
+    });
+  });
+
+  test('eyebrow edits in the frontend editor and survives a reload', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      const eyebrowText = 'Calm label from the browser suite';
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          (response.request().postData() ?? '').includes(eyebrowText),
+        { timeout: 30_000 }
+      );
+      await editingToolbar(page)
+        .getByRole('button', { name: /More fields/u })
+        .click();
+      const panel = page.getByRole('complementary', {
+        name: 'More fields',
+        exact: true
+      });
+      const input = panel.getByLabel('Label above the heading', {
+        exact: true
+      });
+      await expect(input).toBeVisible();
+      await input.fill(eyebrowText);
+      await panel.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(panel).toBeHidden();
+      // Autosave may already have sent it; the save button makes it certain.
+      await editingToolbar(page)
+        .getByRole('button', { name: 'Save draft', exact: true })
+        .click();
+      const response = await saved;
+      expect(response.ok(), 'the save carrying the eyebrow succeeded').toBe(
+        true
+      );
+
+      await page.reload();
+      await editingToolbar(page)
+        .getByRole('button', { name: /More fields/u })
+        .click();
+      await expect(
+        page
+          .getByRole('complementary', { name: 'More fields', exact: true })
+          .getByLabel('Label above the heading', { exact: true })
+      ).toHaveValue(eyebrowText);
+    });
+  });
+
+  test('200% zoom: no sideways scroll and the save button is reachable', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      // Half the 1280 px width is the 200% zoom size at this scale.
+      await page.setViewportSize({ width: 640, height: 400 });
+      const noSidewaysScroll = () =>
+        page.evaluate(() => {
+          const root = document.documentElement;
+          return root.scrollWidth <= window.innerWidth + 1;
+        });
+
+      await page.goto('/admin');
+      await expect(
+        page.getByRole('heading', { name: 'Dashboard', exact: true })
+      ).toBeVisible();
+      await expect.poll(noSidewaysScroll).toBe(true);
+
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expect.poll(noSidewaysScroll).toBe(true);
+
+      const save = editingToolbar(page).getByRole('button', {
+        name: 'Save draft',
+        exact: true
+      });
+      await save.scrollIntoViewIfNeeded();
+      await expect(save).toBeVisible();
+      const box = await save.boundingBox();
+      expect(box, 'the save button has a box').not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(401);
+    });
+  });
+
+  test('keyboard: Tab reaches save then publish, every stop shows focus', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expect(editingToolbar(page)).toBeVisible();
+
+      let saveAt = -1;
+      let publishAt = -1;
+      const withoutIndicator: string[] = [];
+      for (let step = 1; step <= 400 && publishAt < 0; step += 1) {
+        await page.keyboard.press('Tab');
+        const info = await page.evaluate(() => {
+          const element = document.activeElement;
+          if (!(element instanceof HTMLElement) || element === document.body)
+            return null;
+          const outline = () => {
+            const style = getComputedStyle(element);
+            return [
+              style.outlineStyle,
+              style.outlineWidth,
+              style.outlineColor,
+              style.boxShadow
+            ].join('|');
+          };
+          const focused = outline();
+          element.blur();
+          const unfocused = outline();
+          element.focus();
+          return {
+            focused,
+            unfocused,
+            label:
+              element.getAttribute('aria-label') ??
+              element.textContent?.trim().replace(/\s+/gu, ' ').slice(0, 60) ??
+              element.tagName,
+            text: element.textContent?.trim() ?? ''
+          };
+        });
+        if (!info) continue;
+        if (info.focused === info.unfocused)
+          withoutIndicator.push(
+            `${step}: ${info.label || info.text || 'element'}`
+          );
+        if (saveAt < 0 && info.text === 'Save draft') saveAt = step;
+        else if (publishAt < 0 && info.text === 'Publish') publishAt = step;
+      }
+      expect(saveAt, 'Tab reaches the save button').toBeGreaterThan(0);
+      expect(
+        publishAt,
+        'Tab reaches the publish button after save'
+      ).toBeGreaterThan(saveAt);
+      expect(
+        withoutIndicator,
+        'every focused control shows a focus indicator'
+      ).toEqual([]);
+    });
+  });
+
+  test('Polish interface: dashboard heading and editor save button', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/admin');
+      await page
+        .getByLabel('Interface language', { exact: true })
+        .selectOption('pl');
+      await expect(
+        page.getByRole('heading', { name: 'Pulpit', exact: true })
+      ).toBeVisible();
+
+      await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      // Not scoped through editingToolbar(): the toolbar itself is
+      // labelled in Polish by now ("Przyciski edycji").
+      await expect(
+        page.getByRole('button', {
+          name: 'Zapisz wersję roboczą',
+          exact: true
+        })
+      ).toBeVisible();
+    });
+  });
+});

@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { compile } from 'svelte/compiler';
+import { describe, expect, it } from 'vitest';
+
+const source = (relative: string) =>
+  readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
+
+describe('frontend editor presentation contract', () => {
+  it('uses a focus-safe native dialog for media selection', () => {
+    const dialog = source(
+      'packages/cms-sveltekit/src/components/admin/EditorDialog.svelte'
+    );
+    const pickerDialog = source(
+      'packages/cms-sveltekit/src/components/admin/MediaPickerDialog.svelte'
+    );
+    const field = source(
+      'packages/cms-sveltekit/src/components/admin/StructuredFieldControl.svelte'
+    );
+
+    expect(() => compile(dialog, { generate: 'server' })).not.toThrow();
+    expect(() => compile(pickerDialog, { generate: 'server' })).not.toThrow();
+    expect(() => compile(field, { generate: 'server' })).not.toThrow();
+    expect(dialog).toContain('<dialog');
+    expect(dialog).toContain('node.showModal()');
+    expect(dialog).toContain('restoreFocus');
+    expect(dialog).toContain('oncancel=');
+    expect(pickerDialog).toContain('<MediaPicker');
+    expect(field).toContain('<MediaPickerDialog');
+    expect(field).toContain('aria-haspopup="dialog"');
+    expect(field).not.toContain('structured-media-picker');
+  });
+
+  it('styles the current rich-text and media-picker DOM contract', () => {
+    const css = source(
+      'packages/cms-sveltekit/src/components/admin/editor-profile.css'
+    );
+
+    expect(css).toContain('.block-editor-toolbar');
+    expect(css).toContain('.block-format-actions');
+    expect(css).toContain('.full-editor-surface');
+    expect(css).toContain('.block-drag-handle');
+    expect(css).toContain('.element-palette');
+    expect(css).toContain('.editor-dialog::backdrop');
+    expect(css).toContain('.media-picker-sources');
+    expect(css).toContain('.media-picker-choice');
+    expect(css).toContain('.media-crop-trigger');
+    expect(css).toContain('overflow-wrap: anywhere');
+    expect(css).toContain('@media (max-width: 420px)');
+  });
+
+  it('documents the implementation UX and verification boundary', () => {
+    const guidance = source('docs/frontend-editing-experience.md');
+    const implementationGuide = source('docs/implementation-authoring.md');
+
+    expect(guidance).toContain('Modal task');
+    expect(guidance).toContain('MediaPickerDialog');
+    expect(guidance).toContain('Focus returns');
+    expect(guidance).toContain('320 CSS pixels');
+    expect(guidance).toContain('No edit-mode route creates horizontal');
+    expect(implementationGuide).toContain('frontend-editing-experience.md');
+  });
+});

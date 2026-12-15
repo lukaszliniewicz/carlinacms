@@ -1,0 +1,1227 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-booking",
+  "schemaVersion": 23,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-booking:0001",
+      "introducedIn": "0.6.0",
+      "checksum": "de7ae6394a515736a0467dd08838eea2d04bdabeb2f0fa7f6ec24f8214ce5835",
+      "file": "migrations/0001-booking-resource-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add private booking resources, independently blocking half-open availability intervals, and redacted command idempotency receipts.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-booking-resource-foundation.preflight.sql",
+          "checksum": "4b3865f753a2860bea86dbb7253ccfcf64d96f5c114a76e5794d73c4f776741a"
+        },
+        "postflight": {
+          "file": "migrations/0001-booking-resource-foundation.postflight.sql",
+          "checksum": "8768785d2ae8b31e2c8aca94c0101a48a8e9775c2264923cb7c512a7104d47f2"
+        },
+        "rollback": {
+          "file": "migrations/0001-booking-resource-foundation.rollback.sql",
+          "checksum": "bd97904c9c016ccc20a2b40737d692e20753a0aa8e0226d9db20db799062addb"
+        },
+        "postRollback": {
+          "file": "migrations/0001-booking-resource-foundation.post-rollback.sql",
+          "checksum": "53bc0e75252feabd6ee1a369e683d5f73d647578fa138fcd6129cbd3ce9c6629"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001"
+        ],
+        "postflight": {
+          "file": "migrations/0001-booking-resource-foundation.adoption-postflight.sql",
+          "checksum": "8768785d2ae8b31e2c8aca94c0101a48a8e9775c2264923cb7c512a7104d47f2"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0002",
+      "introducedIn": "0.6.0",
+      "checksum": "1ce716caca424af6e48ba19ddb8a79da5bd47ec03135b807d65d7c3258f32bcf",
+      "file": "migrations/0002-booking-pricing-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0001"
+      ],
+      "description": "Add immutable-lifecycle pricing plans and closed, integer-money pricing rules without quotes, reservations, payments, or provider data.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-booking-pricing-foundation.preflight.sql",
+          "checksum": "90725061f426ad0e87bcbf5c8d3836bdefcd9bc170a5dbe34ecbfcbd376aed76"
+        },
+        "postflight": {
+          "file": "migrations/0002-booking-pricing-foundation.postflight.sql",
+          "checksum": "a835fa06f12872db912c837e8ef793f21443e79060dd9e71e5d731b0da584708"
+        },
+        "rollback": {
+          "file": "migrations/0002-booking-pricing-foundation.rollback.sql",
+          "checksum": "ffb65c7e1df8ed09bd101d49c011ccfe0093987aa4f67cba77dffed6d89c9dde"
+        },
+        "postRollback": {
+          "file": "migrations/0002-booking-pricing-foundation.post-rollback.sql",
+          "checksum": "1d0b6455242f7ee6188f628fd003d9cddfdfa1f78d14151bc2bd814bc389c46b"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002"
+        ],
+        "postflight": {
+          "file": "migrations/0002-booking-pricing-foundation.adoption-postflight.sql",
+          "checksum": "a835fa06f12872db912c837e8ef793f21443e79060dd9e71e5d731b0da584708"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0003",
+      "introducedIn": "0.6.0",
+      "checksum": "d1503d9da37a806cab73d95a6f7622cbf5157eb801422738cda0fdbbef743afd",
+      "file": "migrations/0003-booking-immutable-quotes.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0002"
+      ],
+      "description": "Persist private immutable offered quote snapshots with self-contained pricing evidence and derived expiry.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0003-booking-immutable-quotes.preflight.sql",
+          "checksum": "fcb3d1c1828025fc93b64030d0ea67554c8e21a0fff78598b8ccc6dfabe81df8"
+        },
+        "postflight": {
+          "file": "migrations/0003-booking-immutable-quotes.postflight.sql",
+          "checksum": "f4491b5097e19c10d46ab283d9a8b09a4442bfa12ff421959519a08a0f6f2fff"
+        },
+        "rollback": {
+          "file": "migrations/0003-booking-immutable-quotes.rollback.sql",
+          "checksum": "d94b29c0988ee6f9714f41ab6b53d75dee5658542e09b15f0b1550b8639f687a"
+        },
+        "postRollback": {
+          "file": "migrations/0003-booking-immutable-quotes.post-rollback.sql",
+          "checksum": "a835fa06f12872db912c837e8ef793f21443e79060dd9e71e5d731b0da584708"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003"
+        ],
+        "postflight": {
+          "file": "migrations/0003-booking-immutable-quotes.adoption-postflight.sql",
+          "checksum": "f4491b5097e19c10d46ab283d9a8b09a4442bfa12ff421959519a08a0f6f2fff"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0004",
+      "introducedIn": "0.6.0",
+      "checksum": "c5e61a9efd9df42985dfbf4b115473e5e5cb93c41f61a1113c355f01ee59309d",
+      "file": "migrations/0004-booking-holds-and-reservations.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0003"
+      ],
+      "description": "Add quote-bound expiring holds and serialized confirmed reservations with database-enforced lifecycle, timestamp, and composite-identity invariants.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0004-booking-holds-and-reservations.preflight.sql",
+          "checksum": "fda0d8e1e053af84c1011d17dccd8e3219927c2da2c2c7d2eb43f3ca41510861"
+        },
+        "postflight": {
+          "file": "migrations/0004-booking-holds-and-reservations.postflight.sql",
+          "checksum": "7e9b0175207042d227d9c9a71bfd1c369bd56f036a0012b0cb60f87a51b7f4bb"
+        },
+        "rollback": {
+          "file": "migrations/0004-booking-holds-and-reservations.rollback.sql",
+          "checksum": "9d829a83ed5130b484af10792129d9b60018b0808c734e2c9ba895412e28cae9"
+        },
+        "postRollback": {
+          "file": "migrations/0004-booking-holds-and-reservations.post-rollback.sql",
+          "checksum": "f4491b5097e19c10d46ab283d9a8b09a4442bfa12ff421959519a08a0f6f2fff"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004"
+        ],
+        "postflight": {
+          "file": "migrations/0004-booking-holds-and-reservations.adoption-postflight.sql",
+          "checksum": "7e9b0175207042d227d9c9a71bfd1c369bd56f036a0012b0cb60f87a51b7f4bb"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0005",
+      "introducedIn": "0.6.0",
+      "checksum": "dcd0852dd1c63296f1a369ce923bc0192156bad00d914c57ef13919d25001669",
+      "file": "migrations/0005-booking-reservation-policies.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0004"
+      ],
+      "description": "Add immutable controller-authored reservation policy snapshots and bind new quotes to booking-quote-snapshot-v2 while preserving historical v1 quotes.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0005-booking-reservation-policies.preflight.sql",
+          "checksum": "b78e1f53fcf17be00e50f7bde93aa67afb374747a3206baa4143730acff54302"
+        },
+        "postflight": {
+          "file": "migrations/0005-booking-reservation-policies.postflight.sql",
+          "checksum": "6ea599be27b9b0cab543475f8c5b3d0fcc5ccdb8dc3ca617bb3d9ef1c8b09076"
+        },
+        "rollback": {
+          "file": "migrations/0005-booking-reservation-policies.rollback.sql",
+          "checksum": "0a2ea88c5753909864f447bcf9e8a200917c13eb0713c8e960a50516cc54cb6e"
+        },
+        "postRollback": {
+          "file": "migrations/0005-booking-reservation-policies.post-rollback.sql",
+          "checksum": "bd28193c48e45444206d6f08cb5984819da5dac702f1be26c5f8ed8d8ffb380c"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005"
+        ],
+        "postflight": {
+          "file": "migrations/0005-booking-reservation-policies.adoption-postflight.sql",
+          "checksum": "6ea599be27b9b0cab543475f8c5b3d0fcc5ccdb8dc3ca617bb3d9ef1c8b09076"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0006",
+      "introducedIn": "0.6.0",
+      "checksum": "5987ba34c64d2b345febd80781608858181e9fb689c61a9e9a7b2edb90dbbd77",
+      "file": "migrations/0006-trusted-reservation-intake.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0005"
+      ],
+      "description": "Add Booking-owned trusted reservation-intake evidence, separately deletable guest wishes, immutable legal receipt snapshots, and optional exact intake linkage for confirmed reservations.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0006-trusted-reservation-intake.preflight.sql",
+          "checksum": "c8d5c767c97b94144092aa81b9f15fd6b7fecb30d4afc18fcee1aef81d463cca"
+        },
+        "postflight": {
+          "file": "migrations/0006-trusted-reservation-intake.postflight.sql",
+          "checksum": "369e61c757ba00155f20b31e2a39b6e7975a044a734a83969b15dbb6c421392e"
+        },
+        "rollback": {
+          "file": "migrations/0006-trusted-reservation-intake.rollback.sql",
+          "checksum": "6002131dc84b8b8ae5ffac7190022cf32d169c1983030942b4e8e77c50df043e"
+        },
+        "postRollback": {
+          "file": "migrations/0006-trusted-reservation-intake.post-rollback.sql",
+          "checksum": "2a6d1bd273bf38cd803cf9e1cff1d7a156d53e0acd5cfe95db8c1f6f9b480743"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006"
+        ],
+        "postflight": {
+          "file": "migrations/0006-trusted-reservation-intake.adoption-postflight.sql",
+          "checksum": "369e61c757ba00155f20b31e2a39b6e7975a044a734a83969b15dbb6c421392e"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0007",
+      "introducedIn": "0.6.0",
+      "checksum": "cbcd21b03c5000931d63b275b650261ae3a7f3ae9a189168305b478df1de252e",
+      "file": "migrations/0007-booking-privacy-retention.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0006"
+      ],
+      "description": "Add Booking-owned opaque privacy actions, guarded participant legal holds, retained legal evidence, and reversible privacy state for reservation intake without storing party or payload data.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0007-booking-privacy-retention.preflight.sql",
+          "checksum": "1e16780a177fa60b0cbc2ac38a50ab85288244b9d30b64119118b50b5e9eb40e"
+        },
+        "postflight": {
+          "file": "migrations/0007-booking-privacy-retention.postflight.sql",
+          "checksum": "6f38924bb5537891ff79f566a916cf7b519a9efeccce4eb049ed47b424639762"
+        },
+        "rollback": {
+          "file": "migrations/0007-booking-privacy-retention.rollback.sql",
+          "checksum": "44147f0e656d13ed53e285805da9fa7b089f678622aaba0ece1653eae24ae7e0"
+        },
+        "postRollback": {
+          "file": "migrations/0007-booking-privacy-retention.post-rollback.sql",
+          "checksum": "369e61c757ba00155f20b31e2a39b6e7975a044a734a83969b15dbb6c421392e"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007"
+        ],
+        "postflight": {
+          "file": "migrations/0007-booking-privacy-retention.adoption-postflight.sql",
+          "checksum": "6f38924bb5537891ff79f566a916cf7b519a9efeccce4eb049ed47b424639762"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0008",
+      "introducedIn": "0.6.0",
+      "checksum": "065b6a071e00d6cf139367953a7c91a7878f9dd97305736c4a40af915376ac4e",
+      "file": "migrations/0008-public-reservation-completion.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0007"
+      ],
+      "description": "Add opaque completed-only public reservation handoff proof bound to the exact protocol, guard correlation, and one confirmed reservation without storing public payload or personal data.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0008-public-reservation-completion.preflight.sql",
+          "checksum": "51bb6f98eee4eeeeab96af913642edaa497679f0e88c944ca95ddec60e3ce85e"
+        },
+        "postflight": {
+          "file": "migrations/0008-public-reservation-completion.postflight.sql",
+          "checksum": "b2aba24218ca5cbf843cf2c7d053baf2afb1ac340cacfb3fe6b415a26de2bf24"
+        },
+        "rollback": {
+          "file": "migrations/0008-public-reservation-completion.rollback.sql",
+          "checksum": "74203851f08def79fa8ec75c314415f012a6d2bc4b85f5c9b59d6f0e311571be"
+        },
+        "postRollback": {
+          "file": "migrations/0008-public-reservation-completion.post-rollback.sql",
+          "checksum": "110151488e493f301eb5363f076b2e3013fbb40d151479171eba7b22476909ea"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008"
+        ],
+        "postflight": {
+          "file": "migrations/0008-public-reservation-completion.adoption-postflight.sql",
+          "checksum": "b2aba24218ca5cbf843cf2c7d053baf2afb1ac340cacfb3fe6b415a26de2bf24"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0009",
+      "introducedIn": "0.6.0",
+      "checksum": "bcdfddb58929785209835e02c267990a84302b3b79be5313c93a63e356583723",
+      "file": "migrations/0009-communication-dispatch-schema.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0008",
+        "@carlinacms/sveltekit:0004"
+      ],
+      "description": "Add immutable private communication-dispatch evidence bound to reservations and the shared durable outbox, with recipient-bound snapshots, provider acceptance, CRM recording, and privacy redaction state.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0009-communication-dispatch-schema.preflight.sql",
+          "checksum": "9ba7cc1b93661fdb9a7481d6f53b7665e2d18d7cda5aae5c5d029aa122289e67"
+        },
+        "postflight": {
+          "file": "migrations/0009-communication-dispatch-schema.postflight.sql",
+          "checksum": "3448868d0b46774e466514901710358ce7667998e3ac2ec73c8a1c8e69a5cd3f"
+        },
+        "rollback": {
+          "file": "migrations/0009-communication-dispatch-schema.rollback.sql",
+          "checksum": "2207cdb82bcb914422e353a7856f153b4c32d0bfe40081c8b1e4984f236e9f9c"
+        },
+        "postRollback": {
+          "file": "migrations/0009-communication-dispatch-schema.post-rollback.sql",
+          "checksum": "53ca76923c8766ecf812dac0ae5b8ada118dbfd9b28414ecb45eefc0f23cd41c"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009"
+        ],
+        "postflight": {
+          "file": "migrations/0009-communication-dispatch-schema.adoption-postflight.sql",
+          "checksum": "3448868d0b46774e466514901710358ce7667998e3ac2ec73c8a1c8e69a5cd3f"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0010",
+      "introducedIn": "0.6.0",
+      "checksum": "42867a8fbf0f5ab7134f312854816bd68851ecfa53a2ea8881b258a84f42baea",
+      "file": "migrations/0010-public-reservation-resume-flows.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0009"
+      ],
+      "description": "Add hash-only, locale-bound public quote review/resume flow records with exact quote, hold, and draft-intake aggregate references and terminal reconciliation state.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0010-public-reservation-resume-flows.preflight.sql",
+          "checksum": "9168ac54595def5e8e1eef14dea860ec8f09eb10a5d65cbb04b36326024cfd59"
+        },
+        "postflight": {
+          "file": "migrations/0010-public-reservation-resume-flows.postflight.sql",
+          "checksum": "62cfe879ff5e005373089ba86c247dcbcf8a7a42a6546263668c32411408efcf"
+        },
+        "rollback": {
+          "file": "migrations/0010-public-reservation-resume-flows.rollback.sql",
+          "checksum": "3365f3f4f75152569f786873a60c3d6170c0177c25eb334799a4abe7d039bbbe"
+        },
+        "postRollback": {
+          "file": "migrations/0010-public-reservation-resume-flows.post-rollback.sql",
+          "checksum": "0254d928ad05f3fa90be35a05a7089d8b82a0fd6033e45f6cb5d7377b5b00404"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010"
+        ],
+        "postflight": {
+          "file": "migrations/0010-public-reservation-resume-flows.adoption-postflight.sql",
+          "checksum": "62cfe879ff5e005373089ba86c247dcbcf8a7a42a6546263668c32411408efcf"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0011",
+      "introducedIn": "0.6.0",
+      "checksum": "8e26bf1a461161717c506ef1fa82c91311e4bd918a5da6d3023a1acdc81e3c8c",
+      "file": "migrations/0011-booking-payment-domain.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0010"
+      ],
+      "description": "Add Booking-owned payment holds, immutable payment schedules and items, opaque settlement receipts, reconciliation cases, and optional payment-hold provenance on intake and reservation evidence without importing payment-provider data.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0011-booking-payment-domain.preflight.sql",
+          "checksum": "832902483d99dde50704a8dce8d56ec16d17bbb3a6564f4401fb65d3eeb58825"
+        },
+        "postflight": {
+          "file": "migrations/0011-booking-payment-domain.postflight.sql",
+          "checksum": "a0338e6b255fed819f761010a25125bd79ce70b40ff997b0b0404e9d42fa0a4d"
+        },
+        "rollback": {
+          "file": "migrations/0011-booking-payment-domain.rollback.sql",
+          "checksum": "dea5f661e274113b1ad924e12168bc1043a6aeb30749e205397cc38e1c2d4373"
+        },
+        "postRollback": {
+          "file": "migrations/0011-booking-payment-domain.post-rollback.sql",
+          "checksum": "5037a25ce852aa8ea7748c528fadec7ff3365d8cbb443ebb82a62e47b2efc094"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011"
+        ],
+        "postflight": {
+          "file": "migrations/0011-booking-payment-domain.adoption-postflight.sql",
+          "checksum": "a0338e6b255fed819f761010a25125bd79ce70b40ff997b0b0404e9d42fa0a4d"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0012",
+      "introducedIn": "0.6.0",
+      "checksum": "64e7fa22c8d068d4296d8dbf0cd4a1d42106ae4480d3118cad198ac5b3a42c39",
+      "file": "migrations/0012-public-payment-resume-flows.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0011"
+      ],
+      "description": "Add a durable guard-correlated public payment-details preparation marker before provider-neutral payment-pending, with exact Booking payment-hold lineage.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0012-public-payment-resume-flows.preflight.sql",
+          "checksum": "ff3b6d8dd9e7914537de00b0ca89392a7bada4bf6958d0d4f7f4dcf588239bb9"
+        },
+        "postflight": {
+          "file": "migrations/0012-public-payment-resume-flows.postflight.sql",
+          "checksum": "594d56ce436826a7b59ce6b66924c0204dfc429345fd9d20cfa6e439c648ea90"
+        },
+        "rollback": {
+          "file": "migrations/0012-public-payment-resume-flows.rollback.sql",
+          "checksum": "406f31103890dd740243661aab040ad8e2ede8c965358c48043b86ab0498f770"
+        },
+        "postRollback": {
+          "file": "migrations/0012-public-payment-resume-flows.post-rollback.sql",
+          "checksum": "147950136ff38509640b8a0c4d6ad77c565074b0ed0aefb2e57edfaf145eec58"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012"
+        ],
+        "postflight": {
+          "file": "migrations/0012-public-payment-resume-flows.adoption-postflight.sql",
+          "checksum": "594d56ce436826a7b59ce6b66924c0204dfc429345fd9d20cfa6e439c648ea90"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0013",
+      "introducedIn": "0.6.0",
+      "checksum": "f37823e4211d79a7f63c28aa23c52abadf62737def8b4f647c3bb8c0ecf91383",
+      "file": "migrations/0013-external-availability-channels.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0012"
+      ],
+      "description": "Add revisioned, evidence-bound external availability constraints and widen external source identities for provider-neutral Calendar channel ingestion and publication.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0013-external-availability-channels.preflight.sql",
+          "checksum": "0ceed123ef1879b0ab9c19a9fb34fb0c6f70911d34a82f4686861f43fbddd24e"
+        },
+        "postflight": {
+          "file": "migrations/0013-external-availability-channels.postflight.sql",
+          "checksum": "daeb85ce4c879950489858d8d50bce28af4ab58351aa2db9ba7b16c4ed16fc9e"
+        },
+        "rollback": {
+          "file": "migrations/0013-external-availability-channels.rollback.sql",
+          "checksum": "a7b4f2a0a34c052c54b872c742fa3ce140ddec7a9b725c5a793af33a67ae3f15"
+        },
+        "postRollback": {
+          "file": "migrations/0013-external-availability-channels.post-rollback.sql",
+          "checksum": "1a3c2312816ef5e36852fa5917b9c31596cddc6be8a82e3a7a00ef3350ffca9f"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013"
+        ],
+        "postflight": {
+          "file": "migrations/0013-external-availability-channels.adoption-postflight.sql",
+          "checksum": "daeb85ce4c879950489858d8d50bce28af4ab58351aa2db9ba7b16c4ed16fc9e"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0014",
+      "introducedIn": "0.6.0",
+      "checksum": "7e21b3645c056a6a0c45746b7b23c53eff53077154eaf620c0dedb6deb8a00e3",
+      "file": "migrations/0014-payment-schedule-snapshot-v2.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0013"
+      ],
+      "description": "Allow payment schedules to persist the immutable booking-payment-schedule-v2 snapshot while preserving existing v1 rows and the rest of the Booking schema.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0014-payment-schedule-snapshot-v2.preflight.sql",
+          "checksum": "6315b3aa9e98bcc1a9dbe97f1ce2bb8e4d8232b8935064c4b00d5cc765a6c230"
+        },
+        "postflight": {
+          "file": "migrations/0014-payment-schedule-snapshot-v2.postflight.sql",
+          "checksum": "150b2a0bbd7c18b005b0bcb5a48f9b3bbfc240133a6f7f7cf15ea89255c3b98c"
+        },
+        "rollback": {
+          "file": "migrations/0014-payment-schedule-snapshot-v2.rollback.sql",
+          "checksum": "38e98f879cffed885e37341e4af3f9172a59342a95dfcf50ee68ad1c1c58c538"
+        },
+        "postRollback": {
+          "file": "migrations/0014-payment-schedule-snapshot-v2.post-rollback.sql",
+          "checksum": "4944d723dd0f91aca78b0ff27933be30fb6e304c4914c17e3fc584d5baacea3c"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014"
+        ],
+        "postflight": {
+          "file": "migrations/0014-payment-schedule-snapshot-v2.adoption-postflight.sql",
+          "checksum": "150b2a0bbd7c18b005b0bcb5a48f9b3bbfc240133a6f7f7cf15ea89255c3b98c"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0015",
+      "introducedIn": "0.6.0",
+      "checksum": "2a931544039f4b2f56a1f21ad71f4d6ee6f11746edc916a58e09d8d07ac0cf12",
+      "file": "migrations/0015-reservation-stay-lifecycle.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0014"
+      ],
+      "description": "Add checked-in and completed reservation stay lifecycle timestamps and ordered cursor-list indexes while retaining every existing confirmed reservation field and relationship.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0015-reservation-stay-lifecycle.preflight.sql",
+          "checksum": "a4fe662ddfa9d6d6d2bc20636b5001ae0d0e323fcb486afb8f0ba110568e30b4"
+        },
+        "postflight": {
+          "file": "migrations/0015-reservation-stay-lifecycle.postflight.sql",
+          "checksum": "349843c588ccd7236db511c81f2b12ae708b9eae38cd6608bea31771502c02dc"
+        },
+        "rollback": {
+          "file": "migrations/0015-reservation-stay-lifecycle.rollback.sql",
+          "checksum": "60dada75058b37da85cf1740e97a60ddb497e392a870976b72de6cc11181373a"
+        },
+        "postRollback": {
+          "file": "migrations/0015-reservation-stay-lifecycle.post-rollback.sql",
+          "checksum": "a4fe662ddfa9d6d6d2bc20636b5001ae0d0e323fcb486afb8f0ba110568e30b4"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015"
+        ],
+        "postflight": {
+          "file": "migrations/0015-reservation-stay-lifecycle.adoption-postflight.sql",
+          "checksum": "349843c588ccd7236db511c81f2b12ae708b9eae38cd6608bea31771502c02dc"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0016",
+      "introducedIn": "0.6.0",
+      "checksum": "de302e2a2721b4bbe9a9142dacbd24ce6443b85c0bfa6780494814db140ad09a",
+      "file": "migrations/0016-reservation-cancellation-requests.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0015"
+      ],
+      "description": "Persist administrator cancellation initiation and collection-stop fencing without changing reservation lifecycle or availability.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0016-reservation-cancellation-requests.preflight.sql",
+          "checksum": "230dad3ee60ce90056a6e95e533bd107e644dca4fb0b4753f1a360796c3ddc5a"
+        },
+        "postflight": {
+          "file": "migrations/0016-reservation-cancellation-requests.postflight.sql",
+          "checksum": "5cb0da46329ec8bc444d1ae2af05172e8db4c94a1e8e870df755b1629403c9d8"
+        },
+        "rollback": {
+          "file": "migrations/0016-reservation-cancellation-requests.rollback.sql",
+          "checksum": "f8f4f7e6dfa96027f597d2960eb5e6e80890c6c0d0a4373cd173c760c5717efe"
+        },
+        "postRollback": {
+          "file": "migrations/0016-reservation-cancellation-requests.post-rollback.sql",
+          "checksum": "230dad3ee60ce90056a6e95e533bd107e644dca4fb0b4753f1a360796c3ddc5a"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016"
+        ],
+        "postflight": {
+          "file": "migrations/0016-reservation-cancellation-requests.adoption-postflight.sql",
+          "checksum": "5cb0da46329ec8bc444d1ae2af05172e8db4c94a1e8e870df755b1629403c9d8"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0017",
+      "introducedIn": "0.6.0",
+      "checksum": "6b04c0aeac59e2d14662dc981cee0e66dbbc8a7fec730d365c1fabaaa2717733",
+      "file": "migrations/0017-reservation-cancellation-completion.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0016"
+      ],
+      "description": "Persist reservation cancellation completion with bounded financial proof after collection stop.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0017-reservation-cancellation-completion.preflight.sql",
+          "checksum": "5cb0da46329ec8bc444d1ae2af05172e8db4c94a1e8e870df755b1629403c9d8"
+        },
+        "postflight": {
+          "file": "migrations/0017-reservation-cancellation-completion.postflight.sql",
+          "checksum": "9364bef0abc17ecada9b42013270301221797928f2acb1a501e8307b60c54be4"
+        },
+        "rollback": {
+          "file": "migrations/0017-reservation-cancellation-completion.rollback.sql",
+          "checksum": "a9882c5734fccb2b9efcf419c3188f035eb6733e0a99d2fa1f4d1bb09cd30515"
+        },
+        "postRollback": {
+          "file": "migrations/0017-reservation-cancellation-completion.post-rollback.sql",
+          "checksum": "5cb0da46329ec8bc444d1ae2af05172e8db4c94a1e8e870df755b1629403c9d8"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017"
+        ],
+        "postflight": {
+          "file": "migrations/0017-reservation-cancellation-completion.adoption-postflight.sql",
+          "checksum": "9364bef0abc17ecada9b42013270301221797928f2acb1a501e8307b60c54be4"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0018",
+      "introducedIn": "0.6.0",
+      "checksum": "0606e12b17c33b6307c3988199982b6dfad0424be170768ecbefd3f2a1bed16f",
+      "file": "migrations/0018-communication-delivery-safety.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0017"
+      ],
+      "description": "Persist fenced communication send intent and terminal delivery outcomes before provider effects, with closed reminder and cancellation topics.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0018-communication-delivery-safety.preflight.sql",
+          "checksum": "365fa6507210fe2c81dab82c63872ff8dea4c30355d6f272250f9b28cca8ad11"
+        },
+        "postflight": {
+          "file": "migrations/0018-communication-delivery-safety.postflight.sql",
+          "checksum": "b15dc9d0d79805042014b9fbe68b0c9defcb0ded852db5452c03d8eee3239fb9"
+        },
+        "rollback": {
+          "file": "migrations/0018-communication-delivery-safety.rollback.sql",
+          "checksum": "2feb94e669761d7a2c69c562d9bcbbdddd895b18e582adc29b49d5e407057e34"
+        },
+        "postRollback": {
+          "file": "migrations/0018-communication-delivery-safety.post-rollback.sql",
+          "checksum": "365fa6507210fe2c81dab82c63872ff8dea4c30355d6f272250f9b28cca8ad11"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018"
+        ],
+        "postflight": {
+          "file": "migrations/0018-communication-delivery-safety.adoption-postflight.sql",
+          "checksum": "b15dc9d0d79805042014b9fbe68b0c9defcb0ded852db5452c03d8eee3239fb9"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0019",
+      "introducedIn": "0.6.0",
+      "checksum": "b6c6fce73bf092008a60b9bc91ab9a1dcb0e207a43b623483a19e80965b8625f",
+      "file": "migrations/0019-scheduled-communications.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0018"
+      ],
+      "description": "Add the private scheduled payment and arrival mail ledger with immutable source and policy snapshots, due-window constraints, delivery lifecycle, privacy redaction, and an empty-only rollback.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0019-scheduled-communications.preflight.sql",
+          "checksum": "6d401a7f2c59f1786bf87dff637cb9c886a4db5bc29c68c88818c0262611b876"
+        },
+        "postflight": {
+          "file": "migrations/0019-scheduled-communications.postflight.sql",
+          "checksum": "a2a2e8b792e35c4ae523978a35ac4df1ab5b3c6158e70372884d41e8970017d3"
+        },
+        "rollback": {
+          "file": "migrations/0019-scheduled-communications.rollback.sql",
+          "checksum": "9785b7c7c312724ac987896fa4c4dc2f3956e924e766eacb12b59f5e6047abb1"
+        },
+        "postRollback": {
+          "file": "migrations/0019-scheduled-communications.post-rollback.sql",
+          "checksum": "b07a125d2b668c69def5b901b4a695b21dcf7c6279020a3fefd7ad83e7f368b3"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019"
+        ],
+        "postflight": {
+          "file": "migrations/0019-scheduled-communications.adoption-postflight.sql",
+          "checksum": "a2a2e8b792e35c4ae523978a35ac4df1ab5b3c6158e70372884d41e8970017d3"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0020",
+      "introducedIn": "0.6.0",
+      "checksum": "d5b14b56e976971dcbaf3fb435351542ae8fb9dd8063f6d02a723ab2d4755663",
+      "file": "migrations/0020-reservation-policy-security-deposit.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0019"
+      ],
+      "description": "Permit reservation-policy snapshot v2 for security deposits while retaining v1 history; only the named snapshot-version CHECK changes, and rollback refuses v2 policy or nested quote history.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0020-reservation-policy-security-deposit.preflight.sql",
+          "checksum": "f3344c57b72e9f188cb0c2d4475667aeb621055393f3293d03213ec82e2aebf3"
+        },
+        "postflight": {
+          "file": "migrations/0020-reservation-policy-security-deposit.postflight.sql",
+          "checksum": "2a0c1b5008529550e0e5d7b0932392518a3605109ed891087536193748b950bd"
+        },
+        "rollback": {
+          "file": "migrations/0020-reservation-policy-security-deposit.rollback.sql",
+          "checksum": "d98bf959854066bdcaaa6d4d2469af2a69c00b83fb35cef8428383a20b22209e"
+        },
+        "postRollback": {
+          "file": "migrations/0020-reservation-policy-security-deposit.post-rollback.sql",
+          "checksum": "9ff4992aeac28df28406a161712f9baf977d0aebcaf08f5eec881ed11b04052d"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019",
+          "@carlinacms/module-booking:0020"
+        ],
+        "postflight": {
+          "file": "migrations/0020-reservation-policy-security-deposit.adoption-postflight.sql",
+          "checksum": "2a0c1b5008529550e0e5d7b0932392518a3605109ed891087536193748b950bd"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0021",
+      "introducedIn": "0.7.0",
+      "checksum": "6f881fb8af66a43fd98928f6f8f2addaf6fb7401163946aeec7ae5d078770134",
+      "file": "migrations/0021-reservation-policy-retained-deposit.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0020"
+      ],
+      "description": "Retain v1/v2 policy snapshots while allowing v3 retained-deposit snapshots, and add nullable bounded cancellation-resolution evidence with refusal-safe rollback.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0021-reservation-policy-retained-deposit.preflight.sql",
+          "checksum": "d05b4f301cccf3e4d38b25f3545f527d24f5a2362d23959e635d983404874365"
+        },
+        "postflight": {
+          "file": "migrations/0021-reservation-policy-retained-deposit.postflight.sql",
+          "checksum": "79d5f22b449e789f36c432906c8b0418bcc5dac30be4af97efdc855ad3f29371"
+        },
+        "rollback": {
+          "file": "migrations/0021-reservation-policy-retained-deposit.rollback.sql",
+          "checksum": "f9f91fb29190e22eec99b525411450adfd6204530d4a2f328bc9274d4f728a70"
+        },
+        "postRollback": {
+          "file": "migrations/0021-reservation-policy-retained-deposit.post-rollback.sql",
+          "checksum": "4194591269f9f3e5d55bf66ea67b16359ae01dd948eb6b22245c2637141a42df"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019",
+          "@carlinacms/module-booking:0020",
+          "@carlinacms/module-booking:0021"
+        ],
+        "postflight": {
+          "file": "migrations/0021-reservation-policy-retained-deposit.adoption-postflight.sql",
+          "checksum": "79d5f22b449e789f36c432906c8b0418bcc5dac30be4af97efdc855ad3f29371"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0022",
+      "introducedIn": "0.7.4",
+      "file": "migrations/0022-stay-length-discounts.sql",
+      "checksum": "d00538702d8603d43c9d829c75c772601165bf13495bf8698600a1c29039fb38",
+      "dependsOn": [
+        "@carlinacms/module-booking:0021"
+      ],
+      "description": "Extend existing pricing-rule kind and shape constraints for accommodation-only length-of-stay tiers and whole-stay exclusions; retain immutable quotes and refuse rollback while new rule kinds remain in pricing rules or immutable quote history.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0022-stay-length-discounts.preflight.sql",
+          "checksum": "c514c178836eea0df0215a3b7b4d6c47429ed4bc00753f91e391a25f649a577f"
+        },
+        "postflight": {
+          "file": "migrations/0022-stay-length-discounts.postflight.sql",
+          "checksum": "f1d4ce503c745b2fa44553b2e9e4907f30933aa343eebfc60e16fc6b686ea3f8"
+        },
+        "rollback": {
+          "file": "migrations/0022-stay-length-discounts.rollback.sql",
+          "checksum": "650769e331cbfb29e0a4123aa2d5f6dc9b9b26fd3183053db7abf478fa9da63c"
+        },
+        "postRollback": {
+          "file": "migrations/0022-stay-length-discounts.post-rollback.sql",
+          "checksum": "04e43c68ed195ae976089b3e3570c3ca1f78484ea459b327c82e97b66b4487b0"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019",
+          "@carlinacms/module-booking:0020",
+          "@carlinacms/module-booking:0021",
+          "@carlinacms/module-booking:0022"
+        ],
+        "postflight": {
+          "file": "migrations/0022-stay-length-discounts.adoption-postflight.sql",
+          "checksum": "f1d4ce503c745b2fa44553b2e9e4907f30933aa343eebfc60e16fc6b686ea3f8"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0023",
+      "introducedIn": "0.7.7",
+      "file": "migrations/0023-minimum-stay-date-match.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0022"
+      ],
+      "description": "Add optional occupied-night matching for minimum stays; preserve legacy arrival semantics and immutable financial history; refuse rollback while any rule or quote retains the matching field.",
+      "checksum": "ac7dc640652f7e19ecefcba0cf73a7d618a2cb2508aedaa1b92140a881a225b8",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0023-minimum-stay-date-match.preflight.sql",
+          "checksum": "684ea337555401e98008997dde624360c2d595b360d2545b4259d8b8417aa8e0"
+        },
+        "postflight": {
+          "file": "migrations/0023-minimum-stay-date-match.postflight.sql",
+          "checksum": "148f105018d8d6aab121810759a8452e012450bbe136c642000201261cf4b568"
+        },
+        "rollback": {
+          "file": "migrations/0023-minimum-stay-date-match.rollback.sql",
+          "checksum": "747ecc18475b5407fbe01f4336fcca0a8e6b02de5553927182fc21d648d293ae"
+        },
+        "postRollback": {
+          "file": "migrations/0023-minimum-stay-date-match.post-rollback.sql",
+          "checksum": "f25d289fc98d43ec16eb1c334633b509127cdbce22dfdecc1723044d017acf86"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019",
+          "@carlinacms/module-booking:0020",
+          "@carlinacms/module-booking:0021",
+          "@carlinacms/module-booking:0022",
+          "@carlinacms/module-booking:0023"
+        ],
+        "postflight": {
+          "file": "migrations/0023-minimum-stay-date-match.adoption-postflight.sql",
+          "checksum": "148f105018d8d6aab121810759a8452e012450bbe136c642000201261cf4b568"
+        }
+      }
+    }
+  ]
+}

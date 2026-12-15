@@ -1,0 +1,26 @@
+CREATE TABLE site_brand_profiles (
+  id VARCHAR(32) NOT NULL,
+  payload JSON NOT NULL,
+  lock_version INT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT site_brand_profiles_pk PRIMARY KEY (id)
+);
+
+CREATE TABLE site_theme_settings (
+  id VARCHAR(32) NOT NULL,
+  payload JSON NOT NULL,
+  lock_version INT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT site_theme_settings_pk PRIMARY KEY (id)
+);
+
+CREATE TABLE site_seo_settings (
+  id VARCHAR(32) NOT NULL,
+  payload JSON NOT NULL,
+  lock_version INT NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT site_seo_settings_pk PRIMARY KEY (id)
+);

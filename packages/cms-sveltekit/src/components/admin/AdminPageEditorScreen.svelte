@@ -1,0 +1,40 @@
+<script lang="ts">
+  import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import PageEditor from './PageEditor.svelte';
+  import { pageEditorText } from './page-editor.text';
+  import { pagesText } from './pages.text';
+
+  const t = useInterfaceText(pagesText);
+  const pageEditor = useInterfaceText(pageEditorText);
+
+  const { data, form }: { data: any; form: any } = $props();
+  const title = $derived(
+    data.siteName
+      ? t('editorTitle', { title: data.page.h1, site: data.siteName })
+      : pageEditor('editTitle', { title: data.page.h1 })
+  );
+</script>
+
+<svelte:head>
+  <title>{title}</title>
+</svelte:head>
+
+{#key data.page.id}
+  <PageEditor
+    page={data.page}
+    source={data.source}
+    translationTarget={data.translationTarget}
+    alternates={data.variants.filter(
+      (variant: { id: string }) => variant.id !== data.page.id
+    )}
+    locales={data.locales}
+    primaryLocale={data.primaryLocale}
+    translationReviewPolicy={data.translationReviewPolicy}
+    editableSurfaces={data.editableSurfaces}
+    editorProfile={data.editorProfile}
+    {form}
+    isAdmin={data.isAdmin}
+    canPublish={data.canPublish}
+    dynamicBlock={data.dynamicBlock}
+  />
+{/key}

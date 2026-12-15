@@ -1,0 +1,40 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-documentation",
+  "schemaVersion": 1,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-documentation:0001",
+      "introducedIn": "0.4.9",
+      "checksum": "86a82b9818b4051e143ddb3f9a96dc54864494fc9f5245d735f317a47c82306b",
+      "file": "migrations/0001-documentation-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add Documentation-owned singleton configuration and shared page-group hierarchy metadata.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-documentation-foundation.preflight.sql",
+          "checksum": "80049ccdad9ab54fec3f64a867ef6d5498218b4d11764742a83e839565217494"
+        },
+        "postflight": {
+          "file": "migrations/0001-documentation-foundation.postflight.sql",
+          "checksum": "b03c70385faea06d55098b18470fc43f611089f6b80ac13c7609f251890bbd7f"
+        },
+        "rollback": {
+          "file": "migrations/0001-documentation-foundation.rollback.sql",
+          "checksum": "f04a1ee3f9d90a2ba098ff1523c71538875dc1283f362393fb26e0e10bb2c22b"
+        },
+        "postRollback": {
+          "file": "migrations/0001-documentation-foundation.post-rollback.sql",
+          "checksum": "43fe8fee4cbdf845b96226dbe6eba94ae6b4d4a90d85906769cf8d9be3b5dc56"
+        }
+      }
+    }
+  ]
+}

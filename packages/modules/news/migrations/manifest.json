@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-news",
+  "schemaVersion": 2,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-news:0001",
+      "introducedIn": "0.4.0",
+      "checksum": "233a88fc4983879d62918f951f94f4d025638569625b2cd1f4440a1083c44c73",
+      "file": "migrations/0001-author-profiles.sql",
+      "dependsOn": [],
+      "description": "Add localized News author profiles, optional People references, portrait media, and explicit article attribution modes.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-author-profiles.preflight.sql",
+          "checksum": "43733680b2fe6b46c188e969ba0914c22720c0794e6ccf1f411279e35bc1ebb6"
+        },
+        "postflight": {
+          "file": "migrations/0001-author-profiles.postflight.sql",
+          "checksum": "558831501132b3c645242355af70f56c95cae3ff90492478ead95fdd9f73cbb7"
+        },
+        "rollback": {
+          "file": "migrations/0001-author-profiles.rollback.sql",
+          "checksum": "dad44b3534fdd54b2969e4051535949a0ddfcaa8f90801b25743cba5b9313191"
+        },
+        "postRollback": {
+          "file": "migrations/0001-author-profiles.post-rollback.sql",
+          "checksum": "68b313d3c87c3aca98a29edcc5c3347a570bc3cf8880edadd1e6e9433d61a919"
+        }
+      }
+    }
+  ]
+}

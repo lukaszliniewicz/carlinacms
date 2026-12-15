@@ -1,0 +1,128 @@
+[
+  {
+    "topic": "reservation-confirmation",
+    "locale": "de",
+    "legacyTemplateHash": "74f51e0352006416cf0cbbb347456e727ff67cc1459f5220046042c04df6ec21",
+    "legacyRenderedHash": "e42ebada0dc9ef57f85eaa345847ac0d662fa5fe2297568a393a85dd2ace68f7",
+    "htmlRenderedHash": "35b344563950ffeb52589de77d6508acd3a4ef625fea7c76a8d53f5760eb2f27"
+  },
+  {
+    "topic": "reservation-confirmation",
+    "locale": "en",
+    "legacyTemplateHash": "e95e929e2534ece143f66f0b9068991d1909f197c0d5f9bd792cb4b7df6defb7",
+    "legacyRenderedHash": "83c9e45bc0b0f91d93985585c07651b1ec29937237a8f70df2d8a1a5231038f6",
+    "htmlRenderedHash": "fd9d104ce886a60ec2bf0bb4b23e5095cf132e90f7cb5056347c51f1d87fff3f"
+  },
+  {
+    "topic": "reservation-confirmation",
+    "locale": "pl",
+    "legacyTemplateHash": "f50c327b39abc10d8c178ecc4f262d7648a5868a554c71b8a76a04599386c153",
+    "legacyRenderedHash": "4d54b1d19a1d780c9a9fb840dd7a8566247c49ec89cb250efa828af8be961dde",
+    "htmlRenderedHash": "2ea74ba6777aa4c77bd9a8d0c19412c805668ccaadd5adbd787c76bf93fc4c69"
+  },
+  {
+    "topic": "reservation-internal-notification",
+    "locale": "de",
+    "legacyTemplateHash": "0991f9f90ef117633cba23dd5bb86ba869f560aa7e9f9c6ac2f273651e36381a",
+    "legacyRenderedHash": "5e07dcb8551ad8b9b1016886f22657c5c0aa31e47c521cdd30b6561e06d5de63",
+    "htmlRenderedHash": "a370e9987daf8879deba2c6fccea6cacb146e8aed99acc989a91ced0bce00a0f"
+  },
+  {
+    "topic": "reservation-internal-notification",
+    "locale": "en",
+    "legacyTemplateHash": "008dabb662b2ef7a5a70224b34b11a3e5297f9f4ede6ecee4ffff7480df09743",
+    "legacyRenderedHash": "b63ce567d105b57b4ae6834eddf513686ea84a79fd6740880a8f0fc4a9ee130d",
+    "htmlRenderedHash": "c59752015e0559201fd2fab2d5501eff224d61c0fadd97aa39325e6dc26acec5"
+  },
+  {
+    "topic": "reservation-internal-notification",
+    "locale": "pl",
+    "legacyTemplateHash": "69f242a452fdfcc10f07b0a27558853f4662c9dc86d167399d147f5849be45f7",
+    "legacyRenderedHash": "5549cde77ff33e9ca516756f7b4e8ba823527a34b2a4a6001b8a4de7707d09bc",
+    "htmlRenderedHash": "99d92ac61484c7f52b1d4d51bfb5ed35ed657b2f26c1cc448acc08595d3a5b25"
+  },
+  {
+    "topic": "payment-reminder",
+    "locale": "de",
+    "legacyTemplateHash": "9afdd300b9303a9c663ce0acbbc502beb669e31b2967807dac1f52b6e44b2ccb",
+    "legacyRenderedHash": "c7070d0623b92cad131ca4b542e0515b7ad436a48b9194aa1775f8543b1c9ce2",
+    "htmlRenderedHash": "e6ff4edef92f234772108723c04620b92510ddfc1b9742e2747f1a266e3f26f2"
+  },
+  {
+    "topic": "payment-reminder",
+    "locale": "en",
+    "legacyTemplateHash": "454e9a28426e50b6148768bf333459bfe99b8ce4141dd36096d16e82291a0d09",
+    "legacyRenderedHash": "2a313489d15adbc40862816858d921a7a4b67ee38f612455bef7f0839c54bd54",
+    "htmlRenderedHash": "c6ebbccf449171f658d6c4aa27cef5e6a219eedf430fe05bd540b2fa1f01502c"
+  },
+  {
+    "topic": "payment-reminder",
+    "locale": "pl",
+    "legacyTemplateHash": "93a313938c2c042668ac04a355799bbcc038ee0f07210d5e9fd63af01d4a8049",
+    "legacyRenderedHash": "a21462b78b1009bba7a698a3d4547c10502a3ccaf7a3c254aade041cc21836b6",
+    "htmlRenderedHash": "40f5e7fd5975557b082a33ba4265de35fd75655bc93434e8f11e75e54d8221e9"
+  },
+  {
+    "topic": "payment-overdue-internal-notification",
+    "locale": "de",
+    "legacyTemplateHash": "cd6b234cfc3ffabf49641712a10b4c3bb971124aba70961d2ab35ab5cc595f19",
+    "legacyRenderedHash": "c99b34f91fa3cc577c9fa5b1e902ce027cd419f5ad137b57b3a1b24c58b99c98",
+    "htmlRenderedHash": "2cf2c6d3e11ab174cc4a00594f877dd46be2257c3924bb504b172ff67e44e9e8"
+  },
+  {
+    "topic": "payment-overdue-internal-notification",
+    "locale": "en",
+    "legacyTemplateHash": "4638858ce62dc401e49b115dde30f8cdc61ba7203c1e36734c6144d88d9aeb49",
+    "legacyRenderedHash": "a8e5ffeb6152c49f01871d3c48ffb33f101ab70dfb53c07392a72df0be969a75",
+    "htmlRenderedHash": "9c7b9ffa5f07325b4ce7650e10db90b6fdd2dfb909f2b14907ff261a0c8aa745"
+  },
+  {
+    "topic": "payment-overdue-internal-notification",
+    "locale": "pl",
+    "legacyTemplateHash": "cc533bd7d6673d6f71a7d13f4adbb25d11294c572c7a1546f4f5fbf0655c464b",
+    "legacyRenderedHash": "dd0e6c5c091bcf3062ac5fb8ca89cc1276b68eec7c535be703a2be194a4b146a",
+    "htmlRenderedHash": "b8d2cc42e5157fa4a91299c2d8c7ee4a99cfb97a63dae96f0e5a35e9d66d1cc6"
+  },
+  {
+    "topic": "reservation-cancellation",
+    "locale": "en",
+    "legacyTemplateHash": "4c4829a961520cf44512776bb4d928fee1296404a53b4b69cce3e45b6287215b",
+    "legacyRenderedHash": "d863f08d9b2ed5ab94715e67cbcb2b7a82e4591efb747431a5a943ff23623005",
+    "htmlRenderedHash": "9cd011a8115d6bf3e77d6270a3b6be221b9ace99ce478a973f88a65779766da0"
+  },
+  {
+    "topic": "reservation-cancellation-internal-notification",
+    "locale": "en",
+    "legacyTemplateHash": "564f2b7be21807538fa9aafce17b0e692d0df066dd5d24eb3d393e9616e05a85",
+    "legacyRenderedHash": "f91be08e4a4f76dabc7e7d913c6f157a2d6ede17f467812c14c713dd5e4cfde9",
+    "htmlRenderedHash": "8d55fc26afc20b6856d9095efbefb62cefbb731a24666e94a8894cbe87706056"
+  },
+  {
+    "topic": "reservation-cancellation",
+    "locale": "pl",
+    "legacyTemplateHash": "9a75c4fe6f16738a56d524f40d28a1274618611b9f9baa36d55f5fce6df08e0b",
+    "legacyRenderedHash": "885340e1bb845222f1abb421b4c7e577803ab3d5acd4fb7f1f93809e56394ff5",
+    "htmlRenderedHash": "28f9c0f6cd7d038631fd48605e6f7288066aec0b895d73b8f54ed357bc174782"
+  },
+  {
+    "topic": "reservation-cancellation-internal-notification",
+    "locale": "pl",
+    "legacyTemplateHash": "fb328e2de66c6c86632cc283a5946b9c6372c656378f47b190a3b291080c1e7c",
+    "legacyRenderedHash": "7375f422590180ea16c30a5f240eea60fb1e128ca463dda95c0ca3c73e2b92c2",
+    "htmlRenderedHash": "20d3445c8ea9fb25b707f08c9f15222ea5e8407b8a3ad798eb71c434b7e05ef4"
+  },
+  {
+    "topic": "reservation-cancellation",
+    "locale": "de",
+    "legacyTemplateHash": "3f3179be5f8adb482fcf05f143f939bb20f53846bec7bf090a59156d6f267c46",
+    "legacyRenderedHash": "78bf6eab794ca3b37d634e15b653f0d448c9dc5301c69b2befefc1418a46a44b",
+    "htmlRenderedHash": "2ca0bdfc43bc157fa00d43f97fcf1952970dda9d093d09e6fea5cca474c1f46f"
+  },
+  {
+    "topic": "reservation-cancellation-internal-notification",
+    "locale": "de",
+    "legacyTemplateHash": "7774a55274acd887fe645edb9f54e1042c1fe8b50537678fccf20f096abb938f",
+    "legacyRenderedHash": "315fbdbf65f16075e75c64ad92ead09e227a3d1110b334ef7cd1706d658c678b",
+    "htmlRenderedHash": "f8c7a4fa149421ce1de8636745ea3912a64a6f47aa171a9121fea4abcb5db7d4"
+  }
+]

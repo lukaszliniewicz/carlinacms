@@ -1,0 +1,274 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/sveltekit",
+  "schemaVersion": 8,
+  "migrations": [
+    {
+      "id": "@carlinacms/sveltekit:0001",
+      "introducedIn": "0.2.0",
+      "checksum": "3fa93aa101a01ff37112f8a0e5b7c0a574d70ca3594c15590bcc21ffbe1d62ea",
+      "file": "migrations/0001-structured-content.sql",
+      "dependsOn": [],
+      "description": "Add the nullable, schema-versioned structured-content payload to page drafts.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-structured-content.preflight.sql",
+          "checksum": "7c1bcdd072fe3b0cfbe90318b1bb666946e1d498b8f52bc2b3b75a130e0bc159"
+        },
+        "postflight": {
+          "file": "migrations/0001-structured-content.postflight.sql",
+          "checksum": "0d96b5c34d565d39c261d1f88aa7fae4963da5d4c1265d59e1d02eb3a288f341"
+        },
+        "rollback": {
+          "file": "migrations/0001-structured-content.rollback.sql",
+          "checksum": "3dcf34017744bf888aac7a625caba069c82e5d9cb59eee95183893ceca88e873"
+        },
+        "postRollback": {
+          "file": "migrations/0001-structured-content.post-rollback.sql",
+          "checksum": "d6b98d67f9a8378581a95b2d71dae96e735478aa9c1c65b4a714d9b796af00ca"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0002",
+      "introducedIn": "0.2.0",
+      "checksum": "cd4de74e071c4e322139a6793b5388cd39d0348e22a948d54c81550af700f044",
+      "file": "migrations/0002-site-presentation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add independently locked singleton brand, theme, and site-wide SEO settings.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-site-presentation.preflight.sql",
+          "checksum": "36ad3736b4198eb83f779245c3074399990af160f97afdbdc8c116b2bd2545c3"
+        },
+        "postflight": {
+          "file": "migrations/0002-site-presentation.postflight.sql",
+          "checksum": "82b0b84f274b6039897ad0bbdc3057a33093138ed78e11c9dd1c208e1ad2402c"
+        },
+        "rollback": {
+          "file": "migrations/0002-site-presentation.rollback.sql",
+          "checksum": "12f77a596e39cd27d2fbd17bb0074fbc3912f71154dce9dd4221a5e37b03c851"
+        },
+        "postRollback": {
+          "file": "migrations/0002-site-presentation.post-rollback.sql",
+          "checksum": "0be07643efc6c047df469f312a73b37b8b682a17387417b9b8ccc4d3afaa831a"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0003",
+      "introducedIn": "0.4.5",
+      "checksum": "9b3c8fc5cb6523584a015c500072d816f2e1304a32c5cbfc55f9f862ee83db95",
+      "file": "migrations/0003-query-path-indexes.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0002"
+      ],
+      "description": "Add stable pagination, published navigation, and media worker lease indexes.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0003-query-path-indexes.preflight.sql",
+          "checksum": "1214684bea52b1cab20023aed8e408bb4b76f81fce94e3cb3bea871d101bccae"
+        },
+        "postflight": {
+          "file": "migrations/0003-query-path-indexes.postflight.sql",
+          "checksum": "8db41ec47799d9878ef2a31a48ae1c61c25696defd5e4aa0f5ddeb5db0d978ea"
+        },
+        "rollback": {
+          "file": "migrations/0003-query-path-indexes.rollback.sql",
+          "checksum": "2c95d6d38aa8ec397dd363af9a7190972e1173fcd6fc023c44f2eab5daef17a5"
+        },
+        "postRollback": {
+          "file": "migrations/0003-query-path-indexes.post-rollback.sql",
+          "checksum": "f13825ee543b2117397bab5487fbc0f56e83a9b73e3b07ac0a0c0395481a1fb7"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0004",
+      "introducedIn": "0.6.0",
+      "checksum": "c16e4ac495b141abe54fee48456a9280df958e3b6bb87ed6b979fd9562ce56c9",
+      "file": "migrations/0004-durable-integration-work.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0003"
+      ],
+      "description": "Add private durable inbox receipts and transactional outbox work queues for provider integrations.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0004-durable-integration-work.preflight.sql",
+          "checksum": "3157ce22284e11bc1cbe2d562621bbb3eb648b03377f4b0e156b75526c4850b4"
+        },
+        "postflight": {
+          "file": "migrations/0004-durable-integration-work.postflight.sql",
+          "checksum": "3bfc4d1adb492d3173db3e8f4a20ef0e1e3c166fdc38ef1bc8075b0d09683c71"
+        },
+        "rollback": {
+          "file": "migrations/0004-durable-integration-work.rollback.sql",
+          "checksum": "13234760746d0e17f8ccc202f94f520f4ed4acce59d0d20a7a66ffb0a084cc26"
+        },
+        "postRollback": {
+          "file": "migrations/0004-durable-integration-work.post-rollback.sql",
+          "checksum": "9beb9fa43d66b364b5e77530f12e0a3434d6ef6a6a249666ee1fd7b2e12de1b4"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0005",
+      "introducedIn": "0.6.0",
+      "checksum": "11c48230f80bc5dffaa3d9ed7a6a92c9a906f0793dd366ed316d5dde25f0bef4",
+      "file": "migrations/0005-public-protocol-infrastructure.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0004"
+      ],
+      "description": "Add durable keyed rate-limit windows, idempotency claims, redacted public-protocol audit events, and site-history adoption proof.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0005-public-protocol-infrastructure.preflight.sql",
+          "checksum": "6e8f9a54827152fe9810a519e0c437ded279690ca67dd0e148dbff52175c9c71"
+        },
+        "postflight": {
+          "file": "migrations/0005-public-protocol-infrastructure.postflight.sql",
+          "checksum": "a8efabd717372a29ac297c0ae73ab3344084cb14a788312dcac411f32e45c062"
+        },
+        "rollback": {
+          "file": "migrations/0005-public-protocol-infrastructure.rollback.sql",
+          "checksum": "de3e3854666abd4fe8385f2c467b79efbd3477b3fe3df27b05906076f1b10cb0"
+        },
+        "postRollback": {
+          "file": "migrations/0005-public-protocol-infrastructure.post-rollback.sql",
+          "checksum": "5f086a4d016658859b1f222ad42ebc21ef70d50832d9e290956fb25dc9e23e8e"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/sveltekit:0005"
+        ],
+        "postflight": {
+          "file": "migrations/0005-public-protocol-infrastructure.adoption-postflight.sql",
+          "checksum": "d1d3566dab9213fade10c19afb5ec3c5cb363c7d42e6d7306f599f75cd935533"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0006",
+      "introducedIn": "0.6.0",
+      "checksum": "2f7ec44e8f5ef44e66ada16078a97edb050cbf60f39fdd7942c0452faa4eb3d3",
+      "file": "migrations/0006-public-protocol-first-received.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0005"
+      ],
+      "description": "Add an immutable first-received timestamp to durable public-protocol idempotency claims while preserving mutable lease reclamation timestamps.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0006-public-protocol-first-received.preflight.sql",
+          "checksum": "909599c6a9dd7ef55dc55d7fb9b087a37106964e773c0f330d919e9e49d0bf05"
+        },
+        "postflight": {
+          "file": "migrations/0006-public-protocol-first-received.postflight.sql",
+          "checksum": "b23dc558938d24ae8403a3e252e47d02a77b1d6706cd686477a317734e115474"
+        },
+        "rollback": {
+          "file": "migrations/0006-public-protocol-first-received.rollback.sql",
+          "checksum": "ec68a5ae0d25f165c2efb129fca8e73a54c1b3b898c2880e1bbb620d49ed1879"
+        },
+        "postRollback": {
+          "file": "migrations/0006-public-protocol-first-received.post-rollback.sql",
+          "checksum": "5066bd886d00d6bc13478ad109dbf294c67bff9b2eb98137d1f7b62dacccf247"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/sveltekit:0001",
+          "@carlinacms/sveltekit:0002",
+          "@carlinacms/sveltekit:0003",
+          "@carlinacms/sveltekit:0004",
+          "@carlinacms/sveltekit:0005",
+          "@carlinacms/sveltekit:0006"
+        ],
+        "postflight": {
+          "file": "migrations/0006-public-protocol-first-received.adoption-postflight.sql",
+          "checksum": "b23dc558938d24ae8403a3e252e47d02a77b1d6706cd686477a317734e115474"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0007",
+      "introducedIn": "0.6.0",
+      "checksum": "552fcb019b6616f11f3378b821ba6b6ab96f2f7c29feb43cde379067c062d067",
+      "file": "migrations/0007-public-protocol-retryable-claims.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0006"
+      ],
+      "description": "Add durable retryable public-protocol claims that rotate claim tokens and preserve the original workflow correlation, receipt time, and expiry.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0007-public-protocol-retryable-claims.preflight.sql",
+          "checksum": "a725c6376ba8b7ae6cfb04a121966032119c7ba76645a7f14df0a29d5a379779"
+        },
+        "postflight": {
+          "file": "migrations/0007-public-protocol-retryable-claims.postflight.sql",
+          "checksum": "065cefce0256649cb0006565deb950e921870ea85aa25660bccc81b3147ce270"
+        },
+        "rollback": {
+          "file": "migrations/0007-public-protocol-retryable-claims.rollback.sql",
+          "checksum": "d80c4ec331ea7a69f8555493efc588981dd7639e454e63e2f30661bfdea7e499"
+        },
+        "postRollback": {
+          "file": "migrations/0007-public-protocol-retryable-claims.post-rollback.sql",
+          "checksum": "b67de5e22ca8498fc2bc9ca44742901a53507a24a1db9edddb24acf6af9f5518"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/sveltekit:0001",
+          "@carlinacms/sveltekit:0002",
+          "@carlinacms/sveltekit:0003",
+          "@carlinacms/sveltekit:0004",
+          "@carlinacms/sveltekit:0005",
+          "@carlinacms/sveltekit:0006",
+          "@carlinacms/sveltekit:0007"
+        ],
+        "postflight": {
+          "file": "migrations/0007-public-protocol-retryable-claims.adoption-postflight.sql",
+          "checksum": "065cefce0256649cb0006565deb950e921870ea85aa25660bccc81b3147ce270"
+        }
+      }
+    }
+  ]
+}

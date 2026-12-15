@@ -1,0 +1,51 @@
+{
+  "name": "@carlinacms/media",
+  "version": "0.8.2",
+  "description": "Media localization, storage, derivatives, and library services for CarlinaCMS.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/cms-media"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "engine",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./derivatives": "./src/derivatives.ts",
+    "./localization": "./src/localization.ts",
+    "./storage": "./src/storage.ts",
+    "./server/admin": "./src/server/admin.ts",
+    "./server/library": "./src/server/library.ts",
+    "./server/storage": "./src/server/storage.ts",
+    "./server/worker": "./src/server/worker.ts",
+    "./server/openverse": "./src/server/openverse.ts",
+    "./server/openverse-import": "./src/server/openverse-import.ts",
+    "./server/mount": "./src/server/mount.ts",
+    "./server/routes": "./src/server/routes.ts"
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "drizzle-orm": "0.45.2",
+    "sharp": "0.35.3"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1"
+  }
+}

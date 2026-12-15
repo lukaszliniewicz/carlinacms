@@ -1,0 +1,61 @@
+/*
+ * Immutable offered quote snapshots. Quotes are private pricing evidence only:
+ * they reserve nothing and contain no guest identity, payment, provider, or
+ * reservation state.
+ */
+ALTER TABLE booking_pricing_plans
+  ADD CONSTRAINT booking_pricing_plans_resource_id_unique UNIQUE (resource_id, id);
+
+CREATE TABLE booking_quotes (
+  id VARCHAR(36) NOT NULL,
+  resource_id VARCHAR(36) NOT NULL,
+  resource_version INT UNSIGNED NOT NULL,
+  resource_code VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  resource_label VARCHAR(255) NOT NULL,
+  resource_timezone VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  resource_currency VARCHAR(3) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  pricing_plan_id VARCHAR(36) NOT NULL,
+  pricing_plan_version INT UNSIGNED NOT NULL,
+  evaluator_version VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  snapshot_version VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  snapshot_hash VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  snapshot JSON NOT NULL,
+  arrival DATE NOT NULL,
+  departure DATE NOT NULL,
+  adults INT UNSIGNED NOT NULL,
+  children INT UNSIGNED NOT NULL,
+  pets INT UNSIGNED NOT NULL,
+  payment VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  accommodation_total_minor BIGINT UNSIGNED NOT NULL,
+  mandatory_fees_total_minor BIGINT UNSIGNED NOT NULL,
+  discount_total_minor BIGINT UNSIGNED NOT NULL,
+  grand_total_minor BIGINT UNSIGNED NOT NULL,
+  issued_at DATETIME(6) NOT NULL,
+  offer_expires_at DATETIME(6) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  CONSTRAINT booking_quotes_pk PRIMARY KEY (id),
+  CONSTRAINT booking_quotes_resource_fk FOREIGN KEY (resource_id) REFERENCES booking_resources(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT booking_quotes_resource_plan_fk FOREIGN KEY (resource_id, pricing_plan_id) REFERENCES booking_pricing_plans(resource_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  INDEX booking_quotes_resource_issued_idx (resource_id, issued_at, id),
+  INDEX booking_quotes_resource_dates_idx (resource_id, arrival, departure, id),
+  INDEX booking_quotes_plan_issued_idx (pricing_plan_id, issued_at, id),
+  CONSTRAINT booking_quotes_resource_version_ck CHECK (resource_version >= 1),
+  CONSTRAINT booking_quotes_plan_version_ck CHECK (pricing_plan_version >= 1),
+  CONSTRAINT booking_quotes_resource_code_nonblank_ck CHECK (CHAR_LENGTH(TRIM(resource_code)) > 0),
+  CONSTRAINT booking_quotes_resource_label_nonblank_ck CHECK (CHAR_LENGTH(TRIM(resource_label)) > 0),
+  CONSTRAINT booking_quotes_timezone_nonblank_ck CHECK (CHAR_LENGTH(TRIM(resource_timezone)) > 0),
+  CONSTRAINT booking_quotes_currency_ck CHECK (resource_currency REGEXP '^[A-Z]{3}$'),
+  CONSTRAINT booking_quotes_evaluator_version_ck CHECK (evaluator_version = 'booking-pricing-v1'),
+  CONSTRAINT booking_quotes_snapshot_version_ck CHECK (snapshot_version = 'booking-quote-snapshot-v1'),
+  CONSTRAINT booking_quotes_hash_ck CHECK (snapshot_hash REGEXP '^[0-9a-f]{64}$'),
+  CONSTRAINT booking_quotes_snapshot_json_ck CHECK (JSON_VALID(snapshot)),
+  CONSTRAINT booking_quotes_snapshot_size_ck CHECK (OCTET_LENGTH(CAST(snapshot AS CHAR CHARACTER SET utf8mb4)) BETWEEN 1 AND 8388608),
+  CONSTRAINT booking_quotes_date_domain_ck CHECK (arrival >= '1000-01-01' AND departure <= '9999-12-31'),
+  CONSTRAINT booking_quotes_dates_ck CHECK (departure > arrival),
+  CONSTRAINT booking_quotes_payment_ck CHECK (payment IN ('deposit', 'full')),
+  CONSTRAINT booking_quotes_party_bounds_ck CHECK (adults + children <= 1000 AND pets <= 2),
+  CONSTRAINT booking_quotes_money_bounds_ck CHECK (accommodation_total_minor <= 9007199254740991 AND mandatory_fees_total_minor <= 9007199254740991 AND discount_total_minor <= 9007199254740991 AND grand_total_minor <= 9007199254740991),
+  CONSTRAINT booking_quotes_total_equation_ck CHECK (grand_total_minor + discount_total_minor = accommodation_total_minor + mandatory_fees_total_minor),
+  CONSTRAINT booking_quotes_expiry_ck CHECK (offer_expires_at IS NULL OR offer_expires_at > issued_at),
+  CONSTRAINT booking_quotes_timestamp_domain_ck CHECK (issued_at >= '1000-01-01 00:00:00' AND issued_at <= '9999-12-31 23:59:59.999999' AND created_at >= '1000-01-01 00:00:00' AND created_at <= '9999-12-31 23:59:59.999999' AND (offer_expires_at IS NULL OR (offer_expires_at >= '1000-01-01 00:00:00' AND offer_expires_at <= '9999-12-31 23:59:59.999999')))
+) ENGINE=InnoDB;

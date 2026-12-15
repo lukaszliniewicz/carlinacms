@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/routes/**/+*.{ts,js,svelte}",
+    "src/hooks*.{ts,js}",
+    "src/service-worker.{ts,js}",
+    "scripts/**/*.{ts,mjs}",
+    "quality/**/*.mjs",
+    "tests/**/*.{test,spec}.ts",
+    "*.config.{ts,js,mjs}",
+    "src/lib/site/application.ts",
+    "src/lib/site/registry.ts",
+    "src/lib/site/server/operations.ts",
+    "src/lib/site/server/auth-cli.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,js,svelte}",
+    "scripts/**/*.{ts,mjs}",
+    "quality/**/*.mjs",
+    "tests/**/*.ts",
+    "*.{ts,js,mjs}"
+  ],
+  "ignoreDependencies": ["dependency-cruiser"]
+}

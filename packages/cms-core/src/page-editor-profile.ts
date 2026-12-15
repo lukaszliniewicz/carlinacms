@@ -1,0 +1,187 @@
+export const PAGE_EDITOR_FIELD_IDS = [
+  'heading',
+  'introduction',
+  'eyebrow',
+  'body',
+  'hero',
+  'seo',
+  'structuredContent'
+] as const;
+
+export type PageEditorFieldId = (typeof PAGE_EDITOR_FIELD_IDS)[number];
+
+export type PageEditorSurface = 'admin' | 'frontend';
+
+export interface PageEditorFieldAvailability {
+  readonly admin: boolean;
+  readonly frontend: boolean;
+}
+
+export interface PageEditorProfileDefinition {
+  /**
+   * A stable, module-owned identifier used in discovery and diagnostics.
+   */
+  readonly id: string;
+  readonly moduleId: string;
+  readonly label: string;
+  readonly description: string;
+  readonly appliesTo: {
+    readonly contentTypeId: string;
+    readonly pageKinds: readonly string[];
+  };
+  /**
+   * Omitted fields retain the complete regular-page defaults. A boolean
+   * applies to both editor surfaces; a partial object can distinguish the
+   * full administrator editor from frontend editing.
+   */
+  readonly fields?: Partial<
+    Readonly<
+      Record<PageEditorFieldId, boolean | Partial<PageEditorFieldAvailability>>
+    >
+  >;
+  readonly agentGuidance?: string;
+}
+
+export interface ResolvedPageEditorProfile {
+  readonly id: string;
+  readonly moduleId: string;
+  readonly label: string;
+  readonly description: string;
+  readonly appliesTo: {
+    readonly contentTypeId: string;
+    readonly pageKinds: readonly string[];
+  };
+  readonly fields: Readonly<
+    Record<PageEditorFieldId, PageEditorFieldAvailability>
+  >;
+  readonly agentGuidance?: string;
+}
+
+const fullAvailability: PageEditorFieldAvailability = Object.freeze({
+  admin: true,
+  frontend: true
+});
+
+const defaultFields = Object.freeze(
+  Object.fromEntries(
+    PAGE_EDITOR_FIELD_IDS.map((field) => [field, fullAvailability])
+  ) as Record<PageEditorFieldId, PageEditorFieldAvailability>
+);
+
+export const defaultPageEditorProfile: ResolvedPageEditorProfile =
+  Object.freeze({
+    id: 'core.regular-page',
+    moduleId: 'core',
+    label: 'Regular page',
+    description:
+      'The complete CarlinaCMS page editor, including content, hero, SEO, and registered structured content.',
+    appliesTo: {
+      contentTypeId: 'page',
+      pageKinds: []
+    },
+    fields: defaultFields,
+    agentGuidance:
+      'Every canonical page field is rendered and may be managed through the declared editorial workflow.'
+  });
+
+const identifierPattern = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
+
+export function validatePageEditorProfileDefinition(
+  profile: PageEditorProfileDefinition
+) {
+  if (
+    !identifierPattern.test(profile.id) ||
+    !identifierPattern.test(profile.moduleId)
+  ) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" must use lowercase dot- or hyphen-separated identifiers.`
+    );
+  }
+  if (!profile.id.startsWith(`${profile.moduleId}.`)) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" must use the "${profile.moduleId}." namespace.`
+    );
+  }
+  if (!profile.label.trim() || !profile.description.trim()) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" needs a label and description.`
+    );
+  }
+  if (
+    !identifierPattern.test(profile.appliesTo.contentTypeId) ||
+    !profile.appliesTo.pageKinds.length ||
+    profile.appliesTo.pageKinds.some((kind) => !identifierPattern.test(kind)) ||
+    new Set(profile.appliesTo.pageKinds).size !==
+      profile.appliesTo.pageKinds.length
+  ) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" must target a content type and one or more unique page kinds.`
+    );
+  }
+  for (const [field, availability] of Object.entries(profile.fields ?? {})) {
+    if (!PAGE_EDITOR_FIELD_IDS.includes(field as PageEditorFieldId)) {
+      throw new Error(
+        `Page-editor profile "${profile.id}" declares unknown field "${field}".`
+      );
+    }
+    if (typeof availability === 'boolean') continue;
+    if (
+      !availability ||
+      typeof availability !== 'object' ||
+      Object.keys(availability).some(
+        (surface) =>
+          !['admin', 'frontend'].includes(surface) ||
+          typeof availability[surface as PageEditorSurface] !== 'boolean'
+      )
+    ) {
+      throw new Error(
+        `Page-editor profile "${profile.id}" has invalid availability for "${field}".`
+      );
+    }
+  }
+  if (profile.agentGuidance !== undefined && !profile.agentGuidance.trim()) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" has empty agent guidance.`
+    );
+  }
+}
+
+export function resolvePageEditorProfile(
+  profile?: PageEditorProfileDefinition
+): ResolvedPageEditorProfile {
+  if (!profile) return defaultPageEditorProfile;
+  validatePageEditorProfileDefinition(profile);
+  return Object.freeze({
+    ...profile,
+    appliesTo: Object.freeze({
+      contentTypeId: profile.appliesTo.contentTypeId,
+      pageKinds: Object.freeze([...profile.appliesTo.pageKinds])
+    }),
+    fields: Object.freeze(
+      Object.fromEntries(
+        PAGE_EDITOR_FIELD_IDS.map((field) => {
+          const declared = profile.fields?.[field];
+          const availability =
+            typeof declared === 'boolean'
+              ? {
+                  admin: declared,
+                  frontend: declared
+                }
+              : {
+                  admin: declared?.admin ?? fullAvailability.admin,
+                  frontend: declared?.frontend ?? fullAvailability.frontend
+                };
+          return [field, Object.freeze(availability)];
+        })
+      ) as Record<PageEditorFieldId, PageEditorFieldAvailability>
+    )
+  });
+}
+
+export function pageEditorFieldEnabled(
+  profile: ResolvedPageEditorProfile | undefined,
+  field: PageEditorFieldId,
+  surface: PageEditorSurface
+) {
+  return (profile ?? defaultPageEditorProfile).fields[field][surface];
+}

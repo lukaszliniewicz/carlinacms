@@ -1,0 +1,119 @@
+name: Publish CarlinaCMS packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type PUBLISH to confirm this immutable release'
+        required: true
+        type: string
+      retained_archive_digest:
+        description: >-
+          Optional SHA-256 of the retained archive set (sha256sum *.tgz |
+          sha256sum). The run fails before publishing unless the archives it
+          packs and verifies have exactly this digest.
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: carlinacms-package-publication
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: package-release
+    # `contents: write` at job level is only for pushing the annotated
+    # release tags after publication. npm publishing itself uses trusted
+    # publishing (OIDC, `id-token: write`) and needs no token secret.
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      DATABASE_URL: ''
+      BETTER_AUTH_SECRET: release-only-secret-that-is-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4173
+      PUBLIC_SITE_URL: http://127.0.0.1:4173
+      MEDIA_ROOT: ''
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - name: Require protected release context
+        run: |
+          test "${{ inputs.confirm }}" = "PUBLISH"
+          test "$GITHUB_REPOSITORY" = "lukaszliniewicz/carlinacms"
+          test "$GITHUB_REF" = "refs/heads/main"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          # The retained archives are packed on Node 24; gzip output differs
+          # between Node versions, so the release packs on the same major.
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm CLI >= 11.5.1 (on Node >= 22.14; this
+      # job packs on Node 24). Upgrade only when the runner's npm is older.
+      - name: Upgrade npm for trusted publishing when needed
+        run: |
+          version="$(npm --version)"
+          echo "npm $version on Node $(node --version)"
+          lowest="$(printf '%s\n%s\n' "$version" '11.5.1' | sort -V | head -n 1)"
+          if [ "$lowest" = "$version" ] && [ "$version" != '11.5.1' ]; then
+            npm install -g npm@^11.5.1
+          fi
+          npm --version
+      - run: pnpm install --frozen-lockfile
+      - run: bash quality/install-tools.sh
+      # Same gates as `pnpm release:verify`, split so the archives that
+      # `starter:verify` packs and proves are pinned by digest and published
+      # as they are. Nothing below packs again.
+      - run: pnpm quality:static
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: pnpm starter:verify
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - name: Pin the verified archives
+        id: archives
+        env:
+          RETAINED_ARCHIVE_DIGEST: ${{ inputs.retained_archive_digest }}
+        run: |
+          node scripts/publish-package-artifacts.mjs --check
+          if [ -n "$RETAINED_ARCHIVE_DIGEST" ]; then
+            node scripts/publish-package-artifacts.mjs --check \
+              --expect-set-digest "$RETAINED_ARCHIVE_DIGEST"
+          fi
+      - run: pnpm test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: pnpm reference:verify
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+      - name: Confirm the verified archives are unchanged
+        run: >-
+          node scripts/publish-package-artifacts.mjs --check
+          --expect-set-digest "${{ steps.archives.outputs.archive-set-sha256 }}"
+      - name: Configure release tag identity
+        run: |
+          git config user.name "CarlinaCMS release workflow"
+          git config user.email "release@carlinacms.invalid"
+      - name: Publish the verified archives
+        run: >-
+          node scripts/publish-package-artifacts.mjs
+          --expect-set-digest "${{ steps.archives.outputs.archive-set-sha256 }}"
+      - name: Create release tags
+        run: pnpm exec changeset tag
+      - name: Push immutable release tags
+        run: git push origin --tags
+      - name: Verify immutable release tags
+        run: node scripts/verify-release-tags.mjs --expected-commit "$GITHUB_SHA"

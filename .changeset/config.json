@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
+  "changelog": [
+    "@changesets/changelog-github",
+    {
+      "repo": "lukaszliniewicz/carlinacms"
+    }
+  ],
+  "commit": false,
+  "fixed": [
+    [
+      "@carlinacms/core",
+      "@carlinacms/sveltekit",
+      "@carlinacms/agent",
+      "@carlinacms/media",
+      "@carlinacms/cli",
+      "@carlinacms/integration-altcha",
+      "@carlinacms/integration-google-calendar",
+      "@carlinacms/integration-icalendar",
+      "@carlinacms/integration-stripe-checkout",
+      "@carlinacms/integration-turnstile",
+      "@carlinacms/module-calendar",
+      "@carlinacms/module-documentation",
+      "@carlinacms/module-news",
+      "@carlinacms/module-people",
+      "@carlinacms/module-contact",
+      "@carlinacms/module-consent",
+      "@carlinacms/module-crm",
+      "@carlinacms/module-booking",
+      "@carlinacms/module-payments"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "bumpVersionsWithWorkspaceProtocolOnly": true,
+  "privatePackages": {
+    "version": false,
+    "tag": false
+  },
+  "ignore": []
+}

@@ -1,0 +1,50 @@
+{
+  "name": "@carlinacms/module-contact",
+  "version": "0.8.2",
+  "description": "Reusable contact form, delivery, settings, and structured-data module for CarlinaCMS.",
+  "type": "module",
+  "svelte": "./src/index.ts",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/modules/contact"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "module",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./*": "./src/*.ts",
+    "./components/*": "./src/components/*",
+    "./server/*": "./src/server/*.ts"
+  },
+  "dependencies": {
+    "@carlinacms/agent": "workspace:0.8.2",
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "@lucide/svelte": "1.24.0",
+    "drizzle-orm": "0.45.2",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1",
+    "svelte": "^5.56.5"
+  }
+}

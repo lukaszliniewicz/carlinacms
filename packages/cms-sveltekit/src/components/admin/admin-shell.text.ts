@@ -1,0 +1,90 @@
+import { defineInterfaceText } from '../../i18n/interface-text';
+
+/** The admin frame: top bar, side menu and the engine's menu items. */
+export const adminShellText = defineInterfaceText({
+  en: {
+    editorName: '{site} editor',
+    expandMenu: 'Expand the side menu',
+    collapseMenu: 'Collapse the side menu',
+    toggleMenu: 'Show or hide the menu',
+    editorMenu: 'Editor menu',
+    backToWebsite: 'Back to website',
+    signOut: 'Sign out',
+    dashboard: 'Dashboard',
+    frontpage: 'Front page',
+    pages: 'Pages',
+    media: 'Media library',
+    brand: 'Brand',
+    theme: 'Theme',
+    seo: 'Search engines',
+    navigation: 'Menus',
+    redirects: 'Redirects',
+    users: 'Users and invitations',
+    agentAccess: 'Agent access',
+    security: 'Account security'
+  },
+  pl: {
+    editorName: 'Edytor witryny {site}',
+    expandMenu: 'Rozwiń menu boczne',
+    collapseMenu: 'Zwiń menu boczne',
+    toggleMenu: 'Pokaż lub ukryj menu',
+    editorMenu: 'Menu edytora',
+    backToWebsite: 'Wróć do witryny',
+    signOut: 'Wyloguj się',
+    dashboard: 'Pulpit',
+    frontpage: 'Strona główna',
+    pages: 'Strony',
+    media: 'Biblioteka mediów',
+    brand: 'Marka',
+    theme: 'Motyw',
+    seo: 'Wyszukiwarki',
+    navigation: 'Menu',
+    redirects: 'Przekierowania',
+    users: 'Użytkownicy i zaproszenia',
+    agentAccess: 'Dostęp dla agentów',
+    security: 'Bezpieczeństwo konta'
+  },
+  de: {
+    editorName: 'Editor für {site}',
+    expandMenu: 'Seitenleiste ausklappen',
+    collapseMenu: 'Seitenleiste einklappen',
+    toggleMenu: 'Menü ein- oder ausblenden',
+    editorMenu: 'Editor-Menü',
+    backToWebsite: 'Zurück zur Website',
+    signOut: 'Abmelden',
+    dashboard: 'Übersicht',
+    frontpage: 'Startseite',
+    pages: 'Seiten',
+    media: 'Mediathek',
+    brand: 'Marke',
+    theme: 'Design',
+    seo: 'Suchmaschinen',
+    navigation: 'Menüs',
+    redirects: 'Weiterleitungen',
+    users: 'Benutzer und Einladungen',
+    agentAccess: 'Zugang für Agenten',
+    security: 'Kontosicherheit'
+  }
+});
+
+/** The engine's menu items by id; other items keep their own label. */
+export const adminNavigationKeys = Object.freeze({
+  'core.dashboard': 'dashboard',
+  'core.pages': 'pages',
+  'core.media': 'media',
+  'core.brand': 'brand',
+  'core.theme': 'theme',
+  'core.seo': 'seo',
+  'core.navigation': 'navigation',
+  'core.redirects': 'redirects',
+  'core.users': 'users',
+  'core.agent-access': 'agentAccess',
+  'core.security': 'security',
+  'legacy.dashboard': 'dashboard',
+  'legacy.frontpage': 'frontpage',
+  'legacy.pages': 'pages',
+  'legacy.media': 'media',
+  'legacy.redirects': 'redirects',
+  'legacy.users': 'users',
+  'legacy.agent-access': 'agentAccess'
+} as const);

@@ -1,0 +1,371 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-consent",
+  "schemaVersion": 8,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-consent:0001",
+      "introducedIn": "0.6.0",
+      "checksum": "6effbf6e1da4b5e471b4a002e043bf9b81065b971942f4429b38f3759d7b4da2",
+      "file": "migrations/0001-consent-evidence-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0004"
+      ],
+      "description": "Add the neutral consent-document catalogue, immutable localized evidence, purpose events, privacy action evidence, and opaque legal-hold state.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-consent-evidence-foundation.preflight.sql",
+          "checksum": "bcdf664c69280240b6f5c6427ce7cae9c74ef4f0e7c036696d0fe8ff2e56f5d4"
+        },
+        "postflight": {
+          "file": "migrations/0001-consent-evidence-foundation.postflight.sql",
+          "checksum": "ae51577701ed5c05dc88fad6221ddd4640bbb6042b0b6fe9c5e1bc5a43c21f4f"
+        },
+        "rollback": {
+          "file": "migrations/0001-consent-evidence-foundation.rollback.sql",
+          "checksum": "d915752195df506cc2c0562538fddf109c4743a2c567e98b2f5e0943ec826bda"
+        },
+        "postRollback": {
+          "file": "migrations/0001-consent-evidence-foundation.post-rollback.sql",
+          "checksum": "69a126cd1e6e27233cdfca639292ab69a1c25a24015927a844314fe29d8c1f6e"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001"
+        ],
+        "postflight": {
+          "file": "migrations/0001-consent-evidence-foundation.adoption-postflight.sql",
+          "checksum": "0044d779715144e3a3f3ff467dc91e20f5dd93848b71d016e9d1b89ee5e770fb"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0002",
+      "introducedIn": "0.6.0",
+      "checksum": "985ef246bc0bc6ac2207ba498e8224ffa752d568d02752a1f56a66bccd7ba6a9",
+      "file": "migrations/0002-privacy-request-fingerprint.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0001"
+      ],
+      "description": "Bind every consent privacy action to a domain-separated exact request fingerprint so changed bounds or controller policy cannot replay one operation identity.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-privacy-request-fingerprint.preflight.sql",
+          "checksum": "b8ee92715ead9b439f82ce4e687c68dc04ebdad9816960583d407ad2c037629e"
+        },
+        "postflight": {
+          "file": "migrations/0002-privacy-request-fingerprint.postflight.sql",
+          "checksum": "3a68d28e0871d5fdf1a6ee25ecc0f5f5b8442f33f4b81d0574165e94e719edd4"
+        },
+        "rollback": {
+          "file": "migrations/0002-privacy-request-fingerprint.rollback.sql",
+          "checksum": "6dcb3e589a60fa731fcc8aee450f05dcac94418f7eb739789ca10c15400d46d7"
+        },
+        "postRollback": {
+          "file": "migrations/0002-privacy-request-fingerprint.post-rollback.sql",
+          "checksum": "3b53968ceb05cc32e2e9d722766a63bea7d780365b0f3cbc2b0b8d29509cc5a4"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002"
+        ],
+        "postflight": {
+          "file": "migrations/0002-privacy-request-fingerprint.adoption-postflight.sql",
+          "checksum": "9056c4beeb362066b385738109dab6c754fb6475b2c0f2bcfc15f741715baa9d"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0003",
+      "introducedIn": "0.6.0",
+      "checksum": "486c99835aecfd7038390526dfcde5c667efaed9cefdbcde71f9157a8b51649f",
+      "file": "migrations/0003-preference-action-ledger.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0002"
+      ],
+      "description": "Add a durable, protocol-bound preference-action ledger and fractional purpose-event timestamps so one complete optional-purpose decision set is atomic, replay-safe, and chronologically exact.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0003-preference-action-ledger.preflight.sql",
+          "checksum": "e5922cbb5a82f5551e5d29fc219cd7ea123fd733746bb3b6e7716ed650becb07"
+        },
+        "postflight": {
+          "file": "migrations/0003-preference-action-ledger.postflight.sql",
+          "checksum": "2067df2569b847536e29bd0a2c1eaf49707ce3cc15446889cd24258258bc5b02"
+        },
+        "rollback": {
+          "file": "migrations/0003-preference-action-ledger.rollback.sql",
+          "checksum": "bd02218d992bd45ab2b179534bea315e7e1a38cb0725fa74d376f7c11767f330"
+        },
+        "postRollback": {
+          "file": "migrations/0003-preference-action-ledger.post-rollback.sql",
+          "checksum": "9d440d5cdf8a4fbb5099e52ae34e56715024ad21d3de50ead4d726ae8072bdf2"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003"
+        ],
+        "postflight": {
+          "file": "migrations/0003-preference-action-ledger.adoption-postflight.sql",
+          "checksum": "efc4eadc9ffcccaaad7f206db6ff1610915d87a37df7ff4fc85ac7ebc1437ff1"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0004",
+      "introducedIn": "0.6.0",
+      "checksum": "2382c3c4ce1e569e38ce8243967ba45ac6b5469f0f0610709835dcbf60f1e361",
+      "file": "migrations/0004-purpose-event-subject-sequence.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0003"
+      ],
+      "description": "Add a durable per-subject sequence to purpose evidence, backfilled by occurred_at and event id, so same-timestamp decisions retain a deterministic database-owned order.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0004-purpose-event-subject-sequence.preflight.sql",
+          "checksum": "ec243613912e3410c918d944667209684d881929e43a1d8b895f73f9f88984fe"
+        },
+        "postflight": {
+          "file": "migrations/0004-purpose-event-subject-sequence.postflight.sql",
+          "checksum": "cda3fa86e8f6b76028cc8621e4a3584498511ad0b246a8673f392128c61b697b"
+        },
+        "rollback": {
+          "file": "migrations/0004-purpose-event-subject-sequence.rollback.sql",
+          "checksum": "3d8b4ec706b9ed3f9a1abbbe89b0f77d82c7afc1377bbc03dc13e33d700c69be"
+        },
+        "postRollback": {
+          "file": "migrations/0004-purpose-event-subject-sequence.post-rollback.sql",
+          "checksum": "5df34a353d6c640391bf13dcf9d1ca23e98d89ad6685551baacd318474f6c6a7"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003",
+          "@carlinacms/module-consent:0004"
+        ],
+        "postflight": {
+          "file": "migrations/0004-purpose-event-subject-sequence.adoption-postflight.sql",
+          "checksum": "c6932a143c08f835b128d47061449bdd92b809eed70b7b41a998e0406fee71f9"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0005",
+      "introducedIn": "0.6.0",
+      "checksum": "d37cd5e3ddd40baced37e5cb78bf3f8374df8e545b610ee353d0232ee15b7e44",
+      "file": "migrations/0005-private-preference-identities.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0004"
+      ],
+      "description": "Require an empty pre-release preference ledger before constraining durable identities to server-generated UUIDs and trusted protocol correlation; non-empty installations need audited remediation.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0005-private-preference-identities.preflight.sql",
+          "checksum": "3e96bf86095646356ba7b1d07aeef2d3f63110c689a599441a17fadd871a9271"
+        },
+        "postflight": {
+          "file": "migrations/0005-private-preference-identities.postflight.sql",
+          "checksum": "428598604c67ba4dd7b36fd4c271d3998aaec7b3ccfe9b5863ac840aa908bbd2"
+        },
+        "rollback": {
+          "file": "migrations/0005-private-preference-identities.rollback.sql",
+          "checksum": "c87ef59db9eb0d2634437844227b07941bb91cd0ba3512c9a0ba97ab3bcd8826"
+        },
+        "postRollback": {
+          "file": "migrations/0005-private-preference-identities.post-rollback.sql",
+          "checksum": "62cb43e4c309b2802abf8e7b4d5da6b7266f6b8e050ca1cbf26334425308e9aa"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003",
+          "@carlinacms/module-consent:0004",
+          "@carlinacms/module-consent:0005"
+        ],
+        "postflight": {
+          "file": "migrations/0005-private-preference-identities.adoption-postflight.sql",
+          "checksum": "f7b769e710585546cee4d46b7c93e33d4cf3476230d7fb54ac2859d70309f5a8"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0006",
+      "introducedIn": "0.6.0",
+      "checksum": "37fd5168195e7032cc1aa5f3655b17f6f6517e399f2279f6c13bc1aff85746bf",
+      "file": "migrations/0006-legal-receipt-correlation.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0005"
+      ],
+      "description": "Persist a bounded, non-unique workflow correlation on legal-document receipts without fabricating historical evidence.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0006-legal-receipt-correlation.preflight.sql",
+          "checksum": "ca7c04759f613a101a97444f40c84ab3fdaff813e67e549d6b2ed72274ea259d"
+        },
+        "postflight": {
+          "file": "migrations/0006-legal-receipt-correlation.postflight.sql",
+          "checksum": "f448d6984da793c033338115ab1c2ca6a3f676743d37877ad11455bc118e57f0"
+        },
+        "rollback": {
+          "file": "migrations/0006-legal-receipt-correlation.rollback.sql",
+          "checksum": "9ee21130de5eaf98c3e7a948c0c271b461d5b9f4bc5ad63c69fbfdfed193fdeb"
+        },
+        "postRollback": {
+          "file": "migrations/0006-legal-receipt-correlation.post-rollback.sql",
+          "checksum": "0018884424f20cc3bdbf9771e3a8aba6c7d8ba1bb7c82433cd1fad5a55cdcc0f"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003",
+          "@carlinacms/module-consent:0004",
+          "@carlinacms/module-consent:0005",
+          "@carlinacms/module-consent:0006"
+        ],
+        "postflight": {
+          "file": "migrations/0006-legal-receipt-correlation.adoption-postflight.sql",
+          "checksum": "c9c2f6555dc611c295b8bce3f0f23540abaa2490297b80cb747e06cec4e4a720"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0007",
+      "introducedIn": "0.6.0",
+      "checksum": "5bd1ff7f5fc8bf894021ba4b02d500e481858ad45c5aba5c855cc5c99442c429",
+      "file": "migrations/0007-legal-receipt-timestamp-precision.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0006"
+      ],
+      "description": "Preserve microsecond legal-receipt creation times, repair only provably stale legacy timestamps, and enforce creation-after-occurrence chronology.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0007-legal-receipt-timestamp-precision.preflight.sql",
+          "checksum": "12ddd5016b1c12a4d01843840c6acb951896c71b3b4e2a0d9cc1c25b1402e02e"
+        },
+        "postflight": {
+          "file": "migrations/0007-legal-receipt-timestamp-precision.postflight.sql",
+          "checksum": "6cc24feeff82fc38354f6c536cadc62cdaf66c3bf41af3f55c4b22f888485e95"
+        },
+        "rollback": {
+          "file": "migrations/0007-legal-receipt-timestamp-precision.rollback.sql",
+          "checksum": "cd57fbe323ad8b99edaa48dc35362e5786f5b54bb7a8583af7af14c9e470211c"
+        },
+        "postRollback": {
+          "file": "migrations/0007-legal-receipt-timestamp-precision.post-rollback.sql",
+          "checksum": "4cc79a901cfae10478837a9d1a1938e5b83ee0f43b354462ec776dbc80be99c7"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003",
+          "@carlinacms/module-consent:0004",
+          "@carlinacms/module-consent:0005",
+          "@carlinacms/module-consent:0006",
+          "@carlinacms/module-consent:0007"
+        ],
+        "postflight": {
+          "file": "migrations/0007-legal-receipt-timestamp-precision.adoption-postflight.sql",
+          "checksum": "c4ff22f9d7c92a13a4baf15da86be4363ca47d9b19898a2dea0c7962503e7a8c"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-consent:0008",
+      "introducedIn": "0.7.13",
+      "checksum": "f4659d0e9a222c0a124344015ef719e347644a580fbf6dc6c4cf5607149b76f8",
+      "file": "migrations/0008-document-publication-precision.sql",
+      "dependsOn": [
+        "@carlinacms/module-consent:0007"
+      ],
+      "description": "Preserve millisecond document publication and effective-time boundaries without rewriting historical timestamps; refuse precision-losing rollback.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0008-document-publication-precision.preflight.sql",
+          "checksum": "a9da9edfb2b1d482ae7d9b5b3590d08d0ffeb3d6077259b5ef6bf7d74a12be9b"
+        },
+        "postflight": {
+          "file": "migrations/0008-document-publication-precision.postflight.sql",
+          "checksum": "6125104ef25a17e208ac26383a0cd945cede66a35fa46a74bc9d1e4ccd809b89"
+        },
+        "rollback": {
+          "file": "migrations/0008-document-publication-precision.rollback.sql",
+          "checksum": "d4d4a1157aea96a4b320713ff0a280ba293f6799bab3f05f9dbfbaffd4a358d6"
+        },
+        "postRollback": {
+          "file": "migrations/0008-document-publication-precision.post-rollback.sql",
+          "checksum": "ffab11a051222edfb898da5312fcff2d20b1e966378293e9bc550cdc09cba56c"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-consent:0001",
+          "@carlinacms/module-consent:0002",
+          "@carlinacms/module-consent:0003",
+          "@carlinacms/module-consent:0004",
+          "@carlinacms/module-consent:0005",
+          "@carlinacms/module-consent:0006",
+          "@carlinacms/module-consent:0007",
+          "@carlinacms/module-consent:0008"
+        ],
+        "postflight": {
+          "file": "migrations/0008-document-publication-precision.adoption-postflight.sql",
+          "checksum": "d19b0cd13dd4be1d88bc4db4720508c5fce3817729d9c980a97a6341f6be9c31"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+# Local development database for this site. It listens on this machine only
+# (127.0.0.1:3307) and keeps its data in a named volume; `docker compose down -v`
+# deletes it. `pnpm run setup` starts it and points .env at it. If port 3307 is
+# taken, change it here and in DATABASE_URL.
+services:
+  database:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: site
+      MARIADB_USER: site
+      MARIADB_PASSWORD: site-local-only
+      MARIADB_ROOT_PASSWORD: root-local-only
+    ports:
+      - '127.0.0.1:3307:3306'
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  database:

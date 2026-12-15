@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Northstar</title>
+  <rect width="128" height="128" rx="34" fill="#102a2a"/>
+  <path d="m64 16 9.6 38.4L112 64l-38.4 9.6L64 112l-9.6-38.4L16 64l38.4-9.6Z" fill="#d8ff70"/>
+  <circle cx="64" cy="64" r="9" fill="#102a2a"/>
+</svg>

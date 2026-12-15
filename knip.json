@@ -1,0 +1,35 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/**/*.{ts,mjs}",
+        "quality/**/*.mjs",
+        "tests/**/*.test.ts",
+        "*.config.{ts,mjs}"
+      ],
+      "project": [
+        "scripts/**/*.{ts,mjs}",
+        "quality/**/*.mjs",
+        "tests/**/*.ts",
+        "*.{ts,mjs}"
+      ]
+    },
+    "apps/reference-site": {
+      "entry": [
+        "src/lib/site/application.ts",
+        "src/lib/site/registry.ts",
+        "src/lib/site/server/operations.ts",
+        "src/lib/site/server/auth-cli.ts"
+      ]
+    },
+    "packages/*": {
+      "project": ["src/**/*.{ts,mjs,svelte}"]
+    },
+    "packages/modules/*": {
+      "project": ["src/**/*.{ts,svelte}"]
+    }
+  },
+  "ignore": ["packages/cms-cli/template/**", "tests/fixtures/profiles/**"],
+  "ignoreDependencies": ["dependency-cruiser"]
+}

@@ -1,0 +1,164 @@
+{
+  "formatVersion": 1,
+  "id": "booking",
+  "platformVersion": "0.8.2",
+  "summary": "Booking resources, availability and reservations.",
+  "rank": 30,
+  "requires": [
+    "crm"
+  ],
+  "dependencies": {
+    "@carlinacms/module-booking": "0.8.2"
+  },
+  "schemaOwners": {
+    "@carlinacms/module-booking": {
+      "schemaVersion": 23,
+      "mode": "site-history",
+      "sourceJournal": "drizzle/meta/_journal.json",
+      "adoptedMigrations": [
+        "@carlinacms/module-booking:0001",
+        "@carlinacms/module-booking:0002",
+        "@carlinacms/module-booking:0003",
+        "@carlinacms/module-booking:0004",
+        "@carlinacms/module-booking:0005",
+        "@carlinacms/module-booking:0006",
+        "@carlinacms/module-booking:0007",
+        "@carlinacms/module-booking:0008",
+        "@carlinacms/module-booking:0009",
+        "@carlinacms/module-booking:0010",
+        "@carlinacms/module-booking:0011",
+        "@carlinacms/module-booking:0012",
+        "@carlinacms/module-booking:0013",
+        "@carlinacms/module-booking:0014",
+        "@carlinacms/module-booking:0015",
+        "@carlinacms/module-booking:0016",
+        "@carlinacms/module-booking:0017",
+        "@carlinacms/module-booking:0018",
+        "@carlinacms/module-booking:0019",
+        "@carlinacms/module-booking:0020",
+        "@carlinacms/module-booking:0021",
+        "@carlinacms/module-booking:0022",
+        "@carlinacms/module-booking:0023"
+      ]
+    }
+  },
+  "env": {
+    "BOOKING_COMMUNICATION_INTERNAL_LOCALE": "en",
+    "BOOKING_COMMUNICATION_INTERNAL_RECIPIENT": "replace-with-internal-recipient",
+    "BOOKING_COMMUNICATION_MESSAGE_ID_DOMAIN": "replace-with-message-id-domain",
+    "BOOKING_COMMUNICATION_RETENTION_DAYS": "30",
+    "BOOKING_INTAKE_EVIDENCE_ACTIVE_KEY_ID": "replace-with-active-key-id",
+    "BOOKING_INTAKE_EVIDENCE_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-distinct-base64url-32-byte-or-longer-key\"}]",
+    "BOOKING_LEGAL_HOLD_REASON_CODE": "replace-with-controller-owned-reason-code"
+  },
+  "registry": [
+    {
+      "name": "bookingCmsModule",
+      "from": "@carlinacms/module-booking/definition",
+      "order": 20
+    }
+  ],
+  "adminScreens": [
+    {
+      "name": "bookingAdminScreenComponents",
+      "from": "@carlinacms/module-booking/admin-screens"
+    }
+  ],
+  "schemaExports": [
+    "@carlinacms/module-booking/server/db-schema"
+  ],
+  "contributions": [
+    {
+      "id": "data-subject-retention",
+      "from": "@carlinacms/sveltekit/server/data-subject-retention-contribution",
+      "factory": "dataSubjectRetentionContribution",
+      "slot": 0
+    },
+    {
+      "id": "booking",
+      "from": "@carlinacms/module-booking/server/contribution",
+      "factory": "bookingContribution",
+      "slot": 30
+    }
+  ],
+  "with": {
+    "consent": {
+      "dependencies": {
+        "@carlinacms/integration-altcha": "0.8.2"
+      },
+      "schemaOwners": {
+        "@carlinacms/integration-altcha": {
+          "schemaVersion": 1,
+          "mode": "site-history",
+          "sourceJournal": "drizzle/meta/_journal.json",
+          "adoptedMigrations": [
+            "@carlinacms/integration-altcha:0001"
+          ]
+        }
+      },
+      "env": {
+        "ALTCHA_MASTER_SECRET": "replace-with-a-distinct-32-byte-or-longer-secret",
+        "BOOKING_PUBLIC_ABUSE_FALLBACK_URLS_JSON": "{\"en\":\"/en/contact\"}",
+        "BOOKING_PUBLIC_CSRF_ACTIVE_KEY_ID": "replace-with-active-key-id",
+        "BOOKING_PUBLIC_CSRF_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-distinct-base64url-32-byte-or-longer-key\"}]",
+        "BOOKING_PUBLIC_PROTOCOL_HMAC_KEY": "replace-with-a-distinct-base64url-32-byte-or-longer-key",
+        "BOOKING_PUBLIC_RESERVATION_HOLD_DURATION_SECONDS": "replace-with-hold-duration-seconds",
+        "BOOKING_PUBLIC_RESERVATION_PAYMENT_MODE": "replace-with-deposit-or-full",
+        "BOOKING_PUBLIC_RESERVATION_POLICY_VERSION": "replace-with-controller-owned-policy-version",
+        "BOOKING_PUBLIC_RESERVATION_PRIVACY_DOCUMENT_CODE": "replace-with-privacy-document-code",
+        "BOOKING_PUBLIC_RESERVATION_PRIVACY_LOCALE": "replace-with-site-locale",
+        "BOOKING_PUBLIC_RESERVATION_PRIVACY_VERSION_LABEL": "replace-with-published-version-label",
+        "BOOKING_PUBLIC_RESERVATION_RESOURCE_ID": "replace-with-trusted-booking-resource-id",
+        "BOOKING_PUBLIC_RESERVATION_SYSTEM_ACTOR_ID": "replace-with-system-actor-id",
+        "BOOKING_PUBLIC_RESERVATION_TERMS_DOCUMENT_CODE": "replace-with-terms-document-code",
+        "BOOKING_PUBLIC_RESERVATION_TERMS_LOCALE": "replace-with-site-locale",
+        "BOOKING_PUBLIC_RESERVATION_TERMS_VERSION_LABEL": "replace-with-published-version-label",
+        "BOOKING_PUBLIC_RESUME_ACTIVE_KEY_ID": "replace-with-active-key-id",
+        "BOOKING_PUBLIC_RESUME_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-distinct-base64url-32-byte-or-longer-key\"}]",
+        "BOOKING_PUBLIC_RESUME_TTL_SECONDS": "600"
+      },
+      "registry": [
+        {
+          "name": "altchaCmsModule",
+          "from": "@carlinacms/integration-altcha/definition",
+          "order": 10
+        }
+      ],
+      "schemaExports": [
+        "@carlinacms/integration-altcha/db-schema"
+      ],
+      "contributions": [
+        {
+          "id": "altcha",
+          "from": "@carlinacms/integration-altcha/server/contribution",
+          "factory": "altchaContribution",
+          "slot": 20
+        }
+      ],
+      "contributionPatches": [
+        {
+          "id": "booking",
+          "options": [
+            {
+              "name": "publicReservation",
+              "code": "true"
+            }
+          ],
+          "exportAs": "booking",
+          "comment": "The public booking routes read this contribution's services."
+        }
+      ],
+      "files": [
+        {
+          "target": "src/routes/[locale]/booking/+page.svelte"
+        },
+        {
+          "target": "src/routes/[locale]/booking/+page.server.ts"
+        },
+        {
+          "target": "src/routes/[locale]/booking/abuse-challenge/+server.ts"
+        }
+      ]
+    }
+  }
+}

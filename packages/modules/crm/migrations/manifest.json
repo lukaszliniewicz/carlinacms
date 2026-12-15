@@ -1,0 +1,219 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-crm",
+  "schemaVersion": 6,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-crm:0001",
+      "introducedIn": "0.6.0",
+      "checksum": "bf9a8da19817a421033f1bf22c08a37fa98992df5ab1e98879f01e7823897de7",
+      "file": "migrations/0001-private-directory-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0001"
+      ],
+      "description": "Add private CRM party-directory tables, bounded personal-data fields, source-keyed identity records, and private timeline fundamentals.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-private-directory-foundation.preflight.sql",
+          "checksum": "c6ba6ed05c1a06e8ab6c714d9b9033481de3228c2824ba945fd8fd755717dc00"
+        },
+        "postflight": {
+          "file": "migrations/0001-private-directory-foundation.postflight.sql",
+          "checksum": "393e7fc1dbd37d2f10b87d68e6419100856ce9230178f9c20266569b8a2c9d12"
+        },
+        "rollback": {
+          "file": "migrations/0001-private-directory-foundation.rollback.sql",
+          "checksum": "a3169882153aaa9143761bbb2945eac1a8340d9259ca50cb744882d808095842"
+        },
+        "postRollback": {
+          "file": "migrations/0001-private-directory-foundation.post-rollback.sql",
+          "checksum": "e5d05ed6fb5cc3b2b776fb8f1d98c2d6f76d46858f39079eb246c90ae7222b11"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-crm:0002",
+      "introducedIn": "0.6.0",
+      "checksum": "38735be20cb3ea48a52415fc845f6b070e4b1cb2ca2403c3c610b324efd26c2f",
+      "file": "migrations/0002-interaction-request-id.sql",
+      "dependsOn": [
+        "@carlinacms/module-crm:0001"
+      ],
+      "description": "Add an optional opaque request id to CRM interactions for global retry deduplication.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-interaction-request-id.preflight.sql",
+          "checksum": "f0dcce98590b8e4e509c96b3396b80ac1855d84a522944e015e8ad84072f7a5c"
+        },
+        "postflight": {
+          "file": "migrations/0002-interaction-request-id.postflight.sql",
+          "checksum": "4c7d0cd49c6263a503f78d008e9d87cdb5a7b86402ec38e08fc4ac8345633641"
+        },
+        "rollback": {
+          "file": "migrations/0002-interaction-request-id.rollback.sql",
+          "checksum": "2560409c2e6c7eb5fad231859b2f8974bde9f31d745cefb175d6196a315ac272"
+        },
+        "postRollback": {
+          "file": "migrations/0002-interaction-request-id.post-rollback.sql",
+          "checksum": "959f75706890d081937f5c09c1047bae7c2da04ec8700042e7b8aede71817cba"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-crm:0003",
+      "introducedIn": "0.6.0",
+      "checksum": "8496ca575da417b5bb92f975b303167ed891b3f77f5667102ce4c32f6e22e447",
+      "file": "migrations/0003-party-merge-redirects.sql",
+      "dependsOn": [
+        "@carlinacms/module-crm:0002"
+      ],
+      "description": "Add immutable, human-reviewed party merge redirects, bounded review evidence, merged party state, and origin-party interaction provenance.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0003-party-merge-redirects.preflight.sql",
+          "checksum": "f44108545920c224515b70465aae2cc049fc8016d7ee964bb3b3d164c65708e0"
+        },
+        "postflight": {
+          "file": "migrations/0003-party-merge-redirects.postflight.sql",
+          "checksum": "424a00564b4fa0839d099c23eac660bbfd82829c4563ae831a3abafab38ee177"
+        },
+        "rollback": {
+          "file": "migrations/0003-party-merge-redirects.rollback.sql",
+          "checksum": "50ed9c02cfffa0be1b4c30a0bd678d03b0f332887148d3e72acd505bf4db0cb8"
+        },
+        "postRollback": {
+          "file": "migrations/0003-party-merge-redirects.post-rollback.sql",
+          "checksum": "969146df79fc4606591da50a44b2c2c27c4254fda304eaeef19144d3f98f9728"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-crm:0004",
+      "introducedIn": "0.6.0",
+      "checksum": "b7cdd12575cdcc7b14b421d8a7c11d3e353332cc9ccc73552db511bbcaaa69e8",
+      "file": "migrations/0004-privacy-lifecycle-foundation.sql",
+      "dependsOn": [
+        "@carlinacms/module-crm:0003"
+      ],
+      "description": "Add safe CRM privacy-operation evidence, normalized bounded blocker and field codes, canonical legal-hold state, and short-lived single-use export review evidence with no raw personal-data payloads.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0004-privacy-lifecycle-foundation.preflight.sql",
+          "checksum": "42cefb37e3c0a2ec70c0dd73b70522b3573ffcf18168a2101e05d17fac7f4136"
+        },
+        "postflight": {
+          "file": "migrations/0004-privacy-lifecycle-foundation.postflight.sql",
+          "checksum": "354a21016bcd7c14e075c405a5fa7a0e12e8f26064eb644c0e119c8018f3bf38"
+        },
+        "rollback": {
+          "file": "migrations/0004-privacy-lifecycle-foundation.rollback.sql",
+          "checksum": "9dd5226644a552749a85bcdcc5599e60862af4195e45b54a26fb643f1701b607"
+        },
+        "postRollback": {
+          "file": "migrations/0004-privacy-lifecycle-foundation.post-rollback.sql",
+          "checksum": "65f3caf2ffe3da3471fd4dcb490d0f4859ff7b0f4224e09bad61158d491be5a0"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-crm:0005",
+      "introducedIn": "0.6.0",
+      "checksum": "e33eb92692adbac0c0cfd390695fc815e567b5a059bc652274d1fa67eb99a59b",
+      "file": "migrations/0005-privacy-family-commitment.sql",
+      "dependsOn": [
+        "@carlinacms/module-crm:0004"
+      ],
+      "description": "Persist the exact lowercase SHA-256 identity-family commitment for CRM privacy actions while retaining the installation-global opaque operation request identifier.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0005-privacy-family-commitment.preflight.sql",
+          "checksum": "a5fc5a61f2c8770048108cb05d0d2f5d8d114ca8590ef2e2524d98a49d69f9fc"
+        },
+        "postflight": {
+          "file": "migrations/0005-privacy-family-commitment.postflight.sql",
+          "checksum": "874c7652e18cf26322976dc2c9e2c858bb322ed87552299450b1d0c8dd83d828"
+        },
+        "rollback": {
+          "file": "migrations/0005-privacy-family-commitment.rollback.sql",
+          "checksum": "895c2f21964f350aa32c5aefd21eae1b5cebd1299e474cd6b44d72856f79a454"
+        },
+        "postRollback": {
+          "file": "migrations/0005-privacy-family-commitment.post-rollback.sql",
+          "checksum": "b09d1a2ea3a566ce38c1151b37bd9eda14cdd85f515f22031f948ca0c0ec543f"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-crm:0006",
+      "introducedIn": "0.6.0",
+      "checksum": "ba4ac737204684f1f1760f155bfaf2fd88728e6964b747746a6c8605a739f38c",
+      "file": "migrations/0006-privacy-operation-reviews.sql",
+      "dependsOn": [
+        "@carlinacms/module-crm:0005"
+      ],
+      "description": "Replace the unused legacy export-review foundation with an operation-typed, one-use export/anonymization review ledger bound to exact request, family, actor, and audit evidence.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0006-privacy-operation-reviews.preflight.sql",
+          "checksum": "36e727af38f0806a4acf39608449069e3a99440b2d42770299ecf574d93b534f"
+        },
+        "postflight": {
+          "file": "migrations/0006-privacy-operation-reviews.postflight.sql",
+          "checksum": "202484d766d1f549e77b63dbe8daa7b1fc763c083febf217d705ff0244aa03be"
+        },
+        "rollback": {
+          "file": "migrations/0006-privacy-operation-reviews.rollback.sql",
+          "checksum": "e54213551af91f11826b2c121884b4e65cb746c1f43290421253b7dd5be58e2b"
+        },
+        "postRollback": {
+          "file": "migrations/0006-privacy-operation-reviews.post-rollback.sql",
+          "checksum": "b59d6a754c79bc07bb3275f63d31820bc869713ca891f285c563a1da843f432a"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-crm:0001",
+          "@carlinacms/module-crm:0002",
+          "@carlinacms/module-crm:0003",
+          "@carlinacms/module-crm:0004",
+          "@carlinacms/module-crm:0005",
+          "@carlinacms/module-crm:0006"
+        ],
+        "postflight": {
+          "file": "migrations/0006-privacy-operation-reviews.adoption-postflight.sql",
+          "checksum": "9527e4828d03fb220c85c8cf389e5d1f35e466672029666ec5162ea04a068d80"
+        }
+      }
+    }
+  ]
+}

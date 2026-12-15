@@ -1,0 +1,50 @@
+import { error } from '@sveltejs/kit';
+import type { LayoutServerLoad } from './$types';
+import {
+  getLocaleMessages,
+  getSiteConfiguration,
+  getSiteLocales
+} from '@carlinacms/sveltekit/server/locale';
+import {
+  getNavigation,
+  getSettings
+} from '@carlinacms/sveltekit/server/content/repository';
+import {
+  readPublicSitePresentation,
+  readSitePresentation
+} from '@carlinacms/sveltekit/server/presentation-service';
+import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
+import '$lib/site/application';
+
+export const load: LayoutServerLoad = async ({ params, locals }) => {
+  const [locales, configuration] = await Promise.all([
+    getSiteLocales(),
+    getSiteConfiguration()
+  ]);
+  const siteLocale = locales.find(
+    (candidate) => candidate.code === params.locale
+  );
+  if (!siteLocale) error(404, 'Language not found.');
+  const locale = siteLocale.code;
+  const [navigation, settings, messages, presentation] = await Promise.all([
+    getNavigation(locale),
+    getSettings(locale),
+    getLocaleMessages(locale),
+    locals.user
+      ? readSitePresentation(locale)
+      : readPublicSitePresentation(locale)
+  ]);
+  const data = {
+    locale,
+    siteLocale,
+    locales,
+    primaryLocale: configuration.primaryLocale,
+    translationReviewPolicy: configuration.translationReviewPolicy,
+    navigation,
+    settings,
+    messages,
+    presentation,
+    user: locals.user
+  };
+  return locals.user ? data : projectAnonymousPublicData(data);
+};

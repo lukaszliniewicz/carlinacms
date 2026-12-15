@@ -1,0 +1,62 @@
+# Dependencies and package-manager caches
+node_modules/
+.pnpm-store/
+
+# SvelteKit and generated build output
+.svelte-kit/
+build/
+dist/
+.vercel/
+.netlify/
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc.local
+*.key
+*.pem
+*.pfx
+
+# Runtime data, local databases, and generated artifacts
+var/
+uploads/
+artifacts/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.pid
+*.log
+tmp/
+.temp/
+.cache/
+
+# Generated database metadata
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# OpenCode and AI agent tooling
+.claude/
+.opencode/
+opencode.json
+opencode.jsonc
+.codebase-memory/
+graphify-out/
+.firecrawl/
+
+# Local static-analysis diagnostics
+.quality-reports/

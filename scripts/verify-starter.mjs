@@ -1,0 +1,1076 @@
+import { createHash } from 'node:crypto';
+import {
+  access,
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  writeFile
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { verifyPublicSite } from '../packages/cms-cli/src/public-acceptance.mjs';
+import { createConnection } from 'mysql2/promise';
+import { parseDisposableDatabaseUrl } from './verification/disposable-database.mjs';
+import { verifyWorkerStarts } from './verification/worker-start.mjs';
+import {
+  formatAnonymousPublicBundleLine,
+  verifyAnonymousPublicBundle
+} from './lib/public-bundle-gate.mjs';
+
+const repositoryRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..'
+);
+const artifactRoot = path.join(repositoryRoot, 'artifacts');
+const suppliedPackageArtifacts =
+  process.env.CARLINACMS_VERIFICATION_ARTIFACTS_DIR?.trim();
+const packageArtifactDirectory = suppliedPackageArtifacts
+  ? path.resolve(suppliedPackageArtifacts)
+  : path.join(artifactRoot, 'packages');
+let verificationDirectory;
+let siteDirectory;
+const starterDatabaseUrl = process.env.STARTER_DATABASE_URL?.trim();
+// Validate before packing or starting a generated consumer. This verifier
+// migrates and seeds the supplied schema; it is never an installation probe.
+const starterDatabaseTarget = starterDatabaseUrl
+  ? parseDisposableDatabaseUrl(starterDatabaseUrl, 'STARTER_DATABASE_URL')
+  : undefined;
+
+async function assertEmptyStarterSchema() {
+  if (!starterDatabaseTarget) return;
+  const connection = await createConnection({
+    host: starterDatabaseTarget.host,
+    port: starterDatabaseTarget.port,
+    user: starterDatabaseTarget.username,
+    password: starterDatabaseTarget.password,
+    database: starterDatabaseTarget.databaseName
+  });
+  try {
+    const [rows] = await connection.query(
+      'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()'
+    );
+    if (!Array.isArray(rows) || rows.length !== 0) {
+      throw new Error(
+        'STARTER_DATABASE_URL must identify a fresh empty disposable schema.'
+      );
+    }
+  } finally {
+    await connection.end();
+  }
+}
+
+await assertEmptyStarterSchema();
+
+async function pathExists(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function assertSafeTarget(target) {
+  const temporaryRoot = path.resolve(tmpdir());
+  const resolved = path.resolve(target);
+  const relative = path.relative(temporaryRoot, resolved);
+  if (
+    !path.basename(resolved).startsWith('carlinacms-starter-verification-') ||
+    relative.startsWith('..') ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error(`Refusing to replace unsafe path ${target}.`);
+  }
+}
+
+function run(command, arguments_, cwd = repositoryRoot, options = {}) {
+  return new Promise((resolve, reject) => {
+    const viaCommandPrompt = process.platform === 'win32' && command === 'pnpm';
+    const executable = viaCommandPrompt
+      ? (process.env.ComSpec ?? 'cmd.exe')
+      : command;
+    const spawnArguments = viaCommandPrompt
+      ? [
+          '/d',
+          '/s',
+          '/c',
+          [command, ...arguments_]
+            .map((value) =>
+              /^[A-Za-z0-9_@./:=+,\\-]+$/.test(value)
+                ? value
+                : `"${value.replaceAll('"', '""')}"`
+            )
+            .join(' ')
+        ]
+      : arguments_;
+    const child = spawn(executable, spawnArguments, {
+      cwd,
+      shell: false,
+      stdio: options.capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+      env: {
+        ...process.env,
+        CI: 'true',
+        DATABASE_URL: '',
+        BETTER_AUTH_SECRET:
+          'starter-verification-secret-with-at-least-32-characters',
+        ORIGIN: 'http://127.0.0.1:4175',
+        PUBLIC_SITE_URL: 'http://127.0.0.1:4175',
+        MEDIA_ROOT: '',
+        ALLOW_CONTENT_FALLBACK: 'true',
+        ...(options.env ?? {})
+      }
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout?.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr?.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      if (code === 0) {
+        resolve({ stdout, stderr });
+        return;
+      }
+      reject(
+        new Error(
+          `${command} ${arguments_.join(' ')} failed${
+            signal ? ` with signal ${signal}` : ` with exit code ${code}`
+          }.\n${stderr || stdout}`
+        )
+      );
+    });
+  });
+}
+
+const productionOrigin = 'http://127.0.0.1:4175';
+
+/**
+ * Start the built starter exactly as production does, wait for /healthz, run
+ * the callback and stop it again.
+ */
+async function withProductionServer(directory, environment, callback) {
+  const origin = productionOrigin;
+  const child = spawn(process.execPath, ['build'], {
+    cwd: directory,
+    shell: false,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      CI: 'true',
+      NODE_ENV: 'production',
+      HOST: '127.0.0.1',
+      PORT: '4175',
+      DATABASE_URL: '',
+      BETTER_AUTH_SECRET:
+        'starter-verification-secret-with-at-least-32-characters',
+      ORIGIN: origin,
+      PUBLIC_SITE_URL: origin,
+      MEDIA_ROOT: path.join(verificationDirectory, 'runtime-media'),
+      ALLOW_CONTENT_FALLBACK: 'true',
+      ...environment
+    }
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    output += chunk;
+  });
+  const exited = new Promise((resolve) => {
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+  const pause = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+  try {
+    let ready = false;
+    let lastFailure;
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(
+          `The generated production server exited early with code ${
+            child.exitCode
+          }.\n${output}`
+        );
+      }
+      try {
+        const response = await fetch(`${origin}/healthz`);
+        if (response.status === 200) {
+          ready = true;
+          break;
+        }
+        lastFailure = new Error(`healthz returned ${response.status}`);
+      } catch (cause) {
+        lastFailure = cause;
+      }
+      await pause(250);
+    }
+    if (!ready) {
+      throw new Error(
+        `The generated production server did not become ready: ${
+          lastFailure instanceof Error
+            ? lastFailure.message
+            : String(lastFailure)
+        }.\n${output}`
+      );
+    }
+    await callback(origin);
+  } finally {
+    if (child.exitCode === null) child.kill('SIGTERM');
+    await Promise.race([exited, pause(3_000)]);
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
+}
+
+async function verifyProductionStart(directory) {
+  await withProductionServer(directory, {}, async (origin) => {
+    const acceptanceConfiguration = JSON.parse(
+      await readFile(path.join(directory, 'quality/public-site.json'), 'utf8')
+    );
+    const publicReceipts = await verifyPublicSite(acceptanceConfiguration, {
+      origin
+    });
+    console.log(`Public route receipts: ${JSON.stringify(publicReceipts)}`);
+
+    const discovery = await fetch(`${origin}/.well-known/opencode`);
+    const discoveryBody = await discovery.json();
+    if (
+      discovery.status !== 200 ||
+      discoveryBody?.mcp?.['carlina-starter']?.url !== `${origin}/api/mcp`
+    ) {
+      throw new Error(
+        'The generated OpenCode discovery response is incomplete.'
+      );
+    }
+
+    const openApi = await fetch(`${origin}/api/v1/openapi.json`);
+    const openApiBody = await openApi.json();
+    if (
+      openApi.status !== 200 ||
+      openApiBody?.openapi !== '3.1.0' ||
+      !openApiBody?.paths?.['/api/v1/site'] ||
+      openApiBody?.paths?.['/api/v1/pages']
+    ) {
+      throw new Error(
+        'The generated OpenAPI discovery response is incomplete.'
+      );
+    }
+
+    const login = await fetch(`${origin}/admin/login`);
+    const loginHtml = await login.text();
+    if (
+      login.status !== 200 ||
+      !loginHtml.includes('class="auth-card"') ||
+      !loginHtml.includes('id="carlinacms-theme"') ||
+      !loginHtml.includes('id="carlinacms-theme-preference"')
+    ) {
+      throw new Error(
+        'The generated authentication route did not receive the shared theme and auth shell.'
+      );
+    }
+
+    const override = await fetch(`${origin}/admin/forgot-password`);
+    const overrideHtml = await override.text();
+    const engineScreen = await fetch(`${origin}/admin/reset-password`);
+    const engineScreenHtml = await engineScreen.text();
+    if (
+      override.status !== 200 ||
+      !overrideHtml.includes('data-site-override="forgot-password"') ||
+      engineScreen.status !== 200 ||
+      !engineScreenHtml.includes('Choose a password') ||
+      engineScreenHtml.includes('data-site-override')
+    ) {
+      throw new Error(
+        'A site route file did not replace its engine screen, or the engine mount stopped serving the others.'
+      );
+    }
+    const unknownScreen = await fetch(`${origin}/admin/not-a-screen`, {
+      redirect: 'manual'
+    });
+    const unknownEndpoint = await fetch(`${origin}/api/v1/not-an-endpoint`);
+    const wrongMethod = await fetch(`${origin}/api/v1/site`, {
+      method: 'DELETE'
+    });
+    const unauthenticatedRest = await fetch(`${origin}/api/v1/site`);
+    if (
+      unknownScreen.status !== 303 ||
+      !unknownScreen.headers.get('location')?.endsWith('/admin/login') ||
+      unknownEndpoint.status !== 404 ||
+      wrongMethod.status !== 405 ||
+      wrongMethod.headers.get('allow') !== 'GET, HEAD' ||
+      unauthenticatedRest.status !== 401
+    ) {
+      throw new Error(
+        `The engine route mount answered unexpectedly: screen ${unknownScreen.status}, endpoint ${unknownEndpoint.status}, method ${wrongMethod.status} (${wrongMethod.headers.get('allow')}), REST ${unauthenticatedRest.status}.`
+      );
+    }
+
+    const publicDataResponse = await fetch(`${origin}/en/__data.json`);
+    const publicData = await publicDataResponse.text();
+    const forbiddenPublicKeys = [
+      'creditPending',
+      'definition',
+      'editableSurfaces',
+      'editorProfile',
+      'editorTheme',
+      'hasUnpublishedChanges',
+      'issues',
+      'isLive',
+      'lockVersion',
+      'needsReview',
+      'persistenceAvailable',
+      'sourceContentHash',
+      'sourceMemberId',
+      'sourcePageId',
+      'sourceRevisionNumber',
+      'sourceSnapshot',
+      'stored',
+      'translationBlockState',
+      'translationFieldState',
+      'translationReviewPolicy',
+      'translationStatus'
+    ];
+    const leakedPublicKeys = forbiddenPublicKeys.filter((key) =>
+      publicData.includes(`"${key}"`)
+    );
+    if (publicDataResponse.status !== 200 || leakedPublicKeys.length > 0) {
+      throw new Error(
+        `The generated anonymous page exposed private loader data: ${
+          leakedPublicKeys.join(', ') || publicDataResponse.status
+        }.`
+      );
+    }
+
+    const protectedResource = await fetch(
+      `${origin}/.well-known/oauth-protected-resource/api/mcp`
+    );
+    const protectedBody = await protectedResource.json();
+    if (
+      protectedResource.status !== 200 ||
+      protectedBody?.resource !== `${origin}/api/mcp` ||
+      !protectedBody?.authorization_servers?.length
+    ) {
+      throw new Error(
+        'The generated protected-resource metadata is incomplete.'
+      );
+    }
+
+    const unauthenticatedMcp = await fetch(`${origin}/api/mcp`);
+    if (
+      unauthenticatedMcp.status !== 401 ||
+      !unauthenticatedMcp.headers.get('www-authenticate')
+    ) {
+      throw new Error(
+        `The generated MCP endpoint returned ${
+          unauthenticatedMcp.status
+        } instead of an authentication challenge.`
+      );
+    }
+
+    const missingMedia = await fetch(`${origin}/media/not-a-real-media-id`);
+    if (missingMedia.status !== 404) {
+      throw new Error(
+        `The generated media endpoint returned ${
+          missingMedia.status
+        } instead of 404 for an unknown asset.`
+      );
+    }
+  });
+}
+
+const firstRunAdministrator = {
+  email: 'first-run-admin@starter.example',
+  name: 'Starter First Run',
+  password: 'first-run-temporary-Password-1',
+  replacement: 'first-run-chosen-Password-2'
+};
+
+/**
+ * Scenario A, last leg: the site that `pnpm run setup` prepared is served from
+ * its database, the administrator it created signs in, replaces the temporary
+ * password, edits the home page and publishes, and an anonymous visitor sees it.
+ */
+async function verifyFirstRunEditor(directory, environment, pageId) {
+  const admin = firstRunAdministrator;
+  await withProductionServer(directory, environment, async (origin) => {
+    const readHome = async () => {
+      const response = await fetch(`${origin}/en`);
+      return { status: response.status, html: await response.text() };
+    };
+    const before = await readHome();
+    if (before.status !== 200 || !before.html.includes('A clear place')) {
+      throw new Error(
+        `The first-run site did not serve its seeded home page (${before.status}).`
+      );
+    }
+    const login = await fetch(`${origin}/api/auth/sign-in/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({ email: admin.email, password: admin.password })
+    });
+    const cookies = (login.headers.getSetCookie?.() ?? []).map(
+      (value) => value.split(';', 1)[0]
+    );
+    if (login.status !== 200 || cookies.length === 0) {
+      throw new Error(
+        `The first administrator could not sign in (${login.status}).`
+      );
+    }
+    const cookie = cookies.join('; ');
+    const gated = await fetch(`${origin}/admin`, {
+      redirect: 'manual',
+      headers: { accept: 'text/html', cookie }
+    });
+    if (
+      gated.status !== 303 ||
+      gated.headers.get('location') !== '/admin/change-password'
+    ) {
+      throw new Error(
+        'The temporary-password gate did not hold the first administrator at the password change.'
+      );
+    }
+    const change = await fetch(`${origin}/admin/change-password?/change`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        accept: 'text/html',
+        'content-type': 'application/x-www-form-urlencoded',
+        cookie,
+        origin
+      },
+      body: new URLSearchParams({
+        currentPassword: admin.password,
+        newPassword: admin.replacement,
+        confirmPassword: admin.replacement
+      })
+    });
+    if (change.status !== 303 || change.headers.get('location') !== '/admin') {
+      throw new Error(
+        `The first administrator could not choose a password (${change.status}).`
+      );
+    }
+    const dashboard = await fetch(`${origin}/admin`, {
+      headers: { accept: 'text/html', cookie }
+    });
+    if (dashboard.status !== 200) {
+      throw new Error(
+        `The first administrator's dashboard returned ${dashboard.status}.`
+      );
+    }
+    const headline = 'Edited on the first run.';
+    const published = await fetch(`${origin}/api/admin/pages/${pageId}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie, origin },
+      body: JSON.stringify({ lockVersion: 1, h1: headline, intent: 'publish' })
+    });
+    if (published.status !== 200) {
+      throw new Error(
+        `Publishing an edit as the first administrator returned ${published.status}: ${await published.text()}`
+      );
+    }
+    const after = await readHome();
+    if (after.status !== 200 || !after.html.includes(headline)) {
+      throw new Error(
+        'The published edit is not visible to an anonymous visitor.'
+      );
+    }
+  });
+}
+
+const creationArguments = [
+  '--name',
+  'CarlinaStarterVerification',
+  '--site-id',
+  'carlina-starter',
+  '--package-name',
+  'carlina-starter-verification',
+  '--site-url',
+  'https://starter.example',
+  '--country-code',
+  'FI',
+  '--mail-from',
+  'website@starter.example'
+];
+
+function captureNode(arguments_, cwd) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, arguments_, {
+      cwd,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
+    child.once('error', reject);
+    child.once('exit', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+/**
+ * Every former creation profile is built twice by the packed CLI: directly with
+ * `create --with`, and from the ordinary starter by `add`ing its recipes one at
+ * a time. The two trees must be identical, and doctor's recipe check must pass
+ * on both. The full profile is also built in the opposite order. No packages
+ * are installed and no database is touched.
+ */
+async function verifyRecipeAdditions(cliPackageRoot, workDirectory) {
+  const cli = path.join(cliPackageRoot, 'src', 'cli.mjs');
+  const recipeRoot = path.join(cliPackageRoot, 'template', 'recipes');
+  const catalogue = JSON.parse(
+    await readFile(path.join(recipeRoot, 'catalogue.json'), 'utf8')
+  );
+  const recipes = new Map();
+  for (const entry of await readdir(recipeRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    recipes.set(
+      entry.name,
+      JSON.parse(
+        await readFile(path.join(recipeRoot, entry.name, 'recipe.json'), 'utf8')
+      )
+    );
+  }
+  const closure = (names) => {
+    const found = new Set();
+    const visit = (id) => {
+      if (found.has(id)) return;
+      found.add(id);
+      for (const required of recipes.get(id).requires ?? []) visit(required);
+    };
+    names.forEach(visit);
+    return [...found].sort((a, b) => recipes.get(a).rank - recipes.get(b).rank);
+  };
+  const create = (directory, extra = []) =>
+    run(
+      'node',
+      [cli, 'create', directory, ...creationArguments, ...extra],
+      workDirectory,
+      { capture: true }
+    );
+  const recipeCheck = async (directory) => {
+    const { stdout } = await captureNode(
+      [cli, 'doctor', '--json', '--cwd', directory],
+      workDirectory
+    );
+    const state = JSON.parse(stdout).checks.find(
+      (check) => check.code === 'recipe-state'
+    );
+    if (state?.status !== 'ok') {
+      throw new Error(
+        `doctor did not verify the recipes in ${path.basename(directory)}: ${state?.message ?? 'no recipe check'}`
+      );
+    }
+  };
+  const compare = async (left, right, label) => {
+    const [a, b] = await Promise.all([
+      directorySnapshot(left),
+      directorySnapshot(right)
+    ]);
+    const different = [
+      ...new Set([...Object.keys(a), ...Object.keys(b)])
+    ].filter((file) => a[file] !== b[file]);
+    if (different.length > 0) {
+      throw new Error(
+        `${label}: adding recipes one at a time differs from direct creation in ${different.join(', ')}.`
+      );
+    }
+  };
+  const base = path.join(workDirectory, 'recipe-additions');
+  await mkdir(base, { recursive: true });
+  let built = 0;
+  for (const [profile, names] of Object.entries(catalogue.profiles)) {
+    const ids = closure(names);
+    const direct = path.join(base, `${profile}-direct`);
+    const added = path.join(base, `${profile}-added`);
+    await create(direct, ['--with', profile]);
+    await create(added);
+    for (const id of ids) {
+      await run('node', [cli, 'add', id, '--cwd', added], workDirectory, {
+        capture: true
+      });
+    }
+    await compare(added, direct, profile);
+    await recipeCheck(direct);
+    await recipeCheck(added);
+    built += 1;
+  }
+  const full = Object.keys(catalogue.profiles).at(-1);
+  const reversed = path.join(base, 'reversed');
+  await create(reversed);
+  for (const id of closure(catalogue.profiles[full]).reverse()) {
+    await run('node', [cli, 'add', id, '--cwd', reversed], workDirectory, {
+      capture: true
+    });
+  }
+  await compare(
+    reversed,
+    path.join(base, `${full}-direct`),
+    `${full} reversed`
+  );
+  console.log(
+    `Recipes: ${built} creation profiles built by adding recipes one at a time equal their direct creation.`
+  );
+}
+
+async function fileDigest(target) {
+  return createHash('sha256')
+    .update(await readFile(target))
+    .digest('hex');
+}
+
+async function directorySnapshot(directory, prefix = '') {
+  const result = {};
+  for (const entry of await readdir(directory, {
+    withFileTypes: true
+  })) {
+    const relative = path.join(prefix, entry.name);
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      Object.assign(result, await directorySnapshot(target, relative));
+    } else {
+      result[relative.replaceAll('\\', '/')] = await fileDigest(target);
+    }
+  }
+  return result;
+}
+
+async function unresolvedTemplateTokens(directory, prefix = '') {
+  const result = [];
+  for (const entry of await readdir(directory, {
+    withFileTypes: true
+  })) {
+    const relative = path.join(prefix, entry.name);
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      result.push(...(await unresolvedTemplateTokens(target, relative)));
+      continue;
+    }
+    if (
+      !/\.(?:css|example|html|js|json|md|mjs|svelte|svg|ts|yaml|yml)$/.test(
+        entry.name
+      )
+    ) {
+      continue;
+    }
+    const tokens = (await readFile(target, 'utf8')).match(
+      /__(?:CARLINACMS|PACKAGE|SITE)_[A-Z0-9_]+__/g
+    );
+    for (const token of tokens ?? []) {
+      result.push(`${relative.replaceAll('\\', '/')}: ${token}`);
+    }
+  }
+  return result;
+}
+
+if (!suppliedPackageArtifacts) {
+  await run('node', ['scripts/verify-package-artifacts.mjs']);
+}
+const artifactManifest = JSON.parse(
+  await readFile(path.join(packageArtifactDirectory, 'manifest.json'), 'utf8')
+);
+if (
+  typeof artifactManifest.release !== 'string' ||
+  !artifactManifest.release ||
+  !Array.isArray(artifactManifest.packages) ||
+  artifactManifest.packages.length === 0
+) {
+  throw new Error('The package artifact manifest is empty or invalid.');
+}
+const artifactNames = new Set();
+const artifactFiles = new Set();
+for (const artifact of artifactManifest.packages) {
+  if (
+    !/^@carlinacms\/[a-z0-9-]+$/.test(artifact.name) ||
+    !/^[a-z0-9][a-z0-9._-]*\.tgz$/.test(artifact.file) ||
+    !/^[a-f0-9]{64}$/.test(artifact.sha256) ||
+    artifact.version !== artifactManifest.release ||
+    artifactNames.has(artifact.name) ||
+    artifactFiles.has(artifact.file)
+  ) {
+    throw new Error('The package artifact manifest has an invalid entry.');
+  }
+  artifactNames.add(artifact.name);
+  artifactFiles.add(artifact.file);
+  if (
+    (await fileDigest(path.join(packageArtifactDirectory, artifact.file))) !==
+    artifact.sha256
+  ) {
+    throw new Error(`The ${artifact.name} tarball does not match its SHA-256.`);
+  }
+}
+
+verificationDirectory = await mkdtemp(
+  path.join(tmpdir(), 'carlinacms-starter-verification-')
+);
+assertSafeTarget(verificationDirectory);
+siteDirectory = path.join(verificationDirectory, 'site');
+
+let completed = false;
+try {
+  const cliArtifact = artifactManifest.packages.find(
+    (item) => item.name === '@carlinacms/cli'
+  );
+  if (!cliArtifact) {
+    throw new Error('The packed CLI artifact is missing.');
+  }
+  const cliExtractDirectory = path.join(verificationDirectory, 'cli-package');
+  await mkdir(cliExtractDirectory, { recursive: true });
+  await run(
+    'tar',
+    [
+      '-xf',
+      path.join(packageArtifactDirectory, cliArtifact.file),
+      '-C',
+      cliExtractDirectory
+    ],
+    verificationDirectory
+  );
+  await run(
+    'node',
+    [
+      path.join(cliExtractDirectory, 'package', 'src', 'cli.mjs'),
+      'create',
+      siteDirectory,
+      ...creationArguments
+    ],
+    verificationDirectory
+  );
+
+  await verifyRecipeAdditions(
+    path.join(cliExtractDirectory, 'package'),
+    verificationDirectory
+  );
+
+  const manifestPath = path.join(siteDirectory, 'package.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const overrides = {};
+  for (const artifact of artifactManifest.packages) {
+    const relativeArchive = path
+      .relative(
+        siteDirectory,
+        path.join(packageArtifactDirectory, artifact.file)
+      )
+      .replaceAll('\\', '/');
+    overrides[artifact.name] = `file:${relativeArchive}`;
+  }
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  );
+  const overrideLines = Object.entries(overrides)
+    .map(([name, value]) => `  '${name}': '${value}'`)
+    .join('\n');
+  await writeFile(
+    path.join(siteDirectory, 'pnpm-workspace.yaml'),
+    `packages: []\n\n` +
+      `overrides:\n${overrideLines}\n\n` +
+      `allowBuilds:\n` +
+      `  esbuild: true\n` +
+      `  sharp: true\n`,
+    'utf8'
+  );
+
+  const generatedSource = await directorySnapshot(
+    path.join(siteDirectory, 'src')
+  );
+  const unresolvedTokens = await unresolvedTemplateTokens(siteDirectory);
+  const requiredGeneratedFiles = [
+    'AGENTS.md',
+    '.env.example',
+    '.env.production.example',
+    '.github/dependabot.yml',
+    '.github/workflows/ci.yml',
+    'scripts/media-worker.ts',
+    'scripts/durable-work-worker.ts',
+    'scripts/seed.ts',
+    'src/routes/admin/+layout.server.ts',
+    'src/routes/admin/+layout.svelte',
+    'src/routes/admin/[...path]/+page.server.ts',
+    'src/routes/admin/[...path]/+page.ts',
+    'src/routes/admin/[...path]/+page.svelte',
+    'src/routes/api/[...path]/+server.ts',
+    'src/routes/.well-known/oauth-authorization-server/+server.ts',
+    'src/routes/.well-known/opencode/+server.ts',
+    'src/routes/healthz/+server.ts'
+  ];
+  const missingGeneratedFiles = [];
+  for (const relative of requiredGeneratedFiles) {
+    if (!(await pathExists(path.join(siteDirectory, relative)))) {
+      missingGeneratedFiles.push(relative);
+    }
+  }
+  if (
+    Object.keys(generatedSource).length === 0 ||
+    missingGeneratedFiles.length > 0
+  ) {
+    throw new Error(
+      `Starter generation is missing required files: ${
+        missingGeneratedFiles.join(', ') || 'generated source'
+      }.`
+    );
+  }
+  // The engine mounts administration screens and API endpoints through two
+  // rest routes; a starter keeps at most eight route files for both.
+  const mountFiles = Object.keys(generatedSource).filter(
+    (relative) =>
+      relative.startsWith('routes/admin/') || relative.startsWith('routes/api/')
+  );
+  if (mountFiles.length > 8) {
+    throw new Error(
+      `The starter writes ${mountFiles.length} administration and API route files; at most eight are expected: ${mountFiles.join(', ')}.`
+    );
+  }
+  if (unresolvedTokens.length > 0) {
+    throw new Error(
+      `Starter generation left unresolved tokens: ${unresolvedTokens.join(
+        ', '
+      )}.`
+    );
+  }
+
+  await run('pnpm', ['install'], siteDirectory);
+
+  const installedCarlinaPackages = new Set(
+    [
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.devDependencies ?? {})
+    ].filter((name) => name.startsWith('@carlinacms/'))
+  );
+  for (const artifact of artifactManifest.packages.filter((item) =>
+    installedCarlinaPackages.has(item.name)
+  )) {
+    const installedPath = path.join(
+      siteDirectory,
+      'node_modules',
+      ...artifact.name.split('/')
+    );
+    const resolved = await realpath(installedPath);
+    if (resolved.startsWith(path.join(repositoryRoot, 'packages') + path.sep)) {
+      throw new Error(
+        `${artifact.name} resolved to workspace source instead of a tarball.`
+      );
+    }
+  }
+
+  const snapshotMigrations = () =>
+    directorySnapshot(path.join(siteDirectory, 'drizzle'));
+  const seedPrefix = `site-${createHash('sha256')
+    .update('carlina-starter')
+    .digest('hex')
+    .slice(0, 12)}`;
+  let persistentEnvironment;
+  if (starterDatabaseUrl) {
+    // Scenario A: `pnpm run setup` alone prepares the environment, the initial
+    // migration, the schema, the baseline and seed, and the administrator.
+    await assertEmptyStarterSchema();
+    persistentEnvironment = {
+      DATABASE_URL: starterDatabaseUrl,
+      MEDIA_ROOT: path.join(verificationDirectory, 'media'),
+      ALLOW_CONTENT_FALLBACK: 'false'
+    };
+    const setupArguments = [
+      'run',
+      'setup',
+      '--email',
+      firstRunAdministrator.email,
+      '--name',
+      firstRunAdministrator.name
+    ];
+    const firstSetup = await run('pnpm', setupArguments, siteDirectory, {
+      capture: true,
+      env: {
+        ...persistentEnvironment,
+        BOOTSTRAP_ADMIN_PASSWORD: firstRunAdministrator.password
+      }
+    });
+    for (const expected of [
+      'Initial migration',
+      'Migrations',
+      'Site baseline and seed content',
+      'Created administrator',
+      'pnpm dev'
+    ]) {
+      if (!firstSetup.stdout.includes(expected)) {
+        throw new Error(`The first setup run did not report "${expected}".`);
+      }
+    }
+    const generatedEnvironment = await readFile(
+      path.join(siteDirectory, '.env'),
+      'utf8'
+    );
+    if (
+      !/^BETTER_AUTH_SECRET=(?!replace-with)\S{32,}$/mu.test(
+        generatedEnvironment
+      ) ||
+      !/^MEDIA_ROOT=\.\/var\/media$/mu.test(generatedEnvironment) ||
+      generatedEnvironment.includes(starterDatabaseUrl)
+    ) {
+      throw new Error('Setup wrote an unexpected .env.');
+    }
+    const afterSetup = await snapshotMigrations();
+    await run('pnpm', ['db:generate'], siteDirectory);
+    if (
+      JSON.stringify(afterSetup) !== JSON.stringify(await snapshotMigrations())
+    ) {
+      throw new Error(
+        'Generating the schema after setup changed the schema journal.'
+      );
+    }
+    const repeatedSetup = await run('pnpm', setupArguments, siteDirectory, {
+      capture: true,
+      env: persistentEnvironment
+    });
+    if (
+      !repeatedSetup.stdout.includes('already applied') ||
+      !repeatedSetup.stdout.includes('An administrator already exists')
+    ) {
+      throw new Error(
+        'A repeated setup did not report its seed guard and the existing administrator.'
+      );
+    }
+    // Later gates run exactly as before, without the setup's environment.
+    await rm(path.join(siteDirectory, '.env'));
+  } else {
+    await run('pnpm', ['db:generate'], siteDirectory);
+    const firstMigrationSnapshot = await snapshotMigrations();
+    await run('pnpm', ['db:generate'], siteDirectory);
+    if (
+      JSON.stringify(firstMigrationSnapshot) !==
+      JSON.stringify(await snapshotMigrations())
+    ) {
+      throw new Error(
+        'A second starter migration generation changed the schema journal.'
+      );
+    }
+  }
+
+  if (persistentEnvironment) {
+    await verifyWorkerStarts({
+      siteDirectory,
+      environment: {
+        ...persistentEnvironment,
+        BETTER_AUTH_SECRET:
+          'starter-verification-secret-with-at-least-32-characters',
+        ORIGIN: 'http://127.0.0.1:4175',
+        PUBLIC_SITE_URL: 'http://127.0.0.1:4175'
+      },
+      redact: (text) => text.replaceAll(starterDatabaseUrl, '[redacted]')
+    });
+  }
+
+  await run('pnpm', ['exec', 'carlinacms', 'doctor', '--json'], siteDirectory);
+  await run('pnpm', ['quality:static'], siteDirectory);
+  await run('pnpm', ['test'], siteDirectory);
+  // A site replaces one engine screen with a more specific route file. The
+  // override is added after the static and unit gates, for the build only.
+  const overrideDirectory = path.join(
+    siteDirectory,
+    'src/routes/admin/forgot-password'
+  );
+  await mkdir(overrideDirectory, { recursive: true });
+  await writeFile(
+    path.join(overrideDirectory, '+page.svelte'),
+    '<p data-site-override="forgot-password">Site-owned recovery</p>\n',
+    'utf8'
+  );
+  await run('pnpm', ['build'], siteDirectory);
+  console.log(
+    formatAnonymousPublicBundleLine(
+      await verifyAnonymousPublicBundle(siteDirectory)
+    )
+  );
+  await verifyProductionStart(siteDirectory);
+  if (persistentEnvironment) {
+    // A production server refuses a plain-HTTP origin unless content fallback
+    // is allowed. The database is still the source: the edit below only shows
+    // up for visitors if it was stored and published there.
+    await verifyFirstRunEditor(
+      siteDirectory,
+      { ...persistentEnvironment, ALLOW_CONTENT_FALLBACK: 'true' },
+      `${seedPrefix}-home-en`
+    );
+  }
+
+  await writeFile(
+    path.join(artifactRoot, 'starter-verification.json'),
+    `${JSON.stringify(
+      {
+        formatVersion: 1,
+        release: artifactManifest.release,
+        verifiedAt: new Date().toISOString(),
+        packages: artifactManifest.packages.map(
+          ({ name, version, sha256 }) => ({
+            name,
+            version,
+            sha256
+          })
+        ),
+        checks: [
+          'generated-site-owned-source',
+          'agent-ownership-guidance',
+          'auth-recovery-password-change-and-oauth-consent',
+          'engine-route-mount-and-screen-override',
+          'generated-ci',
+          'health-endpoint',
+          'media-worker-mount',
+          'persistent-site-seed',
+          ...(starterDatabaseUrl
+            ? [
+                'persistent-database-seed',
+                'first-run-setup',
+                'first-run-editor-published-edit',
+                'worker-start'
+              ]
+            : []),
+          'tarball-only-install',
+          'migration-generation-idempotent',
+          'recipe-additions-equal-direct-creation',
+          'doctor',
+          'check',
+          'test',
+          'build',
+          'anonymous-public-bundle-excludes-editor',
+          'built-public-seo-payload-and-asset-budgets',
+          'production-start',
+          'media-and-mcp-module-load'
+        ]
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+  completed = true;
+  console.log(
+    `Verified the clean CarlinaCMS starter against ${
+      artifactManifest.packages.length
+    } packed packages.`
+  );
+} finally {
+  if (completed) {
+    await rm(verificationDirectory, {
+      recursive: true,
+      force: true
+    });
+  } else {
+    console.error(
+      `Starter verification workspace retained at ${verificationDirectory}.`
+    );
+  }
+}

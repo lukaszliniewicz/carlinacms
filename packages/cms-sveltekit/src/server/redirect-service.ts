@@ -1,0 +1,363 @@
+import { randomUUID } from 'node:crypto';
+import { and, asc, eq } from 'drizzle-orm';
+import { db } from '@carlinacms/sveltekit/server/db';
+import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
+import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
+import {
+  auditEvents,
+  redirects
+} from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  createsRedirectLoop,
+  internalRedirectPath
+} from '@carlinacms/sveltekit/server/redirect-validation';
+import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
+
+type RedirectResult<T> =
+  | { ok: true; status: 200 | 201; data: T }
+  | {
+      ok: false;
+      status: 400 | 403 | 404 | 409 | 503;
+      message: string;
+      code?: string;
+      params?: Readonly<Record<string, string | number>>;
+      details?: Record<string, unknown>;
+    };
+
+export async function listRedirects(): Promise<
+  RedirectResult<Array<typeof redirects.$inferSelect>>
+> {
+  if (!db)
+    return {
+      ok: false,
+      status: 503,
+      message: 'The database is not configured.',
+      code: 'redirects.database_not_configured'
+    };
+  return {
+    ok: true,
+    status: 200,
+    data: await db.select().from(redirects).orderBy(asc(redirects.fromPath))
+  };
+}
+
+export async function createRedirect(
+  input: Record<string, unknown>,
+  actor: SiteActor
+): Promise<RedirectResult<typeof redirects.$inferSelect>> {
+  if (!db)
+    return {
+      ok: false,
+      status: 503,
+      message: 'The database is not configured.',
+      code: 'redirects.database_not_configured'
+    };
+  if (!actor.isAdmin)
+    return {
+      ok: false,
+      status: 403,
+      message: 'Administrator access is required to manage redirects.',
+      code: 'redirects.admin_required'
+    };
+  const fromPath = internalRedirectPath(String(input.fromPath ?? ''));
+  const toPath = internalRedirectPath(String(input.toPath ?? ''));
+  const statusCode = Number(input.statusCode) === 301 ? 301 : 308;
+  const active = input.active !== false;
+  if (!fromPath || !toPath)
+    return {
+      ok: false,
+      status: 400,
+      message:
+        'Both paths must be internal paths beginning with one slash and contain no query or fragment.',
+      code: 'redirects.invalid_paths'
+    };
+  if (fromPath === toPath)
+    return {
+      ok: false,
+      status: 400,
+      message: 'A redirect cannot point to itself.',
+      code: 'redirects.self'
+    };
+  const id = randomUUID();
+  try {
+    return await db.transaction(
+      async (tx): Promise<RedirectResult<typeof redirects.$inferSelect>> => {
+        const existing = await tx
+          .select()
+          .from(redirects)
+          .orderBy(asc(redirects.id))
+          .for('update');
+        if (existing.some((entry) => entry.fromPath === fromPath))
+          return {
+            ok: false,
+            status: 409,
+            message: 'That source path already has a redirect.',
+            code: 'redirects.source_exists',
+            params: { path: fromPath }
+          };
+        if (createsRedirectLoop(existing, { id, fromPath, toPath, active }))
+          return {
+            ok: false,
+            status: 400,
+            message: 'This redirect would create a loop.',
+            code: 'redirects.loop'
+          };
+        const row: typeof redirects.$inferInsert = {
+          id,
+          fromPath,
+          toPath,
+          statusCode,
+          active,
+          lockVersion: 1,
+          createdBy: actor.userId
+        };
+        await tx.insert(redirects).values(row);
+        await tx.insert(auditEvents).values({
+          id: randomUUID(),
+          actorId: actor.userId,
+          action: 'redirect.create',
+          entityType: 'redirect',
+          entityId: id,
+          payload: {
+            fromPath,
+            toPath,
+            statusCode,
+            active,
+            surface: actor.surface,
+            apiKeyId: actor.apiKeyId
+          },
+          ipAddress: actor.ipAddress
+        });
+        const [created] = await tx
+          .select()
+          .from(redirects)
+          .where(eq(redirects.id, id))
+          .limit(1);
+        return { ok: true, status: 201, data: created };
+      }
+    );
+  } catch (cause) {
+    if (isDuplicateKeyError(cause))
+      return {
+        ok: false,
+        status: 409,
+        message: 'That source path already has a redirect.',
+        code: 'redirects.source_exists',
+        params: { path: fromPath }
+      };
+    throw cause;
+  }
+}
+
+export async function updateRedirect(
+  id: string,
+  input: Record<string, unknown>,
+  actor: SiteActor
+): Promise<RedirectResult<typeof redirects.$inferSelect>> {
+  if (!db)
+    return {
+      ok: false,
+      status: 503,
+      message: 'The database is not configured.',
+      code: 'redirects.database_not_configured'
+    };
+  if (!actor.isAdmin)
+    return {
+      ok: false,
+      status: 403,
+      message: 'Administrator access is required to manage redirects.',
+      code: 'redirects.admin_required'
+    };
+  const expectedVersion = Number(input.lockVersion);
+  return db.transaction(
+    async (tx): Promise<RedirectResult<typeof redirects.$inferSelect>> => {
+      const all = await tx
+        .select()
+        .from(redirects)
+        .orderBy(asc(redirects.id))
+        .for('update');
+      const current = all.find((entry) => entry.id === id);
+      if (!current)
+        return {
+          ok: false,
+          status: 404,
+          message: 'Redirect not found.',
+          code: 'redirects.not_found'
+        };
+      if (current.lockVersion !== expectedVersion)
+        return {
+          ok: false,
+          status: 409,
+          message:
+            'This redirect changed elsewhere. Read it again before saving.',
+          code: 'redirects.changed_elsewhere',
+          details: { currentLockVersion: current.lockVersion }
+        };
+      const fromPath =
+        input.fromPath === undefined
+          ? current.fromPath
+          : internalRedirectPath(String(input.fromPath));
+      const toPath =
+        input.toPath === undefined
+          ? current.toPath
+          : internalRedirectPath(String(input.toPath));
+      const statusCode =
+        input.statusCode === undefined
+          ? current.statusCode
+          : Number(input.statusCode) === 301
+            ? 301
+            : 308;
+      const active =
+        input.active === undefined ? current.active : input.active === true;
+      if (!fromPath || !toPath)
+        return {
+          ok: false,
+          status: 400,
+          message: 'Both paths must be valid internal paths.',
+          code: 'redirects.invalid_paths'
+        };
+      if (fromPath === toPath)
+        return {
+          ok: false,
+          status: 400,
+          message: 'A redirect cannot point to itself.',
+          code: 'redirects.self'
+        };
+      if (all.some((entry) => entry.id !== id && entry.fromPath === fromPath))
+        return {
+          ok: false,
+          status: 409,
+          message: 'That source path already has a redirect.',
+          code: 'redirects.source_exists',
+          params: { path: fromPath }
+        };
+      if (createsRedirectLoop(all, { id, fromPath, toPath, active }))
+        return {
+          ok: false,
+          status: 400,
+          message: 'This redirect would create a loop.',
+          code: 'redirects.loop'
+        };
+      const values = {
+        fromPath,
+        toPath,
+        statusCode,
+        active,
+        lockVersion: current.lockVersion + 1,
+        updatedAt: new Date()
+      };
+      const saved = await tx
+        .update(redirects)
+        .set(values)
+        .where(
+          and(
+            eq(redirects.id, id),
+            eq(redirects.lockVersion, current.lockVersion)
+          )
+        );
+      if (affectedRowCount(saved) !== 1)
+        return {
+          ok: false,
+          status: 409,
+          message:
+            'This redirect changed elsewhere. Read it again before saving.',
+          code: 'redirects.changed_elsewhere'
+        };
+      await tx.insert(auditEvents).values({
+        id: randomUUID(),
+        actorId: actor.userId,
+        action: 'redirect.update',
+        entityType: 'redirect',
+        entityId: id,
+        payload: {
+          fromPath,
+          toPath,
+          statusCode,
+          active,
+          surface: actor.surface,
+          apiKeyId: actor.apiKeyId
+        },
+        ipAddress: actor.ipAddress
+      });
+      return { ok: true, status: 200, data: { ...current, ...values } };
+    }
+  );
+}
+
+export async function deleteRedirect(
+  id: string,
+  lockVersion: number,
+  actor: SiteActor
+): Promise<RedirectResult<{ id: string; fromPath: string }>> {
+  if (!db)
+    return {
+      ok: false,
+      status: 503,
+      message: 'The database is not configured.',
+      code: 'redirects.database_not_configured'
+    };
+  if (!actor.isAdmin)
+    return {
+      ok: false,
+      status: 403,
+      message: 'Administrator access is required to remove redirects.',
+      code: 'redirects.admin_required'
+    };
+  return db.transaction(
+    async (tx): Promise<RedirectResult<{ id: string; fromPath: string }>> => {
+      const [current] = await tx
+        .select()
+        .from(redirects)
+        .where(eq(redirects.id, id))
+        .limit(1)
+        .for('update');
+      if (!current)
+        return {
+          ok: false,
+          status: 404,
+          message: 'Redirect not found.',
+          code: 'redirects.not_found'
+        };
+      if (current.lockVersion !== lockVersion)
+        return {
+          ok: false,
+          status: 409,
+          message:
+            'This redirect changed elsewhere. Read it again before removing it.',
+          code: 'redirects.changed_elsewhere',
+          details: { currentLockVersion: current.lockVersion }
+        };
+      const removed = await tx
+        .delete(redirects)
+        .where(
+          and(eq(redirects.id, id), eq(redirects.lockVersion, lockVersion))
+        );
+      if (affectedRowCount(removed) !== 1)
+        return {
+          ok: false,
+          status: 409,
+          message:
+            'This redirect changed elsewhere. Read it again before removing it.',
+          code: 'redirects.changed_elsewhere'
+        };
+      await tx.insert(auditEvents).values({
+        id: randomUUID(),
+        actorId: actor.userId,
+        action: 'redirect.delete',
+        entityType: 'redirect',
+        entityId: id,
+        payload: {
+          fromPath: current.fromPath,
+          surface: actor.surface,
+          apiKeyId: actor.apiKeyId
+        },
+        ipAddress: actor.ipAddress
+      });
+      return {
+        ok: true,
+        status: 200,
+        data: { id, fromPath: current.fromPath }
+      };
+    }
+  );
+}

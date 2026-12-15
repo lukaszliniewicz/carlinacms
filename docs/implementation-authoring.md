@@ -1,0 +1,170 @@
+# Customizing a CarlinaCMS installation
+
+Status: current authoring guide
+Last reviewed: 2026-10-12
+
+Start with the generated default site, then replace only the installation-owned
+presentation and domain composition you need. Keep editing, translation, media,
+SEO, authentication, operation policy, revisions and publication on their shared
+platform paths. [Creation](create-site.md) covers setup and route mounts, and
+the [quality gates](quality-gates.md) cover validation.
+
+## Choose the extension point
+
+| Requirement | Declaration or export | Installation work |
+| --- | --- | --- |
+| Conventional pages | `coreCmsModule`, `RegularPage`, built-in block kit | Public styles, selected content and thin mounts |
+| Fixed custom layout with editable copy/media | `EditableSurfaceDefinition`, structured-content helpers | Own renderer, stable field paths and declared editing controls |
+| Page kind omits standard fields | `PageEditorProfileDefinition` | Select visible fields separately for frontend/admin editing; retain canonical stored values |
+| Editor-composable content | `BlockDefinition`, built-in/managed block contracts | Registered stable kind/version, adapter IDs and actual renderer/editor wiring |
+| Independently managed records | Site domain or proven reusable module | Repository/service/operations, schema, projection and thin mounts |
+| Editable presentation | `createBaseThemeDefinition`, namespaced theme tokens | Defaults, consumed/editable vocabulary, CSS and accessibility |
+| Reusable integration | Versioned Core capability plus server provider | Explicit composition, provider configuration and supervised effects |
+| Agent/API behavior | Operation policy and explicit MCP/REST adapters | Namespace, scopes, mounted routes and lifecycle parity |
+
+Use exported `@carlinacms/*` subpaths. Browser code imports browser-safe contracts;
+server scripts use precise `server/*` subpaths. For standalone operation context,
+use `server/operation-context` rather than a barrel that can initialize SvelteKit
+`$env` or route state. The agent/media facades are stable supported boundaries
+within the synchronized train; their current physical implementation locations
+are not an invitation to import private files.
+
+## Simple site
+
+Keep `coreCmsModule` and the generated `siteModule` in the registry, the generated
+site definition/runtime, complete server schema and thin mounts. Supply site
+identity, active locales, fallback content, brand media roles, theme vocabulary,
+SEO and authentication/agent namespaces. Optional [profiles](architecture/creation-profiles.md)
+are explicit initial composition; they do not upgrade existing installations.
+
+A published package update changes reusable behavior. Site-owned files and copied
+quality tooling remain installation-owned; review them separately. Pin one exact
+train and verify a real packed consumer before relying on new exports.
+
+## Fixed custom page
+
+A heading, card collection or house plan can retain a custom renderer while
+exposing only meaningful editorial leaves. A minimal surface is:
+
+```ts
+import type { EditableSurfaceDefinition } from '@carlinacms/core/editable-surfaces';
+
+export const homeCopy = {
+  id: 'example.home-copy',
+  moduleId: 'example',
+  schemaVersion: 1,
+  label: 'Home copy',
+  description: 'Editable copy rendered by the site-owned home page.',
+  appliesTo: { contentTypeId: 'page', pageKinds: ['home'] },
+  fields: [{
+    path: 'heading', kind: 'text', label: 'Heading', required: true,
+    maxLength: 140, localization: 'localized',
+    capabilities: { value: true, visibility: false, order: false, count: false },
+    permissions: { read: 'public', write: 'editor' }
+  }]
+} satisfies EditableSurfaceDefinition;
+```
+
+Register it in the owning module's `editableSurfaces`. Read canonical
+`structuredContent` with the exported helpers and provide a code-owned fallback
+for an older page without the payload. Use shared field/surface editor controls
+in the real renderer. Do not infer content from DOM text or send view-model
+media/theme projections back as canonical values.
+
+Collections use stable item IDs across reorder and translations. Value,
+visibility, order and count are independent permissions; declare bounds and new
+item fields. The normal page operation owns validation, lockVersion, draft,
+revision, translation, audit and publication. Custom presentation does not create
+a second save system. Private leaves are projected out before anonymous output.
+
+Frontend editing keeps the actual composition mounted when visual context matters.
+Page-editor profiles hide inapplicable controls; they do not erase stored fields
+or narrow the canonical API. Browser acceptance still covers save/reload,
+translations, conflict, keyboard/focus, narrow layouts, themes and dirty-leave.
+Key `PageEditor` by the canonical `page.id` when a route or host can load a
+different record. Its local draft intentionally snapshots a loaded page; SvelteKit
+can reuse route components across parameter changes. The generated route provides
+this identity boundary and cancels the previous editor's pending work on teardown.
+
+## Predefined and custom blocks
+
+The default editor has an explicit built-in ProseMirror kit: text/headings/lists,
+quotation/code/table, feature cards, media/gallery and diagrams. Registered
+metadata carries identity, version, localized fields, media roles, structural
+capabilities and authoring guidance. Managed blocks place domain content whose
+records are edited through their own operations.
+
+Adapter IDs describe contracts; registration alone does not dynamically load an
+arbitrary renderer or editor. A new custom block needs actual installation/module
+adapter wiring. Fixed custom sections usually fit surfaces more easily than a
+new editor node. Preserve stable block/item IDs and the existing HTML storage
+contract; do not introduce a new page-builder format for one custom section.
+
+Current limitation: rich-text `allowedBlocks` is declaration metadata, not an
+enforced palette/value filter in the generic field control. Do not rely on it as
+validation or authorization. A restrictive custom authoring policy needs an
+explicit editor/server adapter until that capability is implemented and tested.
+Shared sanitizer, field permission and lifecycle validation still apply.
+
+See [frontend editing interaction and accessibility](frontend-editing-experience.md)
+for palettes, focus return, media dialogs and narrow-layout acceptance.
+
+## Themes and brand
+
+Choose the vocabulary actually consumed by the site:
+
+```ts
+import { createBaseThemeDefinition } from '@carlinacms/core/theme';
+
+export const theme = createBaseThemeDefinition({
+  siteId: 'example',
+  include: ['color.background', 'color.text', 'color.primary', 'shape.radius-medium'],
+  editable: ['color.primary', 'shape.radius-medium'],
+  defaults: { 'color.primary': { light: '#315f53', dark: '#a9c6a8' } }
+});
+```
+
+Consume resolved `--cms-*` tokens for shared controls and add validated namespaced
+site tokens for distinct public design. Keep unused or locked tokens out of
+meaningless controls. Fonts select installed local stacks; stored settings never
+contain CSS, JavaScript, imports or remote font URLs. Keep the same site-scoped
+theme preference on public/auth/admin/editor surfaces and test every declared
+mode for contrast, focus, reduced motion and 200% zoom.
+
+User-changeable logos/social images use media IDs, localized alternative text,
+role validation and protected usages. Static assets are decorative/bootstrap
+fallbacks. Constrain logo geometry in site CSS. Default social previews remain
+raster; privileged sanitized SVG logos keep restrictive delivery. Responsive
+sources advertise only recorded complete variants with the original fallback.
+
+## MCP, REST and operations
+
+Every executable operation supplies policy despite the legacy discovery type's
+optional compatibility field: audiences, role/scopes or entitlements, data and
+automation classification, side effects, locks, idempotency and audit. Dashboard,
+frontend editor, REST and MCP invoke that same registered authority. A metadata
+label does not authorize access.
+
+Preserve site namespaces and existing tool names. Writable dashboard behavior has
+MCP parity unless explicitly human-only; human-confirmed metadata is not an
+operator attestation. Public/guest actions use their own principals and guarded
+contracts. Server providers resolve capability versions and readiness explicitly.
+
+OpenAPI lists mounted REST adapters only. Extend
+`DEFAULT_PROFILE_REST_OPERATION_IDS` when corresponding routes are actually
+mounted. Page operations available through staff/MCP and legacy admin endpoints
+do not automatically become mounted `/api/v1` REST operations. The default
+manifest deliberately omits those unmounted page CRUD routes.
+
+## Persistence and acceptance
+
+Compose all schema only in the installation server root. Packages own their
+immutable migration bundles; sites own their historical journal and migration
+ledger. Installation, doctor and upgrade preparation never mutate a database.
+Use the [verification guide](verification.md) for packed, native database and
+runtime evidence, and [quality policy](quality-gates.md) for static/browser gates.
+
+Novel domain work starts in the installation that needs it. Promote it only when
+the contract is stable or a second consumer demonstrates reuse. Decompose large
+files by distinct responsibilities and tested boundaries, preserving transactions;
+file length alone is not a refactor requirement.

@@ -1,0 +1,95 @@
+{
+  "formatVersion": 1,
+  "id": "calendar",
+  "platformVersion": "0.8.2",
+  "summary": "Availability channels: managed Google Calendar and iCalendar feeds.",
+  "rank": 60,
+  "requires": [
+    "stripe-checkout"
+  ],
+  "dependencies": {
+    "@carlinacms/module-calendar": "0.8.2",
+    "@carlinacms/integration-google-calendar": "0.8.2",
+    "@carlinacms/integration-icalendar": "0.8.2"
+  },
+  "schemaOwners": {
+    "@carlinacms/module-calendar": {
+      "schemaVersion": 2,
+      "mode": "site-history",
+      "sourceJournal": "drizzle/meta/_journal.json",
+      "adoptedMigrations": [
+        "@carlinacms/module-calendar:0001",
+        "@carlinacms/module-calendar:0002"
+      ]
+    }
+  },
+  "env": {
+    "CALENDAR_CHANNELS_JSON": "[]",
+    "CALENDAR_CREDENTIALS_JSON": "[]",
+    "CALENDAR_ICALENDAR_EXPORTS_JSON": "[]",
+    "CALENDAR_PROTECTED_ACTIVE_KEY_ID": "replace-with-active-key-id",
+    "CALENDAR_PROTECTED_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-base64url-32-byte-key\"}]",
+    "GOOGLE_CALENDAR_CLIENT_ID": "replace-with-google-oauth-client-id",
+    "GOOGLE_CALENDAR_CLIENT_SECRET": "replace-with-google-oauth-client-secret",
+    "GOOGLE_CALENDAR_REDIRECT_URI": "https://replace-with-site-origin/admin/calendar/google/callback"
+  },
+  "scripts": {
+    "calendar:scheduler": "tsx scripts/calendar-channel-scheduler.ts"
+  },
+  "registry": [
+    {
+      "name": "calendarCmsModule",
+      "from": "@carlinacms/module-calendar/definition",
+      "order": 30
+    },
+    {
+      "name": "googleCalendarCmsModule",
+      "from": "@carlinacms/integration-google-calendar/definition",
+      "order": 80
+    },
+    {
+      "name": "iCalendarAvailabilityCmsModule",
+      "from": "@carlinacms/integration-icalendar/definition",
+      "order": 90
+    }
+  ],
+  "adminScreens": [
+    {
+      "name": "calendarAdminScreenComponents",
+      "from": "@carlinacms/module-calendar/admin-screens"
+    }
+  ],
+  "schemaExports": [
+    "@carlinacms/module-calendar/server/db-schema"
+  ],
+  "contributions": [
+    {
+      "id": "calendar",
+      "from": "@carlinacms/module-calendar/server/contribution",
+      "factory": "calendarContribution",
+      "slot": 60,
+      "exportAs": "calendar",
+      "comment": "The availability feed route and the scheduler read this contribution's services."
+    },
+    {
+      "id": "google-calendar",
+      "from": "@carlinacms/integration-google-calendar/server",
+      "factory": "googleCalendarContribution",
+      "slot": 70
+    },
+    {
+      "id": "icalendar",
+      "from": "@carlinacms/integration-icalendar/server",
+      "factory": "icalendarContribution",
+      "slot": 80
+    }
+  ],
+  "files": [
+    {
+      "target": "scripts/calendar-channel-scheduler.ts"
+    },
+    {
+      "target": "src/routes/availability/calendar/[token].ics/+server.ts"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "formatVersion": 1,
+  "id": "stripe-checkout",
+  "platformVersion": "0.8.2",
+  "summary": "Stripe Checkout provider for Core payments, with return pages and webhook.",
+  "rank": 50,
+  "requires": [
+    "payments"
+  ],
+  "dependencies": {
+    "@carlinacms/integration-stripe-checkout": "0.8.2"
+  },
+  "env": {
+    "BOOKING_STAFF_CANCELLATION_ENABLED": "false",
+    "STRIPE_CHECKOUT_CANCEL_URL": "https://replace-with-site-origin/booking/payment/cancel",
+    "STRIPE_CHECKOUT_MODE": "replace-with-test-or-live",
+    "STRIPE_CHECKOUT_PAYMENT_HOLD_DURATION_SECONDS": "replace-with-payment-hold-duration-seconds",
+    "STRIPE_CHECKOUT_PRODUCT_LABEL": "replace-with-controller-owned-payment-label",
+    "STRIPE_CHECKOUT_RESTRICTED_API_KEY": "replace-with-rk_test-or-rk_live-restricted-key",
+    "STRIPE_CHECKOUT_SUCCESS_URL": "https://replace-with-site-origin/booking/payment/complete",
+    "STRIPE_WEBHOOK_CURRENT_ENDPOINT_SECRET": "replace-with-current-whsec-secret",
+    "STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET": "replace-with-previous-whsec-secret-or-leave-empty"
+  },
+  "registry": [
+    {
+      "name": "stripeCheckoutCmsModule",
+      "from": "@carlinacms/integration-stripe-checkout/definition",
+      "order": 70
+    }
+  ],
+  "contributions": [
+    {
+      "id": "stripe-checkout",
+      "from": "@carlinacms/integration-stripe-checkout/server",
+      "factory": "stripeCheckoutContribution",
+      "slot": 50,
+      "exportAs": "stripeCheckout",
+      "comment": "The Stripe webhook route reads this contribution's services."
+    }
+  ],
+  "files": [
+    {
+      "target": "src/lib/site/booking-payment-presentation.ts"
+    },
+    {
+      "target": "src/lib/site/server/booking-payment-return-bridge.ts"
+    },
+    {
+      "target": "src/lib/site/server/booking-payment-return-locale.ts"
+    },
+    {
+      "target": "src/lib/site/server/form-action-policy.ts",
+      "replaces": true
+    },
+    {
+      "target": "src/routes/[locale]/booking/+page.server.ts",
+      "replaces": true
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/+page.server.ts"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/+page.svelte"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/cancel/+page.server.ts"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/cancel/+page.svelte"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/complete/+page.server.ts"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/complete/+page.svelte"
+    },
+    {
+      "target": "src/routes/[locale]/booking/payment/start/+server.ts"
+    },
+    {
+      "target": "src/routes/api/stripe/webhook/+server.ts"
+    },
+    {
+      "target": "src/routes/booking/payment/cancel/+page.server.ts"
+    },
+    {
+      "target": "src/routes/booking/payment/complete/+page.server.ts"
+    }
+  ]
+}

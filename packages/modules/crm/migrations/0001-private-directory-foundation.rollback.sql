@@ -1,0 +1,10 @@
+DROP TABLE crm_party_sources;
+DROP TABLE crm_interactions;
+DROP TABLE crm_party_tags;
+DROP TABLE crm_tags;
+DROP TABLE crm_party_relationships;
+DROP TABLE crm_party_addresses;
+DROP TABLE crm_addresses;
+DROP TABLE crm_contact_points;
+DROP TABLE crm_party_names;
+DROP TABLE crm_parties;

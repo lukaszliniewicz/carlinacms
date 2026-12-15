@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "indexable": true,
+  "locales": ["en", "pl"],
+  "forbiddenHtml": ["data-carlinacms-editor"],
+  "forbiddenAssetText": ["body:has(.inline-editor-toolbar)"],
+  "privateKeys": [
+    "editableSurfaces",
+    "editorProfile",
+    "editorTheme",
+    "lockVersion",
+    "translationBlockState",
+    "stored",
+    "editedSinceSeed"
+  ],
+  "routes": [
+    {
+      "path": "/en",
+      "lang": "en",
+      "maxDataBytes": 60000,
+      "maxScriptBytes": 300000,
+      "maxStyleBytes": 120000
+    },
+    {
+      "path": "/pl",
+      "lang": "pl",
+      "maxDataBytes": 60000,
+      "maxScriptBytes": 300000,
+      "maxStyleBytes": 120000
+    }
+  ]
+}

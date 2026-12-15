@@ -1,0 +1,53 @@
+{
+  "name": "@carlinacms/module-calendar",
+  "version": "0.8.2",
+  "description": "Provider-neutral calendar connections, availability synchronization, and redacted channel health for CarlinaCMS.",
+  "type": "module",
+  "svelte": "./src/index.ts",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src",
+    "migrations"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/modules/calendar"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "module",
+    "releaseTrain": "platform",
+    "schemaVersion": 2,
+    "migrationManifest": "migrations/manifest.json"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./definition": "./src/definition.ts",
+    "./admin-screens": "./src/admin-screens.ts",
+    "./types": "./src/types.ts",
+    "./components/*": "./src/components/*",
+    "./server/*": "./src/server/*.ts"
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.8.2",
+    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "drizzle-orm": "0.45.2"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1",
+    "svelte": "^5.56.5"
+  }
+}

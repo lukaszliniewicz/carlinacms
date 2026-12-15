@@ -1,0 +1,102 @@
+{
+  "name": "@carlinacms/sveltekit",
+  "version": "0.8.2",
+  "description": "SvelteKit application, editor, localization, SEO, authentication, and persistence foundation for CarlinaCMS.",
+  "type": "module",
+  "svelte": "./src/index.ts",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src",
+    "migrations"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/cms-sveltekit"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "engine",
+    "releaseTrain": "platform",
+    "schemaVersion": 8,
+    "migrationManifest": "migrations/manifest.json"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "svelte": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./auth-client": "./src/auth-client.ts",
+    "./theme-preference": "./src/theme-preference.ts",
+    "./auth/*": "./src/auth/*.ts",
+    "./admin/*": "./src/admin/*.ts",
+    "./components/*.text": "./src/components/*.text.ts",
+    "./components/admin/*.text": "./src/components/admin/*.text.ts",
+    "./components/*": "./src/components/*",
+    "./components/admin/*": "./src/components/admin/*",
+    "./content/*": "./src/content/*.ts",
+    "./diagrams/*": "./src/diagrams/*.ts",
+    "./editor/*": "./src/editor/*.ts",
+    "./i18n/*": "./src/i18n/*.ts",
+    "./seo": "./src/seo.ts",
+    "./vite": {
+      "types": "./src/vite.d.ts",
+      "default": "./src/vite.js"
+    },
+    "./server": "./src/server/index.ts",
+    "./server/native-jsdom": "./src/server/native-jsdom.cjs",
+    "./server/api/*": "./src/server/api/*.ts",
+    "./server/api/mcp/*": "./src/server/api/mcp/*.ts",
+    "./server/admin/*": "./src/server/admin/*.ts",
+    "./server/content/*": "./src/server/content/*.ts",
+    "./server/db": "./src/server/db/index.ts",
+    "./server/db/*": "./src/server/db/*.ts",
+    "./server/db/schema/*": "./src/server/db/schema/*.ts",
+    "./server/operation-context": "./src/server/operations/context.ts",
+    "./server/operations": "./src/server/operations/index.ts",
+    "./server/operations/context": null,
+    "./server/operations/*": "./src/server/operations/*.ts",
+    "./server/*": "./src/server/*.ts"
+  },
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.6.25",
+    "@carlinacms/core": "workspace:0.8.2",
+    "@lucide/svelte": "1.24.0",
+    "@modelcontextprotocol/server": "2.0.0-beta.4",
+    "@types/jsdom": "28.0.3",
+    "@types/nodemailer": "8.0.1",
+    "@types/sanitize-html": "2.16.1",
+    "better-auth": "1.6.25",
+    "dompurify": "3.4.12",
+    "drizzle-orm": "0.45.2",
+    "jsdom": "30.0.1",
+    "mammoth": "^1.12.0",
+    "mermaid": "11.16.0",
+    "mysql2": "3.23.0",
+    "nodemailer": "9.0.3",
+    "prosemirror-commands": "1.7.1",
+    "prosemirror-history": "1.5.0",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.11",
+    "prosemirror-schema-basic": "1.2.4",
+    "prosemirror-schema-list": "1.5.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "^1.8.5",
+    "prosemirror-view": "1.42.1",
+    "sanitize-html": "2.17.6",
+    "sharp": "0.35.3",
+    "zod": "4.4.3"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.70.1",
+    "svelte": "^5.56.5"
+  }
+}

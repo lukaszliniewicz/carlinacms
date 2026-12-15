@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_DATABASE: site
+          MARIADB_USER: site
+          MARIADB_PASSWORD: site
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: mysql://site:site@127.0.0.1:3306/site
+      BETTER_AUTH_SECRET: ci-only-secret-with-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4175
+      PUBLIC_SITE_URL: http://127.0.0.1:4175
+      MEDIA_ROOT: ./var/media
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: Install exact dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Diagnose the release train
+        run: pnpm carlinacms:doctor
+
+      - name: Detect migration drift
+        run: |
+          pnpm db:generate
+          git diff --exit-code -- drizzle carlinacms.schema.json
+
+      - name: Apply migrations to the disposable database
+        run: pnpm db:migrate
+
+      - name: Seed the disposable database
+        run: |
+          pnpm db:seed
+          pnpm db:seed
+
+      - name: Install pinned workflow and shell analyzers
+        run: bash quality/install-tools.sh
+
+      - name: Check types and Svelte contracts
+        run: pnpm quality:static
+
+      - name: Run contract tests
+        run: pnpm test
+        env:
+          DATABASE_URL: ''
+
+      - name: Build the production application
+        run: pnpm build
+
+      - name: Verify built public metadata, privacy and asset budgets
+        run: pnpm test:public

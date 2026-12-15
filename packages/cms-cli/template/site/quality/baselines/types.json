@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "tool": "types",
+  "version": "typescript@5.9.3",
+  "owner": "CarlinaCMS maintainer",
+  "reason": "Initial supplemental typing rollout: legacy test fixtures and verification mocks were outside the previous production package check. Fix contract-specific fixtures without weakening runtime types. Pinned downstream package-source diagnostics belong to their exact installed release and must be removed through a reviewed upgrade.",
+  "createdAt": "2026-09-23",
+  "reviewBy": "2026-12-22",
+  "removalCondition": "Fix or explicitly resolve each exact finding, run the corresponding gate, and prune stale entries. No new findings, count growth, automatic renewal, or rule-wide exclusions are authorized.",
+  "entries": []
+}

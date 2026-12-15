@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "build": "production",
+  "browsers": ["Chromium", "Firefox"],
+  "viewports": [
+    { "width": 1280, "height": 800 },
+    { "width": 360, "height": 800 }
+  ],
+  "scenarios": [
+    {
+      "id": "public",
+      "route": "/en",
+      "checks": [
+        "One visible main heading; logo loads",
+        "No horizontal overflow",
+        "Keyboard reaches menu and locale switch",
+        "Mobile menu opens, traps focus, closes on Escape and restores focus",
+        "Light and dark themes retain readable controls"
+      ]
+    },
+    {
+      "id": "localized",
+      "route": "/pl",
+      "checks": [
+        "Polish document language, content and navigation",
+        "Locale switch opens the corresponding page"
+      ]
+    },
+    {
+      "id": "edit-save",
+      "route": "/en?edit",
+      "fixture": "An explicitly disposable administrator-owned draft",
+      "checks": [
+        "Editor stylesheet loads only in edit mode",
+        "Edit and save one draft field; reload retains the draft",
+        "Published anonymous content is unchanged",
+        "A second stale editor cannot overwrite the saved revision",
+        "Discard the disposable draft through the ordinary lifecycle"
+      ]
+    }
+  ]
+}

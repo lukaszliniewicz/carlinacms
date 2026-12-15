@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-people",
+  "schemaVersion": 2,
+  "migrations": [
+    {
+      "id": "@carlinacms/module-people:0001",
+      "introducedIn": "0.4.5",
+      "checksum": "449455ac5f542d1811827a1846b8b3c565a1c6885426de8161a321038ef08ff5",
+      "file": "migrations/0001-team-locale-order-index.sql",
+      "dependsOn": [],
+      "description": "Add the locale and display-order index used by people-directory reads.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0001-team-locale-order-index.preflight.sql",
+          "checksum": "e6fc9707d52803039da144b399c9cfbf61fa395fe3ecd7b80e5525b06a3e56a9"
+        },
+        "postflight": {
+          "file": "migrations/0001-team-locale-order-index.postflight.sql",
+          "checksum": "f87c3da95507884881a5ba9d9f0209919a7564c73a4aee8af55c7624ddc09da9"
+        },
+        "rollback": {
+          "file": "migrations/0001-team-locale-order-index.rollback.sql",
+          "checksum": "f8547783bd2c92eb378c016c886bed51707e9a2187c42fdef2f70b7bd903321f"
+        },
+        "postRollback": {
+          "file": "migrations/0001-team-locale-order-index.post-rollback.sql",
+          "checksum": "4ce8aaff3563605fe28266340c7c6233b25cd8c10b55ae188b93ddee0277cbeb"
+        }
+      }
+    }
+  ]
+}

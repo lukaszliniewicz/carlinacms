@@ -1,0 +1,39 @@
+{
+  "name": "@carlinacms/cli",
+  "version": "0.8.2",
+  "description": "Create, inspect, and prepare safe upgrades for CarlinaCMS installations.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src",
+    "template",
+    "README.md"
+  ],
+  "bin": {
+    "carlinacms": "./src/cli.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/cms-cli"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "tooling",
+    "releaseTrain": "platform"
+  },
+  "dependencies": {
+    "mysql2": "3.23.0"
+  },
+  "exports": {
+    "./public-acceptance": "./src/public-acceptance.mjs",
+    "./src/*": "./src/*"
+  }
+}

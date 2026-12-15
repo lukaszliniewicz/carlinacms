@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import {
+  validateLocaleStatusChange,
+  validatePrimaryLocaleChange
+} from '@carlinacms/sveltekit/i18n/locale-rules';
+import {
+  defaultLocaleMessages,
+  contentRendererLabels,
+  mergeMissingLocaleMessages,
+  missingLocaleMessageKeys
+} from '@carlinacms/sveltekit/i18n/messages';
+
+describe('locale administration rules', () => {
+  it('guards the primary language from being disabled', () => {
+    expect(
+      validateLocaleStatusChange({
+        code: 'en',
+        primaryLocale: 'en',
+        status: 'draft',
+        activationReady: true
+      })
+    ).toMatch(/cannot be disabled/i);
+    expect(
+      validateLocaleStatusChange({
+        code: 'de',
+        primaryLocale: 'en',
+        status: 'draft',
+        activationReady: true
+      })
+    ).toBeNull();
+  });
+
+  it('blocks activation until all readiness requirements pass', () => {
+    expect(
+      validateLocaleStatusChange({
+        code: 'fr',
+        primaryLocale: 'en',
+        status: 'active',
+        activationReady: false
+      })
+    ).toMatch(/not ready/i);
+    expect(
+      validateLocaleStatusChange({
+        code: 'fr',
+        primaryLocale: 'en',
+        status: 'active',
+        activationReady: true
+      })
+    ).toBeNull();
+  });
+
+  it('locks primary-language changes after localized groups exist', () => {
+    expect(
+      validatePrimaryLocaleChange({
+        currentPrimaryLocale: 'en',
+        nextPrimaryLocale: 'de',
+        nextStatus: 'active',
+        localizedContentGroupsExist: true
+      })
+    ).toMatch(/locked/i);
+    expect(
+      validatePrimaryLocaleChange({
+        currentPrimaryLocale: 'en',
+        nextPrimaryLocale: 'de',
+        nextStatus: 'active',
+        localizedContentGroupsExist: false
+      })
+    ).toBeNull();
+    expect(
+      validatePrimaryLocaleChange({
+        currentPrimaryLocale: 'en',
+        nextPrimaryLocale: 'fr',
+        nextStatus: 'draft',
+        localizedContentGroupsExist: false
+      })
+    ).toMatch(/must be active/i);
+  });
+
+  it('requires every typed interface-message key', () => {
+    expect(missingLocaleMessageKeys(defaultLocaleMessages.en)).toEqual([]);
+    expect(missingLocaleMessageKeys({ language: 'Language' })).toContain(
+      'pageNotFound'
+    );
+  });
+
+  it('maps persisted locale messages into reusable renderer controls', () => {
+    const labels = contentRendererLabels(defaultLocaleMessages.de);
+    expect(labels.lightboxLabels.itemPosition(2, 5)).toBe('2 von 5');
+    expect(labels.codeLabels.copy).toBe('Code kopieren');
+    expect(labels.diagramLabels.expand).toBe('Diagramm vergrößern');
+  });
+
+  it('adds missing defaults without replacing editor-owned messages', () => {
+    expect(
+      mergeMissingLocaleMessages(
+        {
+          language: 'Editor translation',
+          documentation: '',
+          custom: 'Keep me'
+        },
+        {
+          language: 'Language',
+          documentation: 'Documentation'
+        }
+      )
+    ).toEqual({
+      messages: {
+        language: 'Editor translation',
+        documentation: 'Documentation',
+        custom: 'Keep me'
+      },
+      addedKeys: ['documentation']
+    });
+  });
+});

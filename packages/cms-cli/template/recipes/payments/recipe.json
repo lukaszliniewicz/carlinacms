@@ -1,0 +1,61 @@
+{
+  "formatVersion": 1,
+  "id": "payments",
+  "platformVersion": "0.8.2",
+  "summary": "Provider-neutral payments ledger and Booking settlement.",
+  "rank": 40,
+  "requires": [
+    "booking",
+    "consent"
+  ],
+  "dependencies": {
+    "@carlinacms/module-payments": "0.8.2"
+  },
+  "schemaOwners": {
+    "@carlinacms/module-payments": {
+      "schemaVersion": 3,
+      "mode": "site-history",
+      "sourceJournal": "drizzle/meta/_journal.json",
+      "adoptedMigrations": [
+        "@carlinacms/module-payments:0001",
+        "@carlinacms/module-payments:0002",
+        "@carlinacms/module-payments:0003"
+      ]
+    }
+  },
+  "registry": [
+    {
+      "name": "paymentsCmsModule",
+      "from": "@carlinacms/module-payments/definition",
+      "order": 60
+    }
+  ],
+  "schemaExports": [
+    "@carlinacms/module-payments/server/db-schema"
+  ],
+  "contributions": [
+    {
+      "id": "payments",
+      "from": "@carlinacms/module-payments/server/contribution",
+      "factory": "paymentsContribution",
+      "slot": 40
+    }
+  ],
+  "contributionPatches": [
+    {
+      "id": "booking",
+      "options": [
+        {
+          "name": "payments",
+          "code": "true"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "target": "src/routes/[locale]/booking/+page.server.ts",
+      "replaces": true
+    }
+  ]
+}

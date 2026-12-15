@@ -1,0 +1,215 @@
+<script lang="ts">
+  import { resolve } from '$app/paths';
+  import {
+    useInterfaceFormat,
+    useInterfaceText
+  } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { dashboardText } from './dashboard.text';
+  import { pageEditorText } from './page-editor.text';
+
+  const t = useInterfaceText(dashboardText);
+  const pageEditor = useInterfaceText(pageEditorText);
+  const format = useInterfaceFormat();
+  const { data }: { data: Record<string, any> } = $props();
+  const reviewCount = $derived(
+    data.pages.filter((item: any) => item.needsReview).length
+  );
+  const translationTarget = (item: any) =>
+    item.sourcePageId
+      ? item
+      : data.pages.find((candidate: any) => candidate.sourcePageId === item.id);
+  const publicationLabel = (page: any) =>
+    page.isLive
+      ? page.hasUnpublishedChanges
+        ? pageEditor('liveWithDraftChanges')
+        : pageEditor('live')
+      : pageEditor('notPublished');
+  const systemStatus = (status: string) =>
+    status === 'healthy'
+      ? t('systemHealthy')
+      : status === 'degraded'
+        ? t('systemDegraded')
+        : status === 'unavailable'
+          ? t('systemUnavailable')
+          : status;
+  // Languages are named in the interface language; a site's own name is the
+  // fallback for a language the browser cannot name.
+  const localeName = (
+    code: string,
+    use: 'inline' | 'standalone' = 'inline'
+  ) => {
+    const name = format.languageName(code, use);
+    const bare =
+      use === 'standalone'
+        ? code.charAt(0).toUpperCase() + code.slice(1)
+        : code;
+    return name === code || name === bare
+      ? (data.locales?.find((locale: any) => locale.code === code)
+          ?.nativeName ?? name)
+      : name;
+  };
+</script>
+
+<svelte:head>
+  <title>{t('pageTitle', { site: data.siteName })}</title>
+  <meta name="robots" content="noindex, nofollow" />
+</svelte:head>
+
+<header class="admin-page-heading">
+  <div>
+    <p class="eyebrow">{t('eyebrow')}</p>
+    <h1>{t('heading')}</h1>
+    <p>{t('introduction')}</p>
+  </div>
+  <a
+    class="button-secondary"
+    href={resolve(`/${data.primaryLocale}` as `/${string}`)}
+    >{t('viewWebsite')}</a
+  >
+</header>
+
+<section class="dashboard-stats" aria-label={t('contentStatus')}>
+  <article>
+    <strong>{data.pages.length}</strong>
+    <span>{t('pagesLabel')}</span>
+  </article>
+  <article>
+    <strong>{reviewCount}</strong>
+    <span>{t('pagesNeedingReviewLabel')}</span>
+  </article>
+  <article>
+    <strong>
+      {data.locales.filter((locale: any) => locale.status === 'active').length}
+    </strong>
+    <span>{t('activeLanguagesLabel')}</span>
+  </article>
+  <article>
+    <strong class={`system-${data.maintenance.status}`}>
+      {systemStatus(data.maintenance.status)}
+    </strong>
+    <span>{t('systemStatusLabel')}</span>
+  </article>
+</section>
+
+<section class="admin-section">
+  <div class="section-title"><h2>{t('foundationHeading')}</h2></div>
+  <div class="dashboard-foundation-grid">
+    <article>
+      <span>{t('organizationLabel')}</span>
+      <strong>
+        {data.presentation.brand?.payload?.organization?.name ?? data.siteName}
+      </strong>
+      <p>
+        {data.presentation.brand?.payload?.media?.['public-logo']
+          ? t('publicLogoFromMedia')
+          : t('staticFallbackLogo')}
+        ·
+        {data.presentation.brand?.payload?.media?.['default-social-image']
+          ? t('defaultSharedImageSet')
+          : t('noDefaultSharedImage')}
+      </p>
+      <a href={resolve('/admin/brand')}>{t('manageBrand')}</a>
+    </article>
+    <article>
+      <span>{t('themeLabel')}</span>
+      <strong>
+        {t('declaredTokens', {
+          count: data.presentation.theme?.definition?.tokens?.length ?? 0
+        })}
+      </strong>
+      <p>
+        {t('themeWarnings', {
+          count: data.presentation.theme?.issues?.length ?? 0
+        })}
+      </p>
+      <a href={resolve('/admin/theme')}>{t('manageTheme')}</a>
+    </article>
+    <article>
+      <span>{t('searchEnginesLabel')}</span>
+      <strong>
+        {data.presentation.seo?.payload?.indexingEnabled
+          ? t('indexingEnabled')
+          : t('indexingDisabled')}
+      </strong>
+      <p>
+        <a href={resolve(data.presentation.robotsPath as `/${string}`)}
+          >robots.txt</a
+        >
+        ·
+        <a href={resolve(data.presentation.sitemapPath as `/${string}`)}
+          >sitemap.xml</a
+        >
+      </p>
+      <a href={resolve('/admin/seo')}>{t('manageSearchEngines')}</a>
+    </article>
+    <article>
+      <span>{t('redirectsLabel')}</span>
+      <strong>
+        {t('activeRedirects', { count: data.presentation.redirects.active })}
+      </strong>
+      <p>
+        {t('configuredRedirects', {
+          count: data.presentation.redirects.total
+        })}
+      </p>
+      <a href={resolve('/admin/redirects')}>{t('manageRedirects')}</a>
+    </article>
+  </div>
+</section>
+
+{#if data.maintenance.issues?.length}
+  <section class="warning-summary" aria-labelledby="maintenance-heading">
+    <h2 id="maintenance-heading">{t('needsAttention')}</h2>
+    <ul>
+      {#each data.maintenance.issues as issue, index (index)}
+        <li>{issue}</li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+<section class="admin-section">
+  <div class="section-title">
+    <h2>{t('pagesHeading')}</h2>
+    <a href={resolve('/admin/pages')}>{t('viewAllPages')}</a>
+  </div>
+  <div class="admin-page-grid">
+    {#each data.pages.slice(0, 8) as item (item.id)}
+      {@const target = translationTarget(item)}
+      <article>
+        <div>
+          <span
+            class={`status-pill status-${item.isLive ? 'published' : 'draft'}`}
+          >
+            {publicationLabel(item)}
+          </span>
+          {#if item.needsReview}<span class="review-dot"
+              >{t('needsReview')}</span
+            >{/if}
+        </div>
+        <h3>{item.h1}</h3>
+        <p>
+          {localeName(item.locale, 'standalone')} · /{item.locale}/{item.slug}
+        </p>
+        <div class="paired-actions">
+          <a
+            href={resolve(
+              `/admin/edit/${item.locale}/${item.slug || '_home'}` as `/${string}`
+            )}
+          >
+            {t('editPage')}
+          </a>
+          {#if target}
+            <a
+              href={resolve(
+                `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1` as `/${string}`
+              )}
+            >
+              {pageEditor('translateReview')}
+            </a>
+          {/if}
+        </div>
+      </article>
+    {/each}
+  </div>
+</section>

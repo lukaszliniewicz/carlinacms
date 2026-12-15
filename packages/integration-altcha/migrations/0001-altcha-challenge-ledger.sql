@@ -1,0 +1,20 @@
+CREATE TABLE altcha_challenges (
+  id VARCHAR(36) NOT NULL,
+  protocol_id VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  challenge_key_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  issued_at DATETIME(6) NOT NULL,
+  expires_at DATETIME(6) NOT NULL,
+  consumed_at DATETIME(6) NULL,
+  lock_version INT UNSIGNED NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  UNIQUE KEY altcha_challenges_key_unique (challenge_key_hash),
+  KEY altcha_challenges_expiry_idx (expires_at, id),
+  KEY altcha_challenges_protocol_issued_idx (protocol_id, issued_at, id),
+  CONSTRAINT altcha_challenges_protocol_ck CHECK (protocol_id REGEXP '^[A-Za-z][A-Za-z0-9._:-]{0,119}$'),
+  CONSTRAINT altcha_challenges_key_hash_ck CHECK (challenge_key_hash REGEXP '^[0-9a-f]{64}$'),
+  CONSTRAINT altcha_challenges_expiry_ck CHECK (expires_at > issued_at),
+  CONSTRAINT altcha_challenges_consumed_ck CHECK (consumed_at IS NULL OR (consumed_at >= issued_at AND consumed_at <= expires_at)),
+  CONSTRAINT altcha_challenges_lock_ck CHECK (lock_version >= 1)
+) ENGINE=InnoDB;

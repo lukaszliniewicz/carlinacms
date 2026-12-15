@@ -1,0 +1,96 @@
+# Upgrading a CarlinaCMS installation
+
+CarlinaCMS upgrades are reviewed source-control changes. Package installation
+does not deploy the site or mutate its database.
+
+## Source preparation
+
+Update all selected `@carlinacms/*` packages to one exact immutable train. Include
+its lockfile, relevant release notes, site compatibility changes and migration
+requirements in the reviewed source change. Follow the installation's repository
+workflow; validate the change before merging or pushing it.
+
+From a clean working tree:
+
+```sh
+pnpm exec carlinacms profile status
+pnpm exec carlinacms upgrade --to <version>
+pnpm exec carlinacms upgrade --to <version> --apply
+pnpm exec carlinacms profile sync
+pnpm exec carlinacms doctor
+pnpm quality:static
+pnpm test
+pnpm build
+```
+
+`upgrade` previews changes by default. Its apply step updates package declarations
+and installs the target train unless `--no-install` is selected. It never migrates
+a database, commits, pushes or deploys. Review the reported schema requirements and
+update both schema-owner targets and `carlinacms.schema.json` when required; retain
+historical journals and adoption identities. A target schema version describes
+what the application requires, not proof that the database has reached it.
+
+Use packed tarballs in a disposable consumer to rehearse an unpublished release.
+Production consumers must receive immutable registry packages; a rehearsal override
+is not their final lockfile or evidence of registry publication.
+
+## Thin-mount synchronization
+
+Sites created before profile metadata existed should first run
+`carlinacms profile adopt`, inspect the result, and then repeat it with
+`--apply`. Adoption is deliberately conservative: an existing file that does
+not match the installed starter is classified as customized. It is not
+eligible for automatic replacement.
+
+After installing a new release, run `carlinacms profile sync` and review the
+preview. `--apply` copies only new mounts and mounts that still match their
+recorded framework baseline. Customized or deleted mounts remain untouched.
+Commit `.carlinacms-profile.json` with the implementation so later upgrades
+can distinguish framework drift from intentional site behavior.
+
+## Migration review
+
+For a release with package migrations:
+
+1. run `pnpm carlinacms migrate plan` against the target database;
+2. inspect migration identities, dependencies, checksums, safety SQL,
+   adoption-aggregate coverage and aggregate postflight artifacts where
+   declared,
+   database fingerprint, ledger fingerprint, and approval digest;
+3. test both a fresh database and the supported upgrade fixture;
+4. take a target-database backup and verify that it can be restored;
+5. create the database-bound receipt with
+   `pnpm carlinacms migrate backup-receipt`;
+6. execute the separately controlled step with
+   `pnpm carlinacms migrate execute --approve <reviewed-digest>`;
+7. run application checks and the release's post-migration verification.
+
+`migrate plan` is read-only. `migrate execute` is the only CLI command in this
+workflow that mutates the database. It rejects a changed package artifact,
+plan, target database, ledger, expired backup, missing restore verification,
+or concurrent migration lock.
+
+An installation whose site journal already created the package-owned shape
+declares the exact identities in
+`carlinacms.schema.json` as `adoptedMigrations`. Planning then selects
+`adopt`; execution runs package postflight checks and records the ledger
+without replaying the apply SQL. Do not add an adoption identity merely to
+bypass a failing preflight.
+
+An adoption aggregate is a reviewed replacement proof for a complete evolved
+shape. It does not suppress ledger entries or permit a partial plan: every
+covered migration must be selected or already recorded, and the runner checks
+all ordinary and aggregate proof SQL before recording anything. If the
+aggregate artifact, coverage, installed package, database, or ledger differs
+from the reviewed plan, stop and regenerate the plan rather than editing it.
+
+An existing site's Drizzle journal remains site-owned. Historical bootstrap
+SQL and an empty package ledger do not prove adoption; package postflight checks
+and the actual target ledger establish that evidence.
+
+## Emergency overrides
+
+A local package patch or packed artifact may be used temporarily to diagnose
+an urgent issue. Record the override in source control and replace it with an
+immutable published version promptly. Copying engine source into the
+installation is not an upgrade mechanism.

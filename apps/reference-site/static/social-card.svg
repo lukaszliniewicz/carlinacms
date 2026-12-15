@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+  <title id="title">Northstar</title>
+  <desc id="description">A calm place for project notes, decisions, and next steps.</desc>
+  <rect width="1200" height="630" fill="#f3f1e8"/>
+  <circle cx="1000" cy="110" r="280" fill="#d8ff70"/>
+  <circle cx="1100" cy="570" r="250" fill="#86ddd2"/>
+  <path d="m1000 20 22 68 68 22-68 22-22 68-22-68-68-22 68-22Z" fill="#102a2a"/>
+  <text x="90" y="250" fill="#102a2a" font-family="system-ui, sans-serif" font-size="92" font-weight="700">Northstar</text>
+  <text x="96" y="335" fill="#36504f" font-family="system-ui, sans-serif" font-size="38">Calm project notes for focused teams.</text>
+</svg>

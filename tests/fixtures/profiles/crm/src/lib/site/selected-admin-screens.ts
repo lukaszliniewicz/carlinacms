@@ -1,0 +1,10 @@
+import type { AdminScreenComponents } from '@carlinacms/sveltekit/admin/screens';
+import { crmAdminScreenComponents } from '@carlinacms/module-crm/admin-screens';
+
+/**
+ * The components of the screens the selected contributions mount. This file
+ * reaches the browser: each component loads only when its screen opens.
+ */
+export const selectedAdminScreenComponents: AdminScreenComponents = {
+  ...crmAdminScreenComponents
+};

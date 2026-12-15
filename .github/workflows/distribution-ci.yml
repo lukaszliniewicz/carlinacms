@@ -1,0 +1,204 @@
+name: CarlinaCMS distribution
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: distribution-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database-domains:
+    name: Database domains (${{ matrix.engine }}, ${{ matrix.group }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ['mariadb:11.8', 'mysql:8.4']
+        group: [migrations, booking, payments, privacy, content]
+    services:
+      database:
+        image: ${{ matrix.engine }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: '%'
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="if command -v mariadb-admin >/dev/null 2>&1; then mariadb-admin ping --protocol=tcp --host=127.0.0.1 --user=root --password=root --silent; else mysqladmin ping --protocol=tcp --host=127.0.0.1 --user=root --password=root --silent; fi"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DOMAIN_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/test
+      DOMAIN_TEST_GROUP: ${{ matrix.group }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/verify-domain-matrix.mjs
+
+  expanded-consumer:
+    name: Expanded packed consumer (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ['mariadb:11.8', 'mysql:8.4']
+    services:
+      database:
+        image: ${{ matrix.engine }}
+        env:
+          MYSQL_DATABASE: crm_starter_test
+          MARIADB_DATABASE: crm_starter_test
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: '%'
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="if command -v mariadb-admin >/dev/null 2>&1; then mariadb-admin ping --protocol=tcp --host=127.0.0.1 --user=root --password=root --silent; else mysqladmin ping --protocol=tcp --host=127.0.0.1 --user=root --password=root --silent; fi"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: ''
+      CRM_STARTER_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/crm_starter_test
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4175
+      PUBLIC_SITE_URL: http://127.0.0.1:4175
+      MEDIA_ROOT: ''
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash quality/install-tools.sh
+      - run: pnpm starter:verify:crm-consent-booking-payments-stripe-checkout-calendar
+
+  packed-consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_DATABASE: starter_test
+          MARIADB_USER: starter
+          MARIADB_PASSWORD: starter
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: ''
+      STARTER_DATABASE_URL: mysql://starter:starter@127.0.0.1:3306/starter_test
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4175
+      PUBLIC_SITE_URL: http://127.0.0.1:4175
+      MEDIA_ROOT: ''
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm packages:verify
+      - run: bash quality/install-tools.sh
+      - run: pnpm starter:verify
+
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ''
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4173
+      PUBLIC_SITE_URL: http://127.0.0.1:4173
+      MEDIA_ROOT: ''
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm carlinacms:doctor
+      - run: bash quality/install-tools.sh
+      - run: pnpm quality:static
+      - run: pnpm test
+      - run: pnpm reference:verify
+        env:
+          # The adapter-node bundle exceeds Node 22's default ~2 GiB CI heap.
+          NODE_OPTIONS: --max-old-space-size=4096
+          ORIGIN: http://127.0.0.1:4174
+          PUBLIC_SITE_URL: http://127.0.0.1:4174
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: ''
+      BROWSER_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/browser_test
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters
+      ORIGIN: http://127.0.0.1:4173
+      PUBLIC_SITE_URL: http://127.0.0.1:4173
+      MEDIA_ROOT: ''
+      ALLOW_CONTENT_FALLBACK: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm browser:verify

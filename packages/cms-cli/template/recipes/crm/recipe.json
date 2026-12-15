@@ -1,0 +1,56 @@
+{
+  "formatVersion": 1,
+  "id": "crm",
+  "platformVersion": "0.8.2",
+  "summary": "Private contact and organisation directory (CRM) for administrators.",
+  "rank": 10,
+  "requires": [],
+  "dependencies": {
+    "@carlinacms/module-crm": "0.8.2"
+  },
+  "schemaOwners": {
+    "@carlinacms/module-crm": {
+      "schemaVersion": 6,
+      "mode": "site-history",
+      "sourceJournal": "drizzle/meta/_journal.json",
+      "adoptedMigrations": [
+        "@carlinacms/module-crm:0001",
+        "@carlinacms/module-crm:0002",
+        "@carlinacms/module-crm:0003",
+        "@carlinacms/module-crm:0004",
+        "@carlinacms/module-crm:0005",
+        "@carlinacms/module-crm:0006"
+      ]
+    }
+  },
+  "env": {
+    "CRM_DEFAULT_PHONE_COUNTRY": "replace-with-ISO-3166-alpha-2-country-code",
+    "CRM_LOOKUP_ACTIVE_KEY_ID": "replace-with-active-key-id",
+    "CRM_LOOKUP_KEYS_JSON": "[{\"id\":\"replace-with-active-key-id\",\"key\":\"replace-with-a-base64url-32-byte-or-longer-key\"}]",
+    "CRM_RECTIFICATION_HMAC_KEY": "replace-with-a-distinct-base64url-32-byte-or-longer-key"
+  },
+  "registry": [
+    {
+      "name": "crmCmsModule",
+      "from": "@carlinacms/module-crm/definition",
+      "order": 50
+    }
+  ],
+  "adminScreens": [
+    {
+      "name": "crmAdminScreenComponents",
+      "from": "@carlinacms/module-crm/admin-screens"
+    }
+  ],
+  "schemaExports": [
+    "@carlinacms/module-crm/server/db-schema"
+  ],
+  "contributions": [
+    {
+      "id": "crm",
+      "from": "@carlinacms/module-crm/server/contribution",
+      "factory": "crmContribution",
+      "slot": 100
+    }
+  ]
+}

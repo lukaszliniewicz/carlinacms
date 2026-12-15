@@ -1,0 +1,121 @@
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+
+/** Resolve first-party package owners from manifests, never a copied package list. */
+export function packageOwners() {
+  return ['packages', 'packages/modules'].flatMap((base) =>
+    !existsSync(base)
+      ? []
+      : readdirSync(base, { withFileTypes: true })
+          .filter(
+            (entry) =>
+              entry.isDirectory() &&
+              existsSync(`${base}/${entry.name}/package.json`)
+          )
+          .map((entry) => {
+            const root = `${base}/${entry.name}`;
+            const manifest = JSON.parse(
+              readFileSync(`${root}/package.json`, 'utf8')
+            );
+            return {
+              root,
+              name: manifest.name,
+              role: manifest.carlinacms?.role,
+              manifest
+            };
+          })
+          .filter((entry) => entry.name.startsWith('@carlinacms/'))
+  );
+}
+
+export function dependencyConfig({ platform = false } = {}) {
+  const owners = platform ? packageOwners() : [];
+  const rules = [
+    {
+      name: 'browser-runtime-never-imports-server-code',
+      severity: 'error',
+      from: {
+        path: [
+          '(?:^|/)src/(?:components|editor|diagrams)(?:/|$)',
+          '(?:^|/)src/.*/(?:components|editor|diagrams)(?:/|$)',
+          '\\.svelte$'
+        ]
+      },
+      to: {
+        path: [
+          '(?:^|/)server(?:/|$)',
+          '\\.server\\.(?:js|mjs|ts)$',
+          '(?:^|/)(?:\\+server|\\+page\\.server|\\+layout\\.server|hooks\\.server)\\.(?:js|mjs|ts)$',
+          '^\\$env/(?:static|dynamic)/private$'
+        ],
+        dependencyTypesNot: ['type-only']
+      }
+    },
+    {
+      name: 'browser-runtime-never-imports-node-builtins',
+      severity: 'error',
+      from: {
+        path: [
+          '(?:^|/)src/(?:components|editor|diagrams)(?:/|$)',
+          '(?:^|/)src/.*/(?:components|editor|diagrams)(?:/|$)',
+          '\\.svelte$'
+        ]
+      },
+      to: {
+        dependencyTypes: ['core'],
+        dependencyTypesNot: ['type-only']
+      }
+    },
+    {
+      name: 'no-runtime-cycles',
+      severity: 'error',
+      from: {},
+      to: {
+        circular: true,
+        dependencyTypesNot: ['type-only'],
+        viaOnly: { dependencyTypesNot: ['type-only'] }
+      }
+    }
+  ];
+  if (platform) {
+    for (const owner of owners) {
+      const forbidden = owners.filter(
+        (target) =>
+          target !== owner &&
+          ((owner.role === 'engine' &&
+            ['module', 'integration', 'tooling'].includes(target.role)) ||
+            (owner.role === 'module' && target.role !== 'engine'))
+      );
+      if (forbidden.length)
+        rules.push({
+          name: `layer-${owner.name.split('/')[1]}`,
+          severity: 'error',
+          from: { path: `^${owner.root}/src/` },
+          to: {
+            path: `^(?:${forbidden.map((target) => target.root).join('|')})/`
+          }
+        });
+    }
+    rules.push({
+      name: 'packages-never-import-sites',
+      severity: 'error',
+      from: { path: '^packages/(?:[^/]+|modules/[^/]+)/src/' },
+      to: { path: '^apps/' }
+    });
+  }
+  return {
+    forbidden: rules,
+    options: {
+      doNotFollow: { path: 'node_modules' },
+      exclude: {
+        path: '(?:^|/)(?:node_modules|build|dist|generated|drizzle|migrations|artifacts|graphify-out)/|^packages/cms-cli/template/'
+      },
+      tsConfig: { fileName: './tsconfig.quality.json' },
+      tsPreCompilationDeps: 'specify',
+      enhancedResolveOptions: {
+        exportsFields: ['exports'],
+        conditionNames: ['svelte', 'import', 'node', 'default'],
+        mainFields: ['svelte', 'module', 'main']
+      }
+    }
+  };
+}

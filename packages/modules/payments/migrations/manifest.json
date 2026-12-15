@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "owner": "@carlinacms/module-payments",
+  "schemaVersion": 3,
+  "migrations": [{
+    "id": "@carlinacms/module-payments:0001",
+    "introducedIn": "0.6.0",
+    "checksum": "c7c032d093873e69bbd78880384f73f7d95ad1ad02b4706393d8a6874d171fd3",
+    "file": "migrations/0001-payments-foundation.sql",
+    "dependsOn": ["@carlinacms/sveltekit:0001"],
+    "description": "Add provider-neutral, no-PII payment obligations, collection attempts, hash-only provider-event reconciliation evidence, settlements, refunds, disputes, and transition audit records.",
+    "safety": {
+      "backup": { "required": true, "maxAgeHours": 24, "restoreVerificationRequired": true },
+      "preflight": { "file": "migrations/0001-payments-foundation.preflight.sql", "checksum": "7122a54bfa7fe8728e48ae4a04e83171f83715a00cb70bb7e86905fc7276474d" },
+      "postflight": { "file": "migrations/0001-payments-foundation.postflight.sql", "checksum": "210e275ec9c5d235d68d237bcd894d9963d7d3b57118d67c5c0aca7b75ee9805" },
+      "rollback": { "file": "migrations/0001-payments-foundation.rollback.sql", "checksum": "10c978380598eec0dabbe013b0fdc0a91478060886da4e46954c607c0e861034" },
+      "postRollback": { "file": "migrations/0001-payments-foundation.post-rollback.sql", "checksum": "cb66ddb9184907f02b8d04e540a3cbdbbce12f87eff917838617dcd3abdff789" }
+    },
+    "adoption": { "coversPostflightOf": ["@carlinacms/module-payments:0001"], "postflight": { "file": "migrations/0001-payments-foundation.adoption-postflight.sql", "checksum": "210e275ec9c5d235d68d237bcd894d9963d7d3b57118d67c5c0aca7b75ee9805" } }
+  }, {
+    "id": "@carlinacms/module-payments:0002",
+    "introducedIn": "0.6.0",
+    "checksum": "ff3a260795aba638993445d8e3f8209d455b3cfcde52c6a8caa4735c7dd1288f",
+    "file": "migrations/0002-provider-attempt-reference.sql",
+    "dependsOn": ["@carlinacms/module-payments:0001"],
+    "description": "Namespace nullable provider-attempt references with an immutable, replay-safe transition from created to processing.",
+    "safety": {
+      "backup": { "required": true, "maxAgeHours": 24, "restoreVerificationRequired": true },
+      "preflight": { "file": "migrations/0002-provider-attempt-reference.preflight.sql", "checksum": "fa5a8cda2bab0266c640add322c039bf45a4191c6239fa81da6ee902241b6ce7" },
+      "postflight": { "file": "migrations/0002-provider-attempt-reference.postflight.sql", "checksum": "3b42308513498d943ae66f2dadc2c1d33eefec4dce302643cc216d165a0ffebf" },
+      "rollback": { "file": "migrations/0002-provider-attempt-reference.rollback.sql", "checksum": "eada59c9b3207bcd3410fcbb44bdeac12934a13d560255d260e7e8d5807c6521" },
+      "postRollback": { "file": "migrations/0002-provider-attempt-reference.post-rollback.sql", "checksum": "8fc0efbc0c319445c1588ecc091c0fefc3d3c7adba9b1aeb30c4f0bda930a987" }
+    },
+    "adoption": {
+      "coversPostflightOf": [
+        "@carlinacms/module-payments:0001",
+        "@carlinacms/module-payments:0002"
+      ],
+      "postflight": { "file": "migrations/0002-provider-attempt-reference.adoption-postflight.sql", "checksum": "3b42308513498d943ae66f2dadc2c1d33eefec4dce302643cc216d165a0ffebf" }
+    }
+  }, {
+    "id": "@carlinacms/module-payments:0003",
+    "introducedIn": "0.6.0",
+    "checksum": "5d68e093eba214b8bf6726905e819c4148eea3145b93c9e9fcc3fd7946be83b7",
+    "file": "migrations/0003-reconciliation-fingerprint.sql",
+    "dependsOn": ["@carlinacms/module-payments:0002"],
+    "description": "Persist a nullable legacy-safe SHA-256 commitment for normalized provider-event reconciliation evidence.",
+    "safety": {
+      "backup": { "required": true, "maxAgeHours": 24, "restoreVerificationRequired": true },
+      "preflight": { "file": "migrations/0003-reconciliation-fingerprint.preflight.sql", "checksum": "031481b9a7ae59a63943f99a8f2d438bc280864d63269c84d5fcc3eae40a6fb9" },
+      "postflight": { "file": "migrations/0003-reconciliation-fingerprint.postflight.sql", "checksum": "60bf72d0bca5c5151c38a408af12c2613cc04fdad8168282cfa97f6297b60bc6" },
+      "rollback": { "file": "migrations/0003-reconciliation-fingerprint.rollback.sql", "checksum": "b88867f70354af708d3323270a16d713d3c6c76a3fbb51095a830441d234421b" },
+      "postRollback": { "file": "migrations/0003-reconciliation-fingerprint.post-rollback.sql", "checksum": "031481b9a7ae59a63943f99a8f2d438bc280864d63269c84d5fcc3eae40a6fb9" }
+    },
+    "adoption": {
+      "coversPostflightOf": [
+        "@carlinacms/module-payments:0001",
+        "@carlinacms/module-payments:0002",
+        "@carlinacms/module-payments:0003"
+      ],
+      "postflight": { "file": "migrations/0003-reconciliation-fingerprint.adoption-postflight.sql", "checksum": "60bf72d0bca5c5151c38a408af12c2613cc04fdad8168282cfa97f6297b60bc6" }
+    }
+  }]
+}
