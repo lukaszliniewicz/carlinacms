@@ -102,13 +102,21 @@ function verify(directory: string, options = {}) {
 /** An in-memory registry that speaks just enough of `npm view` and `npm publish`. */
 function fakeRegistry(
   initial: Record<string, string> = {},
-  behaviour: { storeAs?: (bytes: Buffer) => string } = {}
+  behaviour: {
+    storeAs?: (bytes: Buffer) => string;
+    hiddenReads?: number;
+  } = {}
 ) {
   const stored = new Map(Object.entries(initial));
   const uploads: { file: string; sha256: string }[] = [];
+  // Uploaded versions stay invisible for this many reads, as npmjs does
+  // while it processes a new upload.
+  const hidden = new Map<string, number>();
   const npm = async (arguments_: string[]) => {
     if (arguments_[0] === 'view') {
-      const value = stored.get(arguments_[1]);
+      const remaining = hidden.get(arguments_[1]) ?? 0;
+      if (remaining > 0) hidden.set(arguments_[1], remaining - 1);
+      const value = remaining > 0 ? undefined : stored.get(arguments_[1]);
       return value === undefined
         ? { ok: false, stdout: '{"error":{"code":"E404"}}', stderr: '' }
         : { ok: true, stdout: JSON.stringify(value) };
@@ -126,6 +134,10 @@ function fakeRegistry(
     stored.set(
       `${manifest.name}@${manifest.version}`,
       behaviour.storeAs ? behaviour.storeAs(bytes) : integrity(bytes)
+    );
+    hidden.set(
+      `${manifest.name}@${manifest.version}`,
+      behaviour.hiddenReads ?? 0
     );
     return { ok: true, stdout: '' };
   };
@@ -286,6 +298,44 @@ describe('publishing the verified package archives', () => {
     await expect(
       publishArchives(verified, { npm: rewriting.npm, log: () => undefined })
     ).rejects.toThrow(/registry reports sha512-rewritten/);
+  });
+
+  it('waits for uploads the registry is still processing', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const slow = fakeRegistry({}, { hiddenReads: 3 });
+    const sleeps: number[] = [];
+
+    const result = await publishArchives(verified, {
+      npm: slow.npm,
+      log: () => undefined,
+      wait: {
+        attempts: 5,
+        intervalMs: 10,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+        }
+      }
+    });
+
+    expect(result.published).toHaveLength(2);
+    expect(slow.uploads).toHaveLength(2);
+    expect(sleeps.length).toBeGreaterThan(0);
+  });
+
+  it('fails when an accepted upload never appears', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const stuck = fakeRegistry({}, { hiddenReads: 100 });
+
+    await expect(
+      publishArchives(verified, {
+        npm: stuck.npm,
+        log: () => undefined,
+        wait: { attempts: 3, intervalMs: 10, sleep: async () => undefined }
+      })
+    ).rejects.toThrow(/has not appeared on the registry/);
+    expect(stuck.uploads).toHaveLength(2);
   });
 
   it('refuses to upload a file that changed after verification', async () => {
