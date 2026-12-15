@@ -298,14 +298,33 @@ async function readRegistryIntegrity(archive, registry, npm) {
   return typeof parsed === 'string' ? parsed : undefined;
 }
 
+// npmjs accepts an upload with 202 and processes it before the version
+// appears, which takes a few minutes. Poll until it does.
+const defaultWait = {
+  attempts: 60,
+  intervalMs: 15_000,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+};
+
+async function waitForRegistryIntegrity(archive, registry, npm, wait) {
+  for (let attempt = 1; ; attempt += 1) {
+    const stored = await readRegistryIntegrity(archive, registry, npm);
+    if (stored !== undefined || attempt >= wait.attempts) return stored;
+    await wait.sleep(wait.intervalMs);
+  }
+}
+
 /**
- * Uploads each verified archive file unchanged and confirms the registry
- * stored identical bytes. It is idempotent: an archive the registry already
- * holds with the same integrity is skipped, and one it holds with different
- * bytes fails the run (published versions are immutable).
+ * Uploads each verified archive file unchanged, then waits for the registry
+ * to make each one available and confirms it stored identical bytes. It is
+ * idempotent: an archive the registry already holds with the same integrity
+ * is skipped, and one it holds with different bytes fails the run
+ * (published versions are immutable). An upload the registry has accepted
+ * but not yet made available reads as missing, so let a run finish before
+ * starting another.
  *
  * @param {Awaited<ReturnType<typeof verifyArchiveSet>>} verified
- * @param {{ registry?: string, npm?: (args: string[]) => Promise<any>, log?: (line: string) => void }} [options]
+ * @param {{ registry?: string, npm?: (args: string[]) => Promise<any>, log?: (line: string) => void, wait?: { attempts: number, intervalMs: number, sleep: (ms: number) => Promise<void> } }} [options]
  */
 export async function publishArchives(verified, options = {}) {
   const registry = options.registry ?? verified.registry ?? defaultRegistry;
@@ -314,8 +333,10 @@ export async function publishArchives(verified, options = {}) {
   }
   const npm = options.npm ?? runNpm;
   const log = options.log ?? console.log;
+  const wait = options.wait ?? defaultWait;
   const published = [];
   const skipped = [];
+  const accepted = [];
 
   for (const archive of verified.archives) {
     const label = `${archive.name}@${archive.version}`;
@@ -352,7 +373,20 @@ export async function publishArchives(verified, options = {}) {
           `${(result.stderr || result.message).trim()}`
       );
     }
-    const stored = await readRegistryIntegrity(archive, registry, npm);
+    accepted.push(archive);
+    log(`↑ ${label} uploaded`);
+  }
+
+  for (const archive of accepted) {
+    const label = `${archive.name}@${archive.version}`;
+    const stored = await waitForRegistryIntegrity(archive, registry, npm, wait);
+    if (stored === undefined) {
+      fail(
+        `${label} was uploaded but has not appeared on the registry after ` +
+          `${Math.round((wait.attempts * wait.intervalMs) / 60_000)} minutes. ` +
+          'Check it with npm view before running this again.'
+      );
+    }
     if (stored !== archive.integrity) {
       fail(
         `${label} was published but the registry reports ${stored}, ` +
