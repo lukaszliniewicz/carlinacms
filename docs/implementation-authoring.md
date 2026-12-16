@@ -186,8 +186,8 @@ endpoint map is derived from the mounted manifest. Module endpoints appear in
 it from the bundles the site passes as `moduleRoutes` in its MCP
 application, not from the router, so the map stays true only while both
 compositions receive the same bundles: define them once as one constant and
-pass it to both. Endpoints a site adds through its capabilities
-contribution are the site's to keep true.
+pass it to both. Endpoints a site adds or overrides through its
+capabilities contribution are the site's to keep true.
 
 ## Persistence and acceptance
 
