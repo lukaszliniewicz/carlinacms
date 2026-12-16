@@ -579,6 +579,14 @@ describe('CMS registry', () => {
         }
       })
     ).toThrow('declares a MCP adapter and a reason for omitting it');
+    for (const omitted of [null, 'REST is not offered.', ['rest']]) {
+      expect(() =>
+        build({
+          ...staffQuery,
+          adapters: { mcp: staffQuery.adapters.mcp, omitted }
+        })
+      ).toThrow('must declare omitted transports as an object of reasons');
+    }
 
     const humanOnly = {
       ...staffQuery,

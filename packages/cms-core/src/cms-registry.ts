@@ -362,6 +362,16 @@ function assertIdentifier(value: string, label: string) {
   }
 }
 
+/** Freezes a copy of an object; anything else reaches validation unchanged. */
+function freezeOmitted(
+  omitted: NonNullable<OperationAdapterDefinition['omitted']>
+): NonNullable<OperationAdapterDefinition['omitted']> {
+  const value: unknown = omitted;
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.freeze({ ...omitted })
+    : omitted;
+}
+
 function freezeModule(module: CmsModule): CmsModule {
   const dependencies = Object.freeze(
     (module.dependencies ?? []).map((dependency) =>
@@ -427,10 +437,8 @@ function freezeModule(module: CmsModule): CmsModule {
                       })
                     }
                   : {}),
-                ...(operation.adapters.omitted
-                  ? {
-                      omitted: Object.freeze({ ...operation.adapters.omitted })
-                    }
+                ...(operation.adapters.omitted !== undefined
+                  ? { omitted: freezeOmitted(operation.adapters.omitted) }
                   : {})
               })
             }
@@ -1162,10 +1170,20 @@ export function validateCmsRegistry(
         mcpOperationNames.add(mcp.name);
       }
 
-      const omitted = operation.adapters?.omitted;
+      const omitted: unknown = operation.adapters?.omitted;
       if (omitted !== undefined) {
+        if (
+          typeof omitted !== 'object' ||
+          omitted === null ||
+          Array.isArray(omitted)
+        ) {
+          throw new Error(
+            `Operation "${operation.id}" must declare omitted transports as an object of reasons.`
+          );
+        }
+        const reasons = omitted as Readonly<Record<string, unknown>>;
         for (const transport of ['rest', 'mcp'] as const) {
-          const reason: unknown = omitted[transport];
+          const reason = reasons[transport];
           if (reason === undefined) continue;
           const label = transport === 'rest' ? 'REST' : 'MCP';
           if (typeof reason !== 'string' || !reason.trim()) {
