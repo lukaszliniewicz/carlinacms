@@ -24,6 +24,67 @@ const TRANSLATION_HEADING = 'Im Browser bearbeitete Seite';
 const TRANSLATION_INTRODUCTION =
   'Diese Einleitung wurde von der Browser-Suite vor der Veröffentlichung bearbeitet.';
 
+async function nextFrames(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
+}
+
+async function selectRight(page: Page, characters: number) {
+  await page.keyboard.down('Shift');
+  for (let index = 0; index < characters; index += 1)
+    await page.keyboard.press('ArrowRight');
+  await page.keyboard.up('Shift');
+  // The editor places its toolbar in the next animation frame.
+  await nextFrames(page);
+}
+
+async function expectToolbarBySelection(page: Page, when: string) {
+  await expect(
+    page.getByRole('toolbar', {
+      name: 'Contextual editing controls',
+      exact: true
+    })
+  ).toBeVisible();
+  const boxes = await page.evaluate(() => {
+    const toolbarRect = document
+      .querySelector('.inline-text-toolbar')
+      ?.getBoundingClientRect();
+    const selection = window.getSelection();
+    const range = selection?.rangeCount
+      ? selection.getRangeAt(0).getBoundingClientRect()
+      : null;
+    if (!toolbarRect || !range) return null;
+    return {
+      toolbar: {
+        x: toolbarRect.x,
+        right: toolbarRect.right,
+        bottom: toolbarRect.bottom
+      },
+      selection: { x: range.x, y: range.y, right: range.right }
+    };
+  });
+  expect(boxes, `toolbar and selection boxes ${when}`).not.toBeNull();
+  const { toolbar, selection } = boxes!;
+  expect(
+    Math.abs(
+      (toolbar.x + toolbar.right) / 2 - (selection.x + selection.right) / 2
+    ),
+    `toolbar centred on the selection ${when}`
+  ).toBeLessThan(48);
+  expect(
+    toolbar.bottom,
+    `toolbar sits just above the selection ${when}`
+  ).toBeLessThanOrEqual(selection.y + 8);
+  expect(
+    selection.y - toolbar.bottom,
+    `toolbar close to the selection ${when}`
+  ).toBeLessThan(48);
+}
+
 function editingToolbar(page: Page) {
   return page.getByRole('complementary', { name: 'Editing controls' });
 }
@@ -780,53 +841,38 @@ test.describe.serial('browser suite', () => {
         .getByRole('group', { name: 'Page content' })
         .locator('[contenteditable="true"]');
       await body.click();
-      await page.keyboard.down('Shift');
-      for (let index = 0; index < 5; index += 1)
-        await page.keyboard.press('ArrowRight');
-      await page.keyboard.up('Shift');
+      await selectRight(page, 5);
+      await expectToolbarBySelection(page, 'after a click in the body');
 
-      const toolbar = page.getByRole('toolbar', {
-        name: 'Contextual editing controls',
-        exact: true
+      // A selection from the very end of one block into the next holds no
+      // text in the first block. The toolbar belongs by the selected text,
+      // not a line higher by the empty end of the block before it.
+      const boundary = await body.evaluate((editable) => {
+        const blocks = [
+          ...editable.querySelectorAll<HTMLElement>(
+            'p, h1, h2, h3, h4, h5, h6, li, pre'
+          )
+        ].filter((block) => !block.querySelector('p, li'));
+        const index = blocks.findIndex(
+          (block, position) =>
+            (blocks[position + 1]?.textContent ?? '').trim().length >= 5 &&
+            block.getBoundingClientRect().bottom <=
+              blocks[position + 1]!.getBoundingClientRect().top
+        );
+        if (index < 0) return null;
+        const block = blocks[index]!;
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        range.collapse(false);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        return index;
       });
-      await expect(toolbar).toBeVisible();
-      const boxes = await page.evaluate(() => {
-        const toolbarElement = document.querySelector('.inline-text-toolbar');
-        const selection = window.getSelection();
-        const range = selection?.rangeCount
-          ? selection.getRangeAt(0).getBoundingClientRect()
-          : null;
-        const toolbarRect = toolbarElement?.getBoundingClientRect();
-        if (!toolbarRect || !range) return null;
-        return {
-          toolbar: {
-            x: toolbarRect.x,
-            y: toolbarRect.y,
-            right: toolbarRect.right,
-            bottom: toolbarRect.bottom
-          },
-          selection: {
-            x: range.x,
-            y: range.y,
-            right: range.right,
-            bottom: range.bottom
-          }
-        };
-      });
-      expect(boxes, 'toolbar and selection boxes').not.toBeNull();
-      const { toolbar: toolbarBox, selection: selectionBox } = boxes!;
-      expect(
-        Math.abs(
-          (toolbarBox.x + toolbarBox.right) / 2 -
-            (selectionBox.x + selectionBox.right) / 2
-        ),
-        'toolbar centred on the selection'
-      ).toBeLessThan(48);
-      expect(
-        toolbarBox.bottom,
-        'toolbar sits just above the selection'
-      ).toBeLessThanOrEqual(selectionBox.y + 8);
-      expect(selectionBox.y - toolbarBox.bottom).toBeLessThan(48);
+      expect(boundary, 'a block followed by a block with text').not.toBeNull();
+      await nextFrames(page);
+      await selectRight(page, 5);
+      await expectToolbarBySelection(page, 'across a block boundary');
     });
   });
 

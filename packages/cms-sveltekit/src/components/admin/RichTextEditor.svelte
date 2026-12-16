@@ -74,6 +74,7 @@
   } from '@carlinacms/core/content-types';
   import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
   import { createEditorId } from '@carlinacms/sveltekit/editor/id';
+  import { selectedTextRange } from '@carlinacms/sveltekit/editor/selected-text';
   import {
     duplicateTopLevelBlock,
     insertionPoint,
@@ -1078,10 +1079,17 @@
       rememberedTextSelection = null;
       return;
     }
-    const start = view.coordsAtPos(view.state.selection.from);
+    // Measure the selected text, not the raw ends: a selection from the end
+    // of one block into the next would otherwise lift the toolbar a line.
+    const selected = selectedTextRange(
+      view.state.doc,
+      view.state.selection.from,
+      view.state.selection.to
+    );
+    const start = view.coordsAtPos(selected.from);
     const end = view.state.selection.empty
       ? start
-      : view.coordsAtPos(view.state.selection.to);
+      : view.coordsAtPos(selected.to, -1);
     textFormattingAvailable = textSelection;
     if (!textSelection) textMoreOpen = false;
     const viewportWidth = document.documentElement.clientWidth;

@@ -2,8 +2,9 @@
   "formatVersion": 1,
   "owner": "CarlinaCMS maintainer",
   "created": "2026-10-12",
+  "reviewed": "2026-12-16",
   "reviewBy": "2026-12-22",
-  "reviewNote": "Original historical debt deadline; this inventory does not renew baselines.",
+  "reviewNote": "Original historical debt deadline; this inventory does not renew baselines. Reviewed 2026-12-16 against the source: every directive for these rules is recorded and still suppresses a real finding, and tests/unit/static-debt-inventory.test.ts keeps the record in step with the source.",
   "rules": {
     "no-control-regex": {
       "reason": "Protocol validators and normalization deliberately match forbidden bytes. Preserve each exact expression and flags.",
@@ -44,6 +45,10 @@
         {
           "path": "packages/cms-sveltekit/src/server/media.ts",
           "expression": "/\\u0000/"
+        },
+        {
+          "path": "packages/cms-sveltekit/src/server/media-manifest.ts",
+          "expression": "/[\\u0000-\\u001f\\u007f]/"
         },
         {
           "path": "packages/cms-sveltekit/src/server/openverse.ts",
@@ -102,7 +107,7 @@
           "expression": "/[\\u0000]/u"
         },
         {
-          "path": "packages/integration-stripe-checkout/src/adapter.ts",
+          "path": "packages/modules/calendar/src/server/configuration.ts",
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
         },
         {
@@ -116,6 +121,14 @@
         {
           "path": "packages/integration-stripe-checkout/src/adapter.ts",
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
+        },
+        {
+          "path": "packages/integration-stripe-checkout/src/adapter.ts",
+          "expression": "/[\\u0000-\\u001f\\u007f]/u"
+        },
+        {
+          "path": "packages/integration-stripe-checkout/src/configuration.ts",
+          "expression": "/^[^\\u0000-\\u001f\\u007f]{1,250}$/u"
         },
         {
           "path": "packages/modules/consent/src/server/legal-receipt-provider.ts",
@@ -144,6 +157,10 @@
         {
           "path": "packages/modules/consent/src/server/catalogue-repository.ts",
           "expression": "/^[^\\u0000-\\u001f\\u007f]{1,64}$/u"
+        },
+        {
+          "path": "packages/modules/consent/src/server/catalogue-repository.ts",
+          "expression": "/^[^\\u0000-\\u001f\\u007f]{1,36}$/u"
         },
         {
           "path": "packages/modules/consent/src/server/preference-service.ts",
@@ -254,10 +271,6 @@
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
         },
         {
-          "path": "packages/modules/crm/src/server/normalizers.ts",
-          "expression": "/[\\u0080-\\uffff]/u"
-        },
-        {
           "path": "packages/modules/booking/src/server/payment-collection.ts",
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
         },
@@ -307,11 +320,19 @@
         },
         {
           "path": "packages/modules/booking/src/server/public-reservation-configuration.ts",
+          "expression": "/^[^\\u0000-\\u001f\\u007f-\\u009f]+$/u"
+        },
+        {
+          "path": "packages/modules/booking/src/server/public-reservation-configuration.ts",
           "expression": "/^\\/(?!\\/)[^\\u0000-\\u001f\\u007f]{1,510}$/u"
         },
         {
           "path": "packages/modules/booking/src/server/public-reservation-configuration.ts",
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
+        },
+        {
+          "path": "packages/modules/booking/src/server/public-reservation-coordinator.ts",
+          "expression": "/^[^\\u0000-\\u001f\\u007f-\\u009f]+$/u"
         },
         {
           "path": "packages/modules/booking/src/server/privacy-repository.ts",
@@ -424,6 +445,11 @@
           "path": "packages/modules/people/src/components/PeopleDirectoryEditor.svelte",
           "expression": "{@html member.biographyHtml}",
           "reason": "People biography HTML follows the server sanitization contract."
+        },
+        {
+          "path": "packages/cms-sveltekit/src/components/FrontendEditorAssets.svelte",
+          "expression": "{@html `<style data-carlinacms-editor>${editorStyles}</style>`}",
+          "reason": "Only the code-owned package stylesheet is interpolated; no content or request value reaches it."
         }
       ]
     },
@@ -500,6 +526,36 @@
           "path": "packages/cms-sveltekit/src/components/InlineEditorToolbar.svelte",
           "expression": "fullEditorHref.startsWith('/') && !fullEditorHref.startsWith('//') ? resolve(fullEditorHref as `/${string}`) : fullEditorHref",
           "reason": "Custom editor destinations may be external; internal destinations use resolve()."
+        },
+        {
+          "path": "apps/reference-site/src/lib/site/components/SitePublicPage.svelte",
+          "expression": "linkHref(link.href)",
+          "reason": "Editors may link outside the site; linkHref resolves paths within it."
+        },
+        {
+          "path": "packages/cms-sveltekit/src/components/admin/EditorIssueSummary.svelte",
+          "expression": "elsewhereHref",
+          "reason": "Internal destinations use resolve(); external destinations are kept."
+        },
+        {
+          "path": "packages/cms-sveltekit/src/components/editable/InPlaceEditor.svelte",
+          "expression": "replaceState(url, {})",
+          "reason": "The page's own already resolved address, less one query parameter."
+        },
+        {
+          "path": "packages/integration-altcha/src/components/AltchaWidget.svelte",
+          "expression": "fallbackHref",
+          "reason": "The installation supplies a resolved fallback URL, which may be an external contact destination (script branch)."
+        },
+        {
+          "path": "packages/integration-altcha/src/components/AltchaWidget.svelte",
+          "expression": "fallbackHref",
+          "reason": "The same fallback in the noscript branch."
+        },
+        {
+          "path": "packages/modules/contact/src/components/ContactSectionEditorChrome.svelte",
+          "expression": "resolve(editorNotice.href as Pathname)",
+          "reason": "Only the internal-path branch reaches this anchor and it resolves; the rule does not see through the type assertion. External destinations take the other branch with rel=\"external\"."
         }
       ]
     },
@@ -511,7 +567,9 @@
         "packages/modules/booking/src/components/BookingAvailabilityPicker.svelte",
         "packages/cms-sveltekit/src/components/MediaLightbox.svelte",
         "packages/cms-sveltekit/src/components/admin/RichTextEditor.svelte",
-        "packages/cms-sveltekit/src/components/admin/TranslationWorkspace.svelte"
+        "packages/cms-sveltekit/src/components/admin/TranslationWorkspace.svelte",
+        "packages/modules/contact/src/components/ContactFormEditorChrome.svelte",
+        "packages/modules/contact/src/components/ContactSectionEditorChrome.svelte"
       ]
     },
     "@typescript-eslint/no-empty-object-type": {
@@ -525,13 +583,19 @@
         "CrmPrivacyAuditContext",
         "CrmPrivacyAnonymizationRequest",
         "CrmPrivacyActionRequest",
-        "CrmPrivacyRectificationRequest"
+        "CrmPrivacyRectificationRequest",
+        "DataSubjectRetentionRestrictRequestV2",
+        "DataSubjectRetentionRedactRequestV2",
+        "DataSubjectRetentionLegalHoldRequestV2"
       ]
     },
     "preserve-caught-error": {
-      "reason": "Two migration dual-failure branches preserve caught error and recovery failure inside an AggregateError cause; outer Error class and message remain compatible.",
+      "reason": "Two migration dual-failure branches preserve caught error and recovery failure inside an AggregateError cause; outer Error class and message remain compatible. One verification script rethrows a redacted message without the cause, so secrets in the original error never reach CI logs.",
       "removal": "Analyzer recognizes nested aggregate causes or failure contract changes.",
-      "paths": ["packages/cms-cli/src/migration-executor.mjs"]
+      "paths": [
+        "packages/cms-cli/src/migration-executor.mjs",
+        "scripts/verification/crm-starter/process.mjs"
+      ]
     },
     "Knip duplicates": {
       "reason": "Nineteen existing public aliases retain direct identity and are marked with the supported @alias tag.",
@@ -551,18 +615,19 @@
     "formatVersion": 1,
     "owner": "CarlinaCMS maintainer",
     "created": "2026-10-12",
+    "reviewed": "2026-12-16",
     "reviewBy": "2026-12-22",
     "removalCondition": "Remove a local exception when its named trust, mixed navigation, protocol byte, or binding contract is retired or the analyzer can prove it. Do not widen scope or renew the original debt deadline.",
     "directives": [
       {
         "path": "packages/cms-cli/template/recipes/stripe-checkout/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 75,
+        "line": 71,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
       },
       {
         "path": "packages/cms-cli/template/recipes/stripe-checkout/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 78,
+        "line": 74,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
       },
@@ -580,25 +645,25 @@
       },
       {
         "path": "packages/cms-cli/template/recipes/payments/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 73,
+        "line": 69,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
       },
       {
         "path": "packages/cms-cli/template/recipes/payments/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 76,
+        "line": 72,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
       },
       {
         "path": "packages/cms-cli/template/recipes/booking/with/consent/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 73,
+        "line": 69,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
       },
       {
         "path": "packages/cms-cli/template/recipes/booking/with/consent/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 76,
+        "line": 72,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
       },
