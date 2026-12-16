@@ -367,9 +367,21 @@ function freezeOmitted(
   omitted: NonNullable<OperationAdapterDefinition['omitted']>
 ): NonNullable<OperationAdapterDefinition['omitted']> {
   const value: unknown = omitted;
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? Object.freeze({ ...omitted })
-    : omitted;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return omitted;
+  }
+  // Read each reason explicitly: a spread drops getters on the prototype,
+  // and validation must see the same values the gap finder reads.
+  const { rest, mcp } = omitted;
+  return Object.freeze({
+    ...(rest === undefined ? {} : { rest }),
+    ...(mcp === undefined ? {} : { mcp })
+  });
+}
+
+/** A reason that explains an omitted transport: a non-blank string. */
+function isOmissionReason(reason: unknown): reason is string {
+  return typeof reason === 'string' && reason.trim() !== '';
 }
 
 function freezeModule(module: CmsModule): CmsModule {
@@ -699,7 +711,7 @@ export function findOperationTransportGaps(
           .filter(
             (transport) =>
               !operation.adapters?.[transport] &&
-              !operation.adapters?.omitted?.[transport]
+              !isOmissionReason(operation.adapters?.omitted?.[transport])
           )
           .map((transport) => ({
             operationId: operation.id,
@@ -1186,7 +1198,7 @@ export function validateCmsRegistry(
           const reason = reasons[transport];
           if (reason === undefined) continue;
           const label = transport === 'rest' ? 'REST' : 'MCP';
-          if (typeof reason !== 'string' || !reason.trim()) {
+          if (!isOmissionReason(reason)) {
             throw new Error(
               `Operation "${operation.id}" declares an empty reason for omitting ${label}.`
             );

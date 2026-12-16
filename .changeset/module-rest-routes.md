@@ -1,8 +1,8 @@
 ---
-'@carlinacms/sveltekit': patch
-'@carlinacms/module-news': patch
-'@carlinacms/module-people': patch
-'@carlinacms/module-documentation': patch
+'@carlinacms/sveltekit': minor
+'@carlinacms/module-news': minor
+'@carlinacms/module-people': minor
+'@carlinacms/module-documentation': minor
 ---
 
 The News, People and Documentation modules now export REST route factories
@@ -16,7 +16,8 @@ on mutations. `news.article.unpublish` gained the REST adapter
 
 `createEngineApiRoutes` accepts the new `moduleRoutes` option, a list of
 these bundles. The engine mounts their routes, checks every declared
-operation id against the registry and the routes given for it (no duplicates,
+operation id against the registry and the routes given for it (no repeated
+id, no two ids on one method and path, no route that no declared id mounts,
 and no id the engine profile already mounts), and adds the ids to the OpenAPI
 manifest. A site selects a bundle only when it selects the module, so the
 default profile and the reference site are unchanged. The capabilities
@@ -24,5 +25,6 @@ endpoint map stays limited to mounted routes: a site passes the same
 bundles as `moduleRoutes` in the MCP application, and the advertised module
 ids are derived from those bundles.
 
-No operation policy, scope or stored data changes, and no migration is
-required.
+No operation policy, scope or stored data changes.
+
+Migration: None.

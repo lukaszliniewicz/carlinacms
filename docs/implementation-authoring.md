@@ -181,11 +181,13 @@ version. A module with REST adapters mounts them the same way: its factory
 returns a route bundle, and the site passes that bundle as `moduleRoutes` to
 `createEngineApiRoutes`. The engine then mounts the routes and adds their
 operation ids to the manifest, after checking each id against the registry
-and the routes given for it. The capabilities endpoint map is derived from
-the mounted manifest, so it advertises only mounted routes; a site passes
-the same module bundles as `moduleRoutes` in its MCP application for the
-module endpoints to appear there too, with their ids derived from the
-bundles.
+and the routes given for it. For the engine profile, the capabilities
+endpoint map is derived from the mounted manifest. Module endpoints appear in
+it from the bundles the site passes as `moduleRoutes` in its MCP
+application, not from the router, so the map stays true only while both
+compositions receive the same bundles: define them once as one constant and
+pass it to both. Endpoints a site adds through its capabilities
+contribution are the site's to keep true.
 
 ## Persistence and acceptance
 

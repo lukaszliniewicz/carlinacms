@@ -517,6 +517,71 @@ describe('moduleRoutes validation', () => {
     ).toThrow('has no REST adapter');
   });
 
+  it('refuses two operations declared for the same method and path', () => {
+    const policy = {
+      audiences: ['staff', 'api'],
+      role: 'editor',
+      scopes: ['site:read'],
+      sideEffect: 'none',
+      idempotency: 'none',
+      optimisticLock: false,
+      dataClassification: 'internal',
+      automation: 'automatic'
+    } as const;
+    const examples = (['first', 'second'] as const).map(
+      (name) =>
+        ({
+          id: `example.${name}`,
+          moduleId: 'example',
+          kind: 'query',
+          description: `Read the ${name} example.`,
+          policy,
+          adapters: {
+            rest: {
+              method: 'GET',
+              path: '/api/v1/examples',
+              operationId: `${name}Example`
+            },
+            omitted: { mcp: 'Examples are read through REST only.' }
+          }
+        }) as const satisfies OperationDefinition
+    );
+    const customCms = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [
+        coreCmsModule,
+        {
+          id: 'example',
+          label: 'Example',
+          version: '1.0.0',
+          engineVersion: `^${CMS_ENGINE_VERSION}`,
+          operations: examples
+        }
+      ]
+    });
+    const customRegistry = createServerOperationRegistry(
+      customCms,
+      customCms.operations.map((definition) => ({
+        id: definition.id,
+        handler: fakeHandler(definition.id)
+      }))
+    );
+    expect(() =>
+      createEngineApiRoutes({
+        registry: customRegistry,
+        siteDefinition: northstarSiteDefinition,
+        moduleRoutes: [
+          {
+            routes: [{ path: 'v1/examples', methods: { GET: emptyHandler } }],
+            operationIds: ['example.first', 'example.second']
+          }
+        ]
+      })
+    ).toThrow(
+      'declares "example.second" and "example.first" for the same GET /api/v1/examples'
+    );
+  });
+
   it('refuses two bundles claiming the same path shape', () => {
     expect(() =>
       createEngineApiRoutes({

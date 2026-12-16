@@ -560,6 +560,26 @@ describe('CMS registry', () => {
       Object.isFrozen(registry.getOperation(staffQuery.id)?.adapters?.omitted)
     ).toBe(true);
 
+    // A reason supplied by a getter survives freezing, so validation and the
+    // gap finder read the same value.
+    class InheritedReason {
+      get rest() {
+        return 'Example clients read through MCP only.';
+      }
+    }
+    const inherited = build({
+      ...staffQuery,
+      adapters: { ...staffQuery.adapters, omitted: new InheritedReason() }
+    });
+    expect(inherited.getOperation(staffQuery.id)?.adapters?.omitted).toEqual({
+      rest: 'Example clients read through MCP only.'
+    });
+    expect(
+      findOperationTransportGaps(
+        inherited.modules.flatMap((module) => module.operations ?? [])
+      )
+    ).toEqual([]);
+
     const { policy: _policy, ...withoutPolicy } = staffQuery;
     expect(() => build(withoutPolicy)).toThrow(
       'must declare an execution policy'
@@ -646,6 +666,17 @@ describe('CMS registry', () => {
         }
       },
       {
+        id: 'example.blank',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'Gives a blank reason, which explains nothing.',
+        policy,
+        adapters: {
+          mcp: { name: 'blank_example', title: 'Blank example' },
+          omitted: { rest: '  ' }
+        }
+      },
+      {
         id: 'example.silent',
         moduleId: 'example',
         kind: 'query',
@@ -670,6 +701,7 @@ describe('CMS registry', () => {
     ];
 
     expect(findOperationTransportGaps(operations)).toEqual([
+      { operationId: 'example.blank', moduleId: 'example', transport: 'rest' },
       { operationId: 'example.silent', moduleId: 'example', transport: 'rest' },
       { operationId: 'example.silent', moduleId: 'example', transport: 'mcp' }
     ]);

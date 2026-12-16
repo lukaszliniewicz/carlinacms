@@ -21,22 +21,31 @@ import { iCalendarAvailabilityCmsModule } from '@carlinacms/integration-icalenda
 import { stripeCheckoutCmsModule } from '@carlinacms/integration-stripe-checkout/definition';
 import { turnstileCmsModule } from '@carlinacms/integration-turnstile/definition';
 
+/**
+ * Every first-party module and integration, keyed by its directory under
+ * `packages/`. The keys must match the directory listing and the module ids
+ * must be unique, so a package can be neither left out nor imported twice.
+ */
+const packagedModules: Readonly<Record<string, CmsModule>> = {
+  'modules/booking': bookingCmsModule,
+  'modules/calendar': calendarCmsModule,
+  'modules/consent': consentCmsModule,
+  'modules/contact': contactCmsModule,
+  'modules/crm': crmCmsModule,
+  'modules/documentation': documentationCmsModule,
+  'modules/news': newsCmsModule,
+  'modules/payments': paymentsCmsModule,
+  'modules/people': peopleCmsModule,
+  'integration-altcha': altchaCmsModule,
+  'integration-google-calendar': googleCalendarCmsModule,
+  'integration-icalendar': iCalendarAvailabilityCmsModule,
+  'integration-stripe-checkout': stripeCheckoutCmsModule,
+  'integration-turnstile': turnstileCmsModule
+};
+
 const firstPartyModules: readonly CmsModule[] = [
   coreCmsModule,
-  bookingCmsModule,
-  calendarCmsModule,
-  consentCmsModule,
-  contactCmsModule,
-  crmCmsModule,
-  documentationCmsModule,
-  newsCmsModule,
-  paymentsCmsModule,
-  peopleCmsModule,
-  altchaCmsModule,
-  googleCalendarCmsModule,
-  iCalendarAvailabilityCmsModule,
-  stripeCheckoutCmsModule,
-  turnstileCmsModule
+  ...Object.values(packagedModules)
 ];
 
 /**
@@ -73,7 +82,10 @@ describe('operation transport parity', () => {
         name.startsWith('integration-')
       )
     ];
-    expect(firstPartyModules).toHaveLength(packages.length + 1);
+    expect(Object.keys(packagedModules).sort()).toEqual(packages.sort());
+    const ids = firstPartyModules.map((module) => module.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(coreCmsModule.id).toBe('core');
   });
 
   it('lists only operations that exist', () => {

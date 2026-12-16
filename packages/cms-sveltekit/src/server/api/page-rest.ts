@@ -364,20 +364,77 @@ export function handleCreateTranslationRest(
   );
 }
 
-export function handleUpdatePageRest(
+/**
+ * Whether a page update asks only for validation. It reads a clone, so the
+ * body stays unread for the handler that runs.
+ */
+async function requestsDryRun(request: Request): Promise<boolean> {
+  const json = parseJsonObject(await request.clone().text());
+  return json.ok && json.value.dryRun === true;
+}
+
+export async function handleUpdatePageRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
+  if (await requestsDryRun(event.request)) {
+    // `dryRun: true` validates the draft without saving it. The route
+    // authorises page.update, the operation it represents; the registry then
+    // checks page.validate's own policy before that operation runs.
+    return invokeRestQuery(
+      event,
+      registry,
+      'page.update',
+      async (
+        routeEvent
+      ): Promise<
+        RestParsed<PageOperationContract['page.validate']['input']>
+      > => {
+        const params = parsePageId(routeEvent);
+        if (!params.ok) return params;
+        const json = parseJsonObject(await routeEvent.request.text());
+        if (!json.ok) return { ok: false, response: json.response };
+        const parsedBody = updatePageRestBodySchema.safeParse(json.value);
+        if (!parsedBody.success) {
+          return {
+            ok: false,
+            response: jsonError(
+              400,
+              'invalid_request',
+              'The body does not match the page contract.',
+              parsedBody.error.flatten()
+            )
+          };
+        }
+        const { dryRun: _dryRun, ...input } = parsedBody.data;
+        return { ok: true, data: { pageId: params.data.id, input } };
+      },
+      pageInvoke(registry, 'page.validate'),
+      'The page could not be validated.',
+      {
+        mapResult: (result) =>
+          result.ok
+            ? Response.json(
+                { dryRun: true, validation: result.validation },
+                { status: result.status }
+              )
+            : resultError(result, 'The page could not be validated.')
+      }
+    );
+  }
   return invokeCommand(
     event,
     registry,
     'page.update',
     updatePageRestBodySchema,
-    (body, routeEvent) => ({
-      pageId: routeEvent.params.id ?? '',
-      input: { ...body },
-      lockVersion: body.lockVersion
-    }),
+    (body, routeEvent) => {
+      const { dryRun: _dryRun, ...input } = body;
+      return {
+        pageId: routeEvent.params.id ?? '',
+        input,
+        lockVersion: body.lockVersion
+      };
+    },
     (result) =>
       result.ok
         ? Response.json(result.body, { status: result.status })

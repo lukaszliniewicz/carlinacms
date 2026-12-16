@@ -156,6 +156,8 @@ vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
 });
 
 let pageUpdateCalls = 0;
+let lastPageUpdateInput: unknown;
+let lastPageValidateInput: unknown;
 
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
@@ -182,8 +184,12 @@ function fakeHandler(operationId: string) {
         nextCursor: null
       };
     }
+    if (operationId === 'page.validate') {
+      lastPageValidateInput = input;
+    }
     if (operationId === 'page.update') {
       pageUpdateCalls += 1;
+      lastPageUpdateInput = input;
       const candidate = asRecord(input);
       const nested = asRecord(candidate.input);
       const lockVersion = candidate.lockVersion ?? nested.lockVersion;
@@ -335,6 +341,52 @@ describe('page REST routes through the mounted router', () => {
       })
     );
     expect(response.status).toBe(409);
+  });
+
+  it('validates without saving when an update asks for a dry run', async () => {
+    pageUpdateCalls = 0;
+    const response = await pageRouter.PATCH(
+      apiEvent('v1/pages/page-1', {
+        method: 'PATCH',
+        headers: {
+          ...bearer('page-rest-valid'),
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ lockVersion: 2, h1: 'Changed', dryRun: true })
+      })
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      dryRun: true,
+      validation: { valid: true }
+    });
+    expect(pageUpdateCalls).toBe(0);
+    expect(lastPageValidateInput).toEqual({
+      pageId: 'page-1',
+      input: { lockVersion: 2, h1: 'Changed' }
+    });
+  });
+
+  it('saves an update that declines a dry run, without passing the flag on', async () => {
+    pageUpdateCalls = 0;
+    const response = await pageRouter.PATCH(
+      apiEvent('v1/pages/page-1', {
+        method: 'PATCH',
+        headers: {
+          ...bearer('page-rest-valid'),
+          'content-type': 'application/json',
+          'idempotency-key': 'page-rest-no-dry-run'
+        },
+        body: JSON.stringify({ lockVersion: 2, h1: 'Changed', dryRun: false })
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(pageUpdateCalls).toBe(1);
+    expect(lastPageUpdateInput).toEqual({
+      pageId: 'page-1',
+      input: { lockVersion: 2, h1: 'Changed' },
+      lockVersion: 2
+    });
   });
 
   it('replays an idempotent command without invoking it twice', async () => {

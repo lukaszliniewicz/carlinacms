@@ -161,6 +161,9 @@ function validatedModuleRoutes(
     DEFAULT_PROFILE_REST_OPERATION_IDS
   );
   const seen = new Set<string>();
+  // Method and path of every declared operation, across all bundles: two
+  // operations on one slot would share a handler and one OpenAPI entry.
+  const endpoints = new Map<string, string>();
   for (const entry of moduleRoutes) {
     if (!entry.operationIds.length) {
       throw new Error(
@@ -207,9 +210,17 @@ function validatedModuleRoutes(
           `createEngineApiRoutes option "moduleRoutes" declares "${operationId}" for ${rest.method} ${rest.path}, which none of the routes given for it mount.`
         );
       }
+      const endpoint = `${rest.method} ${expectedPath}`;
+      const claimedBy = endpoints.get(endpoint);
+      if (claimedBy !== undefined) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" declares "${operationId}" and "${claimedBy}" for the same ${rest.method} ${rest.path}.`
+        );
+      }
+      endpoints.set(endpoint, operationId);
       seen.add(operationId);
       operationIds.push(operationId);
-      declaredForEntry.add(`${rest.method} ${expectedPath}`);
+      declaredForEntry.add(endpoint);
     }
     // The reverse check: a route method the bundle carries must mount one
     // of the operations the bundle declares, never an undeclared endpoint.
