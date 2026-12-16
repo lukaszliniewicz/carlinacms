@@ -423,7 +423,8 @@ describe('Calendar module foundation', () => {
       ok: false,
       error: {
         code: 'calendar.connection.configuration_mismatch',
-        field: 'direction'
+        field: 'direction',
+        status: 409
       }
     });
     await expect(
@@ -436,7 +437,8 @@ describe('Calendar module foundation', () => {
       ok: false,
       error: {
         code: 'calendar.connection.configuration_mismatch',
-        field: 'timezone'
+        field: 'timezone',
+        status: 409
       }
     });
     expect(store.updateConnection).not.toHaveBeenCalled();

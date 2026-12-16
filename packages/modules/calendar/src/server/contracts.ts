@@ -168,6 +168,8 @@ export type CalendarResult<T> =
           | 'unavailable'
           | 'calendar.connection.configuration_mismatch';
         readonly field?: string;
+        /** The HTTP status, where the code alone does not imply one. */
+        readonly status?: number;
       };
     };
 

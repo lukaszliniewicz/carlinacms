@@ -430,6 +430,23 @@ describe('CRM MCP text limits', () => {
     expect(create('e'.repeat(121)).success).toBe(false);
   });
 
+  it('accepts padding the service trims, and counts contact values without collapsing', () => {
+    expect(create(' '.repeat(480) + 'Ada').success).toBe(true);
+    const contact = (value: string) =>
+      crmMcpInputSchemas['crm.party.create'].safeParse({
+        input: {
+          kind: 'person',
+          names: [{ given: 'Ada' }],
+          contactPoints: [{ kind: 'phone', value }],
+          addresses: []
+        },
+        idempotencyKey: 'crm-create-0002'
+      }).success;
+    // 502 characters once trimmed; collapsing would make it three.
+    expect(contact('1' + '  '.repeat(250) + '2')).toBe(false);
+    expect(contact('+48 600 000 000')).toBe(true);
+  });
+
   it('refuses blank required text', () => {
     expect(create('Ada', '   ').success).toBe(false);
   });

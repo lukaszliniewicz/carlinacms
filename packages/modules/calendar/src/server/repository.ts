@@ -23,10 +23,6 @@ import {
   isValidCalendarProtectedValue,
   type CalendarProtectedValue
 } from './protected-values';
-import {
-  calendarConnectionCreateHashFields,
-  calendarOperationHash
-} from './request-hash';
 
 type CalendarTransaction = Parameters<
   Parameters<CalendarDatabase['transaction']>[0]
@@ -666,23 +662,10 @@ export function createCalendarRepository(
           )
             return { kind: 'conflict' } as const;
           const row = await lockedConnection(tx, receipt.entityId);
+          // The channel code is the create's only caller input and an
+          // update cannot change it, so the receipt, its actor and the code
+          // identify the request even after the connection was edited.
           if (!row || row.code !== code) return { kind: 'conflict' } as const;
-          const reconstructed = calendarOperationHash(
-            'calendar.connection.create',
-            calendarConnectionCreateHashFields({
-              code: row.code,
-              label: row.label,
-              providerKey: row.providerKey,
-              providerCalendarKey: row.providerCalendarKey,
-              credentialReference: row.credentialReference,
-              resourceReference: row.resourceReference,
-              direction: row.direction,
-              timezone: row.timezone,
-              stalenessThresholdSeconds: row.stalenessThresholdSeconds
-            })
-          );
-          if (reconstructed !== receipt.requestHash)
-            return { kind: 'conflict' } as const;
           const sync = await lockedSync(tx, receipt.entityId);
           if (!sync)
             throw new Error('Calendar connection sync state is missing.');

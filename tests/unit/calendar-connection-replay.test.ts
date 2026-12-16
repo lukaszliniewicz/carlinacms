@@ -164,4 +164,30 @@ describe('Calendar connection create replay lookup', () => {
       )
     ).resolves.toBeNull();
   });
+
+  it('replays a create even after the connection was edited', async () => {
+    const harnessed = harness();
+    const created = await harnessed.service.createConnection(
+      preparedInput,
+      'create-request-3',
+      mcpActor
+    );
+    if (!created.ok) throw new Error('Calendar connection was not created.');
+    // An update changes fields the create's request hash covered.
+    Object.assign(harnessed.connections[0] as Record<string, unknown>, {
+      label: 'Renamed availability',
+      stalenessThresholdSeconds: 3_600
+    });
+
+    const replay = await harnessed.service.findCompletedConnectionCreate(
+      { code: 'airbnb' },
+      'create-request-3',
+      mcpActor
+    );
+    expect(replay).toMatchObject({
+      ok: true,
+      replayed: true,
+      value: { id: created.value.id, label: 'Renamed availability' }
+    });
+  });
 });

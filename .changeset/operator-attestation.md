@@ -17,7 +17,8 @@ scope remains the control.
 operations as MCP tools from one map of input schemas, through the registry,
 and strips the attestation and the idempotency key before the operation runs.
 Its `storeResults` option keeps each command's result under its
-idempotency key, for a module whose services keep no replay record. Booking
+idempotency key, for a module whose services keep no replay record. A
+failure keeps the status a module gives it in `{ error: { code, status } }`. Booking
 now uses it; its tools, schemas and results are unchanged, and its
 four attested commands (cancellation request, reservation policy publication,
 check-in and completion) declare the attestation in their policy.

@@ -463,7 +463,8 @@ describe('Calendar contribution composition', () => {
       ok: false,
       error: {
         code: 'calendar.connection.configuration_mismatch',
-        field: 'direction'
+        field: 'direction',
+        status: 409
       }
     });
   });

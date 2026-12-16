@@ -77,10 +77,11 @@ export function moduleResultEnvelope(
     }
     return success(value);
   }
-  // Modules report a failure as `{ code }` or as `{ error: { code, field } }`.
+  // Modules report a failure as `{ code }` or as
+  // `{ error: { code, field, status? } }`.
   const nested =
     'error' in value && value.error && typeof value.error === 'object'
-      ? (value.error as { code?: unknown; field?: unknown })
+      ? (value.error as { code?: unknown; field?: unknown; status?: unknown })
       : undefined;
   const code =
     'code' in value && typeof value.code === 'string'
@@ -93,15 +94,17 @@ export function moduleResultEnvelope(
   const status =
     'status' in value && typeof value.status === 'number'
       ? value.status
-      : code === 'invalid-input'
-        ? 400
-        : code === 'not-found'
-          ? 404
-          : code === 'forbidden'
-            ? 403
-            : code === 'conflict'
-              ? 409
-              : 503;
+      : typeof nested?.status === 'number'
+        ? nested.status
+        : code === 'invalid-input'
+          ? 400
+          : code === 'not-found'
+            ? 404
+            : code === 'forbidden'
+              ? 403
+              : code === 'conflict'
+                ? 409
+                : 503;
   const message =
     'message' in value && typeof value.message === 'string'
       ? value.message

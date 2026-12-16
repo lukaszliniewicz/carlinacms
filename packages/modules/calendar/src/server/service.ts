@@ -499,7 +499,8 @@ export function createCalendarAdminService(
               ok: false as const,
               error: Object.freeze({
                 code: 'calendar.connection.configuration_mismatch' as const,
-                field
+                field,
+                status: 409
               })
             });
           }

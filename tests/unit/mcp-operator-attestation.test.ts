@@ -304,6 +304,29 @@ describe('module result envelope', () => {
     ).toMatchObject({ ok: false, error: { code: 'not-found', status: 404 } });
   });
 
+  it('keeps the status a module gives a nested failure code', () => {
+    expect(
+      moduleResultEnvelope(
+        {
+          ok: false,
+          error: {
+            code: 'calendar.connection.configuration_mismatch',
+            field: 'timezone',
+            status: 409
+          }
+        },
+        'Calendar'
+      )
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        status: 409,
+        details: { field: 'timezone' }
+      }
+    });
+  });
+
   it('treats an unrecognised result as unavailable', () => {
     expect(moduleResultEnvelope({ value: 1 }, 'Example')).toMatchObject({
       ok: false,

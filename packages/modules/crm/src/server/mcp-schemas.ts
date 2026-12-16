@@ -81,21 +81,32 @@ function cursorSchema() {
 }
 
 /**
- * The length the service checks, in characters after NFC normalisation,
- * trimming and collapsing whitespace. Counting UTF-16 units before
- * normalising would refuse decomposed text the service accepts; the service
- * still applies its own exact rules.
+ * The length the service checks: characters after NFC normalisation and
+ * trimming, with whitespace collapsed where the service collapses it (names,
+ * places and streets, but not contact values). Counting UTF-16 units before
+ * normalising would refuse text the service accepts; the service still
+ * applies its own exact rules.
  */
-function serviceLength(value: string): number {
-  return Array.from(value.normalize('NFC').trim().replace(/\s+/gu, ' ')).length;
+function serviceLength(value: string, collapseWhitespace: boolean): number {
+  const trimmed = value.normalize('NFC').trim();
+  return Array.from(
+    collapseWhitespace ? trimmed.replace(/\s+/gu, ' ') : trimmed
+  ).length;
 }
 
-/** Text within the service's limit; the raw bound refuses oversized input early. */
-function boundedText(maximum: number) {
+/**
+ * A fixed bound on raw input, deliberately far above every service limit so
+ * padding the service would trim still fits, which keeps oversized strings
+ * out before they are normalised.
+ */
+const RAW_TEXT_MAX = 8192;
+
+/** Text within the service's limit, counted as the service counts it. */
+function boundedText(maximum: number, collapseWhitespace = true) {
   return z
     .string()
-    .max(maximum * 4)
-    .refine((value) => serviceLength(value) <= maximum)
+    .max(RAW_TEXT_MAX)
+    .refine((value) => serviceLength(value, collapseWhitespace) <= maximum)
     .refine((value) => !containsControlCharacters(value));
 }
 
@@ -118,7 +129,10 @@ const nameInput = z
 
 const contactInput = z.strictObject({
   kind: z.enum(['email', 'phone']),
-  value: boundedText(CONTACT_VALUE_MAX).refine((value) => value.trim() !== ''),
+  // The service trims contact values but keeps their inner whitespace.
+  value: boundedText(CONTACT_VALUE_MAX, false).refine(
+    (value) => value.trim() !== ''
+  ),
   verified: z.boolean().optional()
 });
 
