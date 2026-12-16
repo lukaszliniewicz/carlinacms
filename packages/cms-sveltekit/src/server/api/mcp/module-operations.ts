@@ -67,10 +67,19 @@ export function moduleResultEnvelope(
     }
     return success(value);
   }
+  // Modules report a failure as `{ code }` or as `{ error: { code, field } }`.
+  const nested =
+    'error' in value && value.error && typeof value.error === 'object'
+      ? (value.error as { code?: unknown; field?: unknown })
+      : undefined;
   const code =
     'code' in value && typeof value.code === 'string'
       ? value.code
-      : 'unavailable';
+      : typeof nested?.code === 'string'
+        ? nested.code
+        : 'unavailable';
+  const details =
+    typeof nested?.field === 'string' ? { field: nested.field } : undefined;
   const status =
     'status' in value && typeof value.status === 'number'
       ? value.status
@@ -87,7 +96,7 @@ export function moduleResultEnvelope(
     'message' in value && typeof value.message === 'string'
       ? value.message
       : `${moduleLabel} operation failed: ${code}.`;
-  return failure(status, message, undefined, code);
+  return failure(status, message, details, code);
 }
 
 /**

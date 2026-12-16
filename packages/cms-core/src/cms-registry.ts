@@ -34,8 +34,9 @@ export type OperationHttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export type OperationDataClassification =
   'public' | 'internal' | 'personal' | 'restricted';
 /**
- * Governance metadata for automation. `human-confirmed` is guidance and
- * discovery metadata only; it is not a server-verifiable attestation.
+ * Governance metadata for automation. `human-confirmed` alone is guidance and
+ * discovery metadata; a high-impact command adds `policy.attestation`, which
+ * MCP enforces as an operator statement the server still cannot verify.
  */
 export type OperationAutomation =
   'automatic' | 'human-confirmed' | 'human-only';

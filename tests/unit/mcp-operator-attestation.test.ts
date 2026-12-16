@@ -11,7 +11,10 @@ import {
   type OperationDefinition
 } from '@carlinacms/core/cms-registry';
 import { agentToolName } from '@carlinacms/core/site-definition';
-import { registerModuleMcpOperations } from '@carlinacms/sveltekit/server/api/mcp/module-operations';
+import {
+  moduleResultEnvelope,
+  registerModuleMcpOperations
+} from '@carlinacms/sveltekit/server/api/mcp/module-operations';
 import {
   OPERATOR_ATTESTATION_FIELD,
   registerMcpOperation
@@ -273,5 +276,38 @@ describe('operator attestation at the MCP boundary', () => {
         `${name} requires ${OPERATOR_ATTESTATION_FIELD}`
       ).toContain(OPERATOR_ATTESTATION_FIELD);
     }
+  });
+});
+
+describe('module result envelope', () => {
+  it('maps a top-level failure code to its status', () => {
+    expect(
+      moduleResultEnvelope({ ok: false, code: 'conflict' }, 'Example')
+    ).toMatchObject({ ok: false, error: { code: 'conflict', status: 409 } });
+  });
+
+  it('maps a nested failure code and field, as Calendar reports them', () => {
+    expect(
+      moduleResultEnvelope(
+        { ok: false, error: { code: 'invalid-input', field: 'code' } },
+        'Calendar'
+      )
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'invalid-input', status: 400, details: { field: 'code' } }
+    });
+    expect(
+      moduleResultEnvelope(
+        { ok: false, error: { code: 'not-found' } },
+        'Calendar'
+      )
+    ).toMatchObject({ ok: false, error: { code: 'not-found', status: 404 } });
+  });
+
+  it('treats an unrecognised result as unavailable', () => {
+    expect(moduleResultEnvelope({ value: 1 }, 'Example')).toMatchObject({
+      ok: false,
+      error: { status: 503 }
+    });
   });
 });

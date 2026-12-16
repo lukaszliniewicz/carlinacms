@@ -567,7 +567,7 @@ export const coreCmsModule = {
         audiences: ['staff', 'api'],
         role: 'admin',
         scopes: ['credentials:manage'],
-        sideEffect: 'destructive',
+        sideEffect: 'immediate-live',
         idempotency: 'required',
         optimisticLock: false,
         dataClassification: 'restricted',
