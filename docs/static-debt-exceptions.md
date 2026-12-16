@@ -33,11 +33,14 @@ and component analyzed. No analyzer exclusion or baseline allowance is broadened
   compatibility APIs, not unused private implementations.
 - **Error causes:** two migration recovery branches attach both failures through
   an aggregate cause while preserving the outer error class and message.
-- **Compiler and native runtime:** the workspace adapter, reference consumer's
-  Sharp, and four declarations in each creation recipe set remain exact historical
-  Knip entries. OAuth and ProseMirror declarations support consumer compilation;
-  Sharp must resolve its platform binary from the installed package context.
-  Removing the latter caused the packed production OpenAPI endpoint to return 500.
+- **Compiler and native runtime:** the reference consumer's Sharp and the
+  creation template's four declarations (OAuth, two ProseMirror packages and
+  Sharp) are ignored by name in each workspace's Knip configuration, not
+  carried as baseline entries, since they are requirements rather than debt
+  (moved 2026-12-16). OAuth and ProseMirror declarations support consumer
+  compilation; Sharp must resolve its platform binary from the installed
+  package context. Removing the latter caused the packed production OpenAPI
+  endpoint to return 500.
 
 Remove an exception when the owning contract or analyzer no longer requires it.
 Review the inventory by the date above; removing historical findings never resets

@@ -20,5 +20,11 @@
     "tests/**/*.ts",
     "*.{ts,js,mjs}"
   ],
-  "ignoreDependencies": ["dependency-cruiser"]
+  "ignoreDependencies": [
+    "dependency-cruiser",
+    "@better-auth/oauth-provider",
+    "prosemirror-model",
+    "prosemirror-state",
+    "sharp"
+  ]
 }

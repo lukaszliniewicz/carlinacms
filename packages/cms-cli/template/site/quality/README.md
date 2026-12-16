@@ -28,11 +28,16 @@ are exact development dependencies; CMS package versions are independent.
 - Knip treats published package exports as entry points. Do not delete a public
   API just because this workspace has no consumer. Site application, registry,
   operation-composition and auth-CLI modules are explicit integration entry points;
-  their exported hooks are preserved for installation consumers. `dependency-cruiser` is the
-  sole dependency explicitly ignored by Knip: the shared runner invokes its
-  manifest-resolved CLI dynamically. Remove that exception if the runner stops
-  invoking it. The maintainer owns this exception, created 2026-09-23, with
-  review due 2026-12-22.
+  their exported hooks are preserved for installation consumers. Knip ignores
+  only dependencies a site must declare but never imports itself:
+  `dependency-cruiser`, whose manifest-resolved CLI the shared runner invokes
+  dynamically; Sharp, which must resolve its platform binary from the site's
+  own install (without it the packed production OpenAPI endpoint returned
+  500); and, in a generated site, `@better-auth/oauth-provider`,
+  `prosemirror-model` and `prosemirror-state`, which the server build compiles
+  from the platform packages. Remove an entry when its requirement goes. The
+  maintainer owns these exceptions, created 2026-09-23 and moved from the
+  unused baseline to Knip's configuration on 2026-12-16; review due 2027-06-16.
 - dependency-cruiser rejects runtime cycles. Type-only cycles are not runtime
   initialization cycles. Browser runtime imports of server/private modules and
   Node built-ins fail; erased type-only dependencies remain allowed. Platform manifests supply the package inventory;
@@ -63,12 +68,14 @@ unused dependency findings record their own exact manifest declaration, avoiding
 changes from unrelated neighboring dependencies;
 line numbers may move. Formatting compares and hashes the entire file with CRLF normalized to LF,
 matching Git text checkout normalization. An edited file must be formatted. Tool failures, malformed output, new findings,
-expired reviews and stale entries fail the gate. Tool upgrades require explicit
-baseline review because each baseline records the exact tool versions.
+expired reviews and stale entries fail the gate. A review expires only while
+its baseline still lists a finding: an empty baseline accepts nothing, so its
+date never fails the gate. Tool upgrades require explicit baseline review
+because each baseline records the exact tool versions.
 
 Every baseline records an owner, creation/review dates, reason and removal
-condition. Those fields apply to every listed exact finding. Initial rollout
-review is due 2026-12-22; extending it requires evidence and a reviewed commit.
+condition. Those fields apply to every listed exact finding. Extending a
+review requires evidence and a reviewed commit.
 No command automatically accepts new debt.
 
 ESLint and dependency-cruiser must report the required quality runner source
