@@ -15,7 +15,8 @@
   setDataBlockRendering({
     blocks: [northstarCallToActionBlock],
     components: { 'northstar.call-to-action': CallToActionBlock },
-    media: () => data.page?.blockMedia
+    media: () => data.page?.blockMedia,
+    references: () => data.page?.references
   });
 
   // The public view and the edit view are loaded separately, so anonymous

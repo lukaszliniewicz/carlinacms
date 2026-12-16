@@ -7,7 +7,9 @@ import {
 } from './data-blocks';
 import {
   editableSurfaceApplies,
+  normalizeEditableFieldDefinition,
   validateEditableSurfaceDefinition,
+  type EditableCollectionItemFieldDefinition,
   type EditableFieldDefinition,
   type EditableSurfaceDefinition
 } from './editable-surfaces';
@@ -447,6 +449,58 @@ function isOmissionReason(reason: unknown): reason is string {
   return typeof reason === 'string' && reason.trim() !== '';
 }
 
+function freezeCollectionItemField(
+  field: EditableCollectionItemFieldDefinition
+): EditableCollectionItemFieldDefinition {
+  const normalized = normalizeEditableFieldDefinition(field);
+  return Object.freeze({
+    ...normalized,
+    capabilities: Object.freeze({ ...normalized.capabilities }),
+    permissions: Object.freeze({ ...normalized.permissions }),
+    ...(normalized.kind === 'enum'
+      ? {
+          options: Object.freeze(
+            normalized.options.map((option) => Object.freeze({ ...option }))
+          )
+        }
+      : {}),
+    ...(normalized.kind === 'rich-text' && normalized.allowedBlocks
+      ? { allowedBlocks: Object.freeze([...normalized.allowedBlocks]) }
+      : {}),
+    ...(normalized.kind === 'link' && normalized.allowedSchemes
+      ? { allowedSchemes: Object.freeze([...normalized.allowedSchemes]) }
+      : {}),
+    ...(normalized.kind === 'media' && normalized.acceptedKinds
+      ? { acceptedKinds: Object.freeze([...normalized.acceptedKinds]) }
+      : {}),
+    ...(normalized.kind === 'reference'
+      ? {
+          targets: Object.freeze(
+            normalized.targets.map((target) => Object.freeze({ ...target }))
+          )
+        }
+      : {})
+  });
+}
+
+function freezeEditableField(
+  field: EditableFieldDefinition
+): EditableFieldDefinition {
+  if (field.kind !== 'collection') {
+    return freezeCollectionItemField(field);
+  }
+  const normalized = normalizeEditableFieldDefinition(field);
+  if (normalized.kind !== 'collection') return normalized;
+  return Object.freeze({
+    ...normalized,
+    capabilities: Object.freeze({ ...normalized.capabilities }),
+    permissions: Object.freeze({ ...normalized.permissions }),
+    fields: Object.freeze(
+      normalized.fields.map((itemField) => freezeCollectionItemField(itemField))
+    )
+  });
+}
+
 function freezeModule(module: CmsModule): CmsModule {
   const dependencies = Object.freeze(
     (module.dependencies ?? []).map((dependency) =>
@@ -569,91 +623,7 @@ function freezeModule(module: CmsModule): CmsModule {
             : {})
         }),
         fields: Object.freeze(
-          surface.fields.map((field) =>
-            Object.freeze({
-              ...field,
-              capabilities: Object.freeze({
-                ...field.capabilities
-              }),
-              permissions: Object.freeze({
-                ...field.permissions
-              }),
-              ...(field.kind === 'collection'
-                ? {
-                    fields: Object.freeze(
-                      field.fields.map((itemField) =>
-                        Object.freeze({
-                          ...itemField,
-                          capabilities: Object.freeze({
-                            ...itemField.capabilities
-                          }),
-                          permissions: Object.freeze({
-                            ...itemField.permissions
-                          }),
-                          ...(itemField.kind === 'enum'
-                            ? {
-                                options: Object.freeze(
-                                  itemField.options.map((option) =>
-                                    Object.freeze({ ...option })
-                                  )
-                                )
-                              }
-                            : {}),
-                          ...(itemField.kind === 'rich-text' &&
-                          itemField.allowedBlocks
-                            ? {
-                                allowedBlocks: Object.freeze([
-                                  ...itemField.allowedBlocks
-                                ])
-                              }
-                            : {}),
-                          ...(itemField.kind === 'link' &&
-                          itemField.allowedSchemes
-                            ? {
-                                allowedSchemes: Object.freeze([
-                                  ...itemField.allowedSchemes
-                                ])
-                              }
-                            : {}),
-                          ...(itemField.kind === 'media' &&
-                          itemField.acceptedKinds
-                            ? {
-                                acceptedKinds: Object.freeze([
-                                  ...itemField.acceptedKinds
-                                ])
-                              }
-                            : {})
-                        })
-                      )
-                    )
-                  }
-                : {}),
-              ...(field.kind === 'enum'
-                ? {
-                    options: Object.freeze(
-                      field.options.map((option) =>
-                        Object.freeze({ ...option })
-                      )
-                    )
-                  }
-                : {}),
-              ...(field.kind === 'rich-text' && field.allowedBlocks
-                ? {
-                    allowedBlocks: Object.freeze([...field.allowedBlocks])
-                  }
-                : {}),
-              ...(field.kind === 'link' && field.allowedSchemes
-                ? {
-                    allowedSchemes: Object.freeze([...field.allowedSchemes])
-                  }
-                : {}),
-              ...(field.kind === 'media' && field.acceptedKinds
-                ? {
-                    acceptedKinds: Object.freeze([...field.acceptedKinds])
-                  }
-                : {})
-            })
-          )
+          surface.fields.map((field) => freezeEditableField(field))
         )
       })
     )
@@ -676,6 +646,13 @@ function freezeModule(module: CmsModule): CmsModule {
         structuralCapabilities: Object.freeze({
           ...block.structuralCapabilities
         }),
+        ...(block.fields
+          ? {
+              fields: Object.freeze(
+                block.fields.map((field) => freezeEditableField(field))
+              )
+            }
+          : {}),
         adapters: Object.freeze({ ...block.adapters }),
         authoring: Object.freeze({
           ...block.authoring,
@@ -1862,6 +1839,56 @@ export function validateCmsRegistry(
     }
   }
   validateCollections(definition.modules);
+  validateReferenceTargetCollections(definition.modules);
+}
+
+/**
+ * Reference fields may name only collections the registry declares, in
+ * surfaces, data blocks and collections alike, including collection item
+ * fields.
+ */
+function validateReferenceTargetCollections(
+  modules: readonly CmsModule[]
+): void {
+  const declared = new Set<string>();
+  for (const module of modules) {
+    for (const collection of module.collections ?? []) {
+      declared.add(collection.id);
+    }
+  }
+  const checkField = (field: EditableFieldDefinition, ownerPath: string) => {
+    if (field.kind === 'reference') {
+      for (const target of field.targets ?? []) {
+        if (target?.type === 'record' && !declared.has(target.collection)) {
+          throw new Error(
+            `Editable field "${ownerPath}.${field.path}" references unknown collection "${target.collection}".`
+          );
+        }
+      }
+    }
+    if (field.kind === 'collection') {
+      for (const itemField of field.fields ?? []) {
+        checkField(itemField, `${ownerPath}.${field.path}.*`);
+      }
+    }
+  };
+  const checkFields = (
+    fields: readonly EditableFieldDefinition[],
+    owner: string
+  ) => {
+    for (const field of fields) checkField(field, owner);
+  };
+  for (const module of modules) {
+    for (const surface of module.editableSurfaces ?? []) {
+      checkFields(surface.fields, surface.id);
+    }
+    for (const block of module.blocks ?? []) {
+      if (block.fields) checkFields(block.fields, block.id);
+    }
+    for (const collection of module.collections ?? []) {
+      checkFields(collection.fields, collection.id);
+    }
+  }
 }
 
 export function createCmsRegistry(

@@ -12,6 +12,7 @@ import {
   COLLECTION_REORDER_MAX_ITEMS,
   COLLECTION_TITLE_MAX_LENGTH,
   collectionPayload,
+  collectionReferenceValues,
   collectionSlug,
   collectionSurface,
   isCollectionSlug,
@@ -28,6 +29,10 @@ import type {
   CmsRegistry
 } from '@carlinacms/core/cms-registry';
 import type { TranslationReviewPolicy } from '@carlinacms/core/content-types';
+import {
+  referenceKey,
+  type StructuredReferenceValueAtPath
+} from '@carlinacms/core/editable-surfaces';
 import { fromJsonColumn } from '../db/json';
 import { collectionPublications, collectionRecords } from '../db/schema/core';
 import {
@@ -105,6 +110,18 @@ function storedTags(value: unknown): string[] {
 function isoDate(value: unknown): string | undefined {
   if (value instanceof Date) return value.toISOString();
   return typeof value === 'string' ? value : undefined;
+}
+
+/** The reference values a record carries, with their structured field paths. */
+export function collectionRecordReferenceValues(
+  collection: CollectionDefinition,
+  record: Pick<CollectionRecord, 'values' | 'schemaVersion'>
+): readonly StructuredReferenceValueAtPath[] {
+  return collectionReferenceValues(
+    collection,
+    record.values,
+    record.schemaVersion
+  );
 }
 
 export function collectionRecordFromRow(row: CollectionRow): CollectionRecord {
@@ -257,6 +274,34 @@ async function recordPatch(
           code: 'collection.media_invalid',
           field: reference.path.slice(surface.id.length + 1)
         }
+      );
+    }
+  }
+  // Only references this write adds are checked: a target removed since
+  // the record last saved stays a reference that resolves to null.
+  const stored = new Set(
+    (current ? collectionReferenceValues(collection, current.values) : []).map(
+      (reference) => referenceKey(reference.value)
+    )
+  );
+  const references = collectionReferenceValues(collection, values).filter(
+    (reference) => !stored.has(referenceKey(reference.value))
+  );
+  if (references.length) {
+    const missing = await context.findMissingReferences(
+      references.map((reference) => reference.value)
+    );
+    if (missing.length) {
+      const missingKeys = new Set(missing.map(referenceKey));
+      const missingReference = references.find((reference) =>
+        missingKeys.has(referenceKey(reference.value))
+      );
+      const field = missingReference
+        ? missingReference.path.slice(surface.id.length + 1)
+        : references[0].path.slice(surface.id.length + 1);
+      return validationFailure(
+        `Reference field ${field} points to a missing page or record.`,
+        { code: 'reference_not_found', field, path: field }
       );
     }
   }

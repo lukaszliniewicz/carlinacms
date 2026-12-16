@@ -1,5 +1,6 @@
 export {
   collectionRecordFromRow,
+  collectionRecordReferenceValues,
   createCollectionRecordStore,
   createCollectionStores,
   type CollectionRecord
@@ -20,3 +21,4 @@ export {
   type PublicCollectionListOptions,
   type PublicCollectionRecord
 } from './public';
+export { collectionSeoPages, loadCollectionRoute } from './route';

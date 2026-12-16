@@ -210,6 +210,7 @@ export function defaultStructuredFieldValue(
   }
   if (field.kind === 'number') return field.minimum ?? 0;
   if (field.kind === 'boolean') return false;
+  if (field.kind === 'reference') return null;
   return field.options[0]?.value ?? '';
 }
 

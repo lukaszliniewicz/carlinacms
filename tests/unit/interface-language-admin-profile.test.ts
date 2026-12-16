@@ -4,6 +4,7 @@ import { interfaceLanguageCookie } from '@carlinacms/sveltekit/i18n/interface-la
 import type { ApplicationRuntime } from '@carlinacms/core/application-runtime';
 
 vi.mock('@carlinacms/core/application-context', () => ({
+  getConfiguredCmsRegistry: () => ({ collections: [] }),
   getConfiguredSiteDefinition: () => ({
     name: 'Test site',
     id: 'test-site',

@@ -11,6 +11,7 @@ import { isDataBlock } from '@carlinacms/core/data-blocks';
 import '$lib/site/application';
 import { northstarCmsRegistry } from '../registry';
 import { northstarApplicationRuntime } from './application-runtime';
+import { loadHomeCollections } from './home-collections';
 
 export async function loadPublicPage(
   locale: string,
@@ -64,8 +65,13 @@ export async function loadPublicPage(
     'page',
     page.kind
   );
+  // The home page lists the site's collections below its body.
+  const collections = page.slug
+    ? undefined
+    : await loadHomeCollections(page.locale);
   const data = {
     page,
+    ...(collections ? { collections } : {}),
     alternate,
     alternates,
     variants,

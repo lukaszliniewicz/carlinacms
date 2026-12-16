@@ -207,6 +207,7 @@ function baseCapabilities(
         localization: field.localization,
         capabilities: field.capabilities,
         permissions: field.permissions,
+        ...(field.kind === 'reference' ? { targets: field.targets } : {}),
         ...(field.kind === 'collection'
           ? {
               itemLabel: field.itemLabel,
@@ -217,7 +218,10 @@ function baseCapabilities(
                 kind: itemField.kind,
                 localization: itemField.localization,
                 capabilities: itemField.capabilities,
-                permissions: itemField.permissions
+                permissions: itemField.permissions,
+                ...(itemField.kind === 'reference'
+                  ? { targets: itemField.targets }
+                  : {})
               }))
             }
           : {})

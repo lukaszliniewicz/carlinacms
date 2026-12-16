@@ -43,6 +43,7 @@ import {
   revisions
 } from '../db/schema/core';
 import { siteConfiguration } from '../db/schema/configuration';
+import { findMissingReferences } from '../references';
 import {
   getSiteConfiguration,
   getSiteLocale,
@@ -595,6 +596,8 @@ export function createLocalizedRecordStore<
       }
       const validation = await definition.input.create(input, {
         mediaAsset: (mediaId) => loadMediaAsset(database, mediaId),
+        findMissingReferences: (values) =>
+          findMissingReferences(database, values),
         intent: 'create',
         actor
       });
@@ -922,6 +925,8 @@ export function createLocalizedRecordStore<
               currentRow,
               {
                 mediaAsset: (mediaId) => loadMediaAsset(tx, mediaId),
+                findMissingReferences: (values) =>
+                  findMissingReferences(tx, values),
                 intent,
                 actor,
                 ...(sourceRow ? { source: record(sourceRow) } : {})

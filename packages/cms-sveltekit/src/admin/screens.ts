@@ -47,6 +47,12 @@ export const engineAdminScreenComponents: AdminScreenComponents = {
   [ids.pageEditor]: screen(
     () => import('../components/admin/AdminPageEditorScreen.svelte')
   ),
+  [ids.collection]: screen(
+    () => import('../components/admin/AdminCollection.svelte')
+  ),
+  [ids.collectionRecord]: screen(
+    () => import('../components/admin/AdminCollectionRecord.svelte')
+  ),
   [ids.revisions]: screen(
     () => import('../components/admin/AdminRevisions.svelte')
   ),

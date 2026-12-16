@@ -6,7 +6,11 @@ export type EditableFieldKind =
   | 'number'
   | 'boolean'
   | 'enum'
+  | 'reference'
   | 'collection';
+
+/** Collection ids: lower-case words joined by hyphens, at most 48 characters. */
+export const collectionIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 export type EditableLocalizationMode =
   'localized' | 'shared' | 'inherited' | 'code-owned';
@@ -94,6 +98,15 @@ export interface EditableEnumFieldDefinition extends EditableFieldDefinitionBase
   readonly options: readonly EditableEnumOption[];
 }
 
+export type EditableReferenceTarget =
+  | { readonly type: 'page' }
+  | { readonly type: 'record'; readonly collection: string };
+
+export interface EditableReferenceFieldDefinition extends EditableFieldDefinitionBase {
+  readonly kind: 'reference';
+  readonly targets: readonly EditableReferenceTarget[];
+}
+
 export type EditableCollectionItemFieldDefinition =
   | EditableTextFieldDefinition
   | EditableRichTextFieldDefinition
@@ -101,7 +114,8 @@ export type EditableCollectionItemFieldDefinition =
   | EditableMediaFieldDefinition
   | EditableNumberFieldDefinition
   | EditableBooleanFieldDefinition
-  | EditableEnumFieldDefinition;
+  | EditableEnumFieldDefinition
+  | EditableReferenceFieldDefinition;
 
 export interface EditableCollectionFieldDefinition extends EditableFieldDefinitionBase {
   readonly kind: 'collection';
@@ -144,6 +158,109 @@ export interface StructuredMediaValue {
   readonly decorative?: boolean;
   readonly focalX?: number;
   readonly focalY?: number;
+}
+
+export type StructuredReferenceValue =
+  | { readonly type: 'page'; readonly id: string }
+  | {
+      readonly type: 'record';
+      readonly collection: string;
+      readonly id: string;
+    };
+
+/**
+ * A published target of a reference field as public content renders it.
+ * A page reference names its page group id; a record reference names its
+ * translation group id in the target collection. An unrouted collection's
+ * record resolves with an empty `href`.
+ */
+export interface ResolvedReference {
+  readonly type: 'page' | 'record';
+  readonly title: string;
+  readonly href: string;
+}
+
+export interface StructuredReferenceValueAtPath {
+  readonly path: string;
+  readonly value: StructuredReferenceValue;
+}
+
+const referenceIdPattern = /^[A-Za-z0-9-]{1,36}$/;
+
+/** Stable lookup key of a structured reference value. */
+export function referenceKey(value: StructuredReferenceValue): string {
+  return value.type === 'page'
+    ? `page:${value.id}`
+    : `record:${value.collection}:${value.id}`;
+}
+
+/** Whether a value has the shape of a stored structured reference. */
+export function isStructuredReferenceValue(
+  value: unknown
+): value is StructuredReferenceValue {
+  const reference = objectValue(value);
+  if (
+    !reference ||
+    typeof reference.id !== 'string' ||
+    !referenceIdPattern.test(reference.id)
+  ) {
+    return false;
+  }
+  if (reference.type === 'page') return true;
+  return (
+    reference.type === 'record' &&
+    typeof reference.collection === 'string' &&
+    collectionIdPattern.test(reference.collection)
+  );
+}
+
+/**
+ * Reduces a stored reference value to its canonical keys: `type` and `id`,
+ * plus `collection` for a record. Returns undefined when the shape lacks
+ * those keys; validity against a field's targets is checked separately.
+ */
+export function normalizeReferenceValue(
+  value: unknown
+): StructuredReferenceValue | undefined {
+  const reference = objectValue(value);
+  if (!reference || typeof reference.id !== 'string') return undefined;
+  if (reference.type === 'page') {
+    return { type: 'page', id: reference.id };
+  }
+  if (reference.type === 'record' && typeof reference.collection === 'string') {
+    return {
+      type: 'record',
+      collection: reference.collection,
+      id: reference.id
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Applies the field-definition defaults: a reference names the same target
+ * in every language, so an omitted localization becomes `shared`.
+ */
+export function normalizeEditableFieldDefinition<
+  T extends EditableFieldDefinition | EditableCollectionItemFieldDefinition
+>(field: T): T {
+  const raw = field as unknown as {
+    readonly kind: EditableFieldKind;
+    readonly localization?: EditableLocalizationMode;
+  };
+  const normalized =
+    raw.kind === 'reference' && raw.localization === undefined
+      ? ({ ...field, localization: 'shared' } as T)
+      : field;
+  if (normalized.kind === 'collection') {
+    return {
+      ...normalized,
+      fields: normalized.fields.map((itemField) =>
+        normalizeEditableFieldDefinition(itemField)
+      )
+    } as T;
+  }
+  return normalized;
 }
 
 export interface StructuredCollectionItem {
@@ -195,6 +312,7 @@ const fieldKinds = new Set<EditableFieldKind>([
   'number',
   'boolean',
   'enum',
+  'reference',
   'collection'
 ]);
 const localizationModes = new Set<EditableLocalizationMode>([
@@ -512,6 +630,41 @@ function validateFieldValue(
     return;
   }
 
+  if (field.kind === 'reference') {
+    const reference = objectValue(value);
+    const keys = reference ? Object.keys(reference) : [];
+    const declared =
+      reference?.type === 'page'
+        ? keys.every((key) => key === 'type' || key === 'id') &&
+          field.targets.some((target) => target.type === 'page')
+        : reference?.type === 'record'
+          ? keys.every(
+              (key) => key === 'type' || key === 'id' || key === 'collection'
+            ) &&
+            typeof reference.collection === 'string' &&
+            field.targets.some(
+              (target) =>
+                target.type === 'record' &&
+                target.collection === reference.collection
+            )
+          : false;
+    if (
+      !reference ||
+      typeof reference.id !== 'string' ||
+      !referenceIdPattern.test(reference.id) ||
+      !declared
+    ) {
+      issues.push({
+        severity: 'error',
+        code: 'invalid_reference',
+        path,
+        message: `${field.label} must reference a declared page or record.`,
+        params: { label: field.label }
+      });
+    }
+    return;
+  }
+
   if (field.kind === 'number') {
     if (
       typeof value !== 'number' ||
@@ -674,7 +827,11 @@ function validateFieldDefinition(
   if (!fieldKinds.has(field?.kind)) {
     throw new Error(`${label} has an invalid field kind.`);
   }
-  if (!localizationModes.has(field.localization)) {
+  const localization =
+    field.kind === 'reference' && field.localization === undefined
+      ? 'shared'
+      : field.localization;
+  if (!localizationModes.has(localization)) {
     throw new Error(`${label} has an invalid localization mode.`);
   }
   if (
@@ -839,6 +996,37 @@ function validateFieldDefinition(
         field.options.length
     ) {
       throw new Error(`${label} must declare unique, non-empty enum options.`);
+    }
+  }
+  if (field.kind === 'reference') {
+    if (!Array.isArray(field.targets) || !field.targets.length) {
+      throw new Error(`${label} must declare at least one reference target.`);
+    }
+    const seen = new Set<string>();
+    for (const target of field.targets) {
+      if (!target || typeof target !== 'object') {
+        throw new Error(`${label} has an invalid reference target.`);
+      }
+      let key: string;
+      if (target.type === 'page') {
+        key = 'page';
+      } else if (target.type === 'record') {
+        if (
+          typeof target.collection !== 'string' ||
+          !collectionIdPattern.test(target.collection)
+        ) {
+          throw new Error(
+            `${label} has an invalid reference target collection.`
+          );
+        }
+        key = `record:${target.collection}`;
+      } else {
+        throw new Error(`${label} has an invalid reference target type.`);
+      }
+      if (seen.has(key)) {
+        throw new Error(`${label} declares a duplicate reference target.`);
+      }
+      seen.add(key);
     }
   }
   if (field.kind === 'collection') {
@@ -1399,6 +1587,51 @@ export function structuredValue(
   return surface
     ? valueAtPath(surface.values as Record<string, unknown>, path)
     : undefined;
+}
+
+/**
+ * The structured reference values of a payload, including values inside
+ * repeated collection items, in declaration order and with their field paths.
+ */
+export function structuredReferenceValues(
+  payload: StructuredContentPayload | undefined,
+  surfaces: readonly EditableSurfaceDefinition[]
+): readonly StructuredReferenceValueAtPath[] {
+  const references: StructuredReferenceValueAtPath[] = [];
+  const root = objectValue(payload);
+  const contentSurfaces = objectValue(root?.surfaces);
+  if (!root || !contentSurfaces) return Object.freeze(references);
+  const visit = (
+    fields: readonly EditableFieldDefinition[],
+    container: Record<string, unknown>,
+    base: string
+  ) => {
+    for (const field of fields) {
+      const value = valueAtPath(container, field.path);
+      const path = `${base}.${field.path}`;
+      if (field.kind === 'reference') {
+        const normalized = normalizeReferenceValue(value);
+        if (normalized && isStructuredReferenceValue(normalized)) {
+          references.push({ path, value: normalized });
+        }
+      } else if (field.kind === 'collection' && Array.isArray(value)) {
+        for (const entry of value) {
+          const item = objectValue(entry);
+          if (item && typeof item.id === 'string') {
+            visit(field.fields, item, `${path}[${item.id}]`);
+          }
+        }
+      }
+    }
+  };
+  for (const surface of surfaces) {
+    const content = objectValue(contentSurfaces[surface.id]);
+    if (!content) continue;
+    const values = objectValue(content.values);
+    if (!values) continue;
+    visit(surface.fields, values, surface.id);
+  }
+  return Object.freeze(references);
 }
 
 function canReadField(field: EditableFieldDefinition, role: EditableReadRole) {

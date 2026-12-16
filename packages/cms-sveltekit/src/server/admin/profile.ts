@@ -31,6 +31,7 @@ import {
 } from '@carlinacms/sveltekit/server/presentation-service';
 import { listRedirects } from '@carlinacms/sveltekit/server/redirect-service';
 import { getSiteBaselineStatus } from '@carlinacms/sveltekit/server/site-baseline';
+import { collectionAdminNavigation } from './collections';
 
 const publicAuthenticationPaths = new Set([
   '/admin/login',
@@ -163,7 +164,7 @@ export async function loadAdminProfileLayout(
     navigation: createAdminNavigation(
       options.capabilities ?? defaultAdminCapabilities
     ),
-    moduleNavigation,
+    moduleNavigation: [...collectionAdminNavigation(), ...moduleNavigation],
     editorName,
     siteName: site.name,
     interfaceLanguage,

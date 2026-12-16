@@ -71,8 +71,12 @@ import {
 } from '@carlinacms/sveltekit/server/content/structured-content';
 import {
   dataBlockMediaReferences,
+  dataBlockReferenceValues,
+  storedPageReferenceValues,
   validatePageBlocks
 } from '@carlinacms/sveltekit/server/content/page-blocks';
+import { structuredReferenceValues } from '@carlinacms/core/editable-surfaces';
+import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
 
 export type PageListInput = {
   locale?: string;
@@ -425,6 +429,27 @@ export async function validateApiPageMutation(
         message: `Structured media field ${invalid.path} references a missing or unsupported media item.`
       };
     }
+  }
+  // The same reference check the save runs, so a valid dry run saves.
+  const missingReference = await findFirstMissingReference(
+    db,
+    [
+      ...structuredReferenceValues(structured.payload, structured.surfaces),
+      ...dataBlockReferenceValues(normalizedBody, registry)
+    ],
+    storedPageReferenceValues(current, registry)
+  );
+  if (missingReference) {
+    return {
+      ok: false as const,
+      status: 400,
+      message: `Reference field ${missingReference.path} points to a missing page or record.`,
+      details: {
+        code: 'reference_not_found',
+        field: missingReference.path,
+        path: missingReference.path
+      }
+    };
   }
   let nextBlockState = fromJsonColumn<TranslationBlockState | null>(
     current.translationBlockState

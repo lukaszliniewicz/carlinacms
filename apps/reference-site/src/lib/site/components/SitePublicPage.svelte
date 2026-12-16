@@ -10,6 +10,7 @@
   import { splitAtManagedBlock } from '@carlinacms/sveltekit/content/dynamic-blocks';
   import { northstarPageIntroSurfaceId, readPageIntro } from '../page-intro';
   import FeatureGrid from './FeatureGrid.svelte';
+  import HomeCollections from './HomeCollections.svelte';
   import SiteFooter from './SiteFooter.svelte';
   import SiteHeader from './SiteHeader.svelte';
 
@@ -131,6 +132,9 @@
       {/if}
     {/if}
   </article>
+  {#if data.collections}
+    <HomeCollections locale={data.locale} collections={data.collections} />
+  {/if}
 </main>
 
 <SiteFooter

@@ -11,7 +11,12 @@
     EditableRichTextFieldDefinition,
     StructuredContentValidationIssue,
     StructuredLinkValue,
-    StructuredMediaValue
+    StructuredMediaValue,
+    StructuredReferenceValue
+  } from '@carlinacms/core/editable-surfaces';
+  import {
+    isStructuredReferenceValue,
+    referenceKey
   } from '@carlinacms/core/editable-surfaces';
   import type { SiteLocale } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
@@ -109,6 +114,84 @@
       focalY: asset.focalY
     });
   };
+  // A reference offers the pages and records its targets name, in the
+  // language being edited, loaded once per field and language.
+  type ReferenceOption = {
+    value: StructuredReferenceValue;
+    title: string;
+    group: string;
+    published: boolean;
+  };
+  let referenceOptions = $state<ReferenceOption[]>();
+  let referenceProblem = $state('');
+  const referenceTargets = $derived(
+    definition.kind === 'reference'
+      ? definition.targets
+          .map((target) =>
+            target.type === 'page' ? 'page' : `record:${target.collection}`
+          )
+          .join(',')
+      : ''
+  );
+  $effect(() => {
+    if (!referenceTargets) return;
+    const controller = new AbortController();
+    referenceOptions = undefined;
+    referenceProblem = '';
+    const query = new URLSearchParams({ locale, targets: referenceTargets });
+    fetch(`/api/admin/reference-targets?${query}`, {
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        // An ended session answers with the sign-in page, not JSON.
+        if (!response.headers.get('content-type')?.includes('json'))
+          throw new Error(t('referenceSignIn'));
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data.message ?? t('referenceLoadFailed'));
+        referenceOptions = data.options as ReferenceOption[];
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        referenceProblem =
+          error instanceof Error ? error.message : t('referenceLoadFailed');
+      });
+    return () => controller.abort();
+  });
+  const referenceValue = $derived(
+    isStructuredReferenceValue(value) ? value : undefined
+  );
+  const referenceGroups = $derived.by(() => {
+    // Options arrive sorted by group, so consecutive runs form the groups.
+    const groups: [string, ReferenceOption[]][] = [];
+    for (const option of referenceOptions ?? []) {
+      const label = option.group === 'page' ? t('referencePage') : option.group;
+      const last = groups.at(-1);
+      if (last?.[0] === label) last[1].push(option);
+      else groups.push([label, [option]]);
+    }
+    return groups;
+  });
+  // A stored target missing from the list (removed, or past the list's
+  // limit) stays selected rather than silently changing.
+  const referenceUnlisted = $derived(
+    referenceValue &&
+      referenceOptions &&
+      !referenceOptions.some(
+        (option) => referenceKey(option.value) === referenceKey(referenceValue)
+      )
+  );
+  const chooseReference = (key: string) =>
+    onchange(
+      key
+        ? (referenceOptions?.find(
+            (option) => referenceKey(option.value) === key
+          )?.value ??
+            referenceValue ??
+            null)
+        : null
+    );
+
   const acceptedMimeTypes = $derived(
     (definition.kind === 'media' && definition.acceptedKinds?.length
       ? definition.acceptedKinds
@@ -177,7 +260,7 @@
         value={linkValue.label ?? ''}
         aria-invalid={linkLabelInvalid}
         aria-describedby={describedBy}
-        required={definition.requireLabel}
+        required={definition.requireLabel && Boolean(linkValue.href)}
         {disabled}
         oninput={(event) => updateLink({ label: event.currentTarget.value })}
       />
@@ -246,7 +329,9 @@
           value={mediaValue.alt ?? ''}
           aria-invalid={mediaAltInvalid}
           aria-describedby={describedBy}
-          required={definition.requireAlt && !mediaValue.decorative}
+          required={definition.requireAlt &&
+            !mediaValue.decorative &&
+            Boolean(mediaValue.mediaId)}
           disabled={disabled || mediaValue.decorative}
           oninput={(event) => updateMedia({ alt: event.currentTarget.value })}
         ></textarea>
@@ -333,6 +418,48 @@
     />
     <span>{definition.label}</span>
   </label>
+{:else if definition.kind === 'reference'}
+  <div class="structured-reference-field">
+    <select
+      aria-label={definition.label}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+      aria-busy={!referenceOptions && !referenceProblem}
+      value={referenceValue ? referenceKey(referenceValue) : ''}
+      required={definition.required}
+      disabled={disabled || !referenceOptions}
+      onchange={(event) => chooseReference(event.currentTarget.value)}
+    >
+      {#if !referenceOptions && !referenceProblem}
+        <option value={referenceValue ? referenceKey(referenceValue) : ''}>
+          {t('referenceLoading')}
+        </option>
+      {:else}
+        <option value="">{t('referenceNone')}</option>
+        {#if referenceUnlisted && referenceValue}
+          <option value={referenceKey(referenceValue)}>
+            {t('referenceUnknown')}
+          </option>
+        {/if}
+        {#each referenceGroups as [group, options] (group)}
+          <optgroup label={group}>
+            {#each options as option (referenceKey(option.value))}
+              <option value={referenceKey(option.value)}>
+                {option.published
+                  ? option.title
+                  : t('referenceDraft', { title: option.title })}
+              </option>
+            {/each}
+          </optgroup>
+        {/each}
+      {/if}
+    </select>
+    {#if referenceProblem}
+      <p class="structured-reference-problem" role="alert">
+        {referenceProblem}
+      </p>
+    {/if}
+  </div>
 {:else if definition.kind === 'enum'}
   <select
     aria-label={definition.label}
@@ -394,6 +521,14 @@
   .structured-media-actions :global(svg) {
     height: 1rem;
     width: 1rem;
+  }
+  .structured-reference-field {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .structured-reference-problem {
+    font-size: 0.82rem;
+    margin: 0;
   }
   .structured-media-actions {
     display: flex;

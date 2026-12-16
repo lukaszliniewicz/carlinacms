@@ -1,4 +1,5 @@
 import type { TranslationReviewPolicy } from '@carlinacms/core/content-types';
+import type { StructuredReferenceValue } from '@carlinacms/core/editable-surfaces';
 import type { MySqlTable } from 'drizzle-orm/mysql-core';
 import type { db } from '../db';
 import type { mediaAssets } from '../db/schema/core';
@@ -100,6 +101,10 @@ export interface LocalizedRecordPresentContext {
  */
 export interface LocalizedRecordInputContext<TRecord = unknown> {
   mediaAsset(mediaId: string): Promise<LocalizedRecordMediaAsset | undefined>;
+  /** Reference targets that do not exist in this write's connection. */
+  findMissingReferences(
+    values: readonly StructuredReferenceValue[]
+  ): Promise<StructuredReferenceValue[]>;
   /** The write being validated; publication may need stricter checks. */
   intent: 'create' | 'save' | 'publish';
   actor: LocalizedRecordActor;

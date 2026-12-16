@@ -17,10 +17,17 @@ import {
   getConfiguredCmsRegistry,
   getConfiguredSiteDefinition
 } from '@carlinacms/core/application-context';
-import { projectStructuredContent } from '@carlinacms/core/editable-surfaces';
+import {
+  projectStructuredContent,
+  structuredReferenceValues
+} from '@carlinacms/core/editable-surfaces';
 import { resolveResponsiveImageSource } from '@carlinacms/sveltekit/server/responsive-media';
+import { resolveReferences } from '@carlinacms/sveltekit/server/references';
 import { sanitizeTranslationBlockState } from './sanitize';
-import { dataBlockMediaReferences } from './page-blocks';
+import {
+  dataBlockMediaReferences,
+  dataBlockReferenceValues
+} from './page-blocks';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 
 type PageContent = CorePageContent<string>;
@@ -117,14 +124,19 @@ const publicPage = (page: PageContent): PageContent => ({
 });
 
 const withResponsiveMedia = async (page: PageContent): Promise<PageContent> => {
-  const references = dataBlockMediaReferences(
-    page.bodyHtml,
-    getConfiguredCmsRegistry()
-  );
+  const registry = getConfiguredCmsRegistry();
+  const references = dataBlockMediaReferences(page.bodyHtml, registry);
   const mediaIds = [
     ...new Set(references.map((reference) => reference.mediaId))
   ];
-  const [heroMedia, blockMediaEntries] = await Promise.all([
+  const referenceValues = [
+    ...structuredReferenceValues(
+      page.structuredContent,
+      registry.getEditableSurfacesFor('page', page.kind)
+    ),
+    ...dataBlockReferenceValues(page.bodyHtml, registry)
+  ];
+  const [heroMedia, blockMediaEntries, resolvedReferences] = await Promise.all([
     resolveResponsiveImageSource(page.hero),
     Promise.all(
       mediaIds.map(
@@ -134,7 +146,13 @@ const withResponsiveMedia = async (page: PageContent): Promise<PageContent> => {
             await resolveResponsiveImageSource(`/media/${mediaId}`)
           ] as const
       )
-    )
+    ),
+    referenceValues.length
+      ? resolveReferences(
+          referenceValues.map((entry) => entry.value),
+          page.locale
+        )
+      : Promise.resolve(undefined)
   ]);
   const blockMedia: Record<string, ResponsiveImageSource> = {};
   for (const [mediaId, source] of blockMediaEntries) {
@@ -145,6 +163,9 @@ const withResponsiveMedia = async (page: PageContent): Promise<PageContent> => {
     ...(heroMedia ? { heroMedia } : {}),
     ...(Object.keys(blockMedia).length
       ? { blockMedia: Object.freeze(blockMedia) }
+      : {}),
+    ...(resolvedReferences
+      ? { references: Object.freeze(resolvedReferences) }
       : {})
   };
 };

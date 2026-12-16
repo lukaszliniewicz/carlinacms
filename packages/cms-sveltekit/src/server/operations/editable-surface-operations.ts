@@ -72,6 +72,7 @@ function fieldCapabilities(
     visibility: writable && field.capabilities.visibility,
     order: writable && field.capabilities.order,
     count: writable && field.capabilities.count,
+    ...(field.kind === 'reference' ? { targets: field.targets } : {}),
     ...(field.kind === 'collection'
       ? {
           itemLabel: field.itemLabel,

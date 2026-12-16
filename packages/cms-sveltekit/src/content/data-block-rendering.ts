@@ -4,7 +4,10 @@ import {
   isDataBlock,
   validateDataBlockValues
 } from '@carlinacms/core/data-blocks';
-import type { StructuredMediaValue } from '@carlinacms/core/editable-surfaces';
+import type {
+  ResolvedReference,
+  StructuredMediaValue
+} from '@carlinacms/core/editable-surfaces';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 
 /**
@@ -24,6 +27,11 @@ export interface DataBlockComponentProps<
   readonly blockId?: string;
   /** Responsive sources for the images the values refer to, by media ID. */
   readonly media: Readonly<Record<string, ResponsiveImageSource>>;
+  /**
+   * Published targets of the block's reference values, keyed by
+   * `referenceKey`; missing or unpublished targets are null.
+   */
+  readonly references: Readonly<Record<string, ResolvedReference | null>>;
   /** True while the block is shown as a preview inside the editor. */
   readonly preview?: boolean;
 }
@@ -38,6 +46,9 @@ export interface DataBlockRendering {
   /** Responsive sources for block images, usually the page's `blockMedia`. */
   readonly media?: () =>
     Readonly<Record<string, ResponsiveImageSource>> | undefined;
+  /** Resolved block references, usually the page's `references`. */
+  readonly references?: () =>
+    Readonly<Record<string, ResolvedReference | null>> | undefined;
 }
 
 const dataBlockRenderingKey = Symbol('carlinacms.data-block-rendering');

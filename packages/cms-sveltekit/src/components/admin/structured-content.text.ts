@@ -52,6 +52,13 @@ export const structuredContentText = defineInterfaceText({
     decorativeMedia: 'Decorative media',
     horizontalFocus: 'Keep in view, across',
     verticalFocus: 'Keep in view, down',
+    referenceNone: 'Nothing chosen',
+    referencePage: 'Page',
+    referenceDraft: '{title} (not published)',
+    referenceLoading: 'Loading the choices…',
+    referenceLoadFailed: 'The choices could not be loaded.',
+    referenceSignIn: 'Sign in again to load the choices.',
+    referenceUnknown: 'A target that is no longer listed',
     mediaPickerDescription:
       'Choose a file from the media library, upload a new file, or search Openverse. This field stays where it is while the library opens.'
   },
@@ -109,6 +116,13 @@ export const structuredContentText = defineInterfaceText({
     decorativeMedia: 'Media dekoracyjne',
     horizontalFocus: 'Pozostaw w polu widzenia, w poziomie',
     verticalFocus: 'Pozostaw w polu widzenia, w pionie',
+    referenceNone: 'Nic nie wybrano',
+    referencePage: 'Strona',
+    referenceDraft: '{title} (nieopublikowane)',
+    referenceLoading: 'Wczytywanie opcji…',
+    referenceLoadFailed: 'Nie udało się wczytać opcji.',
+    referenceSignIn: 'Zaloguj się ponownie, aby wczytać opcje.',
+    referenceUnknown: 'Element, którego już nie ma na liście',
     mediaPickerDescription:
       'Wybierz plik z biblioteki mediów, prześlij nowy plik albo wyszukaj w Openverse. To pole pozostaje na miejscu, gdy otwiera się biblioteka.'
   },
@@ -162,6 +176,13 @@ export const structuredContentText = defineInterfaceText({
     decorativeMedia: 'Dekorative Medien',
     horizontalFocus: 'Im Bild behalten, horizontal',
     verticalFocus: 'Im Bild behalten, vertikal',
+    referenceNone: 'Nichts ausgewählt',
+    referencePage: 'Seite',
+    referenceDraft: '{title} (nicht veröffentlicht)',
+    referenceLoading: 'Auswahl wird geladen…',
+    referenceLoadFailed: 'Die Auswahl konnte nicht geladen werden.',
+    referenceSignIn: 'Melden Sie sich erneut an, um die Auswahl zu laden.',
+    referenceUnknown: 'Ein Ziel, das nicht mehr aufgeführt ist',
     mediaPickerDescription:
       'Wählen Sie eine Datei aus der Mediathek, laden Sie eine neue Datei hoch oder suchen Sie in Openverse. Dieses Feld bleibt an Ort und Stelle, während sich die Mediathek öffnet.'
   }

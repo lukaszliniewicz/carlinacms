@@ -9,6 +9,12 @@ import {
   completeTemporaryPasswordChange,
   TemporaryPasswordChangeError
 } from '@carlinacms/sveltekit/server/user-provisioning';
+import {
+  createAdminCollectionActions,
+  createAdminCollectionRecordActions,
+  loadAdminCollection,
+  loadAdminCollectionRecord
+} from './collections';
 import { adminNavigationActions, loadAdminNavigation } from './navigation';
 import {
   createAdminPageActions,
@@ -182,6 +188,23 @@ export function createEngineAdminScreens(
           : data;
       },
       actions: actionsOf(createAdminPageEditorActions(registry))
+    },
+    {
+      id: ids.collection,
+      path: 'collections/[collection]',
+      load: (event) =>
+        loadAdminCollection(event as WithParams<'collection'>, registry),
+      actions: actionsOf(createAdminCollectionActions(registry))
+    },
+    {
+      id: ids.collectionRecord,
+      path: 'collections/[collection]/[id]',
+      load: (event) =>
+        loadAdminCollectionRecord(
+          event as WithParams<'collection' | 'id'>,
+          registry
+        ),
+      actions: actionsOf(createAdminCollectionRecordActions(registry))
     },
     {
       id: ids.revisions,

@@ -5,6 +5,7 @@ import {
   createAdminPagePairHandler
 } from '@carlinacms/sveltekit/server/admin/pages';
 import { listLinkTargets } from '@carlinacms/sveltekit/server/admin/link-targets';
+import { listReferenceTargets } from '@carlinacms/sveltekit/server/admin/reference-targets';
 import {
   createAdminPageRevisionHandler,
   createAdminPageRevisionRestoreHandler,
@@ -285,6 +286,10 @@ export function createEngineApiRoutes(
     {
       path: 'admin/link-targets',
       methods: { GET: handler(listLinkTargets) }
+    },
+    {
+      path: 'admin/reference-targets',
+      methods: { GET: handler((event) => listReferenceTargets(event)) }
     },
     {
       path: 'admin/pages/[id]/revisions',

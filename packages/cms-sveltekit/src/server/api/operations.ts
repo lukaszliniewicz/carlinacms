@@ -49,7 +49,10 @@ import {
   getConfiguredSiteDefinition
 } from '@carlinacms/core/application-context';
 import type { ContentTypeLifecycle } from '@carlinacms/sveltekit/server/content/content-type-lifecycle';
-import { cloneStructuredContentForTranslation } from '@carlinacms/core/editable-surfaces';
+import {
+  cloneStructuredContentForTranslation,
+  structuredReferenceValues
+} from '@carlinacms/core/editable-surfaces';
 import {
   mediaKind,
   structuredMediaReferences,
@@ -57,8 +60,11 @@ import {
 } from '@carlinacms/sveltekit/server/content/structured-content';
 import {
   dataBlockMediaReferences,
+  dataBlockReferenceValues,
+  storedPageReferenceValues,
   validatePageBlocks
 } from '@carlinacms/sveltekit/server/content/page-blocks';
+import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
 import {
   richTextMediaIds,
   richTextMediaReferences,
@@ -299,7 +305,18 @@ export async function createSourcePage(
       };
     }
   }
-  await db.transaction(async (tx) => {
+  const referenceEntries = [
+    ...structuredReferenceValues(structured.payload, structured.surfaces),
+    ...dataBlockReferenceValues(bodyHtml, registry)
+  ];
+  const creation = await db.transaction(async (tx) => {
+    const missingReference = await findFirstMissingReference(
+      tx,
+      referenceEntries
+    );
+    if (missingReference) {
+      return { ok: false as const, missingReference };
+    }
     await tx.insert(pageGroups).values({
       id: groupId,
       defaultLocale: locale,
@@ -361,7 +378,20 @@ export async function createSourcePage(
       },
       ipAddress: actor.ipAddress
     });
+    return { ok: true as const };
   });
+  if (!creation.ok) {
+    return {
+      ok: false as const,
+      status: 400,
+      message: `Reference field ${creation.missingReference.path} points to a missing page or record.`,
+      details: {
+        code: 'reference_not_found',
+        field: creation.missingReference.path,
+        path: creation.missingReference.path
+      }
+    };
+  }
   const [created] = await db
     .select()
     .from(pages)
@@ -534,6 +564,31 @@ export async function createPageTranslation(
           blockIssues: {
             source: sourceBlocks.issues,
             target: targetBlocks.issues
+          }
+        };
+      }
+      // A translation starts from its source, so only references the
+      // source does not already hold are checked.
+      const missingReference = await findFirstMissingReference(
+        tx,
+        [
+          ...structuredReferenceValues(
+            translatedValidation.payload,
+            editableSurfaces
+          ),
+          ...dataBlockReferenceValues(cloned.targetHtml, registry)
+        ],
+        storedPageReferenceValues(source, registry)
+      );
+      if (missingReference) {
+        return {
+          ok: false as const,
+          status: 400,
+          message: `Reference field ${missingReference.path} points to a missing page or record.`,
+          details: {
+            code: 'reference_not_found',
+            field: missingReference.path,
+            path: missingReference.path
           }
         };
       }

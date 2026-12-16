@@ -1,5 +1,6 @@
 import type { CmsModule } from '@carlinacms/core/cms-registry';
 import { northstarCallToActionBlock } from './blocks';
+import { northstarCollections } from './collections';
 
 export const northstarSiteModule = {
   id: 'northstar',
@@ -248,6 +249,7 @@ export const northstarSiteModule = {
     },
     northstarCallToActionBlock
   ],
+  collections: northstarCollections,
   contributions: [
     {
       id: 'northstar.route.home',

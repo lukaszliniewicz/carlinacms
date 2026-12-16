@@ -14,6 +14,7 @@ import type {
   TranslationBlockState,
   TranslationFieldState
 } from '@carlinacms/core/content-types';
+import { structuredReferenceValues } from '@carlinacms/core/editable-surfaces';
 import { normalizeTopLevelBlockIds, structuredBlocks } from './block-ids';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import { mapDbPage } from './repository';
@@ -36,7 +37,13 @@ import {
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
-import { dataBlockMediaReferences, validatePageBlocks } from './page-blocks';
+import {
+  dataBlockMediaReferences,
+  dataBlockReferenceValues,
+  storedPageReferenceValues,
+  validatePageBlocks
+} from './page-blocks';
+import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
 import {
   richTextMediaIds,
   richTextMediaReferences,
@@ -520,6 +527,46 @@ export async function savePagePairMutation(
             success: false,
             code: 'page.structured_media_invalid',
             message: `Structured media field ${invalidStructuredMedia.path} references a missing or unsupported media item.`
+          }
+        };
+      }
+      const sourceMissingReference = await findFirstMissingReference(
+        tx,
+        [
+          ...structuredReferenceValues(
+            sourceStructured.payload,
+            sourceStructured.surfaces
+          ),
+          ...dataBlockReferenceValues(sourceBody, registry)
+        ],
+        storedPageReferenceValues(currentSource, registry)
+      );
+      const targetMissingReference = sourceMissingReference
+        ? undefined
+        : await findFirstMissingReference(
+            tx,
+            [
+              ...structuredReferenceValues(
+                targetStructured.payload,
+                targetStructured.surfaces
+              ),
+              ...dataBlockReferenceValues(targetBody, registry)
+            ],
+            storedPageReferenceValues(currentTarget, registry)
+          );
+      const missingReference = sourceMissingReference ?? targetMissingReference;
+      if (missingReference) {
+        const side = sourceMissingReference ? 'source' : 'target';
+        return {
+          ok: false,
+          status: 400,
+          body: {
+            success: false,
+            code: 'reference_not_found',
+            message: `${side === 'source' ? 'Source' : 'Target'} reference field ${missingReference.path} points to a missing page or record.`,
+            field: missingReference.path,
+            path: missingReference.path,
+            side
           }
         };
       }

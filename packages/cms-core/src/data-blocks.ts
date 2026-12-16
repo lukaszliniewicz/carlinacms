@@ -1,14 +1,19 @@
 import type {
   BlockDefinition,
   BlockMediaRoleDefinition,
-  BlockPaletteCategory
+  BlockPaletteCategory,
+  CmsRegistry
 } from './cms-registry';
 import {
+  isStructuredReferenceValue,
+  normalizeEditableFieldDefinition,
+  normalizeReferenceValue,
   validateStructuredContent,
   type EditableFieldDefinition,
   type EditableSurfaceDefinition,
   type EditableWriteRole,
-  type StructuredContentValidationIssue
+  type StructuredContentValidationIssue,
+  type StructuredReferenceValue
 } from './editable-surfaces';
 import {
   classNames,
@@ -122,9 +127,10 @@ function mediaRoles(
 
 /** Builds the registry definition of a data block from its field schema. */
 export function defineDataBlock(input: DataBlockInput): DataBlockDefinition {
-  const hasCollection = input.fields.some(
-    (field) => field.kind === 'collection'
+  const fields = input.fields.map((field) =>
+    normalizeEditableFieldDefinition(field)
   );
+  const hasCollection = fields.some((field) => field.kind === 'collection');
   return {
     id: input.id,
     moduleId: input.moduleId,
@@ -138,8 +144,8 @@ export function defineDataBlock(input: DataBlockInput): DataBlockDefinition {
       kind: input.paletteKind ?? camelCase(input.kind),
       category: input.category ?? 'Feature'
     },
-    localizedFields: localizedPaths(input.fields),
-    mediaRoles: mediaRoles(input.fields),
+    localizedFields: localizedPaths(fields),
+    mediaRoles: mediaRoles(fields),
     structuralCapabilities: {
       insert: true,
       remove: true,
@@ -151,7 +157,7 @@ export function defineDataBlock(input: DataBlockInput): DataBlockDefinition {
     authoring: {
       configurable: true,
       fields: Object.fromEntries(
-        input.fields.map((field) => [
+        fields.map((field) => [
           field.path,
           field.agentGuidance ?? field.description ?? field.label
         ])
@@ -170,7 +176,7 @@ export function defineDataBlock(input: DataBlockInput): DataBlockDefinition {
       ? { translationGuidance: input.translationGuidance }
       : {}),
     agentGuidance: input.agentGuidance,
-    fields: input.fields
+    fields
   };
 }
 
@@ -453,9 +459,108 @@ export function initialDataBlockValues(
     if (field.kind === 'enum' && field.options[0]) {
       values[field.path] = field.options[0].value;
     }
+    if (field.kind === 'reference') values[field.path] = null;
     if (field.kind === 'collection') values[field.path] = [];
   }
   return values;
+}
+
+export interface DataBlockReferenceValue {
+  readonly path: string;
+  readonly value: StructuredReferenceValue;
+}
+
+export interface PageDataBlockReferenceValue extends DataBlockReferenceValue {
+  readonly blockId?: string;
+  readonly kind: string;
+}
+
+/**
+ * The reference values a block's values carry, with field paths inside the
+ * block (collection items are addressed by position, as in the block form).
+ */
+export function dataBlockReferenceValues(
+  definition: DataBlockDefinition,
+  values: unknown
+): readonly DataBlockReferenceValue[];
+/**
+ * Reference values stored in the values of the body's top-level data blocks.
+ * Paths prefix the block ID, like data block validation issues.
+ */
+export function dataBlockReferenceValues(
+  bodyHtml: string,
+  registry: Pick<CmsRegistry, 'getBlockByKind'>
+): readonly PageDataBlockReferenceValue[];
+export function dataBlockReferenceValues(
+  first: DataBlockDefinition | string,
+  second: unknown
+): readonly (DataBlockReferenceValue | PageDataBlockReferenceValue)[] {
+  if (typeof first === 'string') {
+    const registry = second as Pick<CmsRegistry, 'getBlockByKind'>;
+    const references: PageDataBlockReferenceValue[] = [];
+    for (const element of topLevelElements(first)) {
+      if (!isDataBlockElement(element.tagName, element.attributes)) continue;
+      const instance = readDataBlockAttributes(element.attributes);
+      const definition = registry.getBlockByKind(instance.kind);
+      if (
+        !definition ||
+        !isDataBlock(definition) ||
+        instance.schemaVersion !== definition.schemaVersion ||
+        instance.values === undefined
+      ) {
+        continue;
+      }
+      const prefix = instance.blockId ?? definition.kind;
+      for (const reference of dataBlockReferenceValues(
+        definition,
+        instance.values
+      )) {
+        references.push({
+          ...reference,
+          ...(instance.blockId ? { blockId: instance.blockId } : {}),
+          kind: definition.kind,
+          path: `${prefix}.${reference.path}`
+        });
+      }
+    }
+    return Object.freeze(references);
+  }
+  const definition = first;
+  const references: DataBlockReferenceValue[] = [];
+  const record = (value: unknown) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : undefined;
+  const root = record(second);
+  if (!root) return references;
+  const visit = (
+    fields: readonly EditableFieldDefinition[],
+    container: Record<string, unknown>,
+    prefix: string
+  ) => {
+    for (const field of fields) {
+      const value = container[field.path];
+      if (field.kind === 'reference') {
+        const normalized = normalizeReferenceValue(value);
+        if (normalized && isStructuredReferenceValue(normalized)) {
+          references.push({
+            path: `${prefix}${field.path}`,
+            value: normalized
+          });
+        }
+      }
+      if (field.kind === 'collection' && Array.isArray(value)) {
+        value.forEach((item, index) => {
+          const entry = record(item);
+          if (entry) {
+            visit(field.fields, entry, `${prefix}${field.path}.${index}.`);
+          }
+        });
+      }
+    }
+  };
+  visit(definition.fields, root, '');
+  return Object.freeze(references);
 }
 
 /** The media IDs a block's values refer to, with the kinds each field accepts. */

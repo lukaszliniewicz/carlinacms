@@ -24,6 +24,8 @@ export const contentServerText = defineInterfaceText({
     'content.link_label_missing': 'This link needs visible text: {label}.',
     'content.invalid_media':
       'This field must use an item from the media library: {label}.',
+    'content.invalid_reference':
+      'This field must reference a declared page or record: {label}.',
     'content.media_alt_missing':
       'Add an image description or mark the item as decorative: {label}.',
     'content.invalid_media_focal_point':
@@ -96,6 +98,8 @@ export const contentServerText = defineInterfaceText({
       'Ten link potrzebuje widocznego tekstu: {label}.',
     'content.invalid_media':
       'To pole musi używać elementu z biblioteki mediów: {label}.',
+    'content.invalid_reference':
+      'To pole musi wskazywać zadeklarowaną stronę lub wpis: {label}.',
     'content.media_alt_missing':
       'Dodaj opis obrazu lub oznacz element jako dekoracyjny: {label}.',
     'content.invalid_media_focal_point':
@@ -173,6 +177,8 @@ export const contentServerText = defineInterfaceText({
       'Dieser Link benötigt sichtbaren Text: {label}.',
     'content.invalid_media':
       'Dieses Feld muss einen Eintrag aus der Mediathek verwenden: {label}.',
+    'content.invalid_reference':
+      'Dieses Feld muss auf eine deklarierte Seite oder einen Eintrag verweisen: {label}.',
     'content.media_alt_missing':
       'Fügen Sie eine Bildbeschreibung hinzu oder markieren Sie den Eintrag als dekorativ: {label}.',
     'content.invalid_media_focal_point':
