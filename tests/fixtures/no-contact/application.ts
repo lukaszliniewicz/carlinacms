@@ -58,9 +58,7 @@ export const noContactModuleApiRoutes = [
 
 export const noContactMcpApplication: CmsMcpApplication = {
   operationRegistry: noContactOperationRegistry,
-  restOperationIds: noContactModuleApiRoutes.flatMap(
-    (moduleRoutes) => moduleRoutes.operationIds
-  ),
+  moduleRoutes: noContactModuleApiRoutes,
   blocks: noContactCmsRegistry.blocks.filter((block) => block.managed),
   registerModuleOperations(
     server,

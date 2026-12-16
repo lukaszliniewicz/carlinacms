@@ -415,9 +415,10 @@ moduleRoutes: [
 Each factory comes from the module's `server/rest` entry point, for example
 `@carlinacms/module-news/server/rest`. The engine checks every declared
 operation id against the registry and the routes given for it, mounts the
-routes, and adds the ids to the OpenAPI manifest. Pass the same bundle's
-`operationIds` as `restOperationIds` in the MCP application so the
-capabilities endpoint map advertises the module routes too.
+routes, and adds the ids to the OpenAPI manifest. Pass the same bundles as
+`moduleRoutes` in the MCP application as well, so the capabilities endpoint
+map derives its module ids from those bundles and advertises the module
+routes too.
 
 It also mounts the global presentation and user-administration adapters:
 

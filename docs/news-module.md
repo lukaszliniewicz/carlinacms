@@ -48,9 +48,8 @@ Selection currently has five explicit parts:
 5. Mount the News REST routes in the application's API route by passing
    `createNewsApiRoutes({ registry })` from
    `@carlinacms/module-news/server/rest` as a `moduleRoutes` entry to
-   `createEngineApiRoutes`, and pass the bundle's `operationIds` as
-   `restOperationIds` in the MCP application so the capabilities endpoint
-   map advertises them.
+   `createEngineApiRoutes`, and pass the same bundle as `moduleRoutes` in
+   the MCP application so the capabilities endpoint map advertises them.
 
 The application message catalog composes `newsLocaleMessageKeys` and the
 module fallbacks in `src/lib/site/messages.ts`. A site that renders the

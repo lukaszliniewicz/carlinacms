@@ -39,6 +39,7 @@ import {
   auditContentLinksInputSchema
 } from './contracts';
 import { getAgentCapabilities } from './capabilities';
+import type { ModuleApiRoutes } from './routes';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import type { DynamicBlockDefinition } from '@carlinacms/sveltekit/editor/block-catalog';
 import type { AgentCapabilityContribution } from './capabilities';
@@ -112,11 +113,12 @@ export type CmsMcpModulePhase =
 export interface CmsMcpApplication {
   operationRegistry: ServerOperationRegistry;
   /**
-   * Operation ids the site mounts through REST module routes, beyond the
-   * engine profile. They join the capabilities endpoint map, whose paths
-   * are read from the registry definitions for these ids.
+   * The same module REST bundles the site passes to
+   * `createEngineApiRoutes` as `moduleRoutes`. Their operation ids join
+   * the capabilities endpoint map, whose paths are read from the registry
+   * definitions for those ids.
    */
-  restOperationIds?: readonly string[];
+  moduleRoutes?: readonly ModuleApiRoutes[];
   blocks?: readonly DynamicBlockDefinition[];
   agentGuidance?: readonly string[];
   capabilityContribution?:
@@ -150,6 +152,9 @@ export function createCmsMcpServer(
     typeof application.capabilityContribution === 'function'
       ? application.capabilityContribution(siteDefinition)
       : application.capabilityContribution;
+  const capabilityRestOperationIds = (application.moduleRoutes ?? []).flatMap(
+    (bundle) => bundle.operationIds
+  );
   const server = new McpServer(
     { name: siteDefinition.agent.serverName, version: '2.1.0' },
     {
@@ -178,7 +183,7 @@ export function createCmsMcpServer(
               topic,
               audience,
               capabilityContribution,
-              application.restOperationIds ?? []
+              capabilityRestOperationIds
             )
           )
         )
@@ -205,7 +210,7 @@ export function createCmsMcpServer(
                 'overview',
                 'agent',
                 capabilityContribution,
-                application.restOperationIds ?? []
+                capabilityRestOperationIds
               ),
               null,
               2

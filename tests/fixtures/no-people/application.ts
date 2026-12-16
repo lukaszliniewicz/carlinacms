@@ -44,9 +44,7 @@ export const noPeopleModuleApiRoutes = [
 
 export const noPeopleMcpApplication: CmsMcpApplication = {
   operationRegistry: noPeopleOperationRegistry,
-  restOperationIds: noPeopleModuleApiRoutes.flatMap(
-    (moduleRoutes) => moduleRoutes.operationIds
-  ),
+  moduleRoutes: noPeopleModuleApiRoutes,
   blocks: [],
   registerModuleOperations(
     server,

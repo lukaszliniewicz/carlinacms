@@ -146,7 +146,9 @@ function routePathForRestPath(restPath: string): string {
 /**
  * Validate module route bundles against the registry: every declared id
  * must be an active operation with a REST adapter, and one of the routes
- * given beside it must mount that adapter's method and path.
+ * given beside it must mount that adapter's method and path. In the other
+ * direction, every route method in the bundle must mount one of the ids
+ * the bundle declares.
  */
 function validatedModuleRoutes(
   registry: ServerOperationRegistry,
@@ -165,6 +167,7 @@ function validatedModuleRoutes(
         'createEngineApiRoutes option "moduleRoutes" must declare at least one operation ID per entry.'
       );
     }
+    const declaredForEntry = new Set<string>();
     for (const operationId of entry.operationIds) {
       if (operationId.length === 0) {
         throw new Error(
@@ -206,6 +209,18 @@ function validatedModuleRoutes(
       }
       seen.add(operationId);
       operationIds.push(operationId);
+      declaredForEntry.add(`${rest.method} ${expectedPath}`);
+    }
+    // The reverse check: a route method the bundle carries must mount one
+    // of the operations the bundle declares, never an undeclared endpoint.
+    for (const route of entry.routes) {
+      for (const method of Object.keys(route.methods)) {
+        if (!declaredForEntry.has(`${method} ${route.path}`)) {
+          throw new Error(
+            `createEngineApiRoutes option "moduleRoutes" declares route ${method} ${route.path}, which none of its operation ids mount.`
+          );
+        }
+      }
     }
     routes.push(...entry.routes);
   }

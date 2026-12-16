@@ -48,9 +48,8 @@ Selection currently has five explicit parts:
 5. Mount the People REST routes in the application's API route by passing
    `createPeopleApiRoutes({ registry })` from
    `@carlinacms/module-people/server/rest` as a `moduleRoutes` entry to
-   `createEngineApiRoutes`, and pass the bundle's `operationIds` as
-   `restOperationIds` in the MCP application so the capabilities endpoint
-   map advertises them.
+   `createEngineApiRoutes`, and pass the same bundle as `moduleRoutes` in
+   the MCP application so the capabilities endpoint map advertises them.
 
 The application message catalog composes `peopleLocaleMessageKeys` and module
 fallbacks in `src/lib/site/messages.ts`. A site that exposes the provided Team

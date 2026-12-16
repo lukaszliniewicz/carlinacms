@@ -166,14 +166,17 @@ async function parseRestBody<T>(
  * its result to a response. Authorisation runs first, so an unauthenticated
  * or under-scoped request is refused before its input is read.
  */
-export async function invokeRestQuery<TInput, TResult>(
+export async function invokeRestQuery<TParsed, TInput, TResult>(
   event: RestRouteEvent,
   registry: ServerOperationRegistry,
   operationId: string,
-  parseInput: (event: RestRouteEvent) => RestParsed<TInput>,
+  parseInput: (
+    event: RestRouteEvent
+  ) => RestParsed<TParsed> | Promise<RestParsed<TParsed>>,
   invoke: RestInvoke<TInput, TResult>,
   fallback: string,
   options: {
+    readonly mapInput?: (parsed: TParsed, event: RestRouteEvent) => TInput;
     readonly mapResult?: (result: TResult) => Response;
   } = {}
 ): Promise<Response> {
@@ -184,14 +187,13 @@ export async function invokeRestQuery<TInput, TResult>(
     registry
   );
   if (!authorization.ok) return authorization.response;
-  const parsed = parseInput(event);
+  const parsed = await parseInput(event);
   if (!parsed.ok) return parsed.response;
   try {
-    const result = await invoke(
-      parsed.data,
-      authorization.credential,
-      undefined
-    );
+    const input = options.mapInput
+      ? options.mapInput(parsed.data, event)
+      : (parsed.data as unknown as TInput);
+    const result = await invoke(input, authorization.credential, undefined);
     return options.mapResult
       ? options.mapResult(result)
       : defaultRestResultResponse(result, fallback);

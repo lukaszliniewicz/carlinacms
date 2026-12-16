@@ -147,9 +147,9 @@ passing `createDocumentationApiRoutes({ registry })` from
 `@carlinacms/module-documentation/server/rest` as a `moduleRoutes` entry to
 `createEngineApiRoutes` in its API route. The engine checks each declared
 operation id against the registry and the routes given for it, mounts the
-routes, and adds the ids to the OpenAPI manifest. Passing the bundle's
-`operationIds` as `restOperationIds` in the MCP application makes the
-capabilities endpoint map advertise the documentation routes too.
+routes, and adds the ids to the OpenAPI manifest. Passing the same bundle
+as `moduleRoutes` in the MCP application makes the capabilities endpoint
+map advertise the documentation routes too.
 
 Agent guidance makes the safe workflow explicit:
 

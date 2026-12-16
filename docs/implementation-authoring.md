@@ -172,8 +172,9 @@ returns a route bundle, and the site passes that bundle as `moduleRoutes` to
 operation ids to the manifest, after checking each id against the registry
 and the routes given for it. The capabilities endpoint map is derived from
 the mounted manifest, so it advertises only mounted routes; a site passes
-its module bundles' operation ids as the MCP application's
-`restOperationIds` for the module endpoints to appear there too.
+the same module bundles as `moduleRoutes` in its MCP application for the
+module endpoints to appear there too, with their ids derived from the
+bundles.
 
 ## Persistence and acceptance
 
