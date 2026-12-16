@@ -86,7 +86,11 @@ describe('Booking hold and reservation foundation', () => {
           policy.role === 'admin' &&
           policy.scopes.length === 1 &&
           policy.scopes[0] ===
-            (operation.kind === 'command' ? 'booking:write' : 'booking:read') &&
+            (operation.kind === 'command'
+              ? policy.attestation === 'operator'
+                ? 'booking:attest'
+                : 'booking:write'
+              : 'booking:read') &&
           policy.automation ===
             (operation.kind === 'command' ? 'human-confirmed' : 'automatic') &&
           policy.idempotency ===

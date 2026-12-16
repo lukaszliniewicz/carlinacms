@@ -16,6 +16,7 @@ import {
 } from '@carlinacms/sveltekit/server/content/sanitize';
 import { createStorageHealthRuntime } from '@carlinacms/sveltekit/server/storage-health';
 import { consentCmsModule } from '../definition';
+import { registerConsentMcpOperations, type ConsentMcpOptions } from './mcp';
 import { createConsentAdminActions, loadAdminConsent } from './admin';
 import { createConsentCatalogueAdminOperationRegistrations } from './catalogue-admin-operations';
 import { createConsentCatalogueAdminService } from './catalogue-admin-service';
@@ -60,6 +61,12 @@ export interface ConsentContributionOptions {
   readonly providerGateBindings?: readonly ConsentProviderGateBinding[];
   /** Defaults to the site's locale codes, sorted. */
   readonly activeLocales?: readonly string[];
+  /**
+   * Options for the module's MCP tools, such as an installation's
+   * `beforeInvoke` constraint, which its other administrative adapters apply
+   * too.
+   */
+  readonly mcp?: ConsentMcpOptions;
 }
 
 export interface ConsentServices {
@@ -197,6 +204,16 @@ export function consentContribution(
         tables: [consentDocuments]
       })
     ],
+    // Every action the admin screens offer is reachable through MCP for the
+    // same role; each tool still needs its operation's own scopes.
+    mcpOperations: () => (server, credential, site, registry) =>
+      registerConsentMcpOperations(
+        server,
+        credential,
+        site,
+        registry,
+        options.mcp
+      ),
     adminScreens: (lazy): readonly AdminContributedScreen[] => {
       const locales = activeLocalesOf(options, lazy.site);
       return [

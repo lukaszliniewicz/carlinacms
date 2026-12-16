@@ -9,7 +9,9 @@ import {
 } from '@carlinacms/core/capabilities';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { AdminContributedScreen } from './admin/router';
+import type { ApiCredential } from './api/auth';
 import {
   createCapabilityContainer,
   type CapabilityContainer,
@@ -82,6 +84,18 @@ export interface ContributionLazyContext<TServices> {
 }
 
 /**
+ * Registers one module's MCP tools on a server built for one credential. Each
+ * tool goes through `registerMcpOperation`, which offers it only when the
+ * credential holds that operation's role and scopes.
+ */
+export type ContributionMcpRegistrar = (
+  server: McpServer,
+  credential: ApiCredential,
+  siteDefinition: SiteDefinition,
+  registry: ServerOperationRegistry
+) => void;
+
+/**
  * One module's part of a site composition. Create it where the composition is
  * created: a contribution that keeps objects between its hooks serves the
  * composition that last built it.
@@ -109,6 +123,15 @@ export interface SiteContribution<
   adminScreens?(
     context: ContributionLazyContext<TServices>
   ): readonly AdminContributedScreen[];
+  /**
+   * The module's MCP tools, so that every action its admin screens offer is
+   * also reachable by an agent acting for the same role. The site's MCP
+   * application calls `SiteComposition.registerMcpOperations` from its
+   * `registerModuleOperations` hook in the `domain` phase.
+   */
+  mcpOperations?(
+    context: ContributionLazyContext<TServices>
+  ): ContributionMcpRegistrar;
 }
 
 // A contribution id is either `name`, `@scope/name` or the package-qualified
@@ -200,6 +223,8 @@ export interface SiteComposition {
   readonly operations: readonly OperationRegistration[];
   readonly runtimes: readonly ApplicationModuleRuntime[];
   readonly adminScreens: readonly AdminContributedScreen[];
+  /** Registers every contribution's MCP tools, in contribution order. */
+  registerMcpOperations: ContributionMcpRegistrar;
   collect<TEntry>(collection: CapabilityCollection<TEntry>): readonly TEntry[];
   services<TServices>(
     contribution: SiteContribution<unknown, TServices>
@@ -684,6 +709,7 @@ export function composeSite(options: SiteCompositionOptions): SiteComposition {
   const operations: OperationRegistration[] = [];
   const runtimes: ApplicationModuleRuntime[] = [];
   const adminScreens: AdminContributedScreen[] = [];
+  const mcpRegistrars: ContributionMcpRegistrar[] = [];
   for (const contribution of contributions) {
     const lazy = createLazyContext(contribution);
     if (contribution.operations) {
@@ -694,6 +720,9 @@ export function composeSite(options: SiteCompositionOptions): SiteComposition {
     }
     if (contribution.adminScreens) {
       adminScreens.push(...contribution.adminScreens(lazy));
+    }
+    if (contribution.mcpOperations) {
+      mcpRegistrars.push(contribution.mcpOperations(lazy));
     }
   }
 
@@ -713,6 +742,10 @@ export function composeSite(options: SiteCompositionOptions): SiteComposition {
     operations: Object.freeze(operations),
     runtimes: Object.freeze(runtimes),
     adminScreens: Object.freeze(adminScreens),
+    registerMcpOperations(server, credential, siteDefinition, registry) {
+      for (const register of mcpRegistrars)
+        register(server, credential, siteDefinition, registry);
+    },
     collect<TEntry>(
       collection: CapabilityCollection<TEntry>
     ): readonly TEntry[] {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
 import {
   idSchema,
   idempotencyKeySchema,
@@ -81,17 +82,16 @@ export const createPersonTranslationInputSchema =
 export const reorderPeopleBodySchema = z
   .object({
     locale: localeSchema,
-    items: z
-      .array(
-        z
-          .object({
-            id: idSchema,
-            lockVersion: z.number().int().min(1)
-          })
-          .strict()
-      )
-      .min(1)
-      .max(100)
+    items: boundedArray(
+      z
+        .object({
+          id: idSchema,
+          lockVersion: z.number().int().min(1)
+        })
+        .strict(),
+      100,
+      { min: 1 }
+    )
   })
   .strict();
 

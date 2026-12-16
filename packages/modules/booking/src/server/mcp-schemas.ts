@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
 
 const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
 const UUID_V4 =
@@ -82,11 +83,9 @@ const pricingFacts = z
       value.departure > value.arrival && value.adults + value.children <= 1_000
   );
 
-const weekdays = z
-  .array(safeInteger(1, 7))
-  .min(1)
-  .max(7)
-  .refine((days) => new Set(days).size === days.length);
+const weekdays = boundedArray(safeInteger(1, 7), 7, { min: 1 }).refine(
+  (days) => new Set(days).size === days.length
+);
 
 const nightlyBaseRule = z.strictObject({
   kind: z.literal('nightly-base'),
@@ -213,7 +212,7 @@ const pricingRule = z.union([
   stayDiscountExclusionRule
 ]);
 
-const pricingRules = z.array(pricingRule).max(4_096);
+const pricingRules = boundedArray(pricingRule, 4_096);
 
 const depositPolicy = z.union([
   z.strictObject({ mode: z.literal('none') }),
@@ -245,15 +244,14 @@ const cancellationPolicy = z.union([
     .strictObject({
       mode: z.literal('tiered'),
       refundBasis: z.literal('amount-paid'),
-      tiers: z
-        .array(
-          z.strictObject({
-            minimumDaysBeforeArrival: safeInteger(0, 3_660),
-            refundBasisPoints: basisPoints
-          })
-        )
-        .min(1)
-        .max(32)
+      tiers: boundedArray(
+        z.strictObject({
+          minimumDaysBeforeArrival: safeInteger(0, 3_660),
+          refundBasisPoints: basisPoints
+        }),
+        32,
+        { min: 1 }
+      )
     })
     .refine((policy) => {
       let previousDays = Number.POSITIVE_INFINITY;

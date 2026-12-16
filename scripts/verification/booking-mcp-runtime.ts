@@ -224,7 +224,11 @@ export async function verifyBookingMcpRuntime(
   database: BookingDatabase
 ): Promise<void> {
   const registry = createServerRegistry(service);
-  const adminCredential = makeCredential(['booking:read', 'booking:write']);
+  const adminCredential = makeCredential([
+    'booking:read',
+    'booking:write',
+    'booking:attest'
+  ]);
   const readOnlyCredential: ApiCredential = {
     ...adminCredential,
     id: randomUUID(),

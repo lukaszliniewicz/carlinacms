@@ -629,6 +629,16 @@ function actionResult<T>(
 }
 
 /**
+ * A page size from the query string. The list operations take a number, as
+ * an agent sends it, so a decimal string becomes one; anything else passes
+ * through for the service to refuse with its own message.
+ */
+function pageSizeParam(value: string | null): number | string | undefined {
+  if (!value) return undefined;
+  return /^[0-9]{1,4}$/u.test(value) ? Number(value) : value;
+}
+
+/**
  * Installation route adapter. It authorizes before every registry invocation;
  * it never reaches the CRM repository or database directly.
  */
@@ -643,7 +653,7 @@ export async function loadAdminCrm(
   const page = await registry.invoke<CrmOperationResult<unknown>>(
     'crm.party.list',
     {
-      limit: event.url.searchParams.get('limit') || undefined,
+      limit: pageSizeParam(event.url.searchParams.get('limit')),
       kind: event.url.searchParams.get('kind') || undefined,
       state: event.url.searchParams.get('state') || undefined,
       cursor: event.url.searchParams.get('cursor') || undefined
@@ -665,7 +675,9 @@ export async function loadAdminCrm(
           'crm.interaction.list',
           {
             partyId,
-            limit: event.url.searchParams.get('interactionLimit') || undefined,
+            limit: pageSizeParam(
+              event.url.searchParams.get('interactionLimit')
+            ),
             cursor: event.url.searchParams.get('interactionCursor') || undefined
           },
           context

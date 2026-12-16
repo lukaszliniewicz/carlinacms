@@ -582,6 +582,10 @@ function registryFor(service: BookingAdminService) {
   ]);
 }
 
+/** Public-protocol policies carry no attestation, so the union lacks the key. */
+const attestationOf = (operation: { readonly policy: object }) =>
+  (operation.policy as { readonly attestation?: string }).attestation;
+
 describe('Booking resource foundation', () => {
   it('keeps trusted intake server-only, exact-keyed, and system-audited', async () => {
     const calls: {
@@ -820,7 +824,11 @@ describe('Booking resource foundation', () => {
           policy.role === 'admin' &&
           policy.scopes.length === 1 &&
           policy.scopes[0] ===
-            (operation.kind === 'command' ? 'booking:write' : 'booking:read') &&
+            (operation.kind === 'command'
+              ? policy.attestation === 'operator'
+                ? 'booking:attest'
+                : 'booking:write'
+              : 'booking:read') &&
           policy.automation ===
             (operation.kind === 'command' ? 'human-confirmed' : 'automatic') &&
           adapters?.ui &&
@@ -843,6 +851,33 @@ describe('Booking resource foundation', () => {
       ).toMatchObject({ policy: { audiences: ['public-protocol'] } });
     }
     expect(bookingApplicationRuntime.adminNavigation).toBeTypeOf('function');
+  });
+
+  it('puts the operator-attested commands behind booking:attest alone', () => {
+    const attested = bookingCmsModule.operations.filter(
+      (operation) => attestationOf(operation) === 'operator'
+    );
+    expect(attested.map((operation) => operation.id).sort()).toEqual([
+      'booking.reservation-policy.publish',
+      'booking.reservation.cancellation.request',
+      'booking.reservation.check-in',
+      'booking.reservation.complete'
+    ]);
+    for (const operation of attested) {
+      expect(operation.policy).toMatchObject({
+        scopes: ['booking:attest'],
+        automation: 'human-confirmed'
+      });
+    }
+    expect(
+      bookingCmsModule.operations.filter(
+        (operation) =>
+          attestationOf(operation) !== 'operator' &&
+          (operation.policy.scopes as readonly string[]).includes(
+            'booking:attest'
+          )
+      )
+    ).toEqual([]);
   });
 
   it('keeps holds and reservations private and validates their command boundaries', async () => {
@@ -875,7 +910,11 @@ describe('Booking resource foundation', () => {
         audiences: ['staff', 'api'],
         role: 'admin',
         scopes: [
-          operation.kind === 'command' ? 'booking:write' : 'booking:read'
+          operation.kind === 'command'
+            ? attestationOf(operation) === 'operator'
+              ? 'booking:attest'
+              : 'booking:write'
+            : 'booking:read'
         ],
         dataClassification: 'restricted',
         automation:

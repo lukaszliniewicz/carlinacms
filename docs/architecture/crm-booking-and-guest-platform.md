@@ -155,10 +155,13 @@ behavior, and failure isolation in browser acceptance.
 
 `@carlinacms/module-consent/server/mcp` exports
 `registerConsentMcpOperations(server, credential, definition, registry, options?)`.
-An installation that wants the tools calls it from its MCP application's
-`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
-default and no credential gains a scope automatically. The module contributes
-no REST routes.
+The module's contribution registers the tools through its `mcpOperations`
+hook, and a site's MCP application mounts every contribution's tools by
+calling `siteComposition.registerMcpOperations` in the `domain` phase, as the
+starter does. Call the registrar directly only where the module is not
+composed, and never both, which registers each tool twice. An installation constraint
+(`beforeInvoke`) goes in the contribution's `mcp` option. No credential
+gains a scope automatically. The module contributes no REST routes.
 
 The seven private catalogue operations declare the staff and API audiences
 with the administrator role. `consent.catalogue.read` needs `consent:read` and
@@ -240,9 +243,13 @@ unsupported until ING documents or enables them.
 
 `@carlinacms/module-payments/server/mcp` exports
 `registerPaymentsMcpOperations(server, credential, siteDefinition, registry, options?)`.
-An installation mounts it explicitly from its MCP application's
-`registerModuleOperations` hook. Nothing is exposed until an installation does,
-and the module contributes no REST routes. All six operations are available to
+The module's contribution registers the tools through its `mcpOperations`
+hook, and a site's MCP application mounts every contribution's tools by
+calling `siteComposition.registerMcpOperations` in the `domain` phase, as the
+starter does. Call the registrar directly only where the module is not
+composed, and never both, which registers each tool twice. An installation constraint
+(`beforeInvoke`) goes in the contribution's `mcp` option. No credential
+gains a scope automatically. The module contributes no REST routes. All six operations are available to
 an administrator credential holding their scope:
 
 | Tool | Scope | Automation |
@@ -898,10 +905,13 @@ needs it.
 
 `@carlinacms/module-calendar/server/mcp` exports
 `registerCalendarMcpOperations(server, credential, definition, registry, options?)`.
-An installation that wants the tools calls it from its MCP application's
-`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
-default and no credential gains a scope automatically. The module contributes
-no REST routes.
+The module's contribution registers the tools through its `mcpOperations`
+hook, and a site's MCP application mounts every contribution's tools by
+calling `siteComposition.registerMcpOperations` in the `domain` phase, as the
+starter does. Call the registrar directly only where the module is not
+composed, and never both, which registers each tool twice. An installation constraint
+(`beforeInvoke`) goes in the contribution's `mcp` option. No credential
+gains a scope automatically. The module contributes no REST routes.
 
 Nine operations declare the staff and API audiences with the administrator
 role. The queries `calendar.connection.list`, `calendar.connection.read`,
@@ -1278,18 +1288,21 @@ declares stable localization, media, SEO, validation, and agent contracts.
 
 Every operation on the CRM admin screen is also available as an MCP tool to
 an administrator credential, under the scopes its policy declares. The module
-contributes no REST routes. An installation mounts the tools explicitly from
-its MCP application's `registerModuleOperations` hook:
+contributes no REST routes. The CRM contribution registers the tools, and the
+site's MCP application mounts every contribution's tools from its
+`registerModuleOperations` hook, as the starter does:
 
 ```ts
-import { registerCrmMcpOperations } from '@carlinacms/module-crm/server/mcp';
-
 registerModuleOperations(server, credential, definition, registry, phase) {
   if (phase === 'domain') {
-    registerCrmMcpOperations(server, credential, definition, registry);
+    siteComposition.registerMcpOperations(server, credential, definition, registry);
   }
 }
 ```
+
+Where CRM is not composed, call `registerCrmMcpOperations` from
+`@carlinacms/module-crm/server/mcp` there instead, never both. An installation
+constraint (`beforeInvoke`) goes in `crmContribution({ mcp: { beforeInvoke } })`.
 
 - `crm:read` covers the five queries: party list and read, candidate search,
   interaction list, and association read.

@@ -16,15 +16,23 @@ remain separate. Registered internal operations do not imply MCP exposure.
 
 `@carlinacms/module-booking/server/mcp` exports
 `registerBookingMcpOperations(server, credential, definition, registry, options?)`.
-Mount it once from the application's `domain` MCP registration phase. This phase
-is independent of content scopes. An installation opts in explicitly; generated
-profiles and existing credentials are not silently changed.
+The Booking contribution registers it through its `mcpOperations` hook, and the
+site's MCP application mounts every contribution's tools by calling
+`siteComposition.registerMcpOperations` in the `domain` phase, which is
+independent of content scopes. Call the registrar directly only where Booking
+is not composed, never both. An installation constraint (`beforeInvoke`)
+goes in the contribution's `mcp` option. Existing credentials are not changed: every
+Booking scope must be granted deliberately.
 
 All 38 private Booking operations have strict MCP schemas and adapters,
 plus a `booking_capabilities` tool. Names are the site's agent prefix followed by
 the operation ID with dots/hyphens replaced by underscores. Dedicated
-`booking:read` and `booking:write` scopes are administrator-only and absent from
-existing presets. Write includes read access. Authentication/revocation continues
+`booking:read`, `booking:write` and `booking:attest` scopes are
+administrator-only and absent from every preset. Write includes read access.
+The four operator-attested commands (requesting a cancellation, publishing a
+reservation policy, check-in and completion) need `booking:attest` instead of
+`booking:write`, and their tools require `operatorAttested: true`; a
+`booking:attest` access token lives 15 minutes. Authentication/revocation continues
 through the existing MCP endpoint. No REST adapter or public protocol is added.
 
 Commands require a UUIDv4 `requestId`; it is also the invocation idempotency key.

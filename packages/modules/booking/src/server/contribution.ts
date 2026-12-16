@@ -96,6 +96,7 @@ import {
   bookingCommunicationDispatches
 } from './db-schema';
 import { createBookingOperationRegistrations } from './operations';
+import { registerBookingMcpOperations, type BookingMcpOptions } from './mcp';
 import {
   issueBookingPaymentCollectionSelectionForPolicy,
   type BookingPaymentCollectionSelection
@@ -194,6 +195,12 @@ export interface BookingContributionOptions {
       BookingScheduledCommunicationDeliveryHandlerOptions['isPolicyEnabled']
     >;
   };
+  /**
+   * Options for the module's MCP tools, such as an installation's
+   * `beforeInvoke` constraint, which its other administrative adapters apply
+   * too.
+   */
+  readonly mcp?: BookingMcpOptions;
 }
 
 export interface BookingContributionConfiguration {
@@ -850,6 +857,16 @@ export function bookingContribution(
         ]
       })
     ],
+    // Every action the admin screens offer is reachable through MCP for the
+    // same role; each tool still needs its operation's own scopes.
+    mcpOperations: () => (server, credential, site, registry) =>
+      registerBookingMcpOperations(
+        server,
+        credential,
+        site,
+        registry,
+        options?.mcp
+      ),
     adminScreens: (lazy): readonly AdminContributedScreen[] => [
       {
         contribution: 'booking.admin.reservations.screen',

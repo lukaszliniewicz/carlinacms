@@ -1356,6 +1356,57 @@ describe('CRM administrator operations', () => {
     ).toHaveLength(241);
   });
 
+  it('passes page sizes from the query string as numbers the list operations accept', async () => {
+    const invoke = vi.fn(async (id: string) =>
+      id === 'crm.party.read'
+        ? { ok: true, status: 200, data: { id: 'party-1', state: 'active' } }
+        : { ok: true, status: 200, data: { items: [] } }
+    );
+    const data = await loadAdminCrm(
+      {
+        locals: {
+          user: { id: 'admin-1', role: 'admin' },
+          session: { id: 'session-1' }
+        },
+        getClientAddress: () => '127.0.0.1',
+        url: new URL(
+          'http://localhost/admin/crm?limit=50&partyId=party-1&interactionLimit=50'
+        )
+      } as never,
+      { invoke } as never
+    );
+    expect(invoke).toHaveBeenCalledWith(
+      'crm.party.list',
+      expect.objectContaining({ limit: 50 }),
+      expect.anything()
+    );
+    expect(invoke).toHaveBeenCalledWith(
+      'crm.interaction.list',
+      expect.objectContaining({ partyId: 'party-1', limit: 50 }),
+      expect.anything()
+    );
+    expect(data.filters.limit).toBe('50');
+
+    invoke.mockClear();
+    await loadAdminCrm(
+      {
+        locals: {
+          user: { id: 'admin-1', role: 'admin' },
+          session: { id: 'session-1' }
+        },
+        getClientAddress: () => '127.0.0.1',
+        url: new URL('http://localhost/admin/crm?limit=lots')
+      } as never,
+      { invoke } as never
+    );
+    // Not a number: passed on for the service to refuse with its own message.
+    expect(invoke).toHaveBeenCalledWith(
+      'crm.party.list',
+      expect.objectContaining({ limit: 'lots' }),
+      expect.anything()
+    );
+  });
+
   it('uses a fresh server-issued create key when the admin loader renders again', async () => {
     const invoke = vi.fn(async (id: string) =>
       id === 'crm.party.list'
