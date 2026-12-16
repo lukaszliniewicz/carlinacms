@@ -110,21 +110,44 @@ async function storageLocale(
     : (await getSiteConfiguration()).primaryLocale;
 }
 
-/** Whether a stored value has the shape its field's current kind takes. */
-function fitsKind(field: EditableFieldDefinition, value: unknown): boolean {
+/** The keys a stored object value of each kind may carry. */
+const objectKeys: Partial<
+  Record<EditableFieldDefinition['kind'], readonly string[]>
+> = {
+  link: ['href', 'label'],
+  media: ['mediaId', 'mediaKind', 'alt', 'decorative', 'focalX', 'focalY']
+};
+
+/**
+ * A stored value in the shape its field's current kind takes, or undefined.
+ * Objects keep only their kind's keys, so a value stored under an earlier
+ * kind carries nothing the projection never saw.
+ */
+function fitting(field: EditableFieldDefinition, value: unknown): unknown {
   switch (field.kind) {
     case 'text':
     case 'rich-text':
     case 'enum':
-      return typeof value === 'string';
+      return typeof value === 'string' ? value : undefined;
     case 'number':
-      return typeof value === 'number';
+      return typeof value === 'number' ? value : undefined;
     case 'boolean':
-      return typeof value === 'boolean';
+      return typeof value === 'boolean' ? value : undefined;
     case 'collection':
-      return Array.isArray(value);
+      return Array.isArray(value) ? value : undefined;
+    case 'link':
+    case 'media': {
+      const object = objectValue(value);
+      const required = field.kind === 'link' ? 'href' : 'mediaId';
+      if (typeof object?.[required] !== 'string') return undefined;
+      return Object.fromEntries(
+        Object.entries(object).filter(([key]) =>
+          objectKeys[field.kind]!.includes(key)
+        )
+      );
+    }
     default:
-      return objectValue(value) !== undefined;
+      return undefined;
   }
 }
 
@@ -139,8 +162,8 @@ function keepFitting(
 ): Record<string, unknown> {
   const kept: Record<string, unknown> = {};
   for (const field of fields) {
-    const value = values[field.path];
-    if (value === undefined || !fitsKind(field, value)) continue;
+    const value = fitting(field, values[field.path]);
+    if (value === undefined) continue;
     kept[field.path] =
       field.kind === 'collection' && Array.isArray(value)
         ? value.flatMap((entry) => {
@@ -176,6 +199,7 @@ async function decorateMedia(
   };
   for (const field of collection.fields) {
     const value = decorated[field.path];
+    if (value === undefined) continue;
     if (field.kind === 'media') {
       decorated[field.path] = await decorate(value);
     } else if (field.kind === 'collection' && Array.isArray(value)) {

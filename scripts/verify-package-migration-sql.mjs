@@ -299,6 +299,7 @@ async function check(sql, expected, label) {
 async function clearFixture() {
   await connection.query(`
     SET FOREIGN_KEY_CHECKS = 0;
+    DROP TABLE IF EXISTS site_collection_links;
     DROP TABLE IF EXISTS team_members;
     DROP TABLE IF EXISTS consent_shadow;
     DROP TABLE IF EXISTS consent_legal_hold_states;

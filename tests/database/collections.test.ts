@@ -672,9 +672,19 @@ describe('collections', () => {
              CROSS JOIN (SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2) e
          ) numbers
         WHERE n < ?`,
-      [2000 - Number(held)]
+      [2000 - Number(held) - 1]
     );
     try {
+      // Two writers race for the last place: the locking count lets one in.
+      const raced = await Promise.all(
+        ['Last place?', 'Also the last place?'].map((question) =>
+          faqStore().create(
+            { values: { question, answer: 'Yes.' } },
+            actor('editor')
+          )
+        )
+      );
+      expect(raced.map((result) => result.status).sort()).toEqual([201, 409]);
       expect(
         await faqStore().create(
           { values: { question: 'One too many?', answer: 'Yes.' } },
@@ -722,6 +732,8 @@ describe('collections', () => {
     const snapshot = parse(stored?.snapshot);
     const payload = parse(snapshot.payload);
     payload.values.summary = [{ secret: 'x' }];
+    // A link stored where the field is now media.
+    payload.values.cover = { href: '/private', label: 'Admins only' };
     await fixture.query(
       'UPDATE collection_publications SET snapshot = ? WHERE record_id = ?',
       [JSON.stringify({ ...snapshot, payload }), published.id]
@@ -741,7 +753,9 @@ describe('collections', () => {
       registry
     );
     expect(detail?.record.title).toBe('Changed kind');
-    expect(listed?.values).not.toHaveProperty('summary');
-    expect(detail?.record.values).not.toHaveProperty('summary');
+    for (const values of [listed?.values, detail?.record.values]) {
+      expect(values).not.toHaveProperty('summary');
+      expect(values).not.toHaveProperty('cover');
+    }
   });
 });
