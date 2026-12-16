@@ -130,6 +130,24 @@ export interface OperationAdapterDefinition {
   readonly ui?: {
     readonly actions: readonly string[];
   };
+  /**
+   * Why the operation declares no REST or MCP adapter, one reason per
+   * transport it leaves out. Public-protocol and human-only operations need
+   * none: their policy already rules both transports out and says why.
+   */
+  readonly omitted?: {
+    readonly rest?: string;
+    readonly mcp?: string;
+  };
+}
+
+export type OperationTransport = 'rest' | 'mcp';
+
+/** A transport an operation neither declares nor explains. */
+export interface OperationTransportGap {
+  readonly operationId: string;
+  readonly moduleId: string;
+  readonly transport: OperationTransport;
 }
 
 export interface OperationDefinition {
@@ -137,11 +155,7 @@ export interface OperationDefinition {
   readonly moduleId: string;
   readonly kind: OperationKind;
   readonly description: string;
-  /**
-   * Execution policy is optional while legacy modules migrate. Every operation
-   * bound to the server operation registry must provide it.
-   */
-  readonly policy?: OperationPolicyDefinition;
+  readonly policy: OperationPolicyDefinition;
   readonly adapters?: OperationAdapterDefinition;
 }
 
@@ -412,6 +426,11 @@ function freezeModule(module: CmsModule): CmsModule {
                         ])
                       })
                     }
+                  : {}),
+                ...(operation.adapters.omitted
+                  ? {
+                      omitted: Object.freeze({ ...operation.adapters.omitted })
+                    }
                   : {})
               })
             }
@@ -650,6 +669,38 @@ function freezeModule(module: CmsModule): CmsModule {
   });
 }
 
+function transportsRuledOutByPolicy(operation: OperationDefinition): boolean {
+  return (
+    operation.policy.automation === 'human-only' ||
+    operation.policy.audiences.includes('public-protocol')
+  );
+}
+
+/**
+ * Lists each REST or MCP transport that an operation neither declares nor
+ * explains in `adapters.omitted`. Public-protocol and human-only operations
+ * have no gaps: their policy rules both transports out.
+ */
+export function findOperationTransportGaps(
+  operations: readonly OperationDefinition[]
+): OperationTransportGap[] {
+  return operations.flatMap((operation) =>
+    transportsRuledOutByPolicy(operation)
+      ? []
+      : (['rest', 'mcp'] as const)
+          .filter(
+            (transport) =>
+              !operation.adapters?.[transport] &&
+              !operation.adapters?.omitted?.[transport]
+          )
+          .map((transport) => ({
+            operationId: operation.id,
+            moduleId: operation.moduleId,
+            transport
+          }))
+  );
+}
+
 export function validateCmsRegistry(
   definition: CmsRegistryDefinition | CmsRegistry
 ): void {
@@ -694,376 +745,371 @@ export function validateCmsRegistry(
         throw new Error(`Duplicate operation ID "${operation.id}".`);
       operations.add(operation.id);
 
-      if (operation.policy) {
-        if (!operation.policy.audiences.length) {
+      // Callers without the type checker reach this too.
+      const policy: unknown = operation.policy;
+      if (typeof policy !== 'object' || policy === null) {
+        throw new Error(
+          `Operation "${operation.id}" must declare an execution policy.`
+        );
+      }
+      if (!operation.policy.audiences.length) {
+        throw new Error(
+          `Operation "${operation.id}" must declare at least one audience.`
+        );
+      }
+      if (
+        new Set(operation.policy.audiences).size !==
+        operation.policy.audiences.length
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares a duplicate audience.`
+        );
+      }
+      if (
+        operation.policy.audiences.some(
+          (audience) =>
+            !['staff', 'api', 'public-protocol', 'guest'].includes(audience)
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares an invalid audience.`
+        );
+      }
+      if (
+        !['none', 'draft', 'immediate-live', 'publish', 'destructive'].includes(
+          operation.policy.sideEffect
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare a valid side-effect classification.`
+        );
+      }
+      if (
+        !['public', 'internal', 'personal', 'restricted'].includes(
+          operation.policy.dataClassification
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare a valid data classification.`
+        );
+      }
+      if (
+        !['automatic', 'human-confirmed', 'human-only'].includes(
+          operation.policy.automation
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare a valid automation classification.`
+        );
+      }
+      if (
+        operation.policy.automationReason !== undefined &&
+        !operation.policy.automationReason.trim()
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares an empty automation reason.`
+        );
+      }
+      if (
+        operation.policy.automation === 'human-only' &&
+        !operation.policy.automationReason?.trim()
+      ) {
+        throw new Error(
+          `Human-only operation "${operation.id}" must declare an automation reason.`
+        );
+      }
+      if (
+        operation.policy.automation === 'human-confirmed' &&
+        operation.kind === 'command' &&
+        ['immediate-live', 'publish', 'destructive'].includes(
+          operation.policy.sideEffect
+        ) &&
+        !operation.policy.automationReason?.trim()
+      ) {
+        throw new Error(
+          `High-impact human-confirmed operation "${operation.id}" must declare an automation reason.`
+        );
+      }
+      if (
+        (operation.policy.audiences.includes('staff') ||
+          operation.policy.audiences.includes('api')) &&
+        !operation.policy.role
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare a role for staff or API audiences.`
+        );
+      }
+      if (
+        operation.policy.role &&
+        !operation.policy.audiences.includes('staff') &&
+        !operation.policy.audiences.includes('api')
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares a role without a staff or API audience.`
+        );
+      }
+      if (
+        operation.policy.audiences.includes('api') &&
+        !operation.policy.scopes.length
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare at least one API scope.`
+        );
+      }
+      if (
+        operation.policy.scopes.length &&
+        !operation.policy.audiences.includes('api')
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares API scopes without the API audience.`
+        );
+      }
+      if (
+        operation.policy.audiences.includes('guest') &&
+        !operation.policy.guestEntitlements?.length
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" must declare at least one guest entitlement.`
+        );
+      }
+      if (
+        operation.policy.guestEntitlements?.length &&
+        !operation.policy.audiences.includes('guest')
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares guest entitlements without a guest audience.`
+        );
+      }
+      if (
+        operation.policy.guestEntitlements?.some(
+          (entitlement) =>
+            !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(entitlement)
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares an invalid guest entitlement.`
+        );
+      }
+      if (
+        operation.policy.guestEntitlements &&
+        new Set(operation.policy.guestEntitlements).size !==
+          operation.policy.guestEntitlements.length
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares a duplicate guest entitlement.`
+        );
+      }
+      if (
+        operation.policy.scopes.some(
+          (scope) => !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(scope)
+        )
+      ) {
+        throw new Error(
+          `Operation "${operation.id}" declares an invalid API scope.`
+        );
+      }
+      if (
+        operation.kind === 'query' &&
+        (operation.policy.sideEffect !== 'none' ||
+          operation.policy.idempotency !== 'none' ||
+          operation.policy.optimisticLock ||
+          (operation.policy.audit &&
+            !operation.policy.audiences.includes('public-protocol')))
+      ) {
+        throw new Error(
+          `Query operation "${operation.id}" cannot declare write policy metadata.`
+        );
+      }
+      if (
+        operation.kind === 'command' &&
+        (operation.policy.sideEffect === 'none' ||
+          operation.policy.idempotency !== 'required' ||
+          !operation.policy.audit?.action ||
+          !operation.policy.audit.entityType)
+      ) {
+        throw new Error(
+          `Command operation "${operation.id}" must declare side-effect, idempotency, and audit metadata.`
+        );
+      }
+
+      const publicProtocol = operation.policy.publicProtocol;
+      const hasPublicProtocolAudience =
+        operation.policy.audiences.includes('public-protocol');
+      if (hasPublicProtocolAudience && !publicProtocol) {
+        throw new Error(
+          `Public-protocol operation "${operation.id}" must declare a public protocol policy.`
+        );
+      }
+      if (!hasPublicProtocolAudience && publicProtocol) {
+        throw new Error(
+          `Operation "${operation.id}" declares a public protocol policy without the public-protocol audience.`
+        );
+      }
+      if (publicProtocol) {
+        assertIdentifier(
+          publicProtocol.id,
+          `Public protocol ID for operation "${operation.id}"`
+        );
+        if (publicProtocolIds.has(publicProtocol.id)) {
           throw new Error(
-            `Operation "${operation.id}" must declare at least one audience.`
+            `Duplicate public protocol ID "${publicProtocol.id}".`
           );
         }
+        publicProtocolIds.add(publicProtocol.id);
         if (
-          new Set(operation.policy.audiences).size !==
-          operation.policy.audiences.length
+          !['browser-form', 'signed-webhook'].includes(publicProtocol.transport)
         ) {
           throw new Error(
-            `Operation "${operation.id}" declares a duplicate audience.`
+            `Public protocol for operation "${operation.id}" declares an invalid transport.`
           );
         }
         if (
-          operation.policy.audiences.some(
-            (audience) =>
-              !['staff', 'api', 'public-protocol', 'guest'].includes(audience)
+          !['same-origin-required', 'signature-verified'].includes(
+            publicProtocol.origin
           )
         ) {
           throw new Error(
-            `Operation "${operation.id}" declares an invalid audience.`
+            `Public protocol for operation "${operation.id}" declares an invalid origin policy.`
           );
         }
-        if (
-          ![
-            'none',
-            'draft',
-            'immediate-live',
-            'publish',
-            'destructive'
-          ].includes(operation.policy.sideEffect)
-        ) {
+        if (!['required', 'not-applicable'].includes(publicProtocol.csrf)) {
           throw new Error(
-            `Operation "${operation.id}" must declare a valid side-effect classification.`
+            `Public protocol for operation "${operation.id}" declares an invalid CSRF policy.`
+          );
+        }
+        if (publicProtocol.abuseProtection !== 'required') {
+          throw new Error(
+            `Public protocol for operation "${operation.id}" must require abuse protection.`
           );
         }
         if (
-          !['public', 'internal', 'personal', 'restricted'].includes(
-            operation.policy.dataClassification
+          !['generic', 'field-validation-only'].includes(
+            publicProtocol.errorDisclosure
           )
         ) {
           throw new Error(
-            `Operation "${operation.id}" must declare a valid data classification.`
+            `Public protocol for operation "${operation.id}" declares an invalid error disclosure policy.`
           );
         }
         if (
-          !['automatic', 'human-confirmed', 'human-only'].includes(
-            operation.policy.automation
-          )
+          !['none', 'durable-required'].includes(publicProtocol.externalEffects)
         ) {
           throw new Error(
-            `Operation "${operation.id}" must declare a valid automation classification.`
+            `Public protocol for operation "${operation.id}" declares an invalid external-effects policy.`
           );
         }
         if (
-          operation.policy.automationReason !== undefined &&
-          !operation.policy.automationReason.trim()
+          publicProtocol.transport === 'browser-form' &&
+          (publicProtocol.origin !== 'same-origin-required' ||
+            publicProtocol.csrf !== 'required')
         ) {
           throw new Error(
-            `Operation "${operation.id}" declares an empty automation reason.`
+            `Browser-form public protocol "${operation.id}" must require same-origin and CSRF protection.`
           );
         }
+        if (publicProtocol.transport === 'browser-form') {
+          const browserForm = publicProtocol.browserForm;
+          if (!browserForm || typeof browserForm !== 'object') {
+            throw new Error(
+              `Browser-form public protocol "${operation.id}" must declare browser-form fields.`
+            );
+          }
+          if (
+            typeof browserForm.csrfField !== 'string' ||
+            !publicProtocolFieldNamePattern.test(browserForm.csrfField) ||
+            typeof browserForm.idempotencyKeyField !== 'string' ||
+            !publicProtocolFieldNamePattern.test(
+              browserForm.idempotencyKeyField
+            ) ||
+            (browserForm.honeypotField !== undefined &&
+              !publicProtocolFieldNamePattern.test(
+                browserForm.honeypotField
+              )) ||
+            (browserForm.abuseProofField !== undefined &&
+              !publicProtocolFieldNamePattern.test(browserForm.abuseProofField))
+          ) {
+            throw new Error(
+              `Browser-form public protocol "${operation.id}" declares invalid reserved field names.`
+            );
+          }
+          const reservedFields = [
+            browserForm.csrfField,
+            browserForm.idempotencyKeyField,
+            ...(browserForm.honeypotField ? [browserForm.honeypotField] : []),
+            ...(browserForm.abuseProofField
+              ? [browserForm.abuseProofField]
+              : [])
+          ];
+          if (new Set(reservedFields).size !== reservedFields.length) {
+            throw new Error(
+              `Browser-form public protocol "${operation.id}" must use distinct reserved field names.`
+            );
+          }
+        }
         if (
-          operation.policy.automation === 'human-only' &&
-          !operation.policy.automationReason?.trim()
+          publicProtocol.transport === 'signed-webhook' &&
+          (publicProtocol.origin !== 'signature-verified' ||
+            publicProtocol.csrf !== 'not-applicable')
         ) {
           throw new Error(
-            `Human-only operation "${operation.id}" must declare an automation reason.`
+            `Signed-webhook public protocol "${operation.id}" must use verified signatures and no CSRF.`
           );
         }
         if (
-          operation.policy.automation === 'human-confirmed' &&
+          publicProtocol.transport === 'signed-webhook' &&
+          publicProtocol.browserForm !== undefined
+        ) {
+          throw new Error(
+            `Signed-webhook public protocol "${operation.id}" must not declare browser-form fields.`
+          );
+        }
+        if (
           operation.kind === 'command' &&
-          ['immediate-live', 'publish', 'destructive'].includes(
-            operation.policy.sideEffect
-          ) &&
-          !operation.policy.automationReason?.trim()
+          operation.policy.idempotency !== 'required'
         ) {
           throw new Error(
-            `High-impact human-confirmed operation "${operation.id}" must declare an automation reason.`
-          );
-        }
-        if (
-          (operation.policy.audiences.includes('staff') ||
-            operation.policy.audiences.includes('api')) &&
-          !operation.policy.role
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" must declare a role for staff or API audiences.`
-          );
-        }
-        if (
-          operation.policy.role &&
-          !operation.policy.audiences.includes('staff') &&
-          !operation.policy.audiences.includes('api')
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares a role without a staff or API audience.`
-          );
-        }
-        if (
-          operation.policy.audiences.includes('api') &&
-          !operation.policy.scopes.length
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" must declare at least one API scope.`
-          );
-        }
-        if (
-          operation.policy.scopes.length &&
-          !operation.policy.audiences.includes('api')
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares API scopes without the API audience.`
-          );
-        }
-        if (
-          operation.policy.audiences.includes('guest') &&
-          !operation.policy.guestEntitlements?.length
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" must declare at least one guest entitlement.`
-          );
-        }
-        if (
-          operation.policy.guestEntitlements?.length &&
-          !operation.policy.audiences.includes('guest')
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares guest entitlements without a guest audience.`
-          );
-        }
-        if (
-          operation.policy.guestEntitlements?.some(
-            (entitlement) =>
-              !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(entitlement)
-          )
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares an invalid guest entitlement.`
-          );
-        }
-        if (
-          operation.policy.guestEntitlements &&
-          new Set(operation.policy.guestEntitlements).size !==
-            operation.policy.guestEntitlements.length
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares a duplicate guest entitlement.`
-          );
-        }
-        if (
-          operation.policy.scopes.some(
-            (scope) => !/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/.test(scope)
-          )
-        ) {
-          throw new Error(
-            `Operation "${operation.id}" declares an invalid API scope.`
+            `Public-protocol command "${operation.id}" must require idempotency.`
           );
         }
         if (
           operation.kind === 'query' &&
-          (operation.policy.sideEffect !== 'none' ||
-            operation.policy.idempotency !== 'none' ||
-            operation.policy.optimisticLock ||
-            (operation.policy.audit &&
-              !operation.policy.audiences.includes('public-protocol')))
+          publicProtocol.externalEffects !== 'none'
         ) {
           throw new Error(
-            `Query operation "${operation.id}" cannot declare write policy metadata.`
+            `Public-protocol query "${operation.id}" cannot require external effects.`
           );
         }
         if (
-          operation.kind === 'command' &&
-          (operation.policy.sideEffect === 'none' ||
-            operation.policy.idempotency !== 'required' ||
-            !operation.policy.audit?.action ||
-            !operation.policy.audit.entityType)
+          publicProtocol.transport === 'signed-webhook' &&
+          operation.kind !== 'command'
         ) {
           throw new Error(
-            `Command operation "${operation.id}" must declare side-effect, idempotency, and audit metadata.`
+            `Signed-webhook public protocol "${operation.id}" must be a command.`
           );
         }
-
-        const publicProtocol = operation.policy.publicProtocol;
-        const hasPublicProtocolAudience =
-          operation.policy.audiences.includes('public-protocol');
-        if (hasPublicProtocolAudience && !publicProtocol) {
+        if (
+          !operation.policy.audit?.action ||
+          !operation.policy.audit.entityType
+        ) {
           throw new Error(
-            `Public-protocol operation "${operation.id}" must declare a public protocol policy.`
+            `Public-protocol operation "${operation.id}" must declare audit metadata.`
           );
-        }
-        if (!hasPublicProtocolAudience && publicProtocol) {
-          throw new Error(
-            `Operation "${operation.id}" declares a public protocol policy without the public-protocol audience.`
-          );
-        }
-        if (publicProtocol) {
-          assertIdentifier(
-            publicProtocol.id,
-            `Public protocol ID for operation "${operation.id}"`
-          );
-          if (publicProtocolIds.has(publicProtocol.id)) {
-            throw new Error(
-              `Duplicate public protocol ID "${publicProtocol.id}".`
-            );
-          }
-          publicProtocolIds.add(publicProtocol.id);
-          if (
-            !['browser-form', 'signed-webhook'].includes(
-              publicProtocol.transport
-            )
-          ) {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" declares an invalid transport.`
-            );
-          }
-          if (
-            !['same-origin-required', 'signature-verified'].includes(
-              publicProtocol.origin
-            )
-          ) {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" declares an invalid origin policy.`
-            );
-          }
-          if (!['required', 'not-applicable'].includes(publicProtocol.csrf)) {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" declares an invalid CSRF policy.`
-            );
-          }
-          if (publicProtocol.abuseProtection !== 'required') {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" must require abuse protection.`
-            );
-          }
-          if (
-            !['generic', 'field-validation-only'].includes(
-              publicProtocol.errorDisclosure
-            )
-          ) {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" declares an invalid error disclosure policy.`
-            );
-          }
-          if (
-            !['none', 'durable-required'].includes(
-              publicProtocol.externalEffects
-            )
-          ) {
-            throw new Error(
-              `Public protocol for operation "${operation.id}" declares an invalid external-effects policy.`
-            );
-          }
-          if (
-            publicProtocol.transport === 'browser-form' &&
-            (publicProtocol.origin !== 'same-origin-required' ||
-              publicProtocol.csrf !== 'required')
-          ) {
-            throw new Error(
-              `Browser-form public protocol "${operation.id}" must require same-origin and CSRF protection.`
-            );
-          }
-          if (publicProtocol.transport === 'browser-form') {
-            const browserForm = publicProtocol.browserForm;
-            if (!browserForm || typeof browserForm !== 'object') {
-              throw new Error(
-                `Browser-form public protocol "${operation.id}" must declare browser-form fields.`
-              );
-            }
-            if (
-              typeof browserForm.csrfField !== 'string' ||
-              !publicProtocolFieldNamePattern.test(browserForm.csrfField) ||
-              typeof browserForm.idempotencyKeyField !== 'string' ||
-              !publicProtocolFieldNamePattern.test(
-                browserForm.idempotencyKeyField
-              ) ||
-              (browserForm.honeypotField !== undefined &&
-                !publicProtocolFieldNamePattern.test(
-                  browserForm.honeypotField
-                )) ||
-              (browserForm.abuseProofField !== undefined &&
-                !publicProtocolFieldNamePattern.test(
-                  browserForm.abuseProofField
-                ))
-            ) {
-              throw new Error(
-                `Browser-form public protocol "${operation.id}" declares invalid reserved field names.`
-              );
-            }
-            const reservedFields = [
-              browserForm.csrfField,
-              browserForm.idempotencyKeyField,
-              ...(browserForm.honeypotField ? [browserForm.honeypotField] : []),
-              ...(browserForm.abuseProofField
-                ? [browserForm.abuseProofField]
-                : [])
-            ];
-            if (new Set(reservedFields).size !== reservedFields.length) {
-              throw new Error(
-                `Browser-form public protocol "${operation.id}" must use distinct reserved field names.`
-              );
-            }
-          }
-          if (
-            publicProtocol.transport === 'signed-webhook' &&
-            (publicProtocol.origin !== 'signature-verified' ||
-              publicProtocol.csrf !== 'not-applicable')
-          ) {
-            throw new Error(
-              `Signed-webhook public protocol "${operation.id}" must use verified signatures and no CSRF.`
-            );
-          }
-          if (
-            publicProtocol.transport === 'signed-webhook' &&
-            publicProtocol.browserForm !== undefined
-          ) {
-            throw new Error(
-              `Signed-webhook public protocol "${operation.id}" must not declare browser-form fields.`
-            );
-          }
-          if (
-            operation.kind === 'command' &&
-            operation.policy.idempotency !== 'required'
-          ) {
-            throw new Error(
-              `Public-protocol command "${operation.id}" must require idempotency.`
-            );
-          }
-          if (
-            operation.kind === 'query' &&
-            publicProtocol.externalEffects !== 'none'
-          ) {
-            throw new Error(
-              `Public-protocol query "${operation.id}" cannot require external effects.`
-            );
-          }
-          if (
-            publicProtocol.transport === 'signed-webhook' &&
-            operation.kind !== 'command'
-          ) {
-            throw new Error(
-              `Signed-webhook public protocol "${operation.id}" must be a command.`
-            );
-          }
-          if (
-            !operation.policy.audit?.action ||
-            !operation.policy.audit.entityType
-          ) {
-            throw new Error(
-              `Public-protocol operation "${operation.id}" must declare audit metadata.`
-            );
-          }
         }
       }
 
       const rest = operation.adapters?.rest;
       if (rest) {
-        if (operation.policy?.automation === 'human-only') {
+        if (operation.policy.automation === 'human-only') {
           throw new Error(
             `Human-only operation "${operation.id}" cannot declare a REST adapter.`
           );
         }
-        if (operation.policy?.audiences.includes('public-protocol')) {
+        if (operation.policy.audiences.includes('public-protocol')) {
           throw new Error(
             `Public-protocol operation "${operation.id}" cannot declare a REST adapter.`
           );
         }
-        if (operation.policy && !operation.policy.audiences.includes('api')) {
+        if (!operation.policy.audiences.includes('api')) {
           throw new Error(
             `REST adapter for operation "${operation.id}" requires the API audience.`
           );
@@ -1092,17 +1138,17 @@ export function validateCmsRegistry(
 
       const mcp = operation.adapters?.mcp;
       if (mcp) {
-        if (operation.policy?.automation === 'human-only') {
+        if (operation.policy.automation === 'human-only') {
           throw new Error(
             `Human-only operation "${operation.id}" cannot declare an MCP adapter.`
           );
         }
-        if (operation.policy?.audiences.includes('public-protocol')) {
+        if (operation.policy.audiences.includes('public-protocol')) {
           throw new Error(
             `Public-protocol operation "${operation.id}" cannot declare an MCP adapter.`
           );
         }
-        if (operation.policy && !operation.policy.audiences.includes('api')) {
+        if (!operation.policy.audiences.includes('api')) {
           throw new Error(
             `MCP adapter for operation "${operation.id}" requires the API audience.`
           );
@@ -1116,9 +1162,32 @@ export function validateCmsRegistry(
         mcpOperationNames.add(mcp.name);
       }
 
+      const omitted = operation.adapters?.omitted;
+      if (omitted !== undefined) {
+        for (const transport of ['rest', 'mcp'] as const) {
+          const reason: unknown = omitted[transport];
+          if (reason === undefined) continue;
+          const label = transport === 'rest' ? 'REST' : 'MCP';
+          if (typeof reason !== 'string' || !reason.trim()) {
+            throw new Error(
+              `Operation "${operation.id}" declares an empty reason for omitting ${label}.`
+            );
+          }
+          if (operation.adapters?.[transport]) {
+            throw new Error(
+              `Operation "${operation.id}" declares a ${label} adapter and a reason for omitting it.`
+            );
+          }
+          if (transportsRuledOutByPolicy(operation)) {
+            throw new Error(
+              `Operation "${operation.id}" needs no reason for omitting ${label}: its policy already rules it out.`
+            );
+          }
+        }
+      }
+
       if (
         operation.adapters?.ui &&
-        operation.policy &&
         !operation.policy.audiences.includes('staff')
       ) {
         throw new Error(
@@ -1126,7 +1195,7 @@ export function validateCmsRegistry(
         );
       }
       if (
-        operation.policy?.automation === 'human-only' &&
+        operation.policy.automation === 'human-only' &&
         !operation.adapters?.ui
       ) {
         throw new Error(
@@ -1134,7 +1203,7 @@ export function validateCmsRegistry(
         );
       }
       if (
-        operation.policy?.automation === 'human-only' &&
+        operation.policy.automation === 'human-only' &&
         (operation.policy.audiences.length !== 1 ||
           operation.policy.audiences[0] !== 'staff')
       ) {

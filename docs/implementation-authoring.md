@@ -139,11 +139,21 @@ sources advertise only recorded complete variants with the original fallback.
 
 ## MCP, REST and operations
 
-Every executable operation supplies policy despite the legacy discovery type's
-optional compatibility field: audiences, role/scopes or entitlements, data and
-automation classification, side effects, locks, idempotency and audit. Dashboard,
-frontend editor, REST and MCP invoke that same registered authority. A metadata
-label does not authorize access.
+Every operation supplies policy: audiences, role/scopes or entitlements, data
+and automation classification, side effects, locks, idempotency and audit; the
+type and the registry both reject an operation without one. Dashboard, frontend
+editor, REST and MCP invoke that same registered authority. A metadata label
+does not authorize access.
+
+An operation declares a REST and an MCP adapter, or names in
+`adapters.omitted` why it leaves one out (`omitted: { rest: '…' }`).
+Public-protocol and human-only operations need no reason, since their policy
+rules both transports out. The registry rejects an empty reason, a reason
+beside the adapter it explains, and a reason on an operation whose policy
+already rules the transport out. `findOperationTransportGaps` lists what is
+neither declared nor explained, and the platform's parity test holds
+first-party modules to a list of known gaps that may only shrink. A declared
+adapter is not yet a reachable route or tool; see below.
 
 Preserve site namespaces and existing tool names. Writable dashboard behavior has
 MCP parity unless explicitly human-only; human-confirmed metadata is not an
