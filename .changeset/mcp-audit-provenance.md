@@ -1,3 +1,4 @@
+---
 '@carlinacms/module-crm': minor
 '@carlinacms/module-payments': minor
 '@carlinacms/module-consent': minor

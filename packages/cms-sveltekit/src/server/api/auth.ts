@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@carlinacms/sveltekit/server/db';
+import { withAmbientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   oauthClient,
@@ -208,6 +209,17 @@ async function authenticateAppPassword(
   });
 }
 
+/** The scopes an OAuth consent row records, stored as a JSON array. */
+function consentScopeList(value: unknown): string[] {
+  const parsed: unknown =
+    typeof value === 'string' && value.trim().startsWith('[')
+      ? fromJsonColumn<unknown>(value)
+      : value;
+  if (Array.isArray(parsed))
+    return parsed.filter((scope): scope is string => typeof scope === 'string');
+  return typeof parsed === 'string' ? parsed.split(/\s+/).filter(Boolean) : [];
+}
+
 async function authenticateOAuth(
   token: string,
   ipAddress: string
@@ -236,7 +248,7 @@ async function authenticateOAuth(
       new Date()
     );
     if (!access.allowed) return null;
-    const scopes = filterApiScopesForRole(
+    const tokenScopes = filterApiScopesForRole(
       String(payload.scope ?? '')
         .split(/\s+/)
         .filter(isApiScope),
@@ -255,7 +267,9 @@ async function authenticateOAuth(
       .select({
         disabled: oauthClient.disabled,
         skipConsent: oauthClient.skipConsent,
-        consentId: oauthConsent.id
+        consentId: oauthConsent.id,
+        consentScopes: oauthConsent.scopes,
+        consentCreatedAt: oauthConsent.createdAt
       })
       .from(oauthClient)
       .leftJoin(
@@ -267,8 +281,24 @@ async function authenticateOAuth(
       )
       .where(eq(oauthClient.clientId, clientId))
       .limit(1);
-    if (!grant || grant.disabled || !(grant.consentId || grant.skipConsent))
-      return null;
+    if (!grant || grant.disabled) return null;
+    let scopes = tokenScopes;
+    if (!grant.skipConsent) {
+      if (!grant.consentId) return null;
+      // Revoking deletes the consent, and authorising again creates a new
+      // one. A token issued before the consent it relies on belongs to the
+      // revoked grant, and a token is never worth more than the consent now
+      // grants.
+      const issuedAt = typeof payload.iat === 'number' ? payload.iat : null;
+      if (issuedAt === null) return null;
+      if (
+        grant.consentCreatedAt &&
+        issuedAt < Math.floor(new Date(grant.consentCreatedAt).getTime() / 1000)
+      )
+        return null;
+      const consented = new Set(consentScopeList(grant.consentScopes));
+      scopes = tokenScopes.filter((scope) => consented.has(scope));
+    }
     const id = `oauth:${hashApiToken(`${clientId}:${userId}`).slice(0, 30)}`;
     return {
       id,
@@ -443,7 +473,9 @@ export async function runIdempotentOperation<T>(
           replayed: true
         };
       }
-      const result = await perform();
+      // A service that reads currentDatabase() joins this transaction, so
+      // its writes commit or roll back with the stored result.
+      const result = await withAmbientTransaction(tx, perform);
       await tx.insert(apiIdempotencyKeys).values({
         id: randomUUID(),
         apiKeyId: credential.id,

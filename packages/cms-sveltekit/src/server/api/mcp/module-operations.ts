@@ -1,7 +1,11 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
-import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import {
+  runIdempotentOperation,
+  stableJson,
+  type ApiCredential
+} from '@carlinacms/sveltekit/server/api/auth';
 import {
   OPERATOR_ATTESTATION_FIELD,
   registerMcpOperation,
@@ -37,6 +41,12 @@ export interface ModuleMcpOperationsOptions<TId extends string> {
    * a field the operation reads itself (Booking's `requestId`) stays.
    */
   readonly idempotencyKeyField?: string;
+  /**
+   * Store each command's result under its idempotency key and return it to
+   * an identical retry. For a module whose services keep no replay record
+   * of their own; failures a retry may fix (5xx) are not stored.
+   */
+  readonly storeResults?: boolean;
   /** Tools that reach a service outside the installation, such as a payment provider. */
   readonly openWorld?: (id: TId) => boolean;
   /** Installation constraints also applied by its other administrative adapters. */
@@ -158,34 +168,93 @@ export function registerModuleMcpOperations<TId extends string>(
             ? (input[keyField] as string)
             : undefined;
         if (!keepKeyInInput) delete input[keyField];
-        try {
-          const denied = await options.beforeInvoke?.(id, input);
-          if (denied) return toolResult(failure(denied.status, denied.message));
-          const result: unknown = await registry.invoke(
-            id,
-            input,
-            operationContextFromCredential(credential, 'mcp', key, {
-              // registerMcpOperation refused the call unless it was attested.
-              operatorAttested:
-                operation.definition.policy.attestation === 'operator'
-            })
-          );
-          return toolResult(moduleResultEnvelope(result, moduleLabel));
-        } catch (error) {
-          if (error instanceof OperationInvocationError)
-            return toolResult(
-              failure(error.status, error.message, undefined, error.code)
+        const perform = async (): Promise<ToolEnvelope> => {
+          try {
+            const denied = await options.beforeInvoke?.(id, input);
+            if (denied) return failure(denied.status, denied.message);
+            const result: unknown = await registry.invoke(
+              id,
+              input,
+              operationContextFromCredential(credential, 'mcp', key, {
+                // registerMcpOperation refused the call unless it was attested.
+                operatorAttested:
+                  operation.definition.policy.attestation === 'operator'
+              })
             );
-          // Never return database or provider exceptions, configuration or credentials.
-          return toolResult(
-            failure(503, `${moduleLabel} operation is temporarily unavailable.`)
-          );
-        }
+            return moduleResultEnvelope(result, moduleLabel);
+          } catch (error) {
+            if (error instanceof OperationInvocationError)
+              return failure(
+                error.status,
+                error.message,
+                undefined,
+                error.code
+              );
+            // Never return database or provider exceptions, configuration or credentials.
+            return failure(
+              503,
+              `${moduleLabel} operation is temporarily unavailable.`
+            );
+          }
+        };
+        if (!(command && options.storeResults && key))
+          return toolResult(await perform());
+        return toolResult(
+          await storedModuleResult(
+            credential,
+            id,
+            key,
+            parsed.data as Record<string, unknown>,
+            perform
+          )
+        );
       }
     );
     if (registered) offered.push(id);
   }
   return offered;
+}
+
+/** A failure a retry may fix, which is therefore not kept as the result. */
+class RetryableModuleFailure extends Error {
+  constructor(readonly envelope: ToolEnvelope) {
+    super('retryable module failure');
+  }
+}
+
+/**
+ * Run a module command through the API idempotency record: an identical
+ * retry gets the stored result, and the same key with a different request is
+ * refused. A 5xx failure rolls the record back so the retry runs again.
+ */
+async function storedModuleResult(
+  credential: ApiCredential,
+  id: string,
+  key: string,
+  input: Readonly<Record<string, unknown>>,
+  perform: () => Promise<ToolEnvelope>
+): Promise<ToolEnvelope> {
+  try {
+    const stored = await runIdempotentOperation(
+      credential,
+      key,
+      `${id}\n${stableJson(input)}`,
+      async () => {
+        const envelope = await perform();
+        const status = envelope.ok ? 200 : (envelope.error?.status ?? 503);
+        if (status >= 500) throw new RetryableModuleFailure(envelope);
+        return { status, body: envelope };
+      }
+    );
+    if (!stored.ok)
+      return failure(stored.status, stored.message, undefined, stored.code);
+    return stored.replayed
+      ? { ...stored.body, meta: { ...stored.body.meta, replayed: true } }
+      : stored.body;
+  } catch (error) {
+    if (error instanceof RetryableModuleFailure) return error.envelope;
+    throw error;
+  }
 }
 
 /** The ids of a module's tools this credential may use, for a discovery tool. */

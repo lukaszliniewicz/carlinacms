@@ -14,7 +14,9 @@ localizations need `consent:write`. Publishing and retiring a document
 version, and updating a document (which only changes its kind or enables or
 disables it, so disabling takes a published version offline), need
 `consent:publish`, are human-confirmed, and their MCP tools require
-`operatorAttested: true`.
+`operatorAttested: true`. Each Consent command's result is stored under its
+idempotency key, so a retry after a lost response returns it instead of a
+version conflict.
 
 Calendar's operations declare the staff and API audiences. Queries need
 `calendar:read`; creating, updating and refreshing connections need

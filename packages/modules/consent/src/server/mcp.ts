@@ -29,6 +29,9 @@ export function registerConsentMcpOperations(
   registerModuleMcpOperations(server, credential, definition, registry, {
     moduleLabel: 'Consent',
     inputSchemas: consentMcpInputSchemas,
+    // The catalogue keeps no replay record, so a retry after a lost response
+    // gets the stored result instead of a version conflict.
+    storeResults: true,
     ...(options.beforeInvoke ? { beforeInvoke: options.beforeInvoke } : {})
   });
 }

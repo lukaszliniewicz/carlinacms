@@ -4,16 +4,12 @@ type Row = Record<string, unknown>;
 
 const state = vi.hoisted(() => ({
   user: undefined as Row | undefined,
-  grant: undefined as Row | undefined
+  grant: undefined as Row | undefined,
+  token: {} as Row
 }));
 
 vi.mock('@carlinacms/sveltekit/server/api/oauth-resource', () => ({
-  verifyMcpAccessToken: async () => ({
-    sub: 'admin-user-1',
-    azp: 'client-1',
-    scope: 'content:read',
-    exp: Math.floor(Date.now() / 1000) + 900
-  })
+  verifyMcpAccessToken: async () => state.token
 }));
 
 vi.mock('@carlinacms/sveltekit/server/db', async () => {
@@ -61,7 +57,17 @@ const request = () =>
   });
 
 describe('OAuth access after a grant is revoked', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const consentedAt = new Date((now - 600) * 1000);
+
   beforeEach(() => {
+    state.token = {
+      sub: 'admin-user-1',
+      azp: 'client-1',
+      scope: 'content:read content:write',
+      iat: now - 60,
+      exp: now + 900
+    };
     state.user = {
       id: 'admin-user-1',
       name: 'Admin',
@@ -72,7 +78,9 @@ describe('OAuth access after a grant is revoked', () => {
     state.grant = {
       disabled: false,
       skipConsent: null,
-      consentId: 'consent-1'
+      consentId: 'consent-1',
+      consentScopes: ['openid', 'content:read', 'content:write'],
+      consentCreatedAt: consentedAt
     };
   });
 
@@ -94,6 +102,34 @@ describe('OAuth access after a grant is revoked', () => {
       false
     );
     state.grant = undefined;
+    expect((await authenticateApiRequest(request(), '203.0.113.9')).ok).toBe(
+      false
+    );
+  });
+
+  it('refuses a token from a revoked grant after the person authorises again', async () => {
+    // The new consent was created after this token was issued.
+    state.grant = {
+      ...state.grant,
+      consentId: 'consent-2',
+      consentCreatedAt: new Date((now - 10) * 1000)
+    };
+    const result = await authenticateApiRequest(request(), '203.0.113.9');
+    expect(result.ok).toBe(false);
+  });
+
+  it('honours only the scopes the consent still grants', async () => {
+    state.grant = {
+      ...state.grant,
+      consentScopes: '["openid","content:read"]'
+    };
+    const result = await authenticateApiRequest(request(), '203.0.113.9');
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.credential.scopes).toEqual(['content:read']);
+  });
+
+  it('refuses a consent-bound token that carries no issue time', async () => {
+    delete state.token.iat;
     expect((await authenticateApiRequest(request(), '203.0.113.9')).ok).toBe(
       false
     );

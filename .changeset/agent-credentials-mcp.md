@@ -20,7 +20,11 @@ a credential created
 through MCP can never hold `credentials:manage`, and its scopes must be a
 subset of the calling credential's scopes and pass the role filter for the
 user it belongs to. Revoking the calling credential works and the result says
-so. The agent-access administration screen now invokes these operations
+so. Through MCP, a credential and its audit event commit in the same
+transaction as the idempotency record, so an interrupted call cannot leave a
+credential minted without a record that stops a retry minting another, and a
+revocation records the credential that made it. The agent-access
+administration screen now invokes these operations
 through the registry it is handed instead of writing the database itself.
 
 Site work: pass the operation registry as the second argument when mounting

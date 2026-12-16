@@ -24,7 +24,18 @@ const id = z.string().regex(UUID_V4);
 const requestId = token(PAYMENTS_MAX_IDEMPOTENCY_KEY);
 const correlationId = token(PAYMENTS_MAX_CORRELATION_ID);
 const providerKey = token(64);
-const utcTimestamp = z.string().regex(UTC_TIMESTAMP);
+// The pattern allows 31 days in every month; the date must also exist, or
+// 31 February would become 3 March on conversion.
+const utcTimestamp = z
+  .string()
+  .regex(UTC_TIMESTAMP)
+  .refine((value) => {
+    const parsed = new Date(value);
+    return (
+      Number.isFinite(parsed.getTime()) &&
+      parsed.toISOString().slice(0, 10) === value.slice(0, 10)
+    );
+  }, 'The date does not exist.');
 
 const money = {
   amountMinor: z.number().int().min(1).max(PAYMENTS_MAX_MINOR),

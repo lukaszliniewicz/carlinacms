@@ -337,7 +337,8 @@ export function createLocalizedRecordStore<
   const auditPayload = (actor: LocalizedRecordActor, payload: Row): Row => ({
     ...payload,
     surface: actor.surface,
-    apiKeyId: actor.apiKeyId
+    apiKeyId: actor.apiKeyId,
+    ...(actor.operatorAttested ? { operatorAttested: true } : {})
   });
 
   const ordered = sortOrderColumn ? asc(sortOrderColumn) : asc(idColumn);

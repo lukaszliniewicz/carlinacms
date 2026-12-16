@@ -162,12 +162,14 @@ no REST routes.
 
 The seven private catalogue operations declare the staff and API audiences
 with the administrator role. `consent.catalogue.read` needs `consent:read` and
-is automatic. Creating and updating documents, creating draft versions, and
-saving localizations need `consent:write` and are automatic (`consent:write`
-also satisfies `consent:read`). Publishing and retiring a document version
-need `consent:publish`, are human-confirmed, and their MCP tools require
-`operatorAttested: true`; the flag is removed before the operation runs and
-the scope on the credential remains the control. The admin screen invokes the
+is automatic. Creating documents, creating draft versions, and saving
+localizations need `consent:write` and are automatic (`consent:write` also
+satisfies `consent:read`). Updating a document, which can disable it, and
+publishing and retiring a document version need `consent:publish`, are
+human-confirmed, and their MCP tools require `operatorAttested: true`; the
+flag is removed before the operation runs and the scope on the credential
+remains the control. Each command's result is stored under its idempotency
+key, so an identical retry returns it instead of a version conflict. The admin screen invokes the
 same operations as before, and its typed confirmation field stays the human
 equivalent in the browser. The public browser-form preference operation stays
 a guarded public protocol with no MCP tool.

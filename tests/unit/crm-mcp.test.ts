@@ -410,3 +410,27 @@ describe('CRM MCP operations', () => {
     expect(service.calls).toHaveLength(0);
   });
 });
+
+describe('CRM MCP text limits', () => {
+  const create = (given: string, street = 'Main Street 1') =>
+    crmMcpInputSchemas['crm.party.create'].safeParse({
+      input: {
+        kind: 'person',
+        names: [{ given }],
+        contactPoints: [{ kind: 'email', value: 'person@example.test' }],
+        addresses: [{ street, countryCode: 'PL' }]
+      },
+      idempotencyKey: 'crm-create-0001'
+    });
+
+  it('counts characters after normalisation, as the service does', () => {
+    // 61 decomposed characters are 122 UTF-16 units but 61 characters once
+    // composed, within the 120-character limit.
+    expect(create('é'.repeat(61)).success).toBe(true);
+    expect(create('e'.repeat(121)).success).toBe(false);
+  });
+
+  it('refuses blank required text', () => {
+    expect(create('Ada', '   ').success).toBe(false);
+  });
+});

@@ -23,6 +23,7 @@ installation that wants the tools calls the registration function from its MCP
 application's `registerModuleOperations` hook and grants agent credentials the
 payments scopes deliberately; the scopes are administrator-only and in no
 preset. The obligation read now returns the same result envelope as the other
-Payments commands.
+Payments commands. Timestamps must name a date that exists: 31 February is
+refused rather than rolled over to 3 March.
 
 Migration: None.

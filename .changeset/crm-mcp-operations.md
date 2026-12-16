@@ -10,7 +10,9 @@ needs both `crm:write` and `crm:privacy`. Commands carry an `idempotencyKey`,
 which the registrar strips into the operation context for the handlers to map
 onto the existing service request ids. Personal and restricted data
 classifications are unchanged, and the module still contributes no REST
-routes.
+routes. The tool schemas count text lengths as the service does, in
+characters after normalisation, so they accept decomposed text the service
+accepts.
 
 Site work: an installation that wants the tools calls
 `registerCrmMcpOperations` from `@carlinacms/module-crm/server/mcp` in its MCP

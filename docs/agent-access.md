@@ -26,12 +26,15 @@ administration screen and MCP are the supported surfaces.
 `create_app_password` is a high-impact command. It requires
 `operatorAttested: true`, stating that the person the agent acts for has
 explicitly authorised creating this credential, and an idempotency key. A
-repeat call with the same key returns the same result instead of minting a
-second credential.
+repeat call with the same key does not mint a second credential, and the
+credential, its audit event and the stored result commit together.
 
-The plaintext token is returned once, in this operation's result only. It is
-never stored (only its hash is), listed, audited or logged, matching the
-administration screen, which shows it once with the same warning.
+The plaintext token is returned once, to the first call only. It is never
+stored (only its hash is), listed, audited or logged, matching the
+administration screen, which shows it once with the same warning. A repeat
+call with the same key therefore returns the credential's details with
+`appPassword: null` and a notice, not the token. If the first response was
+lost, revoke that credential and create another.
 
 Minting rules, enforced by the operation:
 

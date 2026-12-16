@@ -9,6 +9,7 @@ import {
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { hashApiToken } from '@carlinacms/sveltekit/server/api/auth';
 import { db } from '@carlinacms/sveltekit/server/db';
+import { currentDatabase } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   apiKeys,
@@ -254,7 +255,10 @@ export async function createAppPassword(
   toolPrefix: string
 ): Promise<CredentialOperationContract['credential.create']['result']> {
   if (!actor.isAdmin) return adminRequired();
-  if (!db) return databaseNotConfigured();
+  // Through the API this is the idempotency envelope's transaction, so the
+  // credential and its stored result commit together.
+  const database = currentDatabase();
+  if (!database) return databaseNotConfigured();
   const name = String(input.name ?? '')
     .normalize('NFC')
     .trim()
@@ -332,7 +336,7 @@ export async function createAppPassword(
       };
     }
     // An app password cannot mint one that outlives it or exceeds its rate.
-    const [parent] = await db
+    const [parent] = await database
       .select({
         expiresAt: apiKeys.expiresAt,
         rateLimitPerMinute: apiKeys.rateLimitPerMinute
@@ -378,7 +382,7 @@ export async function createAppPassword(
   const token = `${toolPrefix}_live_` + randomBytes(32).toString('base64url');
   const id = randomUUID();
   const expiresAt = new Date(Date.now() + days * 86_400_000);
-  await db.transaction(async (tx) => {
+  await database.transaction(async (tx) => {
     await tx.insert(apiKeys).values({
       id,
       name,
@@ -429,8 +433,9 @@ export async function revokeAppPassword(
   actor: CredentialActor
 ): Promise<CredentialOperationContract['credential.revoke']['result']> {
   if (!actor.isAdmin) return adminRequired();
-  if (!db) return databaseNotConfigured();
-  const [key] = await db
+  const database = currentDatabase();
+  if (!database) return databaseNotConfigured();
+  const [key] = await database
     .select()
     .from(apiKeys)
     .where(eq(apiKeys.id, id))
@@ -444,7 +449,7 @@ export async function revokeAppPassword(
     };
   }
   const revokedAt = new Date();
-  await db.transaction(async (tx) => {
+  await database.transaction(async (tx) => {
     await tx
       .update(apiKeys)
       .set({ revokedAt, updatedAt: revokedAt })
@@ -455,7 +460,13 @@ export async function revokeAppPassword(
       action: 'api-key.revoke',
       entityType: 'api_key',
       entityId: key.id,
-      payload: { name: key.name, surface: actor.surface },
+      payload: {
+        name: key.name,
+        surface: actor.surface,
+        ...(actor.credentialId === undefined
+          ? {}
+          : { revokedByCredentialId: actor.credentialId })
+      },
       ipAddress: actor.ipAddress
     });
   });
@@ -479,8 +490,9 @@ export async function revokeOAuthGrant(
   CredentialOperationContract['credential.oauth-grant.revoke']['result']
 > {
   if (!actor.isAdmin) return adminRequired();
-  if (!db) return databaseNotConfigured();
-  const [consent] = await db
+  const database = currentDatabase();
+  if (!database) return databaseNotConfigured();
+  const [consent] = await database
     .select()
     .from(oauthConsent)
     .where(eq(oauthConsent.id, id))
@@ -494,7 +506,7 @@ export async function revokeOAuthGrant(
     };
   }
   const consentUserId = consent.userId;
-  await db.transaction(async (tx) => {
+  await database.transaction(async (tx) => {
     await tx
       .delete(oauthAccessToken)
       .where(
@@ -520,7 +532,10 @@ export async function revokeOAuthGrant(
       entityId: consent.clientId,
       payload: {
         consentUserId,
-        surface: actor.surface
+        surface: actor.surface,
+        ...(actor.credentialId === undefined
+          ? {}
+          : { revokedByCredentialId: actor.credentialId })
       },
       ipAddress: actor.ipAddress
     });

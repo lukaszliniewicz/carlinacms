@@ -23,6 +23,41 @@ import {
 } from '@carlinacms/sveltekit/server/operations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+// The idempotency record, as the API envelope keeps it per credential and key.
+const receipts = vi.hoisted(
+  () =>
+    new Map<string, { fingerprint: string; status: number; body: unknown }>()
+);
+
+vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@carlinacms/sveltekit/server/api/auth')
+  >()),
+  runIdempotentOperation: async (
+    credential: { id: string },
+    key: string | undefined,
+    fingerprint: string,
+    perform: () => Promise<{ status: number; body: unknown }>
+  ) => {
+    if (!key) return { ok: true, ...(await perform()), replayed: false };
+    const id = `${credential.id}:${key}`;
+    const stored = receipts.get(id);
+    if (stored)
+      return stored.fingerprint === fingerprint
+        ? { ok: true, status: stored.status, body: stored.body, replayed: true }
+        : {
+            ok: false,
+            status: 409,
+            code: 'idempotency_conflict',
+            message: 'This idempotency key was already used.'
+          };
+    // A thrown failure leaves no record, as the envelope's rollback does.
+    const result = await perform();
+    receipts.set(id, { fingerprint, ...result });
+    return { ok: true, ...result, replayed: false };
+  }
+}));
+
 const TOOL_PREFIX = 'consenttest';
 const IDEMPOTENCY_KEY = 'consent-command-1';
 const VERSION_ID = '00000000-0000-4000-8000-000000000010';
@@ -152,6 +187,7 @@ async function openHarness(options: {
 }
 
 afterEach(async () => {
+  receipts.clear();
   await Promise.all(
     activeConnections.splice(0).map(async ({ client, server }) => {
       await client.close();
@@ -218,7 +254,7 @@ describe('Consent MCP operations', () => {
         code: 'privacy-notice',
         kind: 'privacy-notice',
         enabled: true,
-        idempotencyKey: IDEMPOTENCY_KEY
+        idempotencyKey: 'consent-command-create'
       }
     });
     expect(service.method('writeDocument')).toHaveBeenCalledWith(
@@ -242,7 +278,7 @@ describe('Consent MCP operations', () => {
           bodyHtml: '<p>Treść dokumentu.</p>'
         },
         lockVersion: null,
-        idempotencyKey: IDEMPOTENCY_KEY
+        idempotencyKey: 'consent-command-localization'
       }
     });
     expect(service.method('writeDraftLocalization')).toHaveBeenCalledWith(
@@ -285,6 +321,70 @@ describe('Consent MCP operations', () => {
         effectiveAt: '2026-09-01T00:00:00.000Z'
       }
     );
+  });
+
+  it('returns the stored result to an identical retry and refuses a reused key', async () => {
+    const { client, service } = await openHarness({
+      scopes: ['consent:read', 'consent:write']
+    });
+    const create = {
+      name: operationToolName('consent.document.create'),
+      arguments: {
+        id: DOCUMENT_ID,
+        code: 'privacy-notice',
+        kind: 'privacy-notice',
+        enabled: true,
+        idempotencyKey: IDEMPOTENCY_KEY
+      }
+    };
+
+    const first = await client.callTool(create);
+    const retry = await client.callTool(create);
+    expect(first.structuredContent).toMatchObject({ ok: true });
+    expect(retry.structuredContent).toMatchObject({
+      ok: true,
+      meta: { replayed: true }
+    });
+    expect(service.method('writeDocument')).toHaveBeenCalledTimes(1);
+
+    const reused = await client.callTool({
+      ...create,
+      arguments: { ...create.arguments, code: 'terms' }
+    });
+    expect(reused.structuredContent).toMatchObject({
+      ok: false,
+      error: { code: 'idempotency_conflict' }
+    });
+    expect(service.method('writeDocument')).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs a command again after a failure a retry may fix', async () => {
+    const { client, service } = await openHarness({
+      scopes: ['consent:read', 'consent:write']
+    });
+    service
+      .method('writeDocument')
+      .mockRejectedValueOnce(new Error('connection lost'));
+    const create = {
+      name: operationToolName('consent.document.create'),
+      arguments: {
+        id: DOCUMENT_ID,
+        code: 'privacy-notice',
+        kind: 'privacy-notice',
+        enabled: true,
+        idempotencyKey: IDEMPOTENCY_KEY
+      }
+    };
+
+    const failed = await client.callTool(create);
+    expect(failed.structuredContent).toMatchObject({
+      ok: false,
+      error: { status: 503 }
+    });
+    const retried = await client.callTool(create);
+    expect(retried.structuredContent).toMatchObject({ ok: true });
+    expect(retried.structuredContent).not.toHaveProperty('meta.replayed');
+    expect(service.method('writeDocument')).toHaveBeenCalledTimes(2);
   });
 
   it('refuses attested tools without operatorAttested before invoking the operation', async () => {

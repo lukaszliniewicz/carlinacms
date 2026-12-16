@@ -220,6 +220,33 @@ describe('CarlinaCMS distribution tooling', () => {
     );
   });
 
+  it('keeps every pending changeset readable by the release tooling', async () => {
+    const names = new Set(
+      (await Promise.all(packageRoots.map((root) => manifest(root)))).map(
+        (item) => item.name
+      )
+    );
+    const files = (await readdir('.changeset')).filter(
+      (file) => file.endsWith('.md') && file !== 'README.md'
+    );
+    for (const file of files) {
+      const text = await readFile(path.join('.changeset', file), 'utf8');
+      const frontmatter = /^---\n([\s\S]*?)\n---\n/u.exec(text);
+      expect(
+        frontmatter,
+        `${file} opens with a frontmatter block`
+      ).not.toBeNull();
+      const releases = frontmatter![1].split('\n').filter(Boolean);
+      expect(releases.length, `${file} names a package`).toBeGreaterThan(0);
+      for (const line of releases) {
+        const release =
+          /^'(@carlinacms\/[a-z0-9-]+)': (?:major|minor|patch)$/u.exec(line);
+        expect(release, `${file}: ${line}`).not.toBeNull();
+        expect(names.has(release![1]), `${file}: ${release![1]}`).toBe(true);
+      }
+    }
+  });
+
   it('ships immutable migration manifests for schema owners', async () => {
     for (const root of packageRoots) {
       const item = await manifest(root);

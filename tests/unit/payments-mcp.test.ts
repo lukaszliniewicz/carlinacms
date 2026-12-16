@@ -520,3 +520,24 @@ describe('Payments MCP operations', () => {
     ).resolves.toMatchObject({ ok: true });
   });
 });
+
+describe('Payments MCP timestamps', () => {
+  const create = (dueAt: string) =>
+    paymentsMcpInputSchemas['payments.obligation.create'].safeParse({
+      ownerReference: 'booking-1',
+      kind: 'deposit',
+      amountMinor: 1000,
+      currency: 'EUR',
+      dueAt,
+      requestId: 'payments-request-1',
+      correlationId: 'payments-correlation-1'
+    });
+
+  it('refuses a date that does not exist instead of rolling it over', () => {
+    expect(create('2026-02-28T00:00:00Z').success).toBe(true);
+    expect(create('2028-02-29T12:00:00.000Z').success).toBe(true);
+    expect(create('2026-02-31T00:00:00Z').success).toBe(false);
+    expect(create('2026-02-29T00:00:00Z').success).toBe(false);
+    expect(create('2026-04-31T00:00:00Z').success).toBe(false);
+  });
+});

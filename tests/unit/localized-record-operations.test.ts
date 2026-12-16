@@ -256,3 +256,35 @@ describe('localized record operation definitions', () => {
     }
   });
 });
+
+describe('localized record actor', () => {
+  const principal = {
+    kind: 'api' as const,
+    userId: 'admin-user-1',
+    isAdmin: true,
+    canPublish: true,
+    roles: ['admin'],
+    scopes: ['content:delete'],
+    credentialId: 'credential-1',
+    ipAddress: '203.0.113.9'
+  };
+
+  it('carries the operator attestation to the audit actor', async () => {
+    const { localizedRecordActor } =
+      await import('@carlinacms/sveltekit/server/records/operations');
+    expect(
+      localizedRecordActor({
+        surface: 'mcp',
+        principal,
+        operatorAttested: true
+      } as never)
+    ).toMatchObject({
+      surface: 'mcp',
+      apiKeyId: 'credential-1',
+      operatorAttested: true
+    });
+    expect(
+      localizedRecordActor({ surface: 'rest', principal } as never)
+    ).not.toHaveProperty('operatorAttested');
+  });
+});

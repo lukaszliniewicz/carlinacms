@@ -80,11 +80,27 @@ function cursorSchema() {
     });
 }
 
-function crmText(maximum: number) {
+/**
+ * The length the service checks, in characters after NFC normalisation,
+ * trimming and collapsing whitespace. Counting UTF-16 units before
+ * normalising would refuse decomposed text the service accepts; the service
+ * still applies its own exact rules.
+ */
+function serviceLength(value: string): number {
+  return Array.from(value.normalize('NFC').trim().replace(/\s+/gu, ' ')).length;
+}
+
+/** Text within the service's limit; the raw bound refuses oversized input early. */
+function boundedText(maximum: number) {
   return z
     .string()
-    .max(maximum)
+    .max(maximum * 4)
+    .refine((value) => serviceLength(value) <= maximum)
     .refine((value) => !containsControlCharacters(value));
+}
+
+function crmText(maximum: number) {
+  return boundedText(maximum);
 }
 
 const nameInput = z
@@ -102,20 +118,12 @@ const nameInput = z
 
 const contactInput = z.strictObject({
   kind: z.enum(['email', 'phone']),
-  value: z
-    .string()
-    .min(1)
-    .max(CONTACT_VALUE_MAX)
-    .refine((value) => !containsControlCharacters(value)),
+  value: boundedText(CONTACT_VALUE_MAX).refine((value) => value.trim() !== ''),
   verified: z.boolean().optional()
 });
 
 const addressInput = z.strictObject({
-  street: z
-    .string()
-    .min(1)
-    .max(STREET_MAX)
-    .refine((value) => !containsControlCharacters(value)),
+  street: boundedText(STREET_MAX).refine((value) => value.trim() !== ''),
   locality: crmText(LOCALITY_MAX).optional(),
   region: crmText(REGION_MAX).optional(),
   postalCode: crmText(POSTAL_CODE_MAX).optional(),

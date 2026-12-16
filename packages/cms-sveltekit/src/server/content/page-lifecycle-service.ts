@@ -25,6 +25,8 @@ type LifecycleActor = {
   ipAddress: string;
   apiKeyId?: string;
   surface: 'admin' | 'rest' | 'mcp';
+  /** Set when an agent attested that its operator confirmed the command. */
+  operatorAttested?: true;
 };
 type LifecycleResult<T> =
   | { ok: true; status: 200; data: T }
@@ -289,7 +291,8 @@ export async function deletePageDraft(
           locale: current.locale,
           slug: current.slug,
           surface: actor.surface,
-          apiKeyId: actor.apiKeyId
+          apiKeyId: actor.apiKeyId,
+          ...(actor.operatorAttested ? { operatorAttested: true } : {})
         },
         ipAddress: actor.ipAddress
       });

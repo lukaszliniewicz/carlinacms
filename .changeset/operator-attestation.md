@@ -16,7 +16,9 @@ scope remains the control.
 `@carlinacms/sveltekit/server/api/mcp/module-operations` registers a module's
 operations as MCP tools from one map of input schemas, through the registry,
 and strips the attestation and the idempotency key before the operation runs.
-Booking now uses it; its tools, schemas and results are unchanged, and its
+Its `storeResults` option keeps each command's result under its
+idempotency key, for a module whose services keep no replay record. Booking
+now uses it; its tools, schemas and results are unchanged, and its
 four attested commands (cancellation request, reservation policy publication,
 check-in and completion) declare the attestation in their policy.
 
@@ -32,7 +34,12 @@ scope beyond everyday content work.
 
 Permanent deletions now need both: `page.delete-draft` and `people.remove`
 require the `content:delete` scope instead of `content:publish`, and their
-MCP tools require `operatorAttested: true`. Site work: an agent credential
-that deletes page drafts or team records needs `content:delete` added.
+MCP tools require `operatorAttested: true`. Their audit events record the
+attestation. The MCP server now runs an application's `publish` module phase
+for a credential holding `content:delete` as well as `content:publish`, so a
+credential that may delete but not publish reaches the removal tools; each
+tool is still offered only when the credential holds its own scopes. Site
+work: an agent credential that deletes page drafts or team records needs
+`content:delete` added.
 
 Migration: None.

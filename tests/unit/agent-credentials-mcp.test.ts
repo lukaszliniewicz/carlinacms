@@ -81,7 +81,9 @@ const fixture = vi.hoisted(() => {
     execute(): Promise<unknown>;
     transaction(run: (tx: FakeDatabase) => Promise<unknown>): Promise<unknown>;
   }
-  const database: FakeDatabase = {
+  // Transactions opened on the pool, as opposed to nested in another.
+  let rootTransactions = 0;
+  const methods = {
     select: () => selectBuilder(),
     insert: (table: unknown) => ({
       values(value: Row) {
@@ -109,12 +111,25 @@ const fixture = vi.hoisted(() => {
         });
       }
     }),
-    execute: async () => [[{ acquired: 1 }]],
+    execute: async () => [[{ acquired: 1 }]]
+  };
+  const nested: FakeDatabase = {
+    ...methods,
     transaction: async (run: (tx: FakeDatabase) => Promise<unknown>) =>
-      run(database)
+      run(nested)
+  };
+  const database: FakeDatabase = {
+    ...methods,
+    transaction: async (run: (tx: FakeDatabase) => Promise<unknown>) => {
+      rootTransactions += 1;
+      return run(nested);
+    }
   };
   return {
     database,
+    rootTransactionCount() {
+      return rootTransactions;
+    },
     wheres,
     seed(table: unknown, rows: readonly Row[]) {
       rowsOf(table).push(...rows.map((row) => ({ ...row })));
@@ -128,6 +143,7 @@ const fixture = vi.hoisted(() => {
     clear() {
       tables.clear();
       wheres.length = 0;
+      rootTransactions = 0;
     }
   };
 });
@@ -416,6 +432,46 @@ describe('agent credential MCP operations', () => {
     });
     expect(JSON.stringify(structured(replay))).not.toContain(token);
     expect(fixture.tableRows(apiKeys)).toHaveLength(1);
+  });
+
+  it('issues and revokes inside the idempotency transaction, on one connection', async () => {
+    fixture.seed(apiKeys, [keyRow({ id: 'key-other', name: 'Other key' })]);
+    const client = await openClient(
+      credentialFixture({
+        scopes: ['credentials:manage', 'content:read'],
+        id: 'caller-1'
+      })
+    );
+
+    await client.callTool({
+      name: createCredentialTool,
+      arguments: {
+        name: 'Agent phone',
+        scopes: ['content:read'],
+        expiresInDays: 30,
+        rateLimitPerMinute: 60,
+        idempotencyKey: 'create-key-0010',
+        operatorAttested: true
+      }
+    });
+    // Only the envelope opened a transaction on the pool: the credential, its
+    // audit event and the stored result commit together.
+    expect(fixture.rootTransactionCount()).toBe(1);
+
+    // The fake database ignores conditions, so forget the first receipt.
+    fixture.tableRows(apiIdempotencyKeys).length = 0;
+    await client.callTool({
+      name: revokeCredentialTool,
+      arguments: { id: 'key-other', idempotencyKey: 'revoke-key-0010' }
+    });
+    expect(fixture.rootTransactionCount()).toBe(2);
+    const revoke = fixture
+      .tableRows(auditEvents)
+      .find((row) => row.action === 'api-key.revoke');
+    expect(revoke?.payload).toMatchObject({
+      surface: 'mcp',
+      revokedByCredentialId: 'caller-1'
+    });
   });
 
   it('refuses to mint a credential holding credentials:manage through MCP', async () => {
