@@ -73,7 +73,19 @@ const minimumRoleByOperation: Readonly<Record<string, OperationRole>> = {
   'page.unpublish': 'publisher',
   // Deleting a draft and restoring a revision stay admin work.
   'page.delete-draft': 'admin',
-  'page.restore-revision': 'admin'
+  'page.restore-revision': 'admin',
+  // Collection records follow the localized record policy: editors draft,
+  // publishers publish and unpublish, administrators remove.
+  'collection.catalogue': 'editor',
+  'collection.list': 'editor',
+  'collection.read': 'editor',
+  'collection.create': 'editor',
+  'collection.translate': 'editor',
+  'collection.update': 'editor',
+  'collection.reorder': 'editor',
+  'collection.publish': 'publisher',
+  'collection.unpublish': 'publisher',
+  'collection.remove': 'admin'
 };
 
 /**

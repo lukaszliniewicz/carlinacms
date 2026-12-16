@@ -43,7 +43,17 @@ export const DEFAULT_PROFILE_REST_OPERATION_IDS = Object.freeze([
   'page.unpublish',
   'page.delete-draft',
   'page.restore-revision',
-  'page.revert-to-published'
+  'page.revert-to-published',
+  'collection.catalogue',
+  'collection.list',
+  'collection.read',
+  'collection.create',
+  'collection.translate',
+  'collection.update',
+  'collection.reorder',
+  'collection.publish',
+  'collection.unpublish',
+  'collection.remove'
 ] as const);
 
 export function handleOpenApiDocument(

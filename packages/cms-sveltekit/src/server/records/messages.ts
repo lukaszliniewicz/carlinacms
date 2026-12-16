@@ -27,6 +27,9 @@ export interface LocalizedRecordStoreMessages {
   removeRequiresAdmin: string;
   removeDependants: string;
   removeConflict: string;
+  slugTaken: string;
+  unpublishNotPublished: string;
+  unpublishConflict: string;
 }
 
 export const defaultLocalizedRecordMessages: LocalizedRecordStoreMessages = {
@@ -64,5 +67,10 @@ export const defaultLocalizedRecordMessages: LocalizedRecordStoreMessages = {
   removeDependants:
     'Remove this record’s translated records before removing the primary source record.',
   removeConflict:
-    'This record changed elsewhere. Read it again before removing it.'
+    'This record changed elsewhere. Read it again before removing it.',
+  slugTaken:
+    'Another record in this language already uses that slug. Choose another one.',
+  unpublishNotPublished: 'This record is not published.',
+  unpublishConflict:
+    'This record changed elsewhere. Read it again before unpublishing it.'
 };

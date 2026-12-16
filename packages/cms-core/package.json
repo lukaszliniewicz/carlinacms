@@ -36,6 +36,8 @@
     "./capabilities": "./src/capabilities.ts",
     "./calendar-channel-capabilities": "./src/calendar-channel-capabilities.ts",
     "./cms-registry": "./src/cms-registry.ts",
+    "./collection-operations": "./src/collection-operations.ts",
+    "./collections": "./src/collections.ts",
     "./content-types": "./src/content-types.ts",
     "./core-module": "./src/core-module.ts",
     "./data-blocks": "./src/data-blocks.ts",

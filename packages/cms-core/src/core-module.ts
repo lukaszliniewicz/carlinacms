@@ -6,6 +6,7 @@ import type {
 } from './cms-registry';
 import { coreLocaleMessageKeys } from './message-keys';
 import { builtInBlockKit } from './block-kit';
+import { collectionOperations } from './collection-operations';
 
 const pageOperation = (
   id: string,
@@ -935,6 +936,7 @@ export const coreCmsModule = {
           ui: { actions: ['frontend.editor.revert'] }
         }
       }
-    )
+    ),
+    ...collectionOperations
   ]
 } as const satisfies CmsModule;

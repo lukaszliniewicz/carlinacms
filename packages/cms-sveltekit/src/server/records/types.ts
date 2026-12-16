@@ -98,8 +98,13 @@ export interface LocalizedRecordPresentContext {
  * The store owns data access: a definition validates and asks for the media
  * asset it needs to accept or refuse a reference.
  */
-export interface LocalizedRecordInputContext {
+export interface LocalizedRecordInputContext<TRecord = unknown> {
   mediaAsset(mediaId: string): Promise<LocalizedRecordMediaAsset | undefined>;
+  /** The write being validated; publication may need stricter checks. */
+  intent: 'create' | 'save' | 'publish';
+  actor: LocalizedRecordActor;
+  /** The source record when a translation is saved. */
+  source?: TRecord;
 }
 
 export interface LocalizedRecordCreateIdentity {
@@ -143,6 +148,8 @@ export interface LocalizedRecordStoreDefinition<
     sourceContentHash: LocalizedRecordColumn<TRecordTable>;
     sourceSnapshot: LocalizedRecordColumn<TRecordTable>;
     sortOrder?: LocalizedRecordColumn<TRecordTable>;
+    /** Set to the acting user on create and translation. */
+    createdBy?: LocalizedRecordColumn<TRecordTable>;
     seedKey?: LocalizedRecordColumn<TRecordTable>;
     seedOwned?: LocalizedRecordColumn<TRecordTable>;
     editedSinceSeed?: LocalizedRecordColumn<TRecordTable>;
@@ -156,6 +163,36 @@ export interface LocalizedRecordStoreDefinition<
     publishedAt: LocalizedRecordColumn<TPublicationTable>;
     publishedBy: LocalizedRecordColumn<TPublicationTable>;
   };
+  /**
+   * A fixed equality that scopes the store to part of shared tables, such as
+   * one collection. Every read, lock, write and readiness query filters by it,
+   * inserts set it, and audit payloads carry it under `auditKey`.
+   */
+  scope?: {
+    column: LocalizedRecordColumn<TRecordTable>;
+    publicationColumn: LocalizedRecordColumn<TPublicationTable>;
+    value: string;
+    auditKey: string;
+  };
+  /**
+   * Slug columns. A slug is unique per locale (inside the scope) among draft
+   * rows and among publications, since a draft may rename its slug while the
+   * publication keeps the old one. A taken slug answers 409 with
+   * `details.field = 'slug'`.
+   */
+  slug?: {
+    column: LocalizedRecordColumn<TRecordTable>;
+    publicationColumn: LocalizedRecordColumn<TPublicationTable>;
+  };
+  /**
+   * Publication columns written with every snapshot besides the store's own,
+   * keyed by Drizzle property name, for example a title or slug that public
+   * queries filter and sort by.
+   */
+  publicationProjection?(
+    record: TRecord,
+    row: LocalizedRecordRow<TRecordTable>
+  ): LocalizedRecordPatch;
   /** Columns of the optional translation group table. */
   groupColumns?: {
     id: LocalizedRecordColumn<TGroupTable>;
@@ -169,6 +206,8 @@ export interface LocalizedRecordStoreDefinition<
     publish: string;
     reorder: string;
     remove: string;
+    /** Present when the store offers `unpublish`. */
+    unpublish?: string;
   };
   /** Map one draft row to the module's record type. */
   fromRow(row: LocalizedRecordRow<TRecordTable>): TRecord;
@@ -209,13 +248,13 @@ export interface LocalizedRecordStoreDefinition<
   input: {
     create(
       input: Record<string, unknown>,
-      context: LocalizedRecordInputContext
+      context: LocalizedRecordInputContext<TRecord>
     ): Promise<LocalizedRecordPatchResult>;
     update(
       input: Record<string, unknown>,
       current: TRecord,
       row: LocalizedRecordRow<TRecordTable>,
-      context: LocalizedRecordInputContext
+      context: LocalizedRecordInputContext<TRecord>
     ): Promise<LocalizedRecordPatchResult>;
   };
   translation: {
@@ -301,6 +340,15 @@ export interface LocalizedRecordStore<TRecord> {
     lockVersion: number,
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<{ id: string; name?: string }>>;
+  /**
+   * Withdraw the publication and keep the draft. Present only when the
+   * definition names an `unpublish` audit action.
+   */
+  unpublish?(
+    id: string,
+    lockVersion: number,
+    actor: LocalizedRecordActor
+  ): Promise<LocalizedRecordResult<TRecord>>;
   get(id: string): Promise<LocalizedRecordResult<TRecord>>;
   /**
    * Visible records, ordered by sort order.

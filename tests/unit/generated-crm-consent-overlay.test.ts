@@ -168,7 +168,7 @@ describe('generated CRM and Consent creation overlay', () => {
         '@carlinacms/module-consent': platformVersion,
         '@carlinacms/module-crm': platformVersion
       });
-      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(8);
+      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(9);
       expect(manifest.carlinacms.schema.owners).toMatchObject({
         '@carlinacms/module-consent': 8,
         '@carlinacms/module-crm': 6

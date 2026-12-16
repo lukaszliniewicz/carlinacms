@@ -189,7 +189,7 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
             (owner as { readonly adoptedMigrations?: readonly string[] })
               .adoptedMigrations ?? []
         )
-      ).toHaveLength(48);
+      ).toHaveLength(49);
       expect(
         feature.files.map((entry: { target: string }) => entry.target)
       ).toEqual(

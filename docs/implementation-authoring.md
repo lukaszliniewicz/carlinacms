@@ -17,7 +17,8 @@ the [quality gates](quality-gates.md) cover validation.
 | Fixed custom layout with editable copy/media | `EditableSurfaceDefinition`, structured-content helpers | Own renderer, stable field paths and declared editing controls |
 | Page kind omits standard fields | `PageEditorProfileDefinition` | Select visible fields separately for frontend/admin editing; retain canonical stored values |
 | Editor-composable content | `defineDataBlock` for a section editors place and fill in; built-in and managed block contracts | A field schema, one public component mapped to its renderer adapter, and `allowedBlocks` on the page kind's profile where the palette should be narrower |
-| Independently managed records | Site domain or proven reusable module | Repository/service/operations, schema, projection and thin mounts |
+| Records editors list and fill in (posts, FAQs, testimonials) | `defineCollection` in a module's `collections` ([guide](collections.md)) | Declaration, public rendering and, for a detail route, a thin mount |
+| Independently managed records with relations or domain rules | Site domain or proven reusable module | Repository/service/operations, schema, projection and thin mounts |
 | Editable presentation | `createBaseThemeDefinition`, namespaced theme tokens | Defaults, consumed/editable vocabulary, CSS and accessibility |
 | Reusable integration | Versioned Core capability plus server provider | Explicit composition, provider configuration and supervised effects |
 | Agent/API behavior | Operation policy and explicit MCP/REST adapters | Namespace, scopes, mounted routes and lifecycle parity |

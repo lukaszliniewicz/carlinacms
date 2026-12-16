@@ -83,6 +83,7 @@ import {
   type SiteDefinition
 } from '@carlinacms/core/site-definition';
 import { registerCoreMcpOperations } from './mcp/core-operation-registration';
+import { registerCollectionMcpOperations } from '../collections/mcp';
 import { registerFrameworkTool } from './mcp/framework-tools';
 import {
   actor,
@@ -301,6 +302,12 @@ export function createCmsMcpServer(
   }
 
   registerCoreMcpOperations(
+    server,
+    credential,
+    siteDefinition,
+    operationRegistry
+  );
+  registerCollectionMcpOperations(
     server,
     credential,
     siteDefinition,

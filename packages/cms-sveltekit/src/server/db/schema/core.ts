@@ -860,3 +860,96 @@ export const carlinaCmsMigrations = mysqlTable(
     index('carlinacms_migrations_owner_idx').on(table.owner, table.appliedAt)
   ]
 );
+
+/**
+ * Draft rows of site-declared collections (P3.2): one row per record and
+ * locale. `collection_id` scopes every query; field values live in `payload`
+ * as `{ schemaVersion, values }`, the editable-surface values shape. The
+ * fixed filter and sort columns are locale, status, slug, title, sort key and
+ * tags.
+ */
+export const collectionRecords = mysqlTable(
+  'collection_records',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    collectionId: varchar('collection_id', { length: 48 }).notNull(),
+    locale: varchar('locale', { length: 35 })
+      .notNull()
+      .references(() => siteLocales.code),
+    translationGroupId: varchar('translation_group_id', {
+      length: 36
+    }).notNull(),
+    sourceId: varchar('source_id', { length: 36 }),
+    status: varchar('status', { length: 16 }).notNull().default('draft'),
+    slug: varchar('slug', { length: 180 }),
+    title: varchar('title', { length: 255 }).notNull(),
+    sortKey: int('sort_key').notNull().default(0),
+    tags: json('tags').notNull(),
+    payload: json('payload').notNull(),
+    needsReview: boolean('needs_review').notNull().default(false),
+    translationStatus: varchar('translation_status', { length: 24 })
+      .notNull()
+      .default('current'),
+    sourceContentHash: varchar('source_content_hash', { length: 64 }),
+    sourceSnapshot: json('source_snapshot'),
+    lockVersion: int('lock_version').notNull().default(1),
+    createdBy: varchar('created_by', { length: 36 }),
+    ...timestamps
+  },
+  (table) => [
+    uniqueIndex('collection_records_slug_unique').on(
+      table.collectionId,
+      table.locale,
+      table.slug
+    ),
+    uniqueIndex('collection_records_group_locale_unique').on(
+      table.translationGroupId,
+      table.locale
+    ),
+    index('collection_records_order_idx').on(
+      table.collectionId,
+      table.locale,
+      table.sortKey
+    ),
+    index('collection_records_source_idx').on(table.sourceId)
+  ]
+);
+
+/** The live snapshot of each published collection record. */
+export const collectionPublications = mysqlTable(
+  'collection_publications',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    recordId: varchar('record_id', { length: 36 })
+      .notNull()
+      .references(() => collectionRecords.id, { onDelete: 'cascade' }),
+    collectionId: varchar('collection_id', { length: 48 }).notNull(),
+    locale: varchar('locale', { length: 35 })
+      .notNull()
+      .references(() => siteLocales.code),
+    slug: varchar('slug', { length: 180 }),
+    title: varchar('title', { length: 255 }).notNull(),
+    tags: json('tags').notNull(),
+    snapshot: json('snapshot').notNull(),
+    publishedAt: datetime('published_at', { mode: 'date' })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    firstPublishedAt: datetime('first_published_at', { mode: 'date' })
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    publishedBy: varchar('published_by', { length: 36 })
+  },
+  (table) => [
+    uniqueIndex('collection_publications_record_unique').on(table.recordId),
+    uniqueIndex('collection_publications_slug_unique').on(
+      table.collectionId,
+      table.locale,
+      table.slug
+    ),
+    index('collection_publications_date_idx').on(
+      table.collectionId,
+      table.locale,
+      table.firstPublishedAt
+    )
+  ]
+);

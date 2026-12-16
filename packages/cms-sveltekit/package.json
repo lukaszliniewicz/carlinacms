@@ -25,7 +25,7 @@
   "carlinacms": {
     "role": "engine",
     "releaseTrain": "platform",
-    "schemaVersion": 8,
+    "schemaVersion": 9,
     "migrationManifest": "migrations/manifest.json"
   },
   "exports": {
@@ -57,6 +57,7 @@
     "./server/api/mcp/*": "./src/server/api/mcp/*.ts",
     "./server/admin/*": "./src/server/admin/*.ts",
     "./server/content/*": "./src/server/content/*.ts",
+    "./server/collections": "./src/server/collections/index.ts",
     "./server/db": "./src/server/db/index.ts",
     "./server/db/*": "./src/server/db/*.ts",
     "./server/db/schema/*": "./src/server/db/schema/*.ts",

@@ -1,4 +1,5 @@
 import type { MediaDerivativeRecipe } from './media-derivatives';
+import { validateCollections, type CollectionDefinition } from './collections';
 import {
   DATA_BLOCK_EDITOR_ADAPTER,
   defineDataBlock,
@@ -329,6 +330,8 @@ export interface CmsModule {
   readonly messageNamespaces?: readonly MessageNamespaceDefinition[];
   readonly mediaDerivatives?: readonly MediaDerivativeRecipe[];
   readonly contributions?: readonly ModuleContributionDefinition[];
+  /** Record types editors fill in; see `defineCollection`. */
+  readonly collections?: readonly CollectionDefinition[];
 }
 
 export interface CmsRegistry {
@@ -342,6 +345,7 @@ export interface CmsRegistry {
   readonly messageNamespaces: readonly MessageNamespaceDefinition[];
   readonly mediaDerivatives: readonly MediaDerivativeRecipe[];
   readonly contributions: readonly ModuleContributionDefinition[];
+  readonly collections: readonly CollectionDefinition[];
   hasModule(id: string): boolean;
   getModule(id: string): CmsModule | undefined;
   getOperation(id: string): OperationDefinition | undefined;
@@ -363,6 +367,9 @@ export interface CmsRegistry {
   getContributions(
     kind: ModuleContributionKind
   ): readonly ModuleContributionDefinition[];
+  getCollection(id: string): CollectionDefinition | undefined;
+  /** The collection whose detail route uses this path segment. */
+  getCollectionBySegment(segment: string): CollectionDefinition | undefined;
 }
 
 export interface CmsRegistryDefinition {
@@ -744,7 +751,8 @@ function freezeModule(module: CmsModule): CmsModule {
     blocks,
     messageNamespaces,
     mediaDerivatives,
-    contributions
+    contributions,
+    collections: Object.freeze([...(module.collections ?? [])])
   });
 }
 
@@ -1853,6 +1861,7 @@ export function validateCmsRegistry(
       }
     }
   }
+  validateCollections(definition.modules);
 }
 
 export function createCmsRegistry(
@@ -1891,6 +1900,17 @@ export function createCmsRegistry(
   const contributions = Object.freeze(
     modules.flatMap((module) => module.contributions ?? [])
   );
+  const collections = Object.freeze(
+    modules.flatMap((module) => module.collections ?? [])
+  );
+  const collectionsById = new Map(
+    collections.map((collection) => [collection.id, collection])
+  );
+  const collectionsBySegment = new Map(
+    collections.flatMap((collection) =>
+      collection.route ? [[collection.route.segment, collection] as const] : []
+    )
+  );
   const modulesById = new Map(modules.map((module) => [module.id, module]));
   const operationsById = new Map(
     operations.map((operation) => [operation.id, operation])
@@ -1924,6 +1944,7 @@ export function createCmsRegistry(
     messageNamespaces,
     mediaDerivatives,
     contributions,
+    collections,
     hasModule: (id: string) => modulesById.has(id),
     getModule: (id: string) => modulesById.get(id),
     getOperation: (id: string) => operationsById.get(id),
@@ -1945,7 +1966,10 @@ export function createCmsRegistry(
     getMediaDerivative: (id: string) => mediaDerivativesById.get(id),
     getContribution: (id: string) => contributionsById.get(id),
     getContributions: (kind: ModuleContributionKind) =>
-      contributions.filter((contribution) => contribution.kind === kind)
+      contributions.filter((contribution) => contribution.kind === kind),
+    getCollection: (id: string) => collectionsById.get(id),
+    getCollectionBySegment: (segment: string) =>
+      collectionsBySegment.get(segment)
   });
 }
 

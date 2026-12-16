@@ -20,6 +20,7 @@ import {
   handleValidateEditableSurfaceRest
 } from './editable-surface-rest';
 import { createMcpEndpoint, type McpRequestHandler } from './mcp-endpoint';
+import { createCollectionApiRoutes } from '../collections/rest';
 import {
   handleCreatePageRest,
   handleCreateTranslationRest,
@@ -436,6 +437,7 @@ export function createEngineApiRoutes(
       methods: { POST: rest(handlePublishPagePairRest) }
     }
   ];
+  routes.push(...createCollectionApiRoutes(registry));
   routes.push(...moduleMount.routes);
   if (options.mcp) {
     routes.push({
