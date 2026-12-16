@@ -1,0 +1,34 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import type { SiteDefinition } from '@carlinacms/core/site-definition';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import { registerModuleMcpOperations } from '@carlinacms/sveltekit/server/api/mcp/module-operations';
+import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
+import {
+  consentMcpInputSchemas,
+  type ConsentMcpOperationId
+} from './mcp-schemas';
+
+export interface ConsentMcpOptions {
+  /** Installation constraints also applied by its other administrative adapters. */
+  readonly beforeInvoke?: (
+    id: ConsentMcpOperationId,
+    input: Readonly<Record<string, unknown>>
+  ) => Promise<
+    { readonly status: number; readonly message: string } | undefined
+  >;
+}
+
+/** Explicit installation opt-in. Publishing and retiring require the operator attestation. */
+export function registerConsentMcpOperations(
+  server: McpServer,
+  credential: ApiCredential,
+  definition: SiteDefinition,
+  registry: ServerOperationRegistry,
+  options: ConsentMcpOptions = {}
+): void {
+  registerModuleMcpOperations(server, credential, definition, registry, {
+    moduleLabel: 'Consent',
+    inputSchemas: consentMcpInputSchemas,
+    ...(options.beforeInvoke ? { beforeInvoke: options.beforeInvoke } : {})
+  });
+}

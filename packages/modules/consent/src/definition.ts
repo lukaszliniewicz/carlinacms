@@ -1,6 +1,5 @@
 import type {
   CmsModule,
-  OperationAdapterDefinition,
   OperationDefinition
 } from '@carlinacms/core/cms-registry';
 import { CONSENT_PREFERENCE_BROWSER_FORM_FIELDS } from './public/contracts';
@@ -50,10 +49,12 @@ const consentAdminOperation = (
   options: {
     readonly action: string;
     readonly entityType: string;
+    readonly scope: string;
     readonly optimisticLock?: boolean;
     readonly sideEffect?: 'draft' | 'immediate-live';
-    readonly automation?: 'human-confirmed' | 'human-only';
-    readonly adapters: OperationAdapterDefinition;
+    readonly automation?: 'automatic' | 'human-confirmed';
+    /** The MCP tool requires `operatorAttested: true`. */
+    readonly attested?: boolean;
   }
 ): OperationDefinition => ({
   id,
@@ -61,23 +62,32 @@ const consentAdminOperation = (
   kind,
   description,
   policy: {
-    audiences: ['staff'],
+    audiences: ['staff', 'api'],
     role: 'admin',
-    scopes: [],
+    scopes: [options.scope],
     sideEffect: kind === 'command' ? (options.sideEffect ?? 'draft') : 'none',
     idempotency: kind === 'command' ? 'required' : 'none',
     optimisticLock: options.optimisticLock ?? false,
     dataClassification: 'restricted',
-    automation: options.automation ?? 'human-only',
-    automationReason:
-      options.automation === 'human-confirmed'
-        ? 'Publishing or retiring legal notices changes the immediately live consent surface.'
-        : 'Legal catalogue changes require an authenticated administrator decision.',
+    automation: options.automation ?? 'automatic',
+    ...(options.automation === 'human-confirmed'
+      ? {
+          automationReason:
+            'Publishing or retiring legal notices changes the immediately live consent surface.'
+        }
+      : {}),
+    ...(options.attested ? { attestation: 'operator' as const } : {}),
     ...(kind === 'command'
       ? { audit: { action: options.action, entityType: options.entityType } }
       : {})
   },
-  adapters: options.adapters
+  adapters: {
+    ui: { actions: [options.action] },
+    mcp: { name: id.replace(/[.-]/gu, '_'), title: description },
+    omitted: {
+      rest: 'Consent reaches agents through its MCP tools, which an installation mounts explicitly; the module contributes no REST routes.'
+    }
+  }
 });
 
 /**
@@ -136,9 +146,9 @@ export const consentCmsModule = {
       'query',
       'Read the private consent catalogue.',
       {
-        action: 'consent.catalogue.read',
+        action: 'admin.consent.load',
         entityType: 'consent_catalogue',
-        adapters: { ui: { actions: ['admin.consent.load'] } }
+        scope: 'consent:read'
       }
     ),
     consentAdminOperation(
@@ -146,9 +156,9 @@ export const consentCmsModule = {
       'command',
       'Create a consent legal-document catalogue entry.',
       {
-        action: 'consent.document.create',
+        action: 'admin.consent.document-create',
         entityType: 'consent_document',
-        adapters: { ui: { actions: ['admin.consent.document-create'] } }
+        scope: 'consent:write'
       }
     ),
     consentAdminOperation(
@@ -156,11 +166,11 @@ export const consentCmsModule = {
       'command',
       'Update a consent legal-document catalogue entry.',
       {
-        action: 'consent.document.update',
+        action: 'admin.consent.document-update',
         entityType: 'consent_document',
+        scope: 'consent:write',
         optimisticLock: true,
-        sideEffect: 'immediate-live',
-        adapters: { ui: { actions: ['admin.consent.document-update'] } }
+        sideEffect: 'immediate-live'
       }
     ),
     consentAdminOperation(
@@ -168,10 +178,10 @@ export const consentCmsModule = {
       'command',
       'Create a draft consent document version.',
       {
-        action: 'consent.document-version.create',
+        action: 'admin.consent.version-create',
         entityType: 'consent_document_version',
-        optimisticLock: true,
-        adapters: { ui: { actions: ['admin.consent.version-create'] } }
+        scope: 'consent:write',
+        optimisticLock: true
       }
     ),
     consentAdminOperation(
@@ -179,10 +189,10 @@ export const consentCmsModule = {
       'command',
       'Save a sanitized localized legal-document draft.',
       {
-        action: 'consent.document-localization.save',
+        action: 'admin.consent.localization-save',
         entityType: 'consent_document_localization',
-        optimisticLock: true,
-        adapters: { ui: { actions: ['admin.consent.localization-save'] } }
+        scope: 'consent:write',
+        optimisticLock: true
       }
     ),
     consentAdminOperation(
@@ -190,12 +200,13 @@ export const consentCmsModule = {
       'command',
       'Publish a complete localized consent document version.',
       {
-        action: 'consent.document-version.publish',
+        action: 'admin.consent.version-publish',
         entityType: 'consent_document_version',
+        scope: 'consent:publish',
         optimisticLock: true,
         sideEffect: 'immediate-live',
         automation: 'human-confirmed',
-        adapters: { ui: { actions: ['admin.consent.version-publish'] } }
+        attested: true
       }
     ),
     consentAdminOperation(
@@ -203,12 +214,13 @@ export const consentCmsModule = {
       'command',
       'Retire a published consent document version.',
       {
-        action: 'consent.document-version.retire',
+        action: 'admin.consent.version-retire',
         entityType: 'consent_document_version',
+        scope: 'consent:publish',
         optimisticLock: true,
         sideEffect: 'immediate-live',
         automation: 'human-confirmed',
-        adapters: { ui: { actions: ['admin.consent.version-retire'] } }
+        attested: true
       }
     )
   ]

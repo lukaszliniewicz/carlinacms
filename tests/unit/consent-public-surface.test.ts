@@ -148,11 +148,14 @@ describe('Consent public surface', () => {
         .filter((item) => item.id !== consentPreferenceReplaceOperation.id)
         .every(
           (item) =>
-            item.policy.audiences.length === 1 &&
+            item.policy.audiences.length === 2 &&
             item.policy.audiences[0] === 'staff' &&
+            item.policy.audiences[1] === 'api' &&
             item.adapters !== undefined &&
-            Object.keys(item.adapters).length === 1 &&
-            'ui' in item.adapters
+            'ui' in item.adapters &&
+            'mcp' in item.adapters &&
+            !('rest' in item.adapters) &&
+            item.adapters.omitted?.rest !== undefined
         )
     ).toBe(true);
     expect(operation.policy).toMatchObject({

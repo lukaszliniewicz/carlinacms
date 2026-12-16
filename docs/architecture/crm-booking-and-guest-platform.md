@@ -2,7 +2,7 @@
 
 Status: accepted implementation architecture
 
-Last reviewed: 2026-09-23
+Last reviewed: 2026-12-16
 
 This is the accepted target architecture, not a claim that every named module
 or operation is implemented. Invoicing and guest access remain planned; address
@@ -150,6 +150,27 @@ metadata only. A green report is not counsel approval and cannot prove that a
 browser bundle or third-party request is absent; each real installation-owned
 provider loader must prove pre-grant absence, exact-gate activation, withdrawal
 behavior, and failure isolation in browser acceptance.
+
+### Consent catalogue MCP tools
+
+`@carlinacms/module-consent/server/mcp` exports
+`registerConsentMcpOperations(server, credential, definition, registry, options?)`.
+An installation that wants the tools calls it from its MCP application's
+`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
+default and no credential gains a scope automatically. The module contributes
+no REST routes.
+
+The seven private catalogue operations declare the staff and API audiences
+with the administrator role. `consent.catalogue.read` needs `consent:read` and
+is automatic. Creating and updating documents, creating draft versions, and
+saving localizations need `consent:write` and are automatic (`consent:write`
+also satisfies `consent:read`). Publishing and retiring a document version
+need `consent:publish`, are human-confirmed, and their MCP tools require
+`operatorAttested: true`; the flag is removed before the operation runs and
+the scope on the credential remains the control. The admin screen invokes the
+same operations as before, and its typed confirmation field stays the human
+equivalent in the browser. The public browser-form preference operation stays
+a guarded public protocol with no MCP tool.
 
 Consent registers as a dependent version-2 retention participant. Privacy
 action request fingerprints bind the operation, request identity, exact
@@ -870,6 +891,42 @@ calendar-list read needed to prove the configured calendar's `owner` or
 implicit `primary` alias; installation configuration supplies one exact
 calendar ID. Add broader discovery only when a real configuration workflow
 needs it.
+
+### Calendar MCP tools and configured channels
+
+`@carlinacms/module-calendar/server/mcp` exports
+`registerCalendarMcpOperations(server, credential, definition, registry, options?)`.
+An installation that wants the tools calls it from its MCP application's
+`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
+default and no credential gains a scope automatically. The module contributes
+no REST routes.
+
+Nine operations declare the staff and API audiences with the administrator
+role. The queries `calendar.connection.list`, `calendar.connection.read`,
+`calendar.channel.list`, `calendar.event.list`, and
+`calendar.publication.list` need `calendar:read` and are automatic.
+`calendar.connection.create`, `calendar.connection.update`, and
+`calendar.connection.refresh` need `calendar:write` and are automatic
+(`calendar:write` also satisfies `calendar:read`).
+`calendar.connection.set-state` needs `calendar:write`, is human-confirmed,
+and its MCP tool requires `operatorAttested: true`, because it changes
+externally visible availability and revocation is permanent; the admin
+screen's typed `revoke` confirmation stays the human equivalent in the
+browser. `calendar.connection.refresh` queues a forced scheduler run inside
+the operation, and `calendar.channel.list` lists the deployment-configured
+channels, so the admin refresh action and the setup screen now invoke both
+through the registry like every other Calendar action.
+
+`calendar.connection.create` takes only the configured channel `code`. The
+handler prepares and verifies that channel inside the operation and then
+creates the connection, so an MCP caller can create a connection end to end
+from a deployment-configured channel. The admin setup screen sends the same
+code; prepared provider fields are never caller-supplied.
+
+Google Calendar credentials are deployment-configured: an installation
+supplies the stored credential in its own environment configuration, obtained
+through its own out-of-band flow. The packages provide no browser OAuth route
+for obtaining one, and the MCP tools do not add one.
 
 The first strict synchronization profile accepts non-recurring, date-only
 events. Timed events, recurrence masters, and recurrence exceptions fail the

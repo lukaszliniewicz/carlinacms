@@ -139,9 +139,10 @@ function timezone(value: unknown): string {
 function actor(value: CalendarAdminActor): CalendarAdminActor {
   const input = record(value);
   onlyKeys(input, ['actorId', 'surface']);
-  if (input.surface !== 'admin') throw new Error('forbidden');
+  if (input.surface !== 'admin' && input.surface !== 'mcp')
+    throw new Error('forbidden');
   return Object.freeze({
-    surface: 'admin' as const,
+    surface: input.surface,
     actorId: token(
       input.actorId,
       calendarDomainBounds.actorIdCharacters,

@@ -135,7 +135,7 @@ function expectNoRepositoryWrites(store: CalendarRepository) {
 }
 
 describe('Calendar module foundation', () => {
-  it('registers only private administrator operations and no provider route', () => {
+  it('registers private administrator operations for admin and MCP and no provider route', () => {
     expect(calendarCmsModule.id).toBe('calendar');
     expect(calendarCmsModule.dependencies).toEqual([
       { id: 'core', version: '^1.0.0' }
@@ -148,18 +148,46 @@ describe('Calendar module foundation', () => {
       'calendar.connection.create',
       'calendar.connection.update',
       'calendar.connection.set-state',
+      'calendar.connection.refresh',
+      'calendar.channel.list',
       'calendar.event.list',
       'calendar.publication.list'
     ]);
+    const expectedScopes: Readonly<Record<string, string>> = {
+      'calendar.connection.list': 'calendar:read',
+      'calendar.connection.read': 'calendar:read',
+      'calendar.connection.create': 'calendar:write',
+      'calendar.connection.update': 'calendar:write',
+      'calendar.connection.set-state': 'calendar:write',
+      'calendar.connection.refresh': 'calendar:write',
+      'calendar.channel.list': 'calendar:read',
+      'calendar.event.list': 'calendar:read',
+      'calendar.publication.list': 'calendar:read'
+    };
     for (const operation of calendarCmsModule.operations) {
       if (!operation.policy)
         throw new Error('Calendar operation policy is missing.');
-      expect(operation.policy.audiences).toEqual(['staff']);
+      expect(operation.policy.audiences).toEqual(['staff', 'api']);
+      expect(operation.policy.scopes).toEqual([expectedScopes[operation.id]]);
       expect(operation.policy.dataClassification).toBe('restricted');
       expect(operation.adapters).toHaveProperty('ui');
+      expect(operation.adapters).toHaveProperty('mcp');
       expect(operation.adapters).not.toHaveProperty('rest');
-      expect(operation.adapters).not.toHaveProperty('mcp');
+      expect(operation.adapters?.omitted?.rest).toEqual(expect.any(String));
     }
+    expect(
+      calendarCmsModule.operations.find(
+        (operation) => operation.id === 'calendar.connection.set-state'
+      )?.policy
+    ).toMatchObject({
+      automation: 'human-confirmed',
+      attestation: 'operator'
+    });
+    expect(
+      calendarCmsModule.operations.find(
+        (operation) => operation.id === 'calendar.connection.refresh'
+      )?.policy
+    ).toMatchObject({ automation: 'automatic' });
     const packageSource = readFileSync(
       'packages/modules/calendar/package.json',
       'utf8'

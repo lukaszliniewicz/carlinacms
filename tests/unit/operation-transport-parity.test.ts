@@ -53,14 +53,7 @@ const firstPartyModules: readonly CmsModule[] = [
  * why they leave it out. The list may only shrink: add the adapter or the
  * reason, then delete the entry. A new gap fails this test.
  */
-const knownGaps: Readonly<Record<string, readonly OperationTransport[]>> = {
-  'calendar.connection.list': ['rest', 'mcp'],
-  'calendar.connection.read': ['rest', 'mcp'],
-  'calendar.event.list': ['rest', 'mcp'],
-  'calendar.publication.list': ['rest', 'mcp'],
-  'consent.document-version.publish': ['rest', 'mcp'],
-  'consent.document-version.retire': ['rest', 'mcp']
-};
+const knownGaps: Readonly<Record<string, readonly OperationTransport[]>> = {};
 
 describe('operation transport parity', () => {
   const operations = firstPartyModules.flatMap(

@@ -323,7 +323,7 @@ describe('Consent catalogue administration', () => {
     ).toBe(false);
   });
 
-  it('registers only admin UI operations and rejects non-admin operation contexts', async () => {
+  it('registers admin operations for the admin and MCP surfaces and rejects non-admin contexts', async () => {
     const registrations =
       createConsentCatalogueAdminOperationRegistrations(service());
     expect(registrations).toHaveLength(7);
@@ -348,19 +348,28 @@ describe('Consent catalogue administration', () => {
           operation.id !== 'consent.preference.replace'
       );
     expect(definition).toHaveLength(7);
+    const expectedScopes: Readonly<Record<string, string>> = {
+      'consent.catalogue.read': 'consent:read',
+      'consent.document.create': 'consent:write',
+      'consent.document.update': 'consent:write',
+      'consent.document-version.create': 'consent:write',
+      'consent.document-localization.save': 'consent:write',
+      'consent.document-version.publish': 'consent:publish',
+      'consent.document-version.retire': 'consent:publish'
+    };
     for (const operation of definition) {
       expect(operation.policy).toMatchObject({
-        audiences: ['staff'],
+        audiences: ['staff', 'api'],
         role: 'admin',
-        scopes: []
+        scopes: [expectedScopes[operation.id]]
       });
-      expect(['human-only', 'human-confirmed']).toContain(
+      expect(['automatic', 'human-confirmed']).toContain(
         operation.policy?.automation
       );
-      expect(operation.adapters).toEqual({ ui: expect.any(Object) });
-      expect(JSON.stringify(operation.adapters)).not.toMatch(
-        /rest|mcp|openapi|public/iu
-      );
+      expect(operation.adapters?.ui).toEqual(expect.any(Object));
+      expect(operation.adapters?.mcp).toEqual(expect.any(Object));
+      expect(operation.adapters).not.toHaveProperty('rest');
+      expect(operation.adapters?.omitted?.rest).toEqual(expect.any(String));
     }
     expect(
       definition.find(
@@ -368,8 +377,13 @@ describe('Consent catalogue administration', () => {
       )?.policy
     ).toMatchObject({
       sideEffect: 'immediate-live',
-      automation: 'human-confirmed'
+      automation: 'human-confirmed',
+      attestation: 'operator'
     });
+    expect(
+      definition.find((operation) => operation.id === 'consent.catalogue.read')
+        ?.policy
+    ).toMatchObject({ automation: 'automatic' });
   });
 
   it('uses the registry-standard lockVersion envelope for every optimistic admin operation', async () => {

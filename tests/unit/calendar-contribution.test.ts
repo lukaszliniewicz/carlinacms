@@ -19,7 +19,15 @@ import {
   type SiteContribution
 } from '@carlinacms/sveltekit/server/composition';
 import { durableWorkHandlerCollection } from '@carlinacms/sveltekit/server/durable-work';
-import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
+import {
+  CMS_ENGINE_VERSION,
+  createCmsRegistry
+} from '@carlinacms/core/cms-registry';
+import { coreCmsModule } from '@carlinacms/core/core-module';
+import {
+  createServerOperationRegistry,
+  type ServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations/registry';
 import {
   CALENDAR_PUBLICATION_DURABLE_KEY,
   CALENDAR_SYNC_DURABLE_KEY
@@ -245,6 +253,16 @@ function stubRegistry(
   };
 }
 
+function realCalendarRegistry(
+  composition: SiteComposition
+): ServerOperationRegistry {
+  const cmsRegistry = createCmsRegistry({
+    engineVersion: CMS_ENGINE_VERSION,
+    modules: [{ ...coreCmsModule, operations: [] }, calendarCmsModule]
+  });
+  return createServerOperationRegistry(cmsRegistry, composition.operations);
+}
+
 const adminLocals = {
   user: { id: 'admin-1', role: 'admin' },
   session: { id: 'session-1' }
@@ -416,7 +434,7 @@ describe('Calendar contribution composition', () => {
     );
   });
 
-  it('registers the seven connection operations', () => {
+  it('registers the nine connection and channel operations', () => {
     const composition = compose();
     const ids = composition.operations.map((operation) => operation.id);
     expect(ids).toEqual([
@@ -425,6 +443,8 @@ describe('Calendar contribution composition', () => {
       'calendar.connection.create',
       'calendar.connection.update',
       'calendar.connection.set-state',
+      'calendar.connection.refresh',
+      'calendar.channel.list',
       'calendar.event.list',
       'calendar.publication.list'
     ]);
@@ -497,17 +517,20 @@ describe('Calendar administration screens', () => {
     });
   });
 
-  it('schedules a forced refresh and redirects to the connection', async () => {
+  it('schedules a forced refresh through the registry and redirects to the connection', async () => {
     const stub = stubDatabase({
       connections: [connectionRow()],
       syncStates: [syncRow()]
     });
     const database = vi.fn(() => stub);
     const contribution = calendarContribution();
+    const registryRef: { current?: ServerOperationRegistry } = {};
     const composition = compose({
       database,
-      contributions: [contribution, providerContribution()]
+      contributions: [contribution, providerContribution()],
+      operationRegistry: () => registryRef.current!
     });
+    registryRef.current = realCalendarRegistry(composition);
     const refresh = composition.adminScreens.find(
       (candidate) => candidate.contribution === 'calendar.admin.screen'
     )?.actions?.refresh;
@@ -529,8 +552,12 @@ describe('Calendar administration screens', () => {
     expect(stub.select.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('lists the configured channels on the setup screen without binding early', async () => {
-    const composition = compose();
+  it('lists the configured channels through the registry on the setup screen without binding early', async () => {
+    const registryRef: { current?: ServerOperationRegistry } = {};
+    const composition = compose({
+      operationRegistry: () => registryRef.current!
+    });
+    registryRef.current = realCalendarRegistry(composition);
     const screen = composition.adminScreens.find(
       (candidate) => candidate.contribution === 'calendar.admin.setup.screen'
     );
@@ -558,7 +585,7 @@ describe('Calendar administration screens', () => {
     });
   });
 
-  it('creates the connection through the registry with the prepared input', async () => {
+  it('creates the connection through the registry with the configured channel code', async () => {
     const invocations: unknown[] = [];
     const registry = stubRegistry(
       async <TResult>(id: string, input: unknown, context: unknown) => {
@@ -582,20 +609,14 @@ describe('Calendar administration screens', () => {
       location: `/admin/calendar?connectionId=${CONNECTION_ID}`
     });
 
-    expect(provider.verifyChannel).toHaveBeenCalledWith(
-      expect.objectContaining({
-        providerCalendarKey: expect.any(String) as string
-      })
-    );
+    // Preparing (verifying) the channel is now the create handler's job;
+    // the admin action only sends the configured channel code.
+    expect(provider.verifyChannel).not.toHaveBeenCalled();
     expect(invocations).toHaveLength(1);
     expect(invocations[0]).toMatchObject({
       id: 'calendar.connection.create',
       input: {
-        code: 'airbnb',
-        providerKey: 'icalendar-availability',
-        providerCalendarKey: 'verified-provider-key',
-        direction: 'import',
-        timezone: 'Europe/Warsaw'
+        code: 'airbnb'
       },
       context: {
         idempotencyKey: 'setup-1',

@@ -1,29 +1,46 @@
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
 
+import type { CalendarConfiguredChannelService } from './configured-channels';
+import type { CalendarConfiguredChannelPresentation } from '../types';
 import type {
   CalendarAdminService,
-  CalendarConnectionCreateInput,
+  CalendarAdminActor,
+  CalendarConnectionDetail,
+  CalendarConnectionCreateOperationInput,
   CalendarConnectionListInput,
   CalendarConnectionReadInput,
+  CalendarConnectionRefreshInput,
   CalendarConnectionSetStateInput,
   CalendarConnectionUpdateInput,
   CalendarEventListInput,
-  CalendarPublicationListInput
+  CalendarPublicationListInput,
+  CalendarRefreshOutcome,
+  CalendarResult
 } from './contracts';
+import type { CalendarChannelScheduler } from './scheduler';
 
 export interface CalendarOperationDependencies {
   readonly service: CalendarAdminService;
+  readonly channels: Pick<
+    CalendarConfiguredChannelService,
+    'listConfigured' | 'prepare'
+  >;
+  readonly scheduler: Pick<CalendarChannelScheduler, 'schedule'>;
 }
 
-function calendarStaffActor(context: OperationContext) {
+const CODE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
+const CONNECTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
+
+function calendarAdminActor(context: OperationContext): CalendarAdminActor {
   try {
     if (
       !context ||
       typeof context !== 'object' ||
-      context.surface !== 'admin' ||
-      !context.principal ||
-      context.principal.kind !== 'staff' ||
+      !(
+        (context.surface === 'admin' && context.principal?.kind === 'staff') ||
+        (context.surface === 'mcp' && context.principal?.kind === 'api')
+      ) ||
       context.principal.isAdmin !== true ||
       typeof context.principal.userId !== 'string' ||
       context.principal.userId.length === 0 ||
@@ -33,12 +50,12 @@ function calendarStaffActor(context: OperationContext) {
       throw new Error();
     }
     return {
-      surface: 'admin' as const,
+      surface: context.surface === 'mcp' ? 'mcp' : 'admin',
       actorId: context.principal.userId
     };
   } catch {
     throw new Error(
-      'Calendar administration requires an authenticated administrator on the admin surface.'
+      'Calendar administration requires an authenticated administrator.'
     );
   }
 }
@@ -58,37 +75,55 @@ function operationRequestId(context: OperationContext): string {
   return requestId;
 }
 
+function unavailable<T>(): CalendarResult<T> {
+  return { ok: false, error: { code: 'unavailable' } };
+}
+
 /** Provider routes and workers are composed separately by installations. */
 export function createCalendarOperationRegistrations(
   dependencies: CalendarOperationDependencies
 ): readonly OperationRegistration[] {
-  const { service } = dependencies;
+  const { service, channels, scheduler } = dependencies;
   return [
     {
       id: 'calendar.connection.list',
       handler: (
         input: CalendarConnectionListInput,
         context: OperationContext
-      ) => service.listConnections(input, calendarStaffActor(context))
+      ) => service.listConnections(input, calendarAdminActor(context))
     },
     {
       id: 'calendar.connection.read',
       handler: (
         input: CalendarConnectionReadInput,
         context: OperationContext
-      ) => service.readConnection(input, calendarStaffActor(context))
+      ) => service.readConnection(input, calendarAdminActor(context))
     },
     {
       id: 'calendar.connection.create',
-      handler: (
-        input: CalendarConnectionCreateInput,
+      handler: async (
+        input: CalendarConnectionCreateOperationInput,
         context: OperationContext
-      ) =>
-        service.createConnection(
-          input,
-          operationRequestId(context),
-          calendarStaffActor(context)
-        )
+      ) => {
+        const actor = calendarAdminActor(context);
+        const requestId = operationRequestId(context);
+        const code = input?.code;
+        if (typeof code !== 'string' || !CODE.test(code)) {
+          return {
+            ok: false,
+            error: { code: 'invalid-input', field: 'code' }
+          } as const;
+        }
+        let prepared;
+        try {
+          // Verification stays inside the operation, so an MCP caller can
+          // create a connection from a configured channel end to end.
+          prepared = await channels.prepare(code);
+        } catch {
+          return unavailable<CalendarConnectionDetail>();
+        }
+        return service.createConnection(prepared, requestId, actor);
+      }
     },
     {
       id: 'calendar.connection.update',
@@ -99,7 +134,7 @@ export function createCalendarOperationRegistrations(
         service.updateConnection(
           input,
           operationRequestId(context),
-          calendarStaffActor(context)
+          calendarAdminActor(context)
         )
     },
     {
@@ -111,20 +146,77 @@ export function createCalendarOperationRegistrations(
         service.setConnectionState(
           input,
           operationRequestId(context),
-          calendarStaffActor(context)
+          calendarAdminActor(context)
         )
+    },
+    {
+      id: 'calendar.connection.refresh',
+      handler: async (
+        input: CalendarConnectionRefreshInput,
+        context: OperationContext
+      ): Promise<CalendarResult<CalendarRefreshOutcome>> => {
+        calendarAdminActor(context);
+        const requestId = operationRequestId(context);
+        const connectionId = input?.connectionId;
+        if (
+          typeof connectionId !== 'string' ||
+          !CONNECTION_ID.test(connectionId)
+        ) {
+          return {
+            ok: false,
+            error: { code: 'invalid-input', field: 'connectionId' }
+          };
+        }
+        try {
+          const value = await scheduler.schedule({
+            force: true,
+            connectionId,
+            requestId
+          });
+          return { ok: true, value };
+        } catch (error) {
+          return {
+            ok: false,
+            error: {
+              code:
+                error instanceof Error &&
+                error.message === 'Calendar connection was not found.'
+                  ? 'not-found'
+                  : 'unavailable'
+            }
+          };
+        }
+      }
+    },
+    {
+      id: 'calendar.channel.list',
+      handler: async (
+        _input: Record<string, never>,
+        context: OperationContext
+      ): Promise<
+        CalendarResult<readonly CalendarConfiguredChannelPresentation[]>
+      > => {
+        calendarAdminActor(context);
+        try {
+          return { ok: true, value: await channels.listConfigured() };
+        } catch {
+          return unavailable<
+            readonly CalendarConfiguredChannelPresentation[]
+          >();
+        }
+      }
     },
     {
       id: 'calendar.event.list',
       handler: (input: CalendarEventListInput, context: OperationContext) =>
-        service.listEvents(input, calendarStaffActor(context))
+        service.listEvents(input, calendarAdminActor(context))
     },
     {
       id: 'calendar.publication.list',
       handler: (
         input: CalendarPublicationListInput,
         context: OperationContext
-      ) => service.listPublications(input, calendarStaffActor(context))
+      ) => service.listPublications(input, calendarAdminActor(context))
     }
   ] as const satisfies readonly OperationRegistration[];
 }

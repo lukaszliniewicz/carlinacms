@@ -47,7 +47,7 @@ function now(): Date {
 
 function validAdminActor(actor: ConsentCatalogueAdminActor): boolean {
   return (
-    actor.surface === 'admin' &&
+    (actor.surface === 'admin' || actor.surface === 'mcp') &&
     // eslint-disable-next-line no-control-regex -- Intentional control-character validation; preserve the original byte grammar.
     /^[^\u0000-\u001f\u007f]{1,36}$/u.test(actor.userId) &&
     actor.userId.trim() === actor.userId &&

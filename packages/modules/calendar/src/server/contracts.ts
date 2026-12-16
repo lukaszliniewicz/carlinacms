@@ -40,7 +40,7 @@ export interface CalendarIdFactory {
 }
 
 export interface CalendarAdminActor {
-  readonly surface: 'admin';
+  readonly surface: 'admin' | 'mcp';
   readonly actorId: string;
 }
 
@@ -104,6 +104,20 @@ export interface CalendarEventListInput {
 export interface CalendarPublicationListInput {
   readonly connectionId?: unknown;
   readonly limit?: unknown;
+}
+
+/** Operation input for creating a connection from a deployment-configured channel. */
+export interface CalendarConnectionCreateOperationInput {
+  readonly code: unknown;
+}
+
+export interface CalendarConnectionRefreshInput {
+  readonly connectionId: unknown;
+}
+
+export interface CalendarRefreshOutcome {
+  readonly syncJobs: number;
+  readonly publicationJobs: number;
 }
 
 export interface CalendarNormalizedConnectionCreateInput {

@@ -46,7 +46,7 @@ function validDate(value: unknown): value is Date {
 function validActor(actor: ConsentCatalogueAdminActor): boolean {
   return (
     !!actor &&
-    actor.surface === 'admin' &&
+    (actor.surface === 'admin' || actor.surface === 'mcp') &&
     opaque(actor.userId, 36) &&
     opaque(actor.ipAddress, 64)
   );

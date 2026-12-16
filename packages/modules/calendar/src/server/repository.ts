@@ -333,7 +333,9 @@ function validCivilDate(value: unknown): value is string {
 }
 
 function actorFields(command: CalendarCommandContext) {
-  return command.actor.surface === 'admin'
+  // An MCP administrator is still an administrator actor; only a system
+  // actor (the channel worker) is recorded with the system kind.
+  return command.actor.surface !== 'system'
     ? { actorKind: 'admin' as const, actorId: command.actor.actorId }
     : { actorKind: 'system' as const, actorId: command.actor.systemActorId };
 }

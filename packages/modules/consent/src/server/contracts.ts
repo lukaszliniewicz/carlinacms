@@ -568,7 +568,7 @@ export interface ConsentCatalogueServiceOptions {
 export interface ConsentCatalogueAdminActor {
   readonly userId: string;
   readonly ipAddress: string;
-  readonly surface: 'admin';
+  readonly surface: 'admin' | 'mcp';
 }
 
 /**
