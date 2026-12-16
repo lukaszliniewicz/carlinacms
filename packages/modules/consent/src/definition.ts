@@ -164,13 +164,17 @@ export const consentCmsModule = {
     consentAdminOperation(
       'consent.document.update',
       'command',
-      'Update a consent legal-document catalogue entry.',
+      // Only the kind and the enabled flag change, and disabling a document
+      // takes its published version offline, so this ranks with publishing.
+      "Change a consent legal document's kind or enable or disable it; disabling takes a published version offline.",
       {
         action: 'admin.consent.document-update',
         entityType: 'consent_document',
-        scope: 'consent:write',
+        scope: 'consent:publish',
         optimisticLock: true,
-        sideEffect: 'immediate-live'
+        sideEffect: 'immediate-live',
+        automation: 'human-confirmed',
+        attested: true
       }
     ),
     consentAdminOperation(

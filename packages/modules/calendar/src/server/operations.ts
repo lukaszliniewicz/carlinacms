@@ -127,15 +127,30 @@ export function createCalendarOperationRegistrations(
     },
     {
       id: 'calendar.connection.update',
-      handler: (
+      handler: async (
         input: CalendarConnectionUpdateInput,
         context: OperationContext
-      ) =>
-        service.updateConnection(
+      ) => {
+        const actor = calendarAdminActor(context);
+        // Credential handles are server-owned: a caller that omits one keeps
+        // the stored handle, which is how MCP updates a connection.
+        if (input?.credentialReference === undefined) {
+          const current = await service.readConnection(
+            { connectionId: input?.connectionId },
+            actor
+          );
+          if (!current.ok) return current;
+          input = {
+            ...input,
+            credentialReference: current.value.credentialReference
+          };
+        }
+        return service.updateConnection(
           input,
           operationRequestId(context),
-          calendarAdminActor(context)
-        )
+          actor
+        );
+      }
     },
     {
       id: 'calendar.connection.set-state',

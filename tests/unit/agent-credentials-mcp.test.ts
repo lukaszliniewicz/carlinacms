@@ -442,6 +442,87 @@ describe('agent credential MCP operations', () => {
     expect(fixture.tableRows(apiKeys)).toHaveLength(0);
   });
 
+  it('refuses to mint a short-lived scope into a long-lived app password', async () => {
+    const client = await openClient(
+      credentialFixture({
+        scopes: ['credentials:manage', 'payments:refund', 'content:read']
+      })
+    );
+
+    const result = await client.callTool({
+      name: createCredentialTool,
+      arguments: {
+        name: 'Refund helper',
+        scopes: ['payments:refund'],
+        expiresInDays: 365,
+        rateLimitPerMinute: 60,
+        idempotencyKey: 'create-key-0010',
+        operatorAttested: true
+      }
+    });
+
+    expect(structured(result)).toMatchObject({
+      ok: false,
+      error: { code: 'agent.short_lived_scope_not_mintable', status: 403 }
+    });
+    expect(fixture.tableRows(apiKeys)).toHaveLength(0);
+  });
+
+  it('refuses an app password that would outlive or outpace its creator', async () => {
+    fixture.seed(apiKeys, [
+      {
+        id: 'caller-short',
+        expiresAt: new Date(Date.now() + 7 * 86_400_000),
+        rateLimitPerMinute: 30
+      }
+    ]);
+    const client = await openClient(
+      credentialFixture({
+        scopes: ['credentials:manage', 'content:read'],
+        id: 'caller-short'
+      })
+    );
+    // The fake database ignores conditions, so each attempt starts with an
+    // empty idempotency table.
+    const attempt = (key: string, days: number, rate: number) => {
+      fixture.tableRows(apiIdempotencyKeys).length = 0;
+      return client.callTool({
+        name: createCredentialTool,
+        arguments: {
+          name: 'Child',
+          scopes: ['content:read'],
+          expiresInDays: days,
+          rateLimitPerMinute: rate,
+          idempotencyKey: key,
+          operatorAttested: true
+        }
+      });
+    };
+
+    for (const [key, days, rate] of [
+      ['create-key-0011', 30, 30],
+      ['create-key-0012', 5, 60]
+    ] as const) {
+      expect(structured(await attempt(key, days, rate))).toMatchObject({
+        ok: false,
+        error: { code: 'agent.exceeds_calling_credential', status: 403 }
+      });
+    }
+    expect(fixture.tableRows(apiKeys)).toHaveLength(1);
+
+    expect(structured(await attempt('create-key-0013', 5, 30))).toMatchObject({
+      ok: true
+    });
+    const audit = fixture
+      .tableRows(auditEvents)
+      .find((row) => row.action === 'api-key.create');
+    expect(audit?.payload).toMatchObject({
+      surface: 'mcp',
+      createdByCredentialId: 'caller-short',
+      operatorAttested: true
+    });
+  });
+
   it('refuses scopes beyond the calling credential', async () => {
     const client = await openClient(
       credentialFixture({ scopes: ['credentials:manage', 'content:read'] })

@@ -41,7 +41,8 @@ export const consentMcpInputSchemas = {
     kind: z.enum(['terms', 'privacy-notice', 'purpose-notice', 'other']),
     enabled: z.boolean(),
     lockVersion,
-    idempotencyKey: idempotencyKeySchema
+    idempotencyKey: idempotencyKeySchema,
+    operatorAttested: z.literal(true)
   }),
   'consent.document-version.create': z.strictObject({
     id,

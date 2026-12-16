@@ -60,7 +60,6 @@ export const calendarMcpInputSchemas = {
   'calendar.connection.update': z.strictObject({
     connectionId,
     label: bounded(255),
-    credentialReference: token(128),
     direction,
     timezone,
     stalenessThresholdSeconds: z.number().int().min(300).max(2_592_000),

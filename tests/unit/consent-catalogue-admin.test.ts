@@ -351,7 +351,7 @@ describe('Consent catalogue administration', () => {
     const expectedScopes: Readonly<Record<string, string>> = {
       'consent.catalogue.read': 'consent:read',
       'consent.document.create': 'consent:write',
-      'consent.document.update': 'consent:write',
+      'consent.document.update': 'consent:publish',
       'consent.document-version.create': 'consent:write',
       'consent.document-localization.save': 'consent:write',
       'consent.document-version.publish': 'consent:publish',

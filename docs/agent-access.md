@@ -42,8 +42,19 @@ Minting rules, enforced by the operation:
 - A credential created through MCP can never hold `credentials:manage`, even
   when the calling credential does. A credential cannot mint one that mints
   credentials. The administration screen, acting as a person, still can.
+- A credential cannot mint the scopes the platform keeps short-lived
+  (`SHORT_LIVED_API_SCOPE_EXPIRATIONS`: publishing, deletion, user access,
+  CRM, payments, legal-document publication and credential management) into
+  an app password, which would hold them for days. An administrator grants
+  those in the administration screen.
+- An app password cannot mint one that expires later or allows more requests
+  a minute than itself. An OAuth caller holding `credentials:manage` lives
+  for 15 minutes, and the rule above keeps its children to everyday scopes.
 - The scopes must survive `filterApiScopesForRole` for the user the credential
   belongs to (its creator), which is the same filter authentication applies.
+- The `api-key.create` audit event records the surface, the creating
+  credential (`createdByCredentialId`) and whether the operator attestation
+  was given.
 
 ## Revoking
 
@@ -51,7 +62,12 @@ Minting rules, enforced by the operation:
 is making the call works and the result says so
 (`revokedCurrentCredential: true`); that credential simply stops
 authenticating afterwards. `revoke_oauth_grant` revokes an OAuth consent by id
-and deletes its access and refresh tokens in the same transaction. Both write
+and deletes its access and refresh tokens in the same transaction. Access
+tokens are self-contained JWTs, so authentication also requires the person's
+consent to the client to stand (or the client to be trusted to skip consent,
+and enabled): a revoked grant's tokens stop working on their next request.
+A credential the grant created before it was revoked is a separate app
+password; revoke it on its own. Both write
 audit events (`api-key.revoke`, `oauth-consent.revoke`) with the surface that
 made the call.
 

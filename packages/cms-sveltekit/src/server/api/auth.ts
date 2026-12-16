@@ -2,7 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
-import { user } from '@carlinacms/sveltekit/server/db/auth-schema.generated';
+import {
+  oauthClient,
+  oauthConsent,
+  user
+} from '@carlinacms/sveltekit/server/db/auth-schema.generated';
 import {
   apiIdempotencyKeys,
   apiKeys
@@ -244,6 +248,27 @@ async function authenticateOAuth(
         : typeof payload.client_id === 'string'
           ? payload.client_id
           : 'oauth-client';
+    // Access tokens are self-contained JWTs, so revoking a grant must be
+    // checked here: a token is honoured only while its client is enabled and
+    // the person's consent stands, or the client is trusted to skip consent.
+    const [grant] = await db
+      .select({
+        disabled: oauthClient.disabled,
+        skipConsent: oauthClient.skipConsent,
+        consentId: oauthConsent.id
+      })
+      .from(oauthClient)
+      .leftJoin(
+        oauthConsent,
+        and(
+          eq(oauthConsent.clientId, oauthClient.clientId),
+          eq(oauthConsent.userId, userId)
+        )
+      )
+      .where(eq(oauthClient.clientId, clientId))
+      .limit(1);
+    if (!grant || grant.disabled || !(grant.consentId || grant.skipConsent))
+      return null;
     const id = `oauth:${hashApiToken(`${clientId}:${userId}`).slice(0, 30)}`;
     return {
       id,

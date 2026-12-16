@@ -262,12 +262,32 @@ describe('Calendar MCP operations', () => {
       actor
     );
 
+    // The credential handle is server-owned: the tool refuses one, and the
+    // operation keeps the stored handle.
+    const handleRefused = await client.callTool({
+      name: operationToolName('calendar.connection.update'),
+      arguments: {
+        connectionId: CONNECTION_ID,
+        label: 'Updated calendar',
+        credentialReference: 'other-feed',
+        direction: 'bidirectional',
+        timezone: 'Europe/Warsaw',
+        stalenessThresholdSeconds: 3_600,
+        lockVersion: 2,
+        idempotencyKey: IDEMPOTENCY_KEY
+      }
+    });
+    expect(handleRefused.isError).toBe(true);
+    expect(service.method('updateConnection')).not.toHaveBeenCalled();
+    service.method('readConnection').mockResolvedValueOnce({
+      ok: true,
+      value: { credentialReference: 'feed-main' }
+    });
     await client.callTool({
       name: operationToolName('calendar.connection.update'),
       arguments: {
         connectionId: CONNECTION_ID,
         label: 'Updated calendar',
-        credentialReference: 'feed-main',
         direction: 'bidirectional',
         timezone: 'Europe/Warsaw',
         stalenessThresholdSeconds: 3_600,
@@ -288,10 +308,13 @@ describe('Calendar MCP operations', () => {
       IDEMPOTENCY_KEY,
       actor
     );
+    expect(service.method('readConnection')).toHaveBeenCalledWith(
+      { connectionId: CONNECTION_ID },
+      actor
+    );
     expect(beforeInvoke).toHaveBeenCalledWith('calendar.connection.update', {
       connectionId: CONNECTION_ID,
       label: 'Updated calendar',
-      credentialReference: 'feed-main',
       direction: 'bidirectional',
       timezone: 'Europe/Warsaw',
       stalenessThresholdSeconds: 3_600,

@@ -4,6 +4,7 @@ import { getConfiguredSiteDefinition } from '@carlinacms/core/application-contex
 import {
   filterApiScopesForRole,
   isApiScope,
+  SHORT_LIVED_API_SCOPE_EXPIRATIONS,
   type ApiScope
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { hashApiToken } from '@carlinacms/sveltekit/server/api/auth';
@@ -36,6 +37,8 @@ export type CredentialActor = {
   readonly surface: 'admin' | 'rest' | 'mcp';
   readonly credentialId?: string;
   readonly scopes?: readonly ApiScope[];
+  /** The call passed the MCP operator-attestation check. */
+  readonly operatorAttested?: true;
 };
 
 export type CredentialResult<T> =
@@ -168,6 +171,9 @@ function credentialActor(context: OperationContext): CredentialActor {
     surface: surface === 'frontend' ? 'admin' : surface,
     ...(principal.kind === 'api'
       ? { credentialId: principal.credentialId, scopes: principal.scopes }
+      : {}),
+    ...('operatorAttested' in context && context.operatorAttested
+      ? { operatorAttested: true as const }
       : {})
   };
 }
@@ -310,6 +316,43 @@ export async function createAppPassword(
         code: 'agent.scopes_exceed_caller'
       };
     }
+    // Scopes the platform keeps short-lived (publishing, deletion, personal
+    // or financial data, access management) never go into a long-lived app
+    // password minted by another credential; an administrator grants them in
+    // the admin interface.
+    const shortLived = scopes.filter((scope) =>
+      Object.hasOwn(SHORT_LIVED_API_SCOPE_EXPIRATIONS, scope)
+    );
+    if (shortLived.length) {
+      return {
+        ok: false,
+        status: 403,
+        message: `A credential cannot mint an app password holding these short-lived scopes: ${shortLived.join(', ')}.`,
+        code: 'agent.short_lived_scope_not_mintable'
+      };
+    }
+    // An app password cannot mint one that outlives it or exceeds its rate.
+    const [parent] = await db
+      .select({
+        expiresAt: apiKeys.expiresAt,
+        rateLimitPerMinute: apiKeys.rateLimitPerMinute
+      })
+      .from(apiKeys)
+      .where(eq(apiKeys.id, actor.credentialId))
+      .limit(1);
+    if (
+      parent &&
+      (Date.now() + days * 86_400_000 > new Date(parent.expiresAt).getTime() ||
+        rateLimit > parent.rateLimitPerMinute)
+    ) {
+      return {
+        ok: false,
+        status: 403,
+        message:
+          'An app password cannot mint one that expires later or allows more requests than itself.',
+        code: 'agent.exceeds_calling_credential'
+      };
+    }
   }
   // The credential belongs to the caller, so its scopes must survive the
   // role filter applied to that user's access at authentication time.
@@ -354,7 +397,11 @@ export async function createAppPassword(
         scopes,
         expiresInDays: days,
         rateLimit,
-        surface: actor.surface
+        surface: actor.surface,
+        ...(actor.credentialId === undefined
+          ? {}
+          : { createdByCredentialId: actor.credentialId }),
+        ...(actor.operatorAttested ? { operatorAttested: true } : {})
       },
       ipAddress: actor.ipAddress
     });
