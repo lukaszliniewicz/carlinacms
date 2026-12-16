@@ -21,7 +21,8 @@
         "src/lib/site/registry.ts",
         "src/lib/site/server/operations.ts",
         "src/lib/site/server/auth-cli.ts"
-      ]
+      ],
+      "ignoreDependencies": ["sharp"]
     },
     "packages/*": {
       "project": ["src/**/*.{ts,mjs,svelte}"]

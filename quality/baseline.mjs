@@ -215,7 +215,14 @@ function validateBaseline(baseline, tool, version, today) {
       `baseline version ${baseline.version} does not match current version ${version}`
     );
   }
-  if (isCanonicalDate(baseline.reviewBy) && today > baseline.reviewBy) {
+  // An empty baseline accepts no finding, so it has nothing left to review.
+  const acceptsFindings =
+    Array.isArray(baseline.entries) && baseline.entries.length > 0;
+  if (
+    acceptsFindings &&
+    isCanonicalDate(baseline.reviewBy) &&
+    today > baseline.reviewBy
+  ) {
     errors.push(`baseline review date ${baseline.reviewBy} has expired`);
   }
   if (isCanonicalDate(baseline.createdAt) && today < baseline.createdAt) {

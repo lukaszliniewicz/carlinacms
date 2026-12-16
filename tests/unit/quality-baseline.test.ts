@@ -65,6 +65,29 @@ describe('quality finding baselines', () => {
     });
   });
 
+  it('keeps an empty baseline valid after its review date', () => {
+    const baseline = { ...baselineFor([]), reviewBy: '2026-09-22' };
+    const options = {
+      tool: metadata.tool,
+      version: metadata.version,
+      today: '2027-06-01'
+    };
+
+    expect(compareBaseline([], baseline, options)).toEqual({
+      ok: true,
+      accepted: [],
+      newFindings: [],
+      staleEntries: [],
+      errors: []
+    });
+
+    const current = fingerprinted();
+    const withFinding = compareBaseline([current], baseline, options);
+    expect(withFinding.ok).toBe(false);
+    expect(withFinding.newFindings).toEqual([current]);
+    expect(withFinding.errors).toEqual([]);
+  });
+
   it('treats every finding as new when no baseline exists', () => {
     const current = fingerprinted();
     const result = compareBaseline([current], null, {
