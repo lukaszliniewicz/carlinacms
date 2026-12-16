@@ -29,7 +29,14 @@ caller omits it, and its MCP tool does not accept one, as the admin screen
 never sends one from the browser. `calendar.connection.create` now takes only
 the configured channel code and prepares (verifies) the channel inside the
 handler, so an MCP caller can create a connection end to end; the admin
-setup screen sends the same code.
+setup screen sends the same code. A retry of a create that already
+succeeded returns the stored connection before verifying the provider again.
+An update to a deployment-configured connection must keep its configured
+direction and time zone (`calendar.connection.configuration_mismatch`, 409),
+since the channel worker stops serving a connection that differs. A refresh
+writes a core audit event naming who asked for it, and a forced refresh
+retried after UTC midnight replays the original publication job instead of
+failing.
 
 Site work: an installation that wants the tools calls
 `registerConsentMcpOperations` or `registerCalendarMcpOperations` from its
