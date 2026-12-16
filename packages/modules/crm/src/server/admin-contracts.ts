@@ -18,6 +18,10 @@ export interface CrmAdminActor {
   readonly userId: string;
   readonly ipAddress: string;
   readonly surface: 'admin' | 'mcp';
+  /** API credential that acted; set only for an API principal. */
+  readonly credentialId?: string;
+  /** Set when the MCP call passed the operator attestation check. */
+  readonly operatorAttested?: true;
 }
 
 export interface CrmAdminNameInput {
@@ -190,6 +194,9 @@ export interface CrmAdminInteractionCreateRepositoryRequest {
   readonly occurredAt: Date;
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   readonly auditCorrelationId: string;
   readonly idFactory: { next(): string };
 }

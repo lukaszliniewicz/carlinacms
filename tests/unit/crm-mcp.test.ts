@@ -218,7 +218,8 @@ describe('CRM MCP operations', () => {
     const actor = {
       userId: 'crm-mcp-admin',
       ipAddress: '203.0.113.9',
-      surface: 'mcp'
+      surface: 'mcp',
+      credentialId: 'crm-mcp-test-credential'
     };
 
     const read = await client.callTool({
@@ -323,7 +324,7 @@ describe('CRM MCP operations', () => {
         reviewToken: 'raw-review-token',
         requestId: KEY_3
       },
-      actor
+      { ...actor, operatorAttested: true }
     );
   });
 

@@ -200,7 +200,8 @@ describe('Consent MCP operations', () => {
     const actor = {
       userId: 'consent-mcp-admin',
       ipAddress: '203.0.113.9',
-      surface: 'mcp'
+      surface: 'mcp',
+      credentialId: 'consent-mcp-test-credential'
     };
 
     const read = await client.callTool({
@@ -275,7 +276,7 @@ describe('Consent MCP operations', () => {
     });
     expect(publishCall?.[0]).not.toHaveProperty('operatorAttested');
     expect(publishCall?.[0]).not.toHaveProperty('idempotencyKey');
-    expect(publishCall?.[1]).toEqual(actor);
+    expect(publishCall?.[1]).toEqual({ ...actor, operatorAttested: true });
     expect(beforeInvoke).toHaveBeenCalledWith(
       'consent.document-version.publish',
       {

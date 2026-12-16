@@ -53,7 +53,14 @@ function validAdminActor(actor: ConsentCatalogueAdminActor): boolean {
     actor.userId.trim() === actor.userId &&
     // eslint-disable-next-line no-control-regex -- Intentional control-character validation; preserve the original byte grammar.
     /^[^\u0000-\u001f\u007f]{1,64}$/u.test(actor.ipAddress) &&
-    actor.ipAddress.trim() === actor.ipAddress
+    actor.ipAddress.trim() === actor.ipAddress &&
+    (actor.surface === 'mcp' || actor.credentialId === undefined) &&
+    (actor.surface === 'mcp' || actor.operatorAttested === undefined) &&
+    (actor.credentialId === undefined ||
+      // eslint-disable-next-line no-control-regex -- Intentional control-character validation; preserve the original byte grammar.
+      (/^[^\u0000-\u001f\u007f]{1,36}$/u.test(actor.credentialId) &&
+        actor.credentialId.trim() === actor.credentialId)) &&
+    (actor.operatorAttested === undefined || actor.operatorAttested === true)
   );
 }
 
@@ -77,7 +84,12 @@ async function writeAdminAudit(
     action,
     entityType,
     entityId,
-    payload: { ...payload, surface: actor.surface },
+    payload: {
+      ...payload,
+      surface: actor.surface,
+      ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+      ...(actor.operatorAttested ? { operatorAttested: true } : {})
+    },
     ipAddress: actor.ipAddress,
     createdAt
   });

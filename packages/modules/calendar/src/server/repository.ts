@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, lt } from 'drizzle-orm';
+import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 import type {
   CalendarCommandContext,
@@ -400,8 +401,9 @@ async function writeEvidence(
     outcome,
     createdAt: command.now
   });
+  const auditId = nextId(command);
   await tx.insert(calendarTransitionAudits).values({
-    id: nextId(command),
+    id: auditId,
     action,
     entityType,
     entityId,
@@ -415,6 +417,28 @@ async function writeEvidence(
     entityVersion,
     occurredAt: command.now
   });
+  if (command.actor.surface === 'mcp') {
+    // The transition audit table has no payload column and its actor kind
+    // only allows admin or system, so MCP provenance is recorded in a core
+    // audit event in the same transaction instead.
+    await tx.insert(auditEvents).values({
+      id: nextId(command),
+      actorId: command.actor.actorId,
+      action,
+      entityType,
+      entityId,
+      payload: {
+        surface: 'mcp',
+        ...(command.actor.credentialId
+          ? { credentialId: command.actor.credentialId }
+          : {}),
+        ...(command.actor.operatorAttested ? { operatorAttested: true } : {}),
+        transitionAuditId: auditId
+      },
+      ipAddress: null,
+      createdAt: command.now
+    });
+  }
 }
 
 function invalidEnvelope(value: CalendarProtectedValue | undefined): boolean {

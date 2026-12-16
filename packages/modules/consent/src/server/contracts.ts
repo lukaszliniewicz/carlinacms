@@ -569,6 +569,10 @@ export interface ConsentCatalogueAdminActor {
   readonly userId: string;
   readonly ipAddress: string;
   readonly surface: 'admin' | 'mcp';
+  /** API credential that acted; set only for an API principal. */
+  readonly credentialId?: string;
+  /** Set when the MCP call passed the operator attestation check. */
+  readonly operatorAttested?: true;
 }
 
 /**

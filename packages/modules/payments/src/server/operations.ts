@@ -85,7 +85,16 @@ function paymentsActor(context: OperationContext): PaymentsStaffActor {
   }
   if (surface === 'mcp' && principal.kind === 'api') {
     if (principal.isAdmin === true && validActorId(principal.userId)) {
-      return { surface: 'mcp', actorId: principal.userId };
+      return {
+        surface: 'mcp',
+        actorId: principal.userId,
+        ...(validActorId(principal.credentialId)
+          ? { credentialId: principal.credentialId }
+          : {}),
+        ...('operatorAttested' in context && context.operatorAttested === true
+          ? { operatorAttested: true as const }
+          : {})
+      };
     }
     return denied();
   }

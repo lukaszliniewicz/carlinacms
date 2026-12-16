@@ -159,6 +159,14 @@ export function buildCrmAuditEvent(
   const metadata = context.systemAuditMetadata;
   const staffMetadata = context.staffAuditMetadata;
   if (
+    staffMetadata &&
+    staffMetadata.surface !== 'mcp' &&
+    (staffMetadata.credentialId !== undefined ||
+      staffMetadata.operatorAttested !== undefined)
+  ) {
+    throw new Error('CRM audit context must select one actor surface.');
+  }
+  if (
     entityId.length < 1 ||
     entityId.length > 36 ||
     // eslint-disable-next-line no-control-regex -- Deliberate input/protocol byte grammar; reviewed in docs/static-debt-exceptions.md.
@@ -196,7 +204,16 @@ export function buildCrmAuditEvent(
     actorId: staffMetadata
       ? metadataValue(staffMetadata.actorId, 36)
       : metadataValue(metadata?.systemActorId, 36),
-    surface: staffMetadata ? 'admin' : 'system',
+    surface: staffMetadata ? (staffMetadata.surface ?? 'admin') : 'system',
+    ...(staffMetadata?.credentialId
+      ? {
+          credentialId:
+            metadataValue(staffMetadata.credentialId, 36) ?? undefined
+        }
+      : {}),
+    ...(staffMetadata?.operatorAttested
+      ? { operatorAttested: true as const }
+      : {}),
     ipAddress: staffMetadata ? metadataValue(staffMetadata.ipAddress, 64) : null
   };
 }
@@ -529,7 +546,9 @@ async function writeAudit(
       version: event.version,
       counts: event.counts,
       correlationId: event.correlationId,
-      surface: event.surface
+      surface: event.surface,
+      ...(event.credentialId ? { credentialId: event.credentialId } : {}),
+      ...(event.operatorAttested ? { operatorAttested: true } : {})
     },
     ipAddress: event.ipAddress ?? null,
     createdAt: context.now

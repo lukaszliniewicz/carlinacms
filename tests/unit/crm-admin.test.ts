@@ -424,8 +424,68 @@ describe('CRM administrator operations', () => {
       ipAddress: '127.0.0.1',
       surface: 'admin'
     });
+    expect(event).not.toHaveProperty('credentialId');
+    expect(event).not.toHaveProperty('operatorAttested');
     expect(JSON.stringify(event)).not.toContain('Ada Lovelace');
     expect(JSON.stringify(event)).not.toContain('not-exposed');
+  });
+
+  it('records the MCP surface, credential and attestation in staff audit evidence', () => {
+    const snapshot = {
+      kind: 'person' as const,
+      names: [],
+      contactPoints: [],
+      addresses: [],
+      source: 'crm.manual',
+      sourceKey: 'not-exposed',
+      correlationId: 'caller-1',
+      auditCorrelationId: 'provider-1'
+    };
+    const attested = buildCrmAuditEvent(
+      'crm.party.create',
+      'party-1',
+      1,
+      snapshot,
+      {
+        now: clock,
+        idFactory: { next: () => 'unused' },
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      }
+    );
+    expect(attested).toMatchObject({
+      actorId: 'crm-mcp-admin',
+      surface: 'mcp',
+      credentialId: 'crm-mcp-test-credential',
+      operatorAttested: true
+    });
+
+    const unattested = buildCrmAuditEvent(
+      'crm.party.create',
+      'party-1',
+      1,
+      snapshot,
+      {
+        now: clock,
+        idFactory: { next: () => 'unused' },
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential'
+        }
+      }
+    );
+    expect(unattested).toMatchObject({
+      surface: 'mcp',
+      credentialId: 'crm-mcp-test-credential'
+    });
+    expect(unattested).not.toHaveProperty('operatorAttested');
   });
 
   it('fails closed before touching persistence when the administrator context is malformed', async () => {
@@ -511,12 +571,47 @@ describe('CRM administrator operations', () => {
         auditCorrelationId: 'provider-correlation-1'
       }),
       expect.objectContaining({
-        staffAuditMetadata: { actorId: 'admin-1', ipAddress: '127.0.0.1' }
+        staffAuditMetadata: {
+          actorId: 'admin-1',
+          ipAddress: '127.0.0.1',
+          surface: 'admin'
+        }
       })
     );
     const read = await service.read('party-1', actor);
     expect(read).toMatchObject({ ok: true });
     expect(JSON.stringify(read)).not.toContain('server-issued-request-1');
+
+    await expect(
+      service.create(
+        {
+          kind: 'person',
+          names: [{ display: 'Ada Lovelace' }],
+          contactPoints: [],
+          addresses: []
+        },
+        'server-issued-request-2',
+        {
+          userId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      )
+    ).resolves.toMatchObject({ ok: true, status: 201 });
+    expect(upsertBySourceKey).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      })
+    );
   });
 
   it('fails closed on read-only records and optimistic-write conflicts', async () => {

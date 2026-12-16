@@ -138,8 +138,26 @@ function timezone(value: unknown): string {
 
 function actor(value: CalendarAdminActor): CalendarAdminActor {
   const input = record(value);
-  onlyKeys(input, ['actorId', 'surface']);
+  const allowedKeys = [
+    'actorId',
+    'surface',
+    'credentialId',
+    'operatorAttested'
+  ];
+  if (Object.keys(input).some((key) => !allowedKeys.includes(key)))
+    throw new Error('forbidden');
   if (input.surface !== 'admin' && input.surface !== 'mcp')
+    throw new Error('forbidden');
+  if (
+    input.surface === 'admin' &&
+    (input.credentialId !== undefined || input.operatorAttested !== undefined)
+  )
+    throw new Error('forbidden');
+  const credentialId =
+    input.credentialId === undefined
+      ? undefined
+      : token(input.credentialId, 36, 'credentialId');
+  if (input.operatorAttested !== undefined && input.operatorAttested !== true)
     throw new Error('forbidden');
   return Object.freeze({
     surface: input.surface,
@@ -147,7 +165,11 @@ function actor(value: CalendarAdminActor): CalendarAdminActor {
       input.actorId,
       calendarDomainBounds.actorIdCharacters,
       'actorId'
-    )
+    ),
+    ...(credentialId ? { credentialId } : {}),
+    ...(input.operatorAttested === true
+      ? { operatorAttested: true as const }
+      : {})
   });
 }
 

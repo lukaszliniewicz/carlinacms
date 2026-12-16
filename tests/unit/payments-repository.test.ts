@@ -16,7 +16,12 @@ const eventCandidateId = '55555555-5555-4555-8555-555555555555';
 const settlementId = '66666666-6666-4666-8666-666666666666';
 const at = new Date('2026-08-28T12:00:00.123Z');
 
-function audit(): PaymentsTransitionAudit {
+function audit(
+  actor: PaymentsTransitionAudit['actor'] = {
+    surface: 'system',
+    systemActorId: 'worker'
+  }
+): PaymentsTransitionAudit {
   return {
     action: 'payments.obligation.create',
     entityType: 'payments_obligation',
@@ -25,7 +30,7 @@ function audit(): PaymentsTransitionAudit {
     requestId: 'request-1',
     requestHash: 'a'.repeat(64),
     correlationId: 'correlation-1',
-    actor: { surface: 'system', systemActorId: 'worker' },
+    actor,
     at
   };
 }
@@ -257,6 +262,78 @@ describe('payments repository', () => {
       })
     ).resolves.toEqual({ kind: 'changed-evidence' });
     expect(changed.inserted).toEqual([]);
+  });
+
+  it('keeps the plain audit actor reference and writes MCP provenance to a core audit event', async () => {
+    const input = {
+      id: obligationId,
+      ownerReference: 'owner-1',
+      kind: 'deposit' as const,
+      amountMinor: 100,
+      currency: 'PLN'
+    };
+    const create = (actor: PaymentsTransitionAudit['actor']) => {
+      const harness = databaseWithSelects([[], [], [obligationRow]]);
+      return createPaymentsRepository({
+        database: harness.database,
+        idFactory: { next: () => auditId }
+      })
+        .createObligation(input, audit(actor))
+        .then(() => harness);
+    };
+
+    const attested = await create({
+      surface: 'mcp',
+      actorId: 'payments-mcp-admin',
+      credentialId: 'payments-mcp-test-credential',
+      operatorAttested: true
+    });
+    expect(attested.inserted).toHaveLength(3);
+    expect(attested.inserted[1]).toMatchObject({
+      actorKind: 'admin',
+      actorReference: 'payments-mcp-admin'
+    });
+    expect(attested.inserted[2]).toMatchObject({
+      actorId: 'payments-mcp-admin',
+      action: 'payments.obligation.create',
+      entityType: 'payments_obligation',
+      entityId: obligationId,
+      payload: {
+        surface: 'mcp',
+        credentialId: 'payments-mcp-test-credential',
+        operatorAttested: true,
+        transitionAuditId: auditId
+      }
+    });
+
+    const unattested = await create({
+      surface: 'mcp',
+      actorId: 'payments-mcp-admin',
+      credentialId: 'payments-mcp-test-credential'
+    });
+    expect(unattested.inserted).toHaveLength(3);
+    expect(unattested.inserted[1]).toMatchObject({
+      actorKind: 'admin',
+      actorReference: 'payments-mcp-admin'
+    });
+    expect(unattested.inserted[2]).toMatchObject({
+      actorId: 'payments-mcp-admin',
+      payload: {
+        surface: 'mcp',
+        credentialId: 'payments-mcp-test-credential',
+        transitionAuditId: auditId
+      }
+    });
+    expect(
+      (unattested.inserted[2] as { payload: Record<string, unknown> }).payload
+    ).not.toHaveProperty('operatorAttested');
+
+    const admin = await create({ surface: 'admin', actorId: 'admin-1' });
+    expect(admin.inserted).toHaveLength(2);
+    expect(admin.inserted[1]).toMatchObject({
+      actorKind: 'admin',
+      actorReference: 'admin-1'
+    });
   });
 
   it('uses transaction database time only for a new provision and never writes an expired request', async () => {

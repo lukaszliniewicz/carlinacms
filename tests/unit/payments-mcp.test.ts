@@ -222,7 +222,11 @@ describe('Payments MCP operations', () => {
       scopes: ['payments:write', 'payments:refund']
     });
     const { service, repository } = dependencies;
-    const actor = { surface: 'mcp', actorId: 'payments-mcp-admin' } as const;
+    const actor = {
+      surface: 'mcp',
+      actorId: 'payments-mcp-admin',
+      credentialId: 'payments-mcp-test-credential'
+    } as const;
 
     const read = await client.callTool({
       name: operationToolName('payments.obligation.read'),
@@ -290,7 +294,10 @@ describe('Payments MCP operations', () => {
       name: operationToolName('payments.refund.request'),
       arguments: { ...refundInput, operatorAttested: true }
     });
-    expect(service.requestRefund).toHaveBeenCalledWith(refundInput, actor);
+    expect(service.requestRefund).toHaveBeenCalledWith(refundInput, {
+      ...actor,
+      operatorAttested: true
+    });
     expect(
       contexts.find(({ id }) => id === 'payments.refund.request')?.context
         .idempotencyKey

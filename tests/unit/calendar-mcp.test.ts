@@ -250,7 +250,11 @@ describe('Calendar MCP operations', () => {
     const { client, service, beforeInvoke } = await openHarness({
       scopes: ['calendar:write']
     });
-    const actor = { surface: 'mcp', actorId: 'calendar-mcp-admin' };
+    const actor = {
+      surface: 'mcp',
+      actorId: 'calendar-mcp-admin',
+      credentialId: 'calendar-mcp-test-credential'
+    };
 
     const read = await client.callTool({
       name: operationToolName('calendar.connection.list'),
@@ -336,7 +340,11 @@ describe('Calendar MCP operations', () => {
     expect(service.method('createConnection')).toHaveBeenCalledWith(
       preparedInput,
       IDEMPOTENCY_KEY,
-      { surface: 'mcp', actorId: 'calendar-mcp-admin' }
+      {
+        surface: 'mcp',
+        actorId: 'calendar-mcp-admin',
+        credentialId: 'calendar-mcp-test-credential'
+      }
     );
   });
 
@@ -403,7 +411,12 @@ describe('Calendar MCP operations', () => {
     expect(service.method('setConnectionState')).toHaveBeenCalledWith(
       { connectionId: CONNECTION_ID, state: 'paused', lockVersion: 2 },
       IDEMPOTENCY_KEY,
-      { surface: 'mcp', actorId: 'calendar-mcp-admin' }
+      {
+        surface: 'mcp',
+        actorId: 'calendar-mcp-admin',
+        credentialId: 'calendar-mcp-test-credential',
+        operatorAttested: true
+      }
     );
   });
 

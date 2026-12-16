@@ -28,7 +28,13 @@ function crmAdminActor(context: OperationContext) {
   return {
     userId: principal.userId,
     ipAddress: principal.ipAddress,
-    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const)
+    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const),
+    ...(principal.kind === 'api'
+      ? { credentialId: principal.credentialId }
+      : {}),
+    ...(context.surface === 'mcp' && context.operatorAttested
+      ? { operatorAttested: true as const }
+      : {})
   };
 }
 

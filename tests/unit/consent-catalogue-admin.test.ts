@@ -17,6 +17,8 @@ import {
   type ConsentDocumentVersionRecord,
   type ConsentPurposeRecord
 } from '@carlinacms/module-consent/server/contracts';
+import { createConsentCatalogueRepository } from '@carlinacms/module-consent/server/catalogue-repository';
+import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 const now = new Date('2026-08-25T12:00:00.000Z');
 const actor: ConsentCatalogueAdminActor = Object.freeze({
@@ -460,5 +462,80 @@ describe('Consent catalogue administration', () => {
         code: 'missing_lock_version'
       });
     }
+  });
+
+  it('writes the MCP surface, credential and attestation into the catalogue audit payload', async () => {
+    const inserted: { readonly table: unknown; readonly values: unknown }[] =
+      [];
+    const selects: unknown[][] = [[], [], [document]];
+    const query = (): Record<string, unknown> => {
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        where: () => chain,
+        limit: () => chain,
+        for: () => chain,
+        then: (
+          resolve: (value: unknown[]) => unknown,
+          reject?: (reason: unknown) => unknown
+        ) => Promise.resolve(selects.shift() ?? []).then(resolve, reject)
+      };
+      return chain;
+    };
+    const tx = {
+      select: query,
+      insert: (table: unknown) => ({
+        values: (values: unknown) => {
+          inserted.push({ table, values });
+          return Promise.resolve();
+        }
+      })
+    };
+    const repository = createConsentCatalogueRepository({
+      database: {
+        transaction: async (callback: (value: typeof tx) => unknown) =>
+          callback(tx)
+      } as never,
+      clock: { now: () => now }
+    });
+    const input = {
+      id: document.id,
+      code: document.code,
+      kind: 'privacy-notice' as const,
+      enabled: true
+    };
+
+    await repository.writeDocument(input, {
+      userId: 'consent-mcp-admin',
+      ipAddress: '192.0.2.10',
+      surface: 'mcp',
+      credentialId: 'consent-mcp-test-credential',
+      operatorAttested: true
+    });
+    const mcpAudit = inserted.find((item) => item.table === auditEvents);
+    expect(mcpAudit?.values).toMatchObject({
+      actorId: 'consent-mcp-admin',
+      action: 'consent.document.create',
+      payload: {
+        documentCode: 'privacy-notice',
+        surface: 'mcp',
+        credentialId: 'consent-mcp-test-credential',
+        operatorAttested: true
+      }
+    });
+
+    inserted.length = 0;
+    selects.push([], [], [document]);
+    await repository.writeDocument(input, actor);
+    const adminAudit = inserted.find((item) => item.table === auditEvents);
+    expect(adminAudit?.values).toMatchObject({
+      actorId: actor.userId,
+      action: 'consent.document.create',
+      payload: { documentCode: 'privacy-notice', surface: 'admin' }
+    });
+    const adminPayload = (
+      adminAudit?.values as { payload: Record<string, unknown> }
+    ).payload;
+    expect(adminPayload).not.toHaveProperty('credentialId');
+    expect(adminPayload).not.toHaveProperty('operatorAttested');
   });
 });

@@ -63,7 +63,13 @@ function consentAdminActor(context: OperationContext) {
   return Object.freeze({
     userId: context.principal.userId,
     ipAddress: context.principal.ipAddress,
-    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const)
+    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const),
+    ...(context.principal.kind === 'api'
+      ? { credentialId: context.principal.credentialId }
+      : {}),
+    ...(context.surface === 'mcp' && context.operatorAttested
+      ? { operatorAttested: true as const }
+      : {})
   });
 }
 

@@ -76,7 +76,9 @@ async function insertInteractionAudit(
     payload: {
       kind: 'note',
       sensitivity: 'personal',
-      surface: 'admin',
+      surface: request.surface ?? 'admin',
+      ...(request.credentialId ? { credentialId: request.credentialId } : {}),
+      ...(request.operatorAttested ? { operatorAttested: true } : {}),
       correlationId: request.auditCorrelationId
     },
     ipAddress: request.ipAddress,

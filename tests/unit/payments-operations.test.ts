@@ -251,7 +251,8 @@ describe('Payments operation registrations', () => {
     ).resolves.toBe(result);
     expect(service.requestRefund).toHaveBeenCalledWith(value.refund, {
       surface: 'mcp',
-      actorId: 'api-admin-1'
+      actorId: 'api-admin-1',
+      credentialId: 'credential-1'
     });
 
     const nonAdminContext: OperationContext = {

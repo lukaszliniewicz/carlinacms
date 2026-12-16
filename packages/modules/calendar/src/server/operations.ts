@@ -51,7 +51,15 @@ function calendarAdminActor(context: OperationContext): CalendarAdminActor {
     }
     return {
       surface: context.surface === 'mcp' ? 'mcp' : 'admin',
-      actorId: context.principal.userId
+      actorId: context.principal.userId,
+      ...(context.principal.kind === 'api' &&
+      typeof context.principal.credentialId === 'string' &&
+      context.principal.credentialId.length > 0
+        ? { credentialId: context.principal.credentialId }
+        : {}),
+      ...('operatorAttested' in context && context.operatorAttested === true
+        ? { operatorAttested: true as const }
+        : {})
     };
   } catch {
     throw new Error(

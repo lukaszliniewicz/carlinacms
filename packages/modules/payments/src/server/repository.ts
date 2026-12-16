@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
+import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 import type {
   PaymentsActor,
@@ -729,9 +730,33 @@ export function createPaymentsRepository(
     audit: PaymentsTransitionAudit,
     previousState?: string
   ) => {
-    await tx
-      .insert(paymentsTransitionAudits)
-      .values(auditInsert(ids, audit, previousState));
+    const row = auditInsert(ids, audit, previousState);
+    await tx.insert(paymentsTransitionAudits).values(row);
+    if (audit.actor.surface === 'mcp') {
+      // The transition audit table has no payload column and its actor kind
+      // only allows admin or system, so MCP provenance is recorded in a
+      // core audit event in the same transaction instead.
+      const coreId = ids.next();
+      if (!validId(coreId))
+        throw new Error('Payments id factory returned an invalid UUID v4.');
+      await tx.insert(auditEvents).values({
+        id: coreId,
+        actorId: audit.actor.actorId,
+        action: audit.action,
+        entityType: audit.entityType,
+        entityId: audit.entityId,
+        payload: {
+          surface: 'mcp',
+          ...(audit.actor.credentialId
+            ? { credentialId: audit.actor.credentialId }
+            : {}),
+          ...(audit.actor.operatorAttested ? { operatorAttested: true } : {}),
+          transitionAuditId: row.id
+        },
+        ipAddress: null,
+        createdAt: audit.at
+      });
+    }
   };
 
   return {

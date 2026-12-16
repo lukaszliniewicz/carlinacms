@@ -48,7 +48,11 @@ function validActor(actor: ConsentCatalogueAdminActor): boolean {
     !!actor &&
     (actor.surface === 'admin' || actor.surface === 'mcp') &&
     opaque(actor.userId, 36) &&
-    opaque(actor.ipAddress, 64)
+    opaque(actor.ipAddress, 64) &&
+    (actor.surface === 'mcp' || actor.credentialId === undefined) &&
+    (actor.surface === 'mcp' || actor.operatorAttested === undefined) &&
+    (actor.credentialId === undefined || opaque(actor.credentialId, 36)) &&
+    (actor.operatorAttested === undefined || actor.operatorAttested === true)
   );
 }
 

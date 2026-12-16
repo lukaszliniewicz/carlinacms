@@ -18,6 +18,8 @@ export interface CrmMergeActor {
   readonly userId: string;
   readonly ipAddress: string;
   readonly surface: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
 }
 
 export interface CrmMergePartyRef {
@@ -70,6 +72,9 @@ export interface CrmMergeReviewIssueRequest {
   readonly requestId: string;
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   /** Provider-generated audit correlation; never a raw review token. */
   readonly auditCorrelationId: string;
   readonly expiresAt: Date;
@@ -87,6 +92,9 @@ export interface CrmMergeApplyRepositoryRequest {
   readonly requestId: string;
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   readonly now: Date;
   readonly auditCorrelationId: string;
   readonly idFactory: CrmIdFactory;
