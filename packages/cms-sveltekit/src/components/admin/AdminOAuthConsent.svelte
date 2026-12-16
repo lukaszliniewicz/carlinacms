@@ -50,6 +50,7 @@
     'crm:privacy': 'scopeCrmPrivacy',
     'booking:read': 'scopeBookingRead',
     'booking:write': 'scopeBookingWrite',
+    'booking:attest': 'scopeBookingAttest',
     'payments:read': 'scopePaymentsRead',
     'payments:write': 'scopePaymentsWrite',
     'payments:refund': 'scopePaymentsRefund',

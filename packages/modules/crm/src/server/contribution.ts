@@ -21,6 +21,7 @@ import { readCrmConfiguration, type CrmConfiguration } from './configuration';
 import type { CrmDatabase } from './database';
 import { crmParties } from './db-schema';
 import { createCrmOperationRegistrations } from './operations';
+import { registerCrmMcpOperations, type CrmMcpOptions } from './mcp';
 import { createCrmPrivacyParticipantComposition } from './privacy-participant';
 import {
   createCrmDataSubjectIdentityProvider,
@@ -39,6 +40,12 @@ export interface CrmContributionOptions {
   readonly associationCatalog?: CrmAssociationCatalog;
   /** Actor recorded on communication timeline entries; defaults to 'booking-communication-worker'. */
   readonly communicationTimelineSystemActorId?: string;
+  /**
+   * Options for the module's MCP tools, such as an installation's
+   * `beforeInvoke` constraint, which its other administrative adapters apply
+   * too.
+   */
+  readonly mcp?: CrmMcpOptions;
 }
 
 export interface CrmServices {
@@ -120,6 +127,16 @@ export function crmContribution(
         tables: [crmParties]
       })
     ],
+    // Every action the admin screens offer is reachable through MCP for the
+    // same role; each tool still needs its operation's own scopes.
+    mcpOperations: () => (server, credential, site, registry) =>
+      registerCrmMcpOperations(
+        server,
+        credential,
+        site,
+        registry,
+        options?.mcp
+      ),
     adminScreens: (lazy): readonly AdminContributedScreen[] => [
       {
         contribution: 'crm.admin.screen',

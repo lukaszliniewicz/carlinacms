@@ -15,6 +15,7 @@ export const API_SCOPES = [
   'crm:write',
   'booking:read',
   'booking:write',
+  'booking:attest',
   'crm:privacy',
   'payments:read',
   'payments:write',
@@ -50,6 +51,7 @@ export const ADMINISTRATOR_API_SCOPES = [
   'crm:write',
   'booking:read',
   'booking:write',
+  'booking:attest',
   'crm:privacy',
   'payments:read',
   'payments:write',
@@ -89,6 +91,8 @@ export const API_SCOPE_DESCRIPTIONS: Readonly<Record<ApiScope, string>> =
       'Read private booking resources, policies, reservations and operational status. Administrator only.',
     'booking:write':
       'Manage booking inventory, policies, reservations and reviewed financial workflows. Administrator only.',
+    'booking:attest':
+      'Run Booking commands that need an operator attestation: request cancellations, publish reservation policies, and record arrivals and departures. Administrator only.',
     'crm:privacy':
       'Merge CRM parties, and export, restrict, rectify, or anonymize private CRM data. Administrator only.',
     'payments:read':
@@ -123,6 +127,7 @@ export const SHORT_LIVED_API_SCOPE_EXPIRATIONS = Object.freeze({
   'crm:read': '15m',
   'crm:write': '15m',
   'crm:privacy': '15m',
+  'booking:attest': '15m',
   'payments:read': '15m',
   'payments:write': '15m',
   'payments:refund': '15m',

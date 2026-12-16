@@ -18,7 +18,11 @@ export interface ConsentMcpOptions {
   >;
 }
 
-/** Explicit installation opt-in. Publishing and retiring require the operator attestation. */
+/**
+ * The Consent contribution registers these through its `mcpOperations` hook;
+ * call this directly only where Consent is not composed. Publishing and
+ * retiring require the operator attestation.
+ */
 export function registerConsentMcpOperations(
   server: McpServer,
   credential: ApiCredential,

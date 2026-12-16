@@ -12,8 +12,8 @@ profiles do not opt in automatically.
 
 Three registered operations own the adapters: `booking.reservation.cancellation.read`,
 `.preview` and `.request`. They are administrator-only, restricted operations with UI adapters and an
-explicit installation opt-in MCP adapter. MCP reads require `booking:read`;
-requesting cancellation requires `booking:write`, explicit operator attestation,
+MCP adapter the Booking contribution registers. MCP reads require `booking:read`;
+requesting cancellation requires `booking:attest`, explicit operator attestation,
 the reviewed refund rate, request identity and current reservation lock version.
 The adapter invokes the same operation and retains `mcp` audit provenance.
 The operator must review the saved policy and authorize the refund and inventory

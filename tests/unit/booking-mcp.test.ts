@@ -206,8 +206,10 @@ afterEach(async () => {
 });
 
 describe('Booking MCP operations', () => {
-  it('discovers all 38 private Booking operations and capabilities with write scope', async () => {
-    const { client } = await openHarness({ scopes: ['booking:write'] });
+  it('discovers all 38 private Booking operations and capabilities with write and attest scopes', async () => {
+    const { client } = await openHarness({
+      scopes: ['booking:write', 'booking:attest']
+    });
     const names = (await client.listTools()).tools
       .map(({ name }) => name)
       .sort();
@@ -233,6 +235,35 @@ describe('Booking MCP operations', () => {
       ok: true,
       data: { operations: expect.arrayContaining(expectedOperationIds) }
     });
+  });
+
+  it('withholds the operator-attested commands from a credential without booking:attest', async () => {
+    const attestedIds = bookingOperations
+      .filter(
+        ({ policy }) =>
+          (policy as { readonly attestation?: string }).attestation ===
+          'operator'
+      )
+      .map(({ id }) => id);
+    expect(attestedIds).toHaveLength(4);
+
+    const writer = await openHarness({ scopes: ['booking:write'] });
+    const writerNames = (await writer.client.listTools()).tools.map(
+      ({ name }) => name
+    );
+    expect(writerNames).toHaveLength(35);
+    for (const id of attestedIds)
+      expect(writerNames).not.toContain(operationToolName(id));
+
+    const attester = await openHarness({ scopes: ['booking:attest'] });
+    const attesterNames = (await attester.client.listTools()).tools.map(
+      ({ name }) => name
+    );
+    for (const id of attestedIds)
+      expect(attesterNames).toContain(operationToolName(id));
+    expect(attesterNames).not.toContain(
+      operationToolName('booking.resource.create')
+    );
   });
 
   it('exposes queries with read scope and no Booking tools without an administrator grant', async () => {
@@ -276,7 +307,7 @@ describe('Booking MCP operations', () => {
 
   it('dispatches SDK reads and writes through the real registry with actor and command provenance', async () => {
     const { client, service, beforeInvoke } = await openHarness({
-      scopes: ['booking:write']
+      scopes: ['booking:write', 'booking:attest']
     });
     const actor = {
       userId: 'booking-mcp-admin',
@@ -376,7 +407,7 @@ describe('Booking MCP operations', () => {
 
   it('rejects spoofed fields and missing command evidence before invoking the operation boundary', async () => {
     const { client, service, beforeInvoke } = await openHarness({
-      scopes: ['booking:write']
+      scopes: ['booking:write', 'booking:attest']
     });
     const advertisedNames = new Set(
       (await client.listTools()).tools.map(({ name }) => name)
@@ -472,7 +503,7 @@ describe('Booking MCP operations', () => {
       )
     } as unknown as BookingStaffCancellationBinding;
     const enabled = await openHarness({
-      scopes: ['booking:write'],
+      scopes: ['booking:write', 'booking:attest'],
       cancellation
     });
     const previewRequestId = '00000000-0000-4000-8000-000000000011';
@@ -517,7 +548,9 @@ describe('Booking MCP operations', () => {
       }
     );
 
-    const disabled = await openHarness({ scopes: ['booking:write'] });
+    const disabled = await openHarness({
+      scopes: ['booking:write', 'booking:attest']
+    });
     const result = await disabled.client.callTool({
       name: operationToolName('booking.reservation.cancellation.preview'),
       arguments: {

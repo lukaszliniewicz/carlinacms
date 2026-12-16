@@ -35,6 +35,7 @@ import {
 } from './db-schema';
 import { createPaymentsObligationProvisioningProvider } from './obligation-provisioning';
 import { createPaymentsOperationRegistrations } from './operations';
+import { registerPaymentsMcpOperations, type PaymentsMcpOptions } from './mcp';
 import { createPaymentsPrivacyParticipantRegistration } from './privacy-participant';
 import {
   createPaymentsProviderBridge,
@@ -51,6 +52,12 @@ export interface PaymentsContributionOptions {
   readonly provisioningSystemActorId?: string;
   /** Defaults to 'booking-cancellation'. */
   readonly cancellationSystemActorId?: string;
+  /**
+   * Options for the module's MCP tools, such as an installation's
+   * `beforeInvoke` constraint, which its other administrative adapters apply
+   * too.
+   */
+  readonly mcp?: PaymentsMcpOptions;
 }
 
 export interface PaymentsServices {
@@ -159,6 +166,16 @@ export function paymentsContribution(
         ]
       };
     },
+    // Every action the admin screens offer is reachable through MCP for the
+    // same role; each tool still needs its operation's own scopes.
+    mcpOperations: () => (server, credential, site, registry) =>
+      registerPaymentsMcpOperations(
+        server,
+        credential,
+        site,
+        registry,
+        options?.mcp
+      ),
     operations: (lazy) =>
       createPaymentsOperationRegistrations({
         service: lazy.services.service,

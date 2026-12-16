@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedArray } from './bounded-array';
 import { pageField, pageTextField } from '@carlinacms/core/page-fields';
 import { API_SCOPES } from './scopes';
 import { normalizeLocaleCode } from '@carlinacms/sveltekit/server/locale';
@@ -544,14 +545,11 @@ export const reorderNavigationBodySchema = z
   .object({
     locale: localeSchema,
     area: z.string().regex(/^[a-z][a-z0-9-]{0,19}$/),
-    items: z
-      .array(
-        z
-          .object({ id: idSchema, lockVersion: z.number().int().min(1) })
-          .strict()
-      )
-      .min(1)
-      .max(100)
+    items: boundedArray(
+      z.object({ id: idSchema, lockVersion: z.number().int().min(1) }).strict(),
+      100,
+      { min: 1 }
+    )
   })
   .strict();
 export const reorderNavigationInputSchema = reorderNavigationBodySchema
@@ -778,7 +776,7 @@ export const listAgentCredentialsInputSchema = z.object({}).strict();
 export const createAppPasswordInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    scopes: z.array(z.enum(API_SCOPES)).min(1).max(API_SCOPES.length),
+    scopes: boundedArray(z.enum(API_SCOPES), API_SCOPES.length, { min: 1 }),
     expiresInDays: z.number().int().min(1).max(365).default(90),
     rateLimitPerMinute: z.number().int().min(10).max(300).default(60),
     idempotencyKey: idempotencyKeySchema,
@@ -836,10 +834,7 @@ export const listMediaInputSchema = z
       .describe(
         'Search original media filenames. Empty or omitted lists every filename.'
       ),
-    mimeTypes: z
-      .array(mediaMimeTypeSchema)
-      .min(1)
-      .max(20)
+    mimeTypes: boundedArray(mediaMimeTypeSchema, 20, { min: 1 })
       .optional()
       .describe(
         'Only list assets with one of these MIME types. Omitted lists every type.'

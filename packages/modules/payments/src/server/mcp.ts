@@ -19,7 +19,9 @@ export interface PaymentsMcpOptions {
 }
 
 /**
- * Explicit installation opt-in. No tool calls the payment provider:
+ * The Payments contribution registers these through its `mcpOperations` hook;
+ * call this directly only where Payments is not composed. No tool calls the
+ * payment provider:
  * `collection-attempt.begin` records an attempt before provider handoff,
  * `refund.request` records a request the installation dispatcher executes
  * afterwards, and `dispute.record` records provider evidence state.

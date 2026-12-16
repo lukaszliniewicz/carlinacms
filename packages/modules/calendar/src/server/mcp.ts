@@ -18,7 +18,11 @@ export interface CalendarMcpOptions {
   >;
 }
 
-/** Explicit installation opt-in. Changing connection state requires the operator attestation. */
+/**
+ * The Calendar contribution registers these through its `mcpOperations` hook;
+ * call this directly only where Calendar is not composed. Changing connection
+ * state requires the operator attestation.
+ */
 export function registerCalendarMcpOperations(
   server: McpServer,
   credential: ApiCredential,

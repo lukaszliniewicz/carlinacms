@@ -8,13 +8,18 @@ import {
   DEFAULT_AGENT_SCOPES,
   filterApiScopesForRole,
   isAdministratorApiScope,
-  isHighPrivilegeApiScope
+  isHighPrivilegeApiScope,
+  SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { projectOAuthConsent } from '@carlinacms/sveltekit/server/api/oauth-consent';
 
 describe('API scope policy', () => {
   it('keeps booking scopes opt-in and administrator-only', () => {
-    for (const scope of ['booking:read', 'booking:write'] as const) {
+    for (const scope of [
+      'booking:read',
+      'booking:write',
+      'booking:attest'
+    ] as const) {
       expect(API_SCOPES).toContain(scope);
       expect(ADMINISTRATOR_API_SCOPES).toContain(scope);
       expect(DEFAULT_AGENT_SCOPES).not.toContain(scope);
@@ -29,6 +34,12 @@ describe('API scope policy', () => {
       ]);
     }
   });
+  it('gives booking:attest short-lived tokens and its own description', () => {
+    expect(SHORT_LIVED_API_SCOPE_EXPIRATIONS['booking:attest']).toBe('15m');
+    expect(API_SCOPE_DESCRIPTIONS['booking:attest']).toMatch(/attestation/u);
+    expect(API_SCOPE_DESCRIPTIONS['booking:write']).not.toMatch(/attestation/u);
+  });
+
   it('registers CRM scopes without adding them to defaults or presets', () => {
     expect(API_SCOPES).toEqual(
       expect.arrayContaining(['crm:read', 'crm:write', 'crm:privacy'])

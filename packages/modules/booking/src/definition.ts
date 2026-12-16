@@ -25,7 +25,11 @@ function operation(
     readonly entityType?: string;
     readonly action: string;
     readonly automationReason?: string;
-    /** The MCP tool requires `operatorAttested: true`. */
+    /**
+     * The MCP tool requires `operatorAttested: true`, and the command needs
+     * `booking:attest`, an administrator scope no preset grants, instead of
+     * `booking:write`.
+     */
     readonly attested?: boolean;
   }
 ): OperationDefinition {
@@ -44,7 +48,13 @@ function operation(
     policy: {
       audiences: ['staff', 'api'],
       role: 'admin',
-      scopes: [kind === 'command' ? 'booking:write' : 'booking:read'],
+      scopes: [
+        kind === 'command'
+          ? options.attested
+            ? 'booking:attest'
+            : 'booking:write'
+          : 'booking:read'
+      ],
       sideEffect: kind === 'command' ? 'immediate-live' : 'none',
       idempotency: kind === 'command' ? 'required' : 'none',
       optimisticLock: options.optimisticLock ?? false,

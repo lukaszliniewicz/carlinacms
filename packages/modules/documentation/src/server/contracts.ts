@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
 import {
   idSchema,
   idempotencyKeySchema,
@@ -7,10 +8,11 @@ import {
 import { documentationAudienceValues } from '../types';
 
 const localeSchema = z.string().min(1).max(35);
-const audiencesSchema = z.array(z.enum(documentationAudienceValues)).max(4);
-const relatedToolsSchema = z
-  .array(z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$/))
-  .max(30);
+const audiencesSchema = boundedArray(z.enum(documentationAudienceValues), 4);
+const relatedToolsSchema = boundedArray(
+  z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,119}$/),
+  30
+);
 
 export const listDocumentationInputSchema = z
   .object({

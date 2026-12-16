@@ -29,7 +29,11 @@ export interface BookingMcpOptions {
   >;
 }
 
-/** Explicit installation opt-in. No public protocols or provider credentials are exposed. */
+/**
+ * The Booking contribution registers these through its `mcpOperations` hook;
+ * call this directly only where Booking is not composed. No public protocols
+ * or provider credentials are exposed.
+ */
 export function registerBookingMcpOperations(
   server: McpServer,
   credential: ApiCredential,

@@ -42,6 +42,7 @@ import type {
 } from './contracts';
 import type { CalendarDatabase } from './database';
 import { createCalendarOperationRegistrations } from './operations';
+import { registerCalendarMcpOperations, type CalendarMcpOptions } from './mcp';
 import { createCalendarProtectedValueCodec } from './protected-value-codec';
 import type { CalendarProtectedValueCodec } from './protected-values';
 import { createCalendarRepository } from './repository';
@@ -60,6 +61,12 @@ const MAXIMUM_SYSTEM_ACTOR_ID_CHARACTERS = 128;
 export interface CalendarContributionOptions {
   /** Actor recorded for channel work; defaults to 'calendar-channel-worker'. */
   readonly systemActorId?: string;
+  /**
+   * Options for the module's MCP tools, such as an installation's
+   * `beforeInvoke` constraint, which its other administrative adapters apply
+   * too.
+   */
+  readonly mcp?: CalendarMcpOptions;
 }
 
 export interface CalendarContributionConfiguration {
@@ -185,6 +192,16 @@ export function calendarContribution(
         scheduler: lazy.services.scheduler
       }),
     runtimes: () => [calendarApplicationRuntime],
+    // Every action the admin screens offer is reachable through MCP for the
+    // same role; each tool still needs its operation's own scopes.
+    mcpOperations: () => (server, credential, site, registry) =>
+      registerCalendarMcpOperations(
+        server,
+        credential,
+        site,
+        registry,
+        options?.mcp
+      ),
     adminScreens: (lazy): readonly AdminContributedScreen[] => {
       const baseActions = createCalendarAdminActions(lazy.operationRegistry);
       return [

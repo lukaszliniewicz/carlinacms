@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
 import { idempotencyKeySchema } from '@carlinacms/sveltekit/server/api/contracts';
 import { CRM_ASSOCIATION_KEY_PATTERN } from './association-contracts';
 
@@ -147,9 +148,9 @@ const addressInput = z.strictObject({
 
 const partyInput = z.strictObject({
   kind: partyKind,
-  names: z.array(nameInput).max(8),
-  contactPoints: z.array(contactInput).max(16),
-  addresses: z.array(addressInput).max(8)
+  names: boundedArray(nameInput, 8),
+  contactPoints: boundedArray(contactInput, 16),
+  addresses: boundedArray(addressInput, 8)
 });
 
 const associationKey = z.string().regex(CRM_ASSOCIATION_KEY_PATTERN);
@@ -207,7 +208,7 @@ export const crmMcpInputSchemas = {
   }),
   'crm.party.find-candidates': z.strictObject({
     kind: partyKind.optional(),
-    contactPoints: z.array(contactInput).max(16).optional(),
+    contactPoints: boundedArray(contactInput, 16).optional(),
     limit: z.number().int().min(1).max(10).optional()
   }),
   'crm.party.create': z.strictObject({
@@ -240,7 +241,7 @@ export const crmMcpInputSchemas = {
     .strictObject({
       partyId,
       lockVersion,
-      tagKeys: z.array(associationKey).max(TAG_MAX),
+      tagKeys: boundedArray(associationKey, TAG_MAX),
       idempotencyKey: idempotencyKeySchema
     })
     .refine((input) => new Set(input.tagKeys).size === input.tagKeys.length),
@@ -248,14 +249,13 @@ export const crmMcpInputSchemas = {
     .strictObject({
       partyId,
       lockVersion,
-      relationships: z
-        .array(
-          z.strictObject({
-            targetPartyId: partyId,
-            relationType: associationKey
-          })
-        )
-        .max(RELATIONSHIP_MAX),
+      relationships: boundedArray(
+        z.strictObject({
+          targetPartyId: partyId,
+          relationType: associationKey
+        }),
+        RELATIONSHIP_MAX
+      ),
       idempotencyKey: idempotencyKeySchema
     })
     .refine(

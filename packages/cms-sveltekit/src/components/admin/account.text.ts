@@ -109,6 +109,8 @@ export const accountText = defineInterfaceText({
       'Read private booking resources, policies and reservations. Administrator only.',
     scopeBookingWrite:
       'Manage booking inventory, policies, reservations and reviewed financial workflows. Administrator only.',
+    scopeBookingAttest:
+      'Request booking cancellations, publish reservation policies, and record arrivals and departures, each with an operator attestation. Administrator only.',
     scopePaymentsRead:
       'Read payment obligations, collection attempts, refunds and disputes. Administrator only.',
     scopePaymentsWrite:
@@ -243,6 +245,8 @@ export const accountText = defineInterfaceText({
       'Odczyt prywatnych zasobów, zasad i rezerwacji. Tylko dla administratorów.',
     scopeBookingWrite:
       'Zarządzanie zasobami, zasadami, rezerwacjami i sprawdzonymi operacjami finansowymi rezerwacji. Tylko dla administratorów.',
+    scopeBookingAttest:
+      'Zgłaszanie anulowania rezerwacji, publikowanie zasad rezerwacji oraz odnotowywanie przyjazdów i wyjazdów, każdorazowo z potwierdzeniem operatora. Tylko dla administratorów.',
     scopePaymentsRead:
       'Odczyt zobowiązań płatniczych, prób pobrania, zwrotów i sporów. Tylko dla administratorów.',
     scopePaymentsWrite:
@@ -385,6 +389,8 @@ export const accountText = defineInterfaceText({
       'Private Buchungsressourcen, Richtlinien und Reservierungen lesen. Nur für Administratoren.',
     scopeBookingWrite:
       'Buchungsressourcen, Richtlinien, Reservierungen und geprüfte Finanzabläufe verwalten. Nur für Administratoren.',
+    scopeBookingAttest:
+      'Buchungsstornierungen beantragen, Reservierungsrichtlinien veröffentlichen sowie An- und Abreisen erfassen, jeweils mit ausdrücklicher Bestätigung der handelnden Person. Nur für Administratoren.',
     scopePaymentsRead:
       'Zahlungsverpflichtungen, Einzugsversuche, Erstattungen und Streitfälle lesen. Nur für Administratoren.',
     scopePaymentsWrite:
