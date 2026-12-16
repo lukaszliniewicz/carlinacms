@@ -23,6 +23,11 @@ import {
   type PagePairIntent
 } from '@carlinacms/sveltekit/server/content/page-pair-writer';
 import {
+  cancelPageSchedule,
+  schedulePage
+} from '@carlinacms/sveltekit/server/content/page-schedule-service';
+import { changePageSlug } from '@carlinacms/sveltekit/server/content/page-slug-service';
+import {
   getPageRevision,
   listPageRevisions,
   restorePageRevision,
@@ -62,6 +67,11 @@ type PageMutationInput = PageIdInput & {
   lockVersion?: unknown;
 };
 type PageLockInput = PageIdInput & { lockVersion: number };
+type PageSlugInput = PageLockInput & { slug: string };
+type PageScheduleInput = PageLockInput & {
+  publishAt: string;
+  reviewDecision?: 'publish_anyway';
+};
 type PageRevisionInput = PageIdInput & { revisionId: string };
 type PageRevisionRestoreInput = PageRevisionInput & { lockVersion: number };
 type PagePairBaseInput = {
@@ -186,6 +196,18 @@ export interface PageOperationContract {
   'page.unpublish': {
     input: PageLockInput;
     result: Awaited<ReturnType<typeof unpublishPage>>;
+  };
+  'page.change-slug': {
+    input: PageSlugInput;
+    result: Awaited<ReturnType<typeof changePageSlug>>;
+  };
+  'page.schedule': {
+    input: PageScheduleInput;
+    result: Awaited<ReturnType<typeof schedulePage>>;
+  };
+  'page.cancel-schedule': {
+    input: PageLockInput;
+    result: Awaited<ReturnType<typeof cancelPageSchedule>>;
   };
   'page.delete-draft': {
     input: PageLockInput;
@@ -379,6 +401,37 @@ export function createPageOperationRegistrations(
           lifecycleActor(context),
           contentTypeLifecycle
         )
+    },
+    {
+      id: 'page.change-slug',
+      handler: (
+        { pageId, slug, lockVersion }: PageSlugInput,
+        context: OperationContext
+      ) =>
+        changePageSlug(pageId, { slug, lockVersion }, lifecycleActor(context))
+    },
+    {
+      id: 'page.schedule',
+      handler: (
+        { pageId, publishAt, lockVersion, reviewDecision }: PageScheduleInput,
+        context: OperationContext
+      ) =>
+        schedulePage(
+          pageId,
+          {
+            publishAt,
+            lockVersion,
+            ...(reviewDecision ? { reviewDecision } : {})
+          },
+          lifecycleActor(context)
+        )
+    },
+    {
+      id: 'page.cancel-schedule',
+      handler: (
+        { pageId, lockVersion }: PageLockInput,
+        context: OperationContext
+      ) => cancelPageSchedule(pageId, lockVersion, lifecycleActor(context))
     },
     {
       id: 'page.delete-draft',

@@ -17,6 +17,12 @@ export interface PageEditorFieldAvailability {
   readonly frontend: boolean;
 }
 
+/** The name a page kind is offered under when a page is created. */
+export interface PageKindCreation {
+  readonly label: string;
+  readonly description?: string;
+}
+
 export interface PageEditorProfileDefinition {
   /**
    * A stable, module-owned identifier used in discovery and diagnostics.
@@ -44,6 +50,12 @@ export interface PageEditorProfileDefinition {
    * every registered block kind is allowed.
    */
   readonly allowedBlocks?: readonly string[];
+  /**
+   * Offers the page kinds this profile applies to when an editor creates a
+   * page, under this name. Omitted keeps them out of the choice, as for a
+   * kind a site seeds or creates only in code.
+   */
+  readonly creation?: PageKindCreation;
   readonly agentGuidance?: string;
 }
 
@@ -60,6 +72,12 @@ export interface ResolvedPageEditorProfile {
     Record<PageEditorFieldId, PageEditorFieldAvailability>
   >;
   readonly allowedBlocks?: readonly string[];
+  /**
+   * Offers the page kinds this profile applies to when an editor creates a
+   * page, under this name. Omitted keeps them out of the choice, as for a
+   * kind a site seeds or creates only in code.
+   */
+  readonly creation?: PageKindCreation;
   readonly agentGuidance?: string;
 }
 
@@ -158,6 +176,20 @@ export function validatePageEditorProfileDefinition(
         `Page-editor profile "${profile.id}" has invalid allowed blocks.`
       );
     }
+  }
+  if (
+    profile.creation !== undefined &&
+    (!profile.creation ||
+      typeof profile.creation !== 'object' ||
+      typeof profile.creation.label !== 'string' ||
+      !profile.creation.label.trim() ||
+      (profile.creation.description !== undefined &&
+        (typeof profile.creation.description !== 'string' ||
+          !profile.creation.description.trim())))
+  ) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" has an invalid creation label.`
+    );
   }
   if (profile.agentGuidance !== undefined && !profile.agentGuidance.trim()) {
     throw new Error(

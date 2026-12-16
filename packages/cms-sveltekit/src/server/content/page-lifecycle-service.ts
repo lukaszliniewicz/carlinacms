@@ -16,6 +16,8 @@ import {
   draftPageMediaReferences,
   replacePageMediaUsages
 } from './page-media-usages';
+import { isCreatablePageKind } from './page-kinds';
+import { cancelPendingPageSchedule } from './page-schedules';
 
 type LifecycleActor = {
   userId: string;
@@ -116,6 +118,13 @@ export async function unpublishPage(
             'This page changed elsewhere. Read it again before unpublishing.',
           details: { code: 'page.changed_elsewhere' }
         };
+      // A page taken off the site does not come back on its own: a pending
+      // scheduled publication is cancelled with it.
+      const cancelledSchedules = await cancelPendingPageSchedule(
+        tx,
+        current.id,
+        new Date()
+      );
       // Media that only the removed publication showed is no longer protected.
       await replacePageMediaUsages(tx, current.id, [
         draftPageMediaReferences(
@@ -140,6 +149,7 @@ export async function unpublishPage(
         entityId: current.id,
         payload: {
           locale: current.locale,
+          scheduleCancelled: cancelledSchedules.length > 0,
           surface: actor.surface,
           apiKeyId: actor.apiKeyId
         },
@@ -148,7 +158,12 @@ export async function unpublishPage(
       return {
         ok: true,
         status: 200,
-        data: { pageId: current.id, status: 'draft', lockVersion: nextVersion }
+        data: {
+          pageId: current.id,
+          status: 'draft',
+          lockVersion: nextVersion,
+          scheduleCancelled: cancelledSchedules.length > 0
+        }
       };
     }
   );
@@ -203,13 +218,16 @@ export async function deletePageDraft(
             code: 'page.changed_elsewhere'
           }
         };
-      if (current.seedOwned || current.kind !== 'standard')
+      if (
+        current.seedOwned ||
+        !isCreatablePageKind(getConfiguredCmsRegistry(), current.kind)
+      )
         return {
           ok: false,
           status: 400,
           code: 'page.delete_restricted',
           message:
-            'Only custom standard pages can be permanently deleted. Use archive or unpublish for managed page types.',
+            'Only custom pages of a kind editors can create may be permanently deleted. Use archive or unpublish for managed page types.',
           details: { code: 'page.delete_restricted' }
         };
       const [publication] = await tx

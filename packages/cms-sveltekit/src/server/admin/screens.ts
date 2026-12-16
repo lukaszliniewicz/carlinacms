@@ -28,6 +28,7 @@ import {
 } from './presentation';
 import { loadAdminDashboard } from './profile';
 import { adminRedirectActions, loadAdminRedirects } from './redirects';
+import { adminLanguageActions, loadAdminLanguages } from './languages';
 import type {
   AdminScreen,
   AdminScreenAction,
@@ -213,6 +214,12 @@ export function createEngineAdminScreens(
       path: 'navigation',
       load: (event) => loadAdminNavigation(event),
       actions: actionsOf(adminNavigationActions)
+    },
+    {
+      id: ids.languages,
+      path: 'languages',
+      load: (event) => loadAdminLanguages(event),
+      actions: actionsOf(adminLanguageActions)
     },
     {
       id: ids.redirects,

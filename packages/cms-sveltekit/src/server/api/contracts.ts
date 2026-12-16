@@ -361,7 +361,15 @@ export const createSourcePageBodySchema = z
       .string()
       .max(pageTextField('socialImageAlt').maxLength)
       .optional(),
-    excludeFromSearch: z.boolean().optional()
+    excludeFromSearch: z.boolean().optional(),
+    kind: z
+      .string()
+      .max(32)
+      .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+      .optional()
+      .describe(
+        'The page kind; one the site overview lists under creatablePageKinds. Defaults to "standard".'
+      )
   })
   .strict();
 
@@ -805,6 +813,33 @@ export const pageLockBodySchema = z
   .object({ lockVersion: z.number().int().min(1) })
   .strict();
 export const pageLockInputSchema = pageLockBodySchema
+  .extend({
+    pageId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const changePageSlugBodySchema = z
+  .object({
+    lockVersion: z.number().int().min(1),
+    slug: slugSchema.min(1)
+  })
+  .strict();
+export const changePageSlugInputSchema = changePageSlugBodySchema
+  .extend({
+    pageId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const schedulePageBodySchema = z
+  .object({
+    lockVersion: z.number().int().min(1),
+    publishAt: z.string().datetime({ offset: true }),
+    reviewDecision: z.literal('publish_anyway').optional()
+  })
+  .strict();
+export const schedulePageInputSchema = schedulePageBodySchema
   .extend({
     pageId: idSchema,
     idempotencyKey: idempotencyKeySchema

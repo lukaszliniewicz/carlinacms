@@ -10,6 +10,7 @@ import {
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
   draftPageMediaReferences,
+  pendingScheduleMediaReferences,
   publishedPageMediaReferences,
   resolvePageMediaUsages,
   writePageMediaUsages
@@ -95,7 +96,8 @@ export async function repairPageMediaUsages(
             page.id,
             surfaces,
             registry.blocks
-          )
+          ),
+          await pendingScheduleMediaReferences(tx, page.id)
         ]);
         missingMediaTotal += resolved.missingMediaIds.length;
         for (const mediaId of resolved.missingMediaIds) {

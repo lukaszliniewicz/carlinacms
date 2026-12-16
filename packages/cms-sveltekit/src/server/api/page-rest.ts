@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import {
+  changePageSlugBodySchema,
   createSourcePageBodySchema,
   createTranslationBodySchema,
   getPageInputSchema,
@@ -12,6 +13,7 @@ import {
   publishPageBodySchema,
   publishPagePairBodySchema,
   restorePageRevisionBodySchema,
+  schedulePageBodySchema,
   translationStatusInputSchema,
   updatePagePairBodySchema,
   updatePageRestBodySchema,
@@ -532,6 +534,75 @@ export function handleUnpublishPageRest(
       result.ok
         ? Response.json(result.data, { status: result.status })
         : resultError(result, 'The page could not be unpublished.'),
+    invalidPageId
+  );
+}
+
+export function handleChangePageSlugRest(
+  event: RestEvent,
+  registry: ServerOperationRegistry
+) {
+  return invokeCommand(
+    event,
+    registry,
+    'page.change-slug',
+    changePageSlugBodySchema,
+    (body, routeEvent) => ({
+      pageId: routeEvent.params.id ?? '',
+      slug: body.slug,
+      lockVersion: body.lockVersion
+    }),
+    (result) =>
+      result.ok
+        ? Response.json(result.data, { status: result.status })
+        : resultError(result, 'The page address could not be changed.'),
+    invalidPageId
+  );
+}
+
+export function handleSchedulePageRest(
+  event: RestEvent,
+  registry: ServerOperationRegistry
+) {
+  return invokeCommand(
+    event,
+    registry,
+    'page.schedule',
+    schedulePageBodySchema,
+    (body, routeEvent) => ({
+      pageId: routeEvent.params.id ?? '',
+      publishAt: body.publishAt,
+      lockVersion: body.lockVersion,
+      ...(body.reviewDecision ? { reviewDecision: body.reviewDecision } : {})
+    }),
+    (result) =>
+      result.ok
+        ? Response.json(result.data, { status: result.status })
+        : resultError(result, 'The page publication could not be scheduled.'),
+    invalidPageId
+  );
+}
+
+export function handleCancelPageScheduleRest(
+  event: RestEvent,
+  registry: ServerOperationRegistry
+) {
+  return invokeCommand(
+    event,
+    registry,
+    'page.cancel-schedule',
+    pageLockBodySchema,
+    (body, routeEvent) => ({
+      pageId: routeEvent.params.id ?? '',
+      lockVersion: body.lockVersion
+    }),
+    (result) =>
+      result.ok
+        ? Response.json(result.data, { status: result.status })
+        : resultError(
+            result,
+            'The scheduled publication could not be cancelled.'
+          ),
     invalidPageId
   );
 }

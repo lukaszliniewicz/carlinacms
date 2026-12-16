@@ -78,7 +78,10 @@ describe('normal-page unpublish administration', () => {
       expect(names.includes('default') && names.length > 1).toBe(false);
     }
     expect(Object.keys(createAdminPageEditorActions(registry)).sort()).toEqual([
+      'cancelSchedule',
+      'changeSlug',
       'save',
+      'schedule',
       'unpublish'
     ]);
     expect(
@@ -288,9 +291,10 @@ describe('normal-page unpublish administration', () => {
     expect(() => compile(list, { generate: 'server' })).not.toThrow();
     expect(() => compile(editor, { generate: 'server' })).not.toThrow();
     expect(server.match(/invoke\(\s*'page\.unpublish'/g)).toHaveLength(2);
+    // The two unpublish actions and the address and schedule actions.
     expect(
       server.match(/const access = requirePublisher\(event\.locals\);/g)
-    ).toHaveLength(2);
+    ).toHaveLength(5);
     expect(server).toContain(
       'operationContextFromEditor(access, event.getClientAddress())'
     );

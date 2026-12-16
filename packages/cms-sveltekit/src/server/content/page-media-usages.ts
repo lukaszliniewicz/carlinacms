@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 import type { EditableSurfaceDefinition } from '@carlinacms/core/editable-surfaces';
 import type { db } from '@carlinacms/sveltekit/server/db';
@@ -7,6 +8,7 @@ import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   mediaAssets,
   mediaUsages,
+  pagePublicationSchedules,
   pagePublications
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import { richTextMediaIds, richTextMediaReferences } from './media-references';
@@ -250,16 +252,54 @@ export async function writePageMediaUsages(
 }
 
 /**
+ * The media a page's pending scheduled publication will show, or null when
+ * nothing is scheduled. The snapshot is read with the surfaces and blocks of
+ * the kind it records, as the scheduled version may predate later edits.
+ */
+export async function pendingScheduleMediaReferences(
+  tx: CoreTransaction,
+  pageId: string
+): Promise<PageMediaReferences | null> {
+  const [schedule] = await tx
+    .select({ snapshot: pagePublicationSchedules.snapshot })
+    .from(pagePublicationSchedules)
+    .where(
+      and(
+        eq(pagePublicationSchedules.pageId, pageId),
+        isNull(pagePublicationSchedules.completedAt),
+        isNull(pagePublicationSchedules.cancelledAt)
+      )
+    )
+    .limit(1);
+  if (!schedule) return null;
+  const snapshot = fromJsonColumn(schedule.snapshot);
+  const kind = record(snapshot)?.kind;
+  const registry = getConfiguredCmsRegistry();
+  return publicationSnapshotMediaReferences(
+    snapshot,
+    typeof kind === 'string'
+      ? registry.getEditableSurfacesFor('page', kind)
+      : [],
+    registry.blocks
+  );
+}
+
+/**
  * Replaces a page's usage rows with the union of the versions given. Writers
  * pass the draft and the live publication, so media that only the public page
- * still shows keeps its delete protection until that publication changes.
+ * still shows keeps its delete protection until that publication changes. A
+ * pending scheduled publication is always included, so media it will show
+ * cannot be deleted before it goes live.
  */
 export async function replacePageMediaUsages(
   tx: CoreTransaction,
   pageId: string,
   versions: readonly (PageMediaReferences | null | undefined)[]
 ): Promise<PageMediaUsageReplacement> {
-  const resolved = await resolvePageMediaUsages(tx, versions);
+  const resolved = await resolvePageMediaUsages(tx, [
+    ...versions,
+    await pendingScheduleMediaReferences(tx, pageId)
+  ]);
   await writePageMediaUsages(tx, pageId, resolved.entries);
   return resolved;
 }

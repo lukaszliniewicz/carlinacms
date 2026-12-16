@@ -22,6 +22,7 @@ type DurableWorkerOptions = {
 
 const {
   mediaRun,
+  publicationRun,
   calendarRun,
   calendarServices,
   end,
@@ -30,6 +31,7 @@ const {
   createDurableWorker
 } = vi.hoisted(() => ({
   mediaRun: vi.fn<Runner>(),
+  publicationRun: vi.fn<Runner>(),
   calendarRun: vi.fn<Runner>(),
   calendarServices: vi.fn<(handle: unknown) => unknown>(),
   end: vi.fn<() => Promise<void>>(),
@@ -45,6 +47,9 @@ vi.mock('dotenv/config', () => ({}));
 vi.mock('@carlinacms/sveltekit/server/db', () => ({ pool: { end } }));
 vi.mock('@carlinacms/media/server/worker', () => ({
   runMediaWorker: mediaRun
+}));
+vi.mock('@carlinacms/sveltekit/server/page-publication-worker', () => ({
+  runPagePublicationWorker: publicationRun
 }));
 vi.mock(
   '../../packages/cms-cli/template/site/src/lib/site/application',
@@ -66,6 +71,7 @@ type Entrypoint = {
   readonly load: () => Promise<unknown>;
   readonly run: RunnerMock;
   readonly runtimeMessage: string;
+  readonly cleanupMessage: string;
 };
 
 const mediaEntrypoints: readonly Entrypoint[] = [
@@ -74,13 +80,32 @@ const mediaEntrypoints: readonly Entrypoint[] = [
     load: () =>
       import('../../packages/cms-cli/template/site/scripts/media-worker'),
     run: mediaRun,
-    runtimeMessage: 'Media worker stopped because its runtime is unavailable.'
+    runtimeMessage: 'Media worker stopped because its runtime is unavailable.',
+    cleanupMessage: 'Media worker database cleanup failed.'
   },
   {
     name: 'reference media worker',
     load: () => import('../../apps/reference-site/scripts/media-worker'),
     run: mediaRun,
-    runtimeMessage: 'Media worker stopped because its runtime is unavailable.'
+    runtimeMessage: 'Media worker stopped because its runtime is unavailable.',
+    cleanupMessage: 'Media worker database cleanup failed.'
+  },
+  {
+    name: 'starter page publication worker',
+    load: () =>
+      import('../../packages/cms-cli/template/site/scripts/publication-worker'),
+    run: publicationRun,
+    runtimeMessage:
+      'Page publication worker stopped because its runtime is unavailable.',
+    cleanupMessage: 'Page publication worker database cleanup failed.'
+  },
+  {
+    name: 'reference page publication worker',
+    load: () => import('../../apps/reference-site/scripts/publication-worker'),
+    run: publicationRun,
+    runtimeMessage:
+      'Page publication worker stopped because its runtime is unavailable.',
+    cleanupMessage: 'Page publication worker database cleanup failed.'
   }
 ];
 
@@ -193,9 +218,7 @@ describe.each(mediaEntrypoints)('$name resource lifecycle', (entrypoint) => {
     await entrypoint.load();
 
     expect(console.error).toHaveBeenCalledOnce();
-    expect(console.error).toHaveBeenCalledWith(
-      'Media worker database cleanup failed.'
-    );
+    expect(console.error).toHaveBeenCalledWith(entrypoint.cleanupMessage);
     expect(process.exitCode).toBe(1);
     expect(end).toHaveBeenCalledOnce();
     expectBothListenersRemoved();

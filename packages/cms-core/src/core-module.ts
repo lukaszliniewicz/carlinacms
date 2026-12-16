@@ -875,6 +875,72 @@ export const coreCmsModule = {
         }
       }
     ),
+    pageCommand(
+      'page.change-slug',
+      'Move a page to a new address in its language, redirecting the old one.',
+      {
+        scopes: ['content:publish'],
+        role: 'publisher',
+        sideEffect: 'publish',
+        optimisticLock: true,
+        auditAction: 'page.change-slug',
+        adapters: {
+          rest: {
+            method: 'PUT',
+            path: '/api/v1/pages/{id}/slug',
+            operationId: 'changePageSlug'
+          },
+          mcp: { name: 'change_page_slug', title: 'Change page address' },
+          ui: { actions: ['admin.edit.changeSlug'] }
+        }
+      }
+    ),
+    pageCommand(
+      'page.schedule',
+      'Schedule the saved page draft for publication at a set time.',
+      {
+        scopes: ['content:publish'],
+        role: 'publisher',
+        sideEffect: 'publish',
+        optimisticLock: true,
+        auditAction: 'page.schedule',
+        adapters: {
+          rest: {
+            method: 'PUT',
+            path: '/api/v1/pages/{id}/publication-schedule',
+            operationId: 'schedulePage'
+          },
+          mcp: {
+            name: 'schedule_page_publication',
+            title: 'Schedule page publication'
+          },
+          ui: { actions: ['admin.edit.schedule'] }
+        }
+      }
+    ),
+    pageCommand(
+      'page.cancel-schedule',
+      'Cancel a page’s pending scheduled publication.',
+      {
+        scopes: ['content:publish'],
+        role: 'publisher',
+        sideEffect: 'publish',
+        optimisticLock: true,
+        auditAction: 'page.schedule-cancel',
+        adapters: {
+          rest: {
+            method: 'DELETE',
+            path: '/api/v1/pages/{id}/publication-schedule',
+            operationId: 'cancelPageSchedule'
+          },
+          mcp: {
+            name: 'cancel_page_publication_schedule',
+            title: 'Cancel scheduled page publication'
+          },
+          ui: { actions: ['admin.edit.cancelSchedule'] }
+        }
+      }
+    ),
     pageCommand('page.delete-draft', 'Delete an unpublished page draft.', {
       scopes: ['content:delete'],
       role: 'admin',

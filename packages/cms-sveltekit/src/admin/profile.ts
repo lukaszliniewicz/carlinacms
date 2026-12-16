@@ -6,6 +6,7 @@ export type AdminCapability =
   | 'theme'
   | 'seo'
   | 'navigation'
+  | 'languages'
   | 'redirects'
   | 'users'
   | 'agent-access'
@@ -72,6 +73,13 @@ const defaultItems: Readonly<Record<AdminCapability, AdminNavigationItem>> =
       icon: 'navigation',
       role: 'admin'
     },
+    languages: {
+      id: 'core.languages',
+      label: 'Languages',
+      href: '/admin/languages',
+      icon: 'languages',
+      role: 'admin'
+    },
     redirects: {
       id: 'core.redirects',
       label: 'Redirects',
@@ -110,6 +118,7 @@ export const defaultAdminCapabilities = Object.freeze([
   'theme',
   'seo',
   'navigation',
+  'languages',
   'redirects',
   'users',
   'agent-access',

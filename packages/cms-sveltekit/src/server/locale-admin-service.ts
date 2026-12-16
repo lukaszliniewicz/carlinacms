@@ -40,6 +40,8 @@ type LocaleAdminResult<T> =
       ok: false;
       status: 400 | 403 | 404 | 409 | 503;
       message: string;
+      /** The stable `locales.…` code for display translation. */
+      code?: string;
       details?: Record<string, unknown>;
     };
 
@@ -53,6 +55,7 @@ export async function listLocaleAdministration(): Promise<
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   const [configuration, locales, messages] = await Promise.all([
@@ -89,10 +92,16 @@ export async function getLocaleMessages(
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   if (!(await getSiteLocale(locale, { includeDrafts: true })))
-    return { ok: false, status: 404, message: 'Configured locale not found.' };
+    return {
+      ok: false,
+      status: 404,
+      code: 'locales.not_found',
+      message: 'Configured locale not found.'
+    };
   const [row] = await db
     .select()
     .from(localeMessages)
@@ -102,6 +111,7 @@ export async function getLocaleMessages(
     return {
       ok: false,
       status: 404,
+      code: 'locales.messages_not_found',
       message: 'Locale message catalog not found.'
     };
   return {
@@ -124,12 +134,14 @@ export async function createLocale(
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   if (!actor.isAdmin)
     return {
       ok: false,
       status: 403,
+      code: 'locales.admin_required',
       message: 'Administrator access is required to add a language.'
     };
   const code = normalizeLocaleCode(String(input.code ?? ''));
@@ -156,6 +168,7 @@ export async function createLocale(
     return {
       ok: false,
       status: 400,
+      code: 'locales.create_fields_invalid',
       message:
         'Send a canonical locale code, names, direction, Open Graph locale, and current configuration lockVersion.'
     };
@@ -176,6 +189,7 @@ export async function createLocale(
           return {
             ok: false,
             status: 409,
+            code: 'locales.configuration_changed',
             message:
               'Website language configuration changed. Read it again before adding a locale.',
             details: { currentLockVersion: configuration?.lockVersion }
@@ -189,6 +203,7 @@ export async function createLocale(
           return {
             ok: false,
             status: 409,
+            code: 'locales.code_exists',
             message: 'That locale code already exists and cannot be renamed.'
           };
         const [last] = await tx
@@ -278,6 +293,7 @@ export async function createLocale(
       return {
         ok: false,
         status: 409,
+        code: 'locales.code_exists',
         message: 'That locale code was created concurrently.'
       };
     throw cause;
@@ -293,12 +309,14 @@ export async function updateLocale(
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   if (!actor.isAdmin)
     return {
       ok: false,
       status: 403,
+      code: 'locales.admin_required',
       message: 'Administrator access is required to change languages.'
     };
   const lockVersion = Number(input.lockVersion);
@@ -319,12 +337,14 @@ export async function updateLocale(
         return {
           ok: false,
           status: 404,
+          code: 'locales.not_found',
           message: 'Configured locale not found.'
         };
       if (current.lockVersion !== lockVersion)
         return {
           ok: false,
           status: 409,
+          code: 'locales.changed_elsewhere',
           message:
             'Language settings changed elsewhere. Read them again before saving.',
           details: { currentLockVersion: current.lockVersion }
@@ -334,11 +354,12 @@ export async function updateLocale(
         .from(siteConfiguration)
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
+      const primaryLocale =
+        configuration?.primaryLocale ??
+        getFallbackSiteConfiguration().primaryLocale;
       const statusError = validateLocaleStatusChange({
         code,
-        primaryLocale:
-          configuration?.primaryLocale ??
-          getFallbackSiteConfiguration().primaryLocale,
+        primaryLocale,
         status,
         activationReady: readiness.ready
       });
@@ -346,6 +367,10 @@ export async function updateLocale(
         return {
           ok: false,
           status: 400,
+          code:
+            readiness.ready && code === primaryLocale
+              ? 'locales.primary_must_stay_active'
+              : 'locales.not_ready',
           message: readiness.ready
             ? statusError
             : `Activation requires: ${[...readiness.missing, ...readiness.missingMessageKeys].join(', ')}.`
@@ -381,6 +406,7 @@ export async function updateLocale(
         return {
           ok: false,
           status: 400,
+          code: 'locales.update_fields_invalid',
           message:
             'Language names, Open Graph locale, and integer order are required.'
         };
@@ -407,6 +433,7 @@ export async function updateLocale(
         return {
           ok: false,
           status: 409,
+          code: 'locales.changed_elsewhere',
           message:
             'Language settings changed elsewhere. Read them again before saving.'
         };
@@ -433,12 +460,14 @@ export async function updateLocaleMessages(
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   if (!actor.isAdmin)
     return {
       ok: false,
       status: 403,
+      code: 'locales.admin_required',
       message: 'Administrator access is required to change interface messages.'
     };
   const lockVersion = Number(input.lockVersion);
@@ -454,6 +483,7 @@ export async function updateLocaleMessages(
     return {
       ok: false,
       status: 400,
+      code: 'locales.unknown_message_keys',
       message: `Unknown interface message keys: ${unknown.join(', ')}`
     };
   return db.transaction(
@@ -468,12 +498,14 @@ export async function updateLocaleMessages(
         return {
           ok: false,
           status: 404,
+          code: 'locales.messages_not_found',
           message: 'Locale message catalog not found.'
         };
       if (current.lockVersion !== lockVersion)
         return {
           ok: false,
           status: 409,
+          code: 'locales.messages_changed_elsewhere',
           message:
             'Interface messages changed elsewhere. Read them again before saving.',
           details: { currentLockVersion: current.lockVersion }
@@ -496,6 +528,7 @@ export async function updateLocaleMessages(
         return {
           ok: false,
           status: 400,
+          code: 'locales.active_messages_incomplete',
           message: `Active languages require every interface message. Missing: ${missing.join(', ')}`
         };
       const nextVersion = current.lockVersion + 1;
@@ -512,6 +545,7 @@ export async function updateLocaleMessages(
         return {
           ok: false,
           status: 409,
+          code: 'locales.messages_changed_elsewhere',
           message:
             'Interface messages changed elsewhere. Read them again before saving.'
         };
@@ -546,6 +580,7 @@ export async function setPrimaryLocale(
     return {
       ok: false,
       status: 503,
+      code: 'locales.database_not_configured',
       message: 'The database is not configured.'
     };
   if (!actor.isAdmin)

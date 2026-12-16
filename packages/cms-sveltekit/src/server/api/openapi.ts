@@ -41,6 +41,9 @@ export const DEFAULT_PROFILE_REST_OPERATION_IDS = Object.freeze([
   'page.publish',
   'page.publish-pair',
   'page.unpublish',
+  'page.change-slug',
+  'page.schedule',
+  'page.cancel-schedule',
   'page.delete-draft',
   'page.restore-revision',
   'page.revert-to-published'

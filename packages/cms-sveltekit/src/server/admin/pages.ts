@@ -34,6 +34,11 @@ import {
 import { db } from '@carlinacms/sveltekit/server/db';
 import { pages } from '@carlinacms/sveltekit/server/db/schema/core';
 import { eq } from 'drizzle-orm';
+import {
+  creatablePageKinds,
+  moduleOwnedPageKinds
+} from '@carlinacms/sveltekit/server/content/page-kinds';
+import { readPendingPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
 
 type InvokePageOperation = <TId extends keyof PageOperationContract>(
   id: TId,
@@ -143,6 +148,7 @@ export async function loadAdminPages(event: { locals: App.Locals; url: URL }) {
     primaryLocale: configuration.primaryLocale,
     targetLocales,
     targetLocale,
+    creatablePageKinds: creatablePageKinds(getConfiguredCmsRegistry()),
     isAdmin: access.isAdmin,
     canPublish: access.canPublish
   };
@@ -167,7 +173,8 @@ export function createAdminPageActions(registry: ServerOperationRegistry) {
           .toLowerCase(),
         introduction: String(data.get('introduction') ?? '')
           .normalize('NFC')
-          .trim()
+          .trim(),
+        kind: String(data.get('kind') ?? 'standard').trim() || 'standard'
       };
       const primaryLocale = (await getSiteConfiguration()).primaryLocale;
       const result = await invoke(
@@ -349,9 +356,95 @@ export async function loadAdminPageEditor(
     editorProfile,
     dataBlocks,
     modules,
+    publication: await pagePublicationState(page),
+    moved: event.url.searchParams.get('moved'),
     isAdmin: access.isAdmin,
     canPublish: access.canPublish
   };
+}
+
+/**
+ * What the editor's address and schedule panels show. Module content types
+ * and the home page manage these elsewhere or not at all.
+ */
+async function pagePublicationState(page: {
+  id: string;
+  kind: string;
+  slug: string;
+}) {
+  const moduleOwned = moduleOwnedPageKinds(getConfiguredCmsRegistry()).has(
+    page.kind
+  );
+  return {
+    addressEditable: !moduleOwned && page.kind !== 'home' && page.slug !== '',
+    schedulable: !moduleOwned,
+    schedule: moduleOwned ? null : await readPendingPageSchedule(page.id)
+  };
+}
+
+type PageEditorEvent = {
+  request: Request;
+  locals: App.Locals;
+  params: { locale: string; slug: string };
+  getClientAddress(): string;
+};
+
+type PublishingAction = 'changeSlug' | 'schedule' | 'cancelSchedule';
+
+/**
+ * Reads the page an address or schedule form was posted for, refusing a
+ * stale or mismatched form before an operation runs.
+ */
+async function postedEditorPage(
+  event: PageEditorEvent,
+  form: FormData,
+  publishing: PublishingAction
+) {
+  const refuse = (
+    status: number,
+    code: string,
+    message: string
+  ): { refused: ReturnType<typeof fail> } => ({
+    refused: fail(status, { publishing, success: false, code, message })
+  });
+  const lockVersion = Number(form.get('lockVersion'));
+  if (!Number.isInteger(lockVersion) || lockVersion < 1)
+    return refuse(
+      400,
+      'page.lock_version_required',
+      'A current lock version is required.'
+    );
+  if (!(await getSiteLocale(event.params.locale, { includeDrafts: true })))
+    return refuse(404, 'page.language_not_found', 'Language not found.');
+  const slug = event.params.slug === '_home' ? '' : event.params.slug;
+  const current = await getPage(event.params.locale, { slug }, true);
+  if (!current) return refuse(404, 'page.not_found', 'Page not found.');
+  if (String(form.get('pageId') ?? '').trim() !== current.id)
+    return refuse(
+      400,
+      'page.page_mismatch',
+      'The submitted page id does not match the page being edited.'
+    );
+  return { current, lockVersion };
+}
+
+function publishingFailure(
+  publishing: PublishingAction,
+  result: { status: number; message: string } & Record<string, unknown>
+) {
+  const details =
+    result.details && typeof result.details === 'object'
+      ? (result.details as Record<string, unknown>)
+      : {};
+  return fail(result.status, {
+    publishing,
+    success: false,
+    message: result.message,
+    ...resultCodeParts(result),
+    ...(result.status === 409 && typeof details.currentLockVersion === 'number'
+      ? { conflict: true }
+      : {})
+  });
 }
 
 export function createAdminPageEditorActions(
@@ -447,6 +540,73 @@ export function createAdminPageEditorActions(
         }
         throw cause;
       }
+    },
+    changeSlug: async (event: PageEditorEvent) => {
+      const access = requirePublisher(event.locals);
+      const form = await event.request.formData();
+      const posted = await postedEditorPage(event, form, 'changeSlug');
+      if ('refused' in posted) return posted.refused;
+      const result = await invoke(
+        'page.change-slug',
+        {
+          pageId: posted.current.id,
+          slug: String(form.get('slug') ?? ''),
+          lockVersion: posted.lockVersion
+        },
+        operationContextFromEditor(access, event.getClientAddress())
+      );
+      if (!result.ok) return publishingFailure('changeSlug', result);
+      const query = posted.current.sourcePageId ? '?translation=1' : '';
+      redirect(
+        303,
+        `/admin/edit/${result.data.locale}/${result.data.slug}${query}${query ? '&' : '?'}moved=${result.data.redirect ? 'redirected' : 'draft'}`
+      );
+    },
+    schedule: async (event: PageEditorEvent) => {
+      const access = requirePublisher(event.locals);
+      const form = await event.request.formData();
+      const posted = await postedEditorPage(event, form, 'schedule');
+      if ('refused' in posted) return posted.refused;
+      const publishAt = String(
+        form.get('publishAtIso') || form.get('publishAt') || ''
+      );
+      const result = await invoke(
+        'page.schedule',
+        {
+          pageId: posted.current.id,
+          publishAt,
+          lockVersion: posted.lockVersion,
+          ...(form.get('reviewDecision') === 'publish_anyway'
+            ? { reviewDecision: 'publish_anyway' as const }
+            : {})
+        },
+        operationContextFromEditor(access, event.getClientAddress())
+      );
+      if (!result.ok) return publishingFailure('schedule', result);
+      return {
+        publishing: 'schedule',
+        success: true,
+        code: 'page.scheduled',
+        message: 'The saved draft is scheduled for publication.'
+      };
+    },
+    cancelSchedule: async (event: PageEditorEvent) => {
+      const access = requirePublisher(event.locals);
+      const form = await event.request.formData();
+      const posted = await postedEditorPage(event, form, 'cancelSchedule');
+      if ('refused' in posted) return posted.refused;
+      const result = await invoke(
+        'page.cancel-schedule',
+        { pageId: posted.current.id, lockVersion: posted.lockVersion },
+        operationContextFromEditor(access, event.getClientAddress())
+      );
+      if (!result.ok) return publishingFailure('cancelSchedule', result);
+      return {
+        publishing: 'cancelSchedule',
+        success: true,
+        code: 'page.schedule_cancelled',
+        message: 'The scheduled publication was cancelled.'
+      };
     },
     unpublish: async (event: {
       request: Request;

@@ -57,6 +57,9 @@ export const engineAdminScreenComponents: AdminScreenComponents = {
   [ids.navigation]: screen(
     () => import('../components/admin/AdminNavigation.svelte')
   ),
+  [ids.languages]: screen(
+    () => import('../components/admin/AdminLanguages.svelte')
+  ),
   [ids.redirects]: screen(
     () => import('../components/admin/AdminRedirects.svelte')
   ),

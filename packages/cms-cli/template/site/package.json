@@ -30,6 +30,7 @@
     "db:bootstrap-admin": "node --import tsx scripts/bootstrap-admin.ts",
     "users": "node --import tsx scripts/users.ts",
     "media:worker": "tsx scripts/media-worker.ts",
+    "publication:worker": "tsx scripts/publication-worker.ts",
     "durable-work:worker": "tsx scripts/durable-work-worker.ts",
     "carlinacms:doctor": "carlinacms doctor",
     "quality:static": "pnpm check && node quality/run.mjs",

@@ -15,6 +15,8 @@ const fixtureImagePath = path.join(fixtureDirectory, 'fixtures', FIXTURE_IMAGE);
 
 const PAGE_SLUG = 'browser-suite-page';
 const TRANSLATION_SLUG = 'browser-suite-page-de';
+const MOVED_SLUG = 'browser-suite-page-moved';
+const FEATURE_SLUG = 'browser-suite-features';
 const HEADING = 'Browser suite page, edited in the browser';
 const INTRODUCTION =
   'This introduction was edited by the browser suite before publishing.';
@@ -1173,6 +1175,209 @@ test.describe.serial('browser suite', () => {
           ]
         });
       });
+    });
+  });
+  test('page kind: a profile-declared kind is chosen when creating a page', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await gotoPages(page);
+      const kind = page.getByLabel('Kind of page', { exact: true });
+      await expect(kind).toHaveValue('standard');
+      await kind.selectOption({ label: 'Feature overview' });
+      await expect(
+        page.getByText(
+          'A feature layout with numbered cards below the page copy, and no hero image.'
+        )
+      ).toBeVisible();
+      await page
+        .getByLabel('Page heading', { exact: true })
+        .fill('Browser suite features');
+      await page
+        .getByLabel('Address after /en/', { exact: true })
+        .fill(FEATURE_SLUG);
+      await page
+        .getByLabel('Introduction', { exact: true })
+        .fill('A feature page created by the browser suite.');
+      await page
+        .getByRole('button', { name: 'Create original draft', exact: true })
+        .click();
+      await expect(page).toHaveURL(
+        new RegExp(`/en/${FEATURE_SLUG}\\?edit=1$`, 'u')
+      );
+      // The feature profile has no hero, so the full editor offers none.
+      await page.goto(`/admin/edit/en/${FEATURE_SLUG}`);
+      await expect(
+        page.getByLabel('Page heading', { exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Hero image', exact: true })
+      ).toHaveCount(0);
+    });
+  });
+
+  test('page address: a live page moves and its old address redirects', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      const acceptConfirm = (dialog: Dialog) => {
+        void dialog.accept();
+      };
+      page.on('dialog', acceptConfirm);
+      try {
+        await page.goto(`/admin/edit/en/${PAGE_SLUG}`);
+        const panel = page.getByRole('region', { name: 'Page address' });
+        await expect(panel.getByText(`/en/${PAGE_SLUG}`)).toBeVisible();
+        await panel
+          .getByLabel('New address after /en/', { exact: true })
+          .fill(MOVED_SLUG);
+        await panel
+          .getByRole('button', { name: 'Change address', exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          new RegExp(`/admin/edit/en/${MOVED_SLUG}\\?moved=redirected$`, 'u')
+        );
+        await expect(
+          page.getByText(
+            'The address changed. The old address now redirects here.'
+          )
+        ).toBeVisible();
+
+        const old = await page.request.get(`/en/${PAGE_SLUG}`, {
+          headers: { accept: 'text/html' },
+          maxRedirects: 0
+        });
+        expect(old.status()).toBe(308);
+        // A bounded lifetime, so a browser forgets it if the page moves back.
+        expect(old.headers()['cache-control']).toBe('public, max-age=3600');
+        expect(new URL(old.headers().location ?? '', page.url()).pathname).toBe(
+          `/en/${MOVED_SLUG}`
+        );
+
+        // Moving back removes the reverse redirect instead of looping.
+        await page
+          .getByRole('region', { name: 'Page address' })
+          .getByLabel('New address after /en/', { exact: true })
+          .fill(PAGE_SLUG);
+        await page
+          .getByRole('region', { name: 'Page address' })
+          .getByRole('button', { name: 'Change address', exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          new RegExp(`/admin/edit/en/${PAGE_SLUG}\\?moved=redirected$`, 'u')
+        );
+        const restored = await page.request.get(`/en/${PAGE_SLUG}`, {
+          headers: { accept: 'text/html' },
+          maxRedirects: 0
+        });
+        expect(restored.status()).toBe(200);
+      } finally {
+        page.off('dialog', acceptConfirm);
+      }
+    });
+  });
+
+  test('scheduled publication: a publisher schedules and cancels', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      const acceptConfirm = (dialog: Dialog) => {
+        void dialog.accept();
+      };
+      page.on('dialog', acceptConfirm);
+      try {
+        await page.goto(`/admin/edit/en/${PAGE_SLUG}`);
+        const panel = page.getByRole('region', {
+          name: 'Scheduled publication'
+        });
+        await expect(panel.getByText('Not scheduled.')).toBeVisible();
+        // datetime-local takes the browser's local time without a zone.
+        const at = new Date(Date.now() + 2 * 60 * 60_000);
+        const pad = (value: number) => String(value).padStart(2, '0');
+        const local = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+        await panel
+          .getByLabel('Publish at (your local time)', { exact: true })
+          .fill(local);
+        await panel
+          .getByRole('button', { name: 'Schedule', exact: true })
+          .click();
+        await expect(
+          panel.getByText('The saved draft is scheduled for publication.')
+        ).toBeVisible();
+        await expect(panel.getByText(/^Scheduled for /u)).toBeVisible();
+        await expect(
+          panel.getByRole('button', { name: 'Reschedule', exact: true })
+        ).toBeVisible();
+
+        await panel
+          .getByRole('button', { name: 'Cancel schedule', exact: true })
+          .click();
+        await expect(
+          panel.getByText('The scheduled publication was cancelled.')
+        ).toBeVisible();
+        await expect(panel.getByText('Not scheduled.')).toBeVisible();
+      } finally {
+        page.off('dialog', acceptConfirm);
+      }
+    });
+  });
+
+  test('languages: an administrator adds a draft language and fills its messages', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/admin/languages');
+      await expect(
+        page.getByRole('heading', { name: 'Website languages', exact: true })
+      ).toBeVisible();
+      const add = page.getByRole('region', { name: 'Add a language' });
+      await add.getByLabel('Language code', { exact: true }).fill('fr');
+      await add.getByLabel('Name in English', { exact: true }).fill('French');
+      await add
+        .getByLabel('Name in the language itself', { exact: true })
+        .fill('Français');
+      await add
+        .getByLabel('Region for link previews', { exact: true })
+        .fill('fr_FR');
+      await add
+        .getByRole('button', { name: 'Add as draft', exact: true })
+        .click();
+      await expect(
+        page.getByText(
+          'Language added as a draft. Complete its checklist before it goes live.'
+        )
+      ).toBeVisible();
+
+      const french = page
+        .getByRole('article')
+        .filter({ has: page.getByRole('heading', { name: 'Français' }) });
+      await expect(french.getByText('Draft', { exact: true })).toBeVisible();
+      await expect(
+        french.getByRole('button', { name: 'Make live', exact: true })
+      ).toBeDisabled();
+
+      await french
+        .getByRole('link', { name: 'Edit interface messages', exact: true })
+        .click();
+      const messages = page.getByRole('region', {
+        name: 'Interface messages: Français'
+      });
+      await expect(messages).toBeVisible();
+      // Each message is labelled with the primary language's wording.
+      await messages
+        .getByLabel(/^Language\b/u)
+        .first()
+        .fill('Langue');
+      await messages
+        .getByRole('button', { name: 'Save interface messages', exact: true })
+        .click();
+      await expect(page.getByText('Interface messages saved.')).toBeVisible();
+      await expect(
+        page
+          .getByRole('region', { name: 'Interface messages: Français' })
+          .getByLabel(/^Language\b/u)
+          .first()
+      ).toHaveValue('Langue');
     });
   });
 });

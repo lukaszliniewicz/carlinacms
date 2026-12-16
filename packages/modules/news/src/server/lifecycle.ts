@@ -1,7 +1,15 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { createContentTypeLifecycle } from '@carlinacms/sveltekit/server/content/content-type-lifecycle';
 import { pagePublicationSchedules } from '@carlinacms/sveltekit/server/db/schema/core';
 import { contentEntries } from './db-schema';
+
+/** Completed and cancelled schedules keep their history. */
+const pendingSchedule = (pageId: string) =>
+  and(
+    eq(pagePublicationSchedules.pageId, pageId),
+    isNull(pagePublicationSchedules.completedAt),
+    isNull(pagePublicationSchedules.cancelledAt)
+  );
 
 export const newsContentTypeLifecycle = createContentTypeLifecycle([
   {
@@ -22,7 +30,7 @@ export const newsContentTypeLifecycle = createContentTypeLifecycle([
           claimedBy: null,
           updatedAt: occurredAt
         })
-        .where(eq(pagePublicationSchedules.pageId, page.id));
+        .where(pendingSchedule(page.id));
     },
     async unpublished({ transaction: tx, page, occurredAt }) {
       await tx
@@ -33,7 +41,7 @@ export const newsContentTypeLifecycle = createContentTypeLifecycle([
           claimedBy: null,
           updatedAt: occurredAt
         })
-        .where(eq(pagePublicationSchedules.pageId, page.id));
+        .where(pendingSchedule(page.id));
     }
   }
 ]);
