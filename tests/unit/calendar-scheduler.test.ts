@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { EnqueueDurableWorkInput } from '@carlinacms/sveltekit/server/durable-work';
+import {
+  DurableWorkCollisionError,
+  durablePayloadHash,
+  type EnqueueDurableWorkInput
+} from '@carlinacms/sveltekit/server/durable-work';
 
 import {
   CALENDAR_PUBLICATION_DURABLE_TOPIC,
@@ -267,6 +271,84 @@ describe('calendar channel scheduling', () => {
     expect(correlations[2]).toBe(
       manualCorrelation('sync', FIRST_ID, 'request-two')
     );
+  });
+
+  it('replays a forced publication retry across UTC midnight without failing on the changed range', async () => {
+    const target = connection({ id: FIRST_ID, direction: 'bidirectional' });
+    const jobs = new Map<string, EnqueueDurableWorkInput>();
+    const enqueue = vi.fn(async (input: EnqueueDurableWorkInput) => {
+      const existing = jobs.get(input.deduplicationKey);
+      if (existing) {
+        if (
+          durablePayloadHash(existing.payload) !==
+            durablePayloadHash(input.payload) ||
+          existing.topic !== input.topic ||
+          existing.payloadClassification !== input.payloadClassification
+        ) {
+          throw new DurableWorkCollisionError(
+            'A durable-work deduplication key was reused with different work.'
+          );
+        }
+        return { duplicate: true };
+      }
+      jobs.set(input.deduplicationKey, input);
+      return { duplicate: false };
+    });
+    const scheduler = createCalendarChannelScheduler({
+      repository: stubRepository([target]),
+      publishingProviderKeys: ['google-calendar'],
+      enqueue
+    });
+    const firstDay = { now: () => new Date('2099-08-30T23:59:00.000Z') };
+    const nextDay = { now: () => new Date('2099-08-31T00:01:00.000Z') };
+    const request = {
+      force: true,
+      connectionId: FIRST_ID,
+      requestId: 'request-one'
+    };
+
+    await expect(
+      scheduler.schedule({ ...request, clock: firstDay })
+    ).resolves.toEqual({ syncJobs: 1, publicationJobs: 1 });
+    // Same-day deduplication still replays the duplicate without a collision.
+    await expect(
+      scheduler.schedule({ ...request, clock: firstDay })
+    ).resolves.toEqual({ syncJobs: 1, publicationJobs: 1 });
+    await expect(
+      scheduler.schedule({ ...request, clock: nextDay })
+    ).resolves.toEqual({ syncJobs: 1, publicationJobs: 1 });
+
+    expect(jobs.size).toBe(2);
+    const publication = [...jobs.values()].find(
+      (input) => input.topic === CALENDAR_PUBLICATION_DURABLE_TOPIC
+    );
+    expect(publication?.payload).toMatchObject({
+      connectionId: FIRST_ID,
+      rangeStartDate: '2099-08-29'
+    });
+  });
+
+  it('still fails a durable collision outside a forced publication retry', async () => {
+    const target = connection({ id: FIRST_ID, direction: 'import' });
+    const enqueue = vi.fn(async () => {
+      throw new DurableWorkCollisionError(
+        'A durable-work deduplication key was reused with different work.'
+      );
+    });
+    const scheduler = createCalendarChannelScheduler({
+      repository: stubRepository([target]),
+      publishingProviderKeys: ['google-calendar'],
+      enqueue
+    });
+
+    await expect(
+      scheduler.schedule({
+        force: true,
+        connectionId: FIRST_ID,
+        requestId: 'request-one',
+        clock: { now: () => NOW }
+      })
+    ).rejects.toThrow('deduplication key was reused');
   });
 
   it('rejects a request id without force and an unknown connection id', async () => {

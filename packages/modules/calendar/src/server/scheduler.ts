@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import {
+  DurableWorkCollisionError,
   enqueueDurableWork,
   type EnqueueDurableWorkInput
 } from '@carlinacms/sveltekit/server/durable-work';
@@ -241,15 +242,28 @@ export function createCalendarChannelScheduler(
               scheduleOptions.requestId ?? randomUUID()
             )
           : `calendar-publish:${connection.id}:${bucket}`;
-        await enqueue(
-          planCalendarPublicationDelivery({
-            connectionId: connection.id,
-            correlationId: correlation,
-            rangeStartDate: civilDate(now, -1),
-            rangeEndDate: civilDate(now, 548),
-            retentionExpiresAt
-          })
-        );
+        const publicationPlan = planCalendarPublicationDelivery({
+          connectionId: connection.id,
+          correlationId: correlation,
+          rangeStartDate: civilDate(now, -1),
+          rangeEndDate: civilDate(now, 548),
+          retentionExpiresAt
+        });
+        try {
+          await enqueue(publicationPlan);
+        } catch (error) {
+          // A forced publication request's deduplication key identifies the
+          // request id, connection and kind; only the day-derived range can
+          // differ on a retry after UTC midnight. The original durable job
+          // remains authoritative, so treat that collision as a replay.
+          if (!(
+            error instanceof DurableWorkCollisionError &&
+            scheduleOptions.force &&
+            scheduleOptions.requestId !== undefined
+          )) {
+            throw error;
+          }
+        }
         publicationJobs += 1;
       }
     }

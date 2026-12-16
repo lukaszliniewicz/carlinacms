@@ -50,7 +50,11 @@ function value(form: FormData, name: string, maximum = 255): string {
 function status<T>(result: CalendarResult<T>): number {
   if (result.ok) return 200;
   if (result.error.code === 'not-found') return 404;
-  if (result.error.code === 'conflict') return 409;
+  if (
+    result.error.code === 'conflict' ||
+    result.error.code === 'calendar.connection.configuration_mismatch'
+  )
+    return 409;
   if (result.error.code === 'unavailable') return 503;
   return 400;
 }
@@ -59,6 +63,11 @@ function safeMessage<T>(result: CalendarResult<T>, action: string): string {
   if (result.ok) return '';
   if (result.error.code === 'conflict') {
     return `The connection changed before ${action}. Reload and review its current state.`;
+  }
+  if (result.error.code === 'calendar.connection.configuration_mismatch') {
+    return result.error.field === 'timezone'
+      ? 'The timezone must match the deployment-configured channel for this connection.'
+      : 'The direction must match the deployment-configured channel for this connection.';
   }
   if (result.error.code === 'unavailable') {
     return 'Calendar storage is temporarily unavailable.';

@@ -49,6 +49,8 @@ const serviceMethodNames = [
   'listConnections',
   'readConnection',
   'createConnection',
+  'findCompletedConnectionCreate',
+  'recordConnectionRefresh',
   'updateConnection',
   'setConnectionState',
   'listEvents',
@@ -109,6 +111,7 @@ function fakeCalendarService() {
     serviceMethodNames.map((name) => {
       const method = vi.fn(async (...args: unknown[]) => {
         calls.push({ method: name, args });
+        if (name === 'findCompletedConnectionCreate') return null;
         return { ok: true, value: { method: name } };
       });
       methods.set(name, method);
@@ -346,6 +349,42 @@ describe('Calendar MCP operations', () => {
         credentialId: 'calendar-mcp-test-credential'
       }
     );
+    expect(
+      service.method('findCompletedConnectionCreate')
+    ).toHaveBeenCalledWith({ code: 'airbnb' }, IDEMPOTENCY_KEY, {
+      surface: 'mcp',
+      actorId: 'calendar-mcp-admin',
+      credentialId: 'calendar-mcp-test-credential'
+    });
+  });
+
+  it('replays a completed create before verifying the provider again', async () => {
+    const { client, service, channels } = await openHarness({
+      scopes: ['calendar:write']
+    });
+    service.method('findCompletedConnectionCreate').mockResolvedValueOnce({
+      ok: true,
+      value: { id: CONNECTION_ID, code: 'airbnb' },
+      replayed: true
+    });
+    channels.prepare.mockRejectedValueOnce(new Error('Provider unavailable.'));
+
+    const result = await client.callTool({
+      name: operationToolName('calendar.connection.create'),
+      arguments: { code: 'airbnb', idempotencyKey: IDEMPOTENCY_KEY }
+    });
+
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      ok: true,
+      data: {
+        ok: true,
+        value: { id: CONNECTION_ID, code: 'airbnb' },
+        replayed: true
+      }
+    });
+    expect(channels.prepare).not.toHaveBeenCalled();
+    expect(service.method('createConnection')).not.toHaveBeenCalled();
   });
 
   it('lists configured channels and queues a forced refresh through the registry', async () => {
@@ -373,6 +412,15 @@ describe('Calendar MCP operations', () => {
       connectionId: CONNECTION_ID,
       requestId: IDEMPOTENCY_KEY
     });
+    expect(service.method('recordConnectionRefresh')).toHaveBeenCalledWith(
+      { connectionId: CONNECTION_ID },
+      IDEMPOTENCY_KEY,
+      {
+        surface: 'mcp',
+        actorId: 'calendar-mcp-admin',
+        credentialId: 'calendar-mcp-test-credential'
+      }
+    );
   });
 
   it('refuses the attested set-state tool without operatorAttested before invoking the operation', async () => {

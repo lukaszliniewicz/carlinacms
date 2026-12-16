@@ -127,7 +127,10 @@ export function calendarContribution(
       const configuration = context.configuration;
       const database = context.database<CalendarDatabase>();
       const repository = createCalendarRepository({ database });
-      const admin = createCalendarAdminService({ repository });
+      const admin = createCalendarAdminService({
+        repository,
+        configuredChannels: configuration.calendar.channels
+      });
       const publicationSource = context.port(
         availabilityPublicationSourceCapability
       );

@@ -7,6 +7,7 @@ import {
   isValidCalendarProtectedValue,
   normalizeCalendarProtectedValue
 } from '@carlinacms/module-calendar/server/protected-values';
+import type { CalendarConfiguredChannel } from '@carlinacms/module-calendar/server/configuration';
 import type {
   CalendarConnectionDetail,
   CalendarRepository
@@ -53,6 +54,16 @@ function repository(
           replayed: false
         }) as const
     ),
+    findCompletedConnectionCreate: vi.fn(async () => null),
+    recordConnectionRefresh: vi.fn(
+      async () =>
+        ({
+          kind: 'ok',
+          value: { recorded: true as const },
+          created: true,
+          replayed: false
+        }) as const
+    ),
     updateConnection: vi.fn(
       async () =>
         ({
@@ -88,6 +99,19 @@ function repository(
 }
 
 const admin = { surface: 'admin', actorId: 'admin-1' } as const;
+const configuredChannel = {
+  code: connection.code,
+  label: connection.label,
+  provider: 'google',
+  calendarId: 'calendar@example.test',
+  permissionProfile: 'owned',
+  publicationSummary: 'Reservation',
+  credentialReference: connection.credentialReference,
+  resourceReference: connection.resourceReference,
+  direction: connection.direction,
+  timezone: connection.timezone,
+  stalenessThresholdSeconds: connection.stalenessThresholdSeconds
+} as const satisfies CalendarConfiguredChannel;
 const stalenessNow = new Date('2026-10-14T12:00:00.000Z');
 const stalenessThresholdSeconds = 300;
 
@@ -372,6 +396,56 @@ describe('Calendar module foundation', () => {
       expectNoRepositoryWrites(harness.store);
     }
   );
+
+  it('refuses configured-connection direction and timezone changes that break channel resolution', async () => {
+    const store = repository();
+    const service = createCalendarAdminService({
+      repository: store,
+      configuredChannels: [configuredChannel]
+    });
+    const update = {
+      connectionId: connection.id,
+      label: connection.label,
+      credentialReference: connection.credentialReference,
+      direction: connection.direction,
+      timezone: connection.timezone,
+      stalenessThresholdSeconds: connection.stalenessThresholdSeconds,
+      lockVersion: connection.version
+    };
+
+    await expect(
+      service.updateConnection(
+        { ...update, direction: 'export' },
+        'configured-update-1',
+        admin
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        field: 'direction'
+      }
+    });
+    await expect(
+      service.updateConnection(
+        { ...update, timezone: 'Europe/London' },
+        'configured-update-2',
+        admin
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        field: 'timezone'
+      }
+    });
+    expect(store.updateConnection).not.toHaveBeenCalled();
+
+    await expect(
+      service.updateConnection(update, 'configured-update-3', admin)
+    ).resolves.toMatchObject({ ok: true, value: { version: 2 } });
+    expect(store.updateConnection).toHaveBeenCalledOnce();
+  });
 
   it('normalizes a connection command and derives PII-free idempotency evidence', async () => {
     const store = repository();

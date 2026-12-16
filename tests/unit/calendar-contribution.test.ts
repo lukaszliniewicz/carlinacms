@@ -176,7 +176,15 @@ function stubDatabase(
     orderBy: () => ({ limit: limit(table) }),
     where: () => ({ limit: limit(table) })
   }));
-  return { select: vi.fn(() => ({ from })) };
+  const inserted: Array<{ readonly table: unknown; readonly value: unknown }> =
+    [];
+  const insert = vi.fn((table: unknown) => ({
+    values(value: unknown) {
+      inserted.push({ table, value });
+      return Promise.resolve();
+    }
+  }));
+  return { select: vi.fn(() => ({ from })), insert, inserted };
 }
 
 function feedProvider(): CalendarChannelProvider {
@@ -425,6 +433,41 @@ describe('Calendar contribution composition', () => {
     ).toEqual(['google-calendar']);
   });
 
+  it('wires configured channels into the admin service update guard', async () => {
+    const contribution = calendarContribution();
+    const composition = compose({
+      database: () =>
+        stubDatabase({
+          connections: [connectionRow({ direction: 'import' })],
+          syncStates: [syncRow()]
+        }),
+      contributions: [contribution, providerContribution()]
+    });
+    const admin = composition.services(contribution).admin;
+
+    await expect(
+      admin.updateConnection(
+        {
+          connectionId: CONNECTION_ID,
+          label: 'Airbnb availability',
+          credentialReference: 'feed-main',
+          direction: 'export',
+          timezone: 'Europe/Warsaw',
+          stalenessThresholdSeconds: 10_800,
+          lockVersion: 1
+        },
+        'contribution-update-1',
+        { surface: 'admin', actorId: 'admin-1' }
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        field: 'direction'
+      }
+    });
+  });
+
   it('fails at bind when a configured channel has no provider contribution', () => {
     const contribution = calendarContribution();
     const composition = compose({ contributions: [contribution] });
@@ -550,6 +593,7 @@ describe('Calendar administration screens', () => {
     // The scheduler listed the connections and read the export one, so the
     // forced refresh reached it and queued no job for a non-publishing export.
     expect(stub.select.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(stub.insert).toHaveBeenCalledOnce();
   });
 
   it('lists the configured channels through the registry on the setup screen without binding early', async () => {

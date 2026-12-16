@@ -162,7 +162,11 @@ export type CalendarResult<T> =
       readonly ok: false;
       readonly error: {
         readonly code:
-          'invalid-input' | 'not-found' | 'conflict' | 'unavailable';
+          | 'invalid-input'
+          | 'not-found'
+          | 'conflict'
+          | 'unavailable'
+          | 'calendar.connection.configuration_mismatch';
         readonly field?: string;
       };
     };
@@ -261,6 +265,15 @@ export interface CalendarRepository {
     input: CalendarNormalizedConnectionCreateInput,
     command: CalendarCommandContext
   ): Promise<CalendarRepositoryResult<CalendarConnectionDetail>>;
+  findCompletedConnectionCreate(
+    requestId: string,
+    actor: CalendarActor,
+    code: string
+  ): Promise<CalendarRepositoryResult<CalendarConnectionDetail> | null>;
+  recordConnectionRefresh(
+    connectionId: string,
+    command: CalendarCommandContext
+  ): Promise<CalendarRepositoryResult<{ readonly recorded: true }>>;
   updateConnection(
     input: CalendarNormalizedConnectionUpdateInput,
     command: CalendarCommandContext
@@ -332,6 +345,16 @@ export interface CalendarAdminService {
     requestId: unknown,
     actor: CalendarAdminActor
   ): Promise<CalendarResult<CalendarConnectionDetail>>;
+  findCompletedConnectionCreate(
+    input: CalendarConnectionCreateOperationInput,
+    requestId: unknown,
+    actor: CalendarAdminActor
+  ): Promise<CalendarResult<CalendarConnectionDetail> | null>;
+  recordConnectionRefresh(
+    input: CalendarConnectionRefreshInput,
+    requestId: unknown,
+    actor: CalendarAdminActor
+  ): Promise<CalendarResult<{ readonly recorded: true }>>;
   updateConnection(
     input: CalendarConnectionUpdateInput,
     requestId: unknown,

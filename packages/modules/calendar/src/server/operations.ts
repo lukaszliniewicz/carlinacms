@@ -122,6 +122,12 @@ export function createCalendarOperationRegistrations(
             error: { code: 'invalid-input', field: 'code' }
           } as const;
         }
+        const prior = await service.findCompletedConnectionCreate(
+          { code },
+          requestId,
+          actor
+        );
+        if (prior) return prior;
         let prepared;
         try {
           // Verification stays inside the operation, so an MCP caller can
@@ -178,7 +184,7 @@ export function createCalendarOperationRegistrations(
         input: CalendarConnectionRefreshInput,
         context: OperationContext
       ): Promise<CalendarResult<CalendarRefreshOutcome>> => {
-        calendarAdminActor(context);
+        const actor = calendarAdminActor(context);
         const requestId = operationRequestId(context);
         const connectionId = input?.connectionId;
         if (
@@ -196,6 +202,12 @@ export function createCalendarOperationRegistrations(
             connectionId,
             requestId
           });
+          const recorded = await service.recordConnectionRefresh(
+            { connectionId },
+            requestId,
+            actor
+          );
+          if (!recorded.ok) return { ok: false, error: recorded.error };
           return { ok: true, value };
         } catch (error) {
           return {

@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, lt } from 'drizzle-orm';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 import type {
+  CalendarActor,
   CalendarCommandContext,
   CalendarConnectionDetail,
   CalendarNormalizedEventRecord,
@@ -22,6 +23,10 @@ import {
   isValidCalendarProtectedValue,
   type CalendarProtectedValue
 } from './protected-values';
+import {
+  calendarConnectionCreateHashFields,
+  calendarOperationHash
+} from './request-hash';
 
 type CalendarTransaction = Parameters<
   Parameters<CalendarDatabase['transaction']>[0]
@@ -333,17 +338,17 @@ function validCivilDate(value: unknown): value is string {
   return day <= days[month - 1]!;
 }
 
-function actorFields(command: CalendarCommandContext) {
+function actorFields(actor: CalendarActor) {
   // An MCP administrator is still an administrator actor; only a system
   // actor (the channel worker) is recorded with the system kind.
-  return command.actor.surface !== 'system'
-    ? { actorKind: 'admin' as const, actorId: command.actor.actorId }
-    : { actorKind: 'system' as const, actorId: command.actor.systemActorId };
+  return actor.surface !== 'system'
+    ? { actorKind: 'admin' as const, actorId: actor.actorId }
+    : { actorKind: 'system' as const, actorId: actor.systemActorId };
 }
 
 function validCommand(command: CalendarCommandContext): boolean {
   try {
-    const actor = actorFields(command);
+    const actor = actorFields(command.actor);
     return (
       TOKEN.test(command.requestId) &&
       command.requestId.length <= 128 &&
@@ -391,7 +396,7 @@ async function writeEvidence(
   entityVersion: number,
   command: CalendarCommandContext
 ) {
-  const actor = actorFields(command);
+  const actor = actorFields(command.actor);
   await tx.insert(calendarCommandReceipts).values({
     requestId: command.requestId,
     requestHash: command.requestHash,
@@ -617,6 +622,112 @@ export function createCalendarRepository(
           }),
         true
       );
+    },
+    async findCompletedConnectionCreate(requestId, actor, code) {
+      if (
+        !TOKEN.test(requestId) ||
+        requestId.length > 128 ||
+        !TOKEN.test(code) ||
+        code.length > 64
+      )
+        return { kind: 'unavailable' };
+      return retry(() =>
+        database.transaction(async (tx) => {
+          const receipt = await lockedReceipt(tx, requestId);
+          if (!receipt) return null;
+          if (
+            receipt.action !== 'calendar.connection.create' ||
+            receipt.entityType !== 'calendar_connection'
+          )
+            return { kind: 'conflict' } as const;
+          const expected = actorFields(actor);
+          const audit = (
+            await tx
+              .select()
+              .from(calendarTransitionAudits)
+              .where(
+                and(
+                  eq(calendarTransitionAudits.requestId, requestId),
+                  eq(
+                    calendarTransitionAudits.action,
+                    'calendar.connection.create'
+                  )
+                )
+              )
+              .limit(1)
+          )[0];
+          if (
+            !audit ||
+            audit.entityType !== 'calendar_connection' ||
+            audit.entityId !== receipt.entityId ||
+            audit.actorKind !== expected.actorKind ||
+            audit.actorId !== expected.actorId ||
+            audit.requestHash !== receipt.requestHash
+          )
+            return { kind: 'conflict' } as const;
+          const row = await lockedConnection(tx, receipt.entityId);
+          if (!row || row.code !== code) return { kind: 'conflict' } as const;
+          const reconstructed = calendarOperationHash(
+            'calendar.connection.create',
+            calendarConnectionCreateHashFields({
+              code: row.code,
+              label: row.label,
+              providerKey: row.providerKey,
+              providerCalendarKey: row.providerCalendarKey,
+              credentialReference: row.credentialReference,
+              resourceReference: row.resourceReference,
+              direction: row.direction,
+              timezone: row.timezone,
+              stalenessThresholdSeconds: row.stalenessThresholdSeconds
+            })
+          );
+          if (reconstructed !== receipt.requestHash)
+            return { kind: 'conflict' } as const;
+          const sync = await lockedSync(tx, receipt.entityId);
+          if (!sync)
+            throw new Error('Calendar connection sync state is missing.');
+          return {
+            kind: 'ok',
+            value: Object.freeze({ ...connection(row), sync: syncState(sync) }),
+            created: false,
+            replayed: true
+          } as const;
+        })
+      );
+    },
+    async recordConnectionRefresh(connectionId, command) {
+      if (!validCommand(command) || !validId(connectionId))
+        return { kind: 'unavailable' };
+      const actor = actorFields(command.actor);
+      const payload =
+        command.actor.surface === 'system'
+          ? { surface: 'system' as const, connectionId }
+          : {
+              surface: command.actor.surface,
+              ...(command.actor.credentialId
+                ? { credentialId: command.actor.credentialId }
+                : {}),
+              ...(command.actor.operatorAttested
+                ? { operatorAttested: true }
+                : {}),
+              connectionId
+            };
+      await database.insert(auditEvents).values({
+        id: nextId(command),
+        actorId: actor.actorId,
+        action: 'calendar.connection.refresh',
+        entityType: 'calendar_connection',
+        entityId: connectionId,
+        payload,
+        ipAddress: null,
+        createdAt: command.now
+      });
+      return {
+        kind: 'ok',
+        value: Object.freeze({ recorded: true as const }),
+        created: true,
+        replayed: false
+      };
     },
     async updateConnection(input, command) {
       if (!validCommand(command)) return { kind: 'unavailable' };
