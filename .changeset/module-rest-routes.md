@@ -20,9 +20,9 @@ operation id against the registry and the routes given for it (no duplicates,
 and no id the engine profile already mounts), and adds the ids to the OpenAPI
 manifest. A site selects a bundle only when it selects the module, so the
 default profile and the reference site are unchanged. The capabilities
-endpoint map stays limited to mounted routes: a site passes its bundles'
-operation ids as `restOperationIds` in the MCP application for the module
-endpoints to be advertised there as well.
+endpoint map stays limited to mounted routes: a site passes the same
+bundles as `moduleRoutes` in the MCP application, and the advertised module
+ids are derived from those bundles.
 
 No operation policy, scope or stored data changes, and no migration is
 required.

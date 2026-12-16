@@ -1,3 +1,4 @@
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it, vi } from 'vitest';
 import {
   CMS_ENGINE_VERSION,
@@ -16,7 +17,9 @@ import type {
   ApiCredential,
   ApiScope
 } from '@carlinacms/sveltekit/server/api/auth';
+import { agentToolName } from '@carlinacms/core/site-definition';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
+import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import {
   createOpenApiDocument,
   createServerOperationRegistry
@@ -26,10 +29,14 @@ import {
   type ApiRoute,
   type ApiRouteEvent
 } from '@carlinacms/sveltekit/server/api/router';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import {
+  createEngineApiRoutes,
+  type ModuleApiRoutes
+} from '@carlinacms/sveltekit/server/api/routes';
 import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import {
+  noContactMcpApplication,
   noContactModuleApiRoutes,
   noContactOperationRegistry
 } from '../fixtures/no-contact/application';
@@ -425,6 +432,41 @@ describe('moduleRoutes validation', () => {
     ).toThrow('none of the routes given for it mount');
   });
 
+  it('refuses a route method none of the bundle operation ids mount', () => {
+    const bundle = (routes: ModuleApiRoutes['routes']) => ({
+      routes,
+      operationIds: ['news.article.list']
+    });
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [
+          bundle([
+            {
+              path: 'v1/articles',
+              methods: { GET: emptyHandler, DELETE: emptyHandler }
+            }
+          ])
+        ]
+      })
+    ).toThrow(
+      'declares route DELETE v1/articles, which none of its operation ids mount'
+    );
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [
+          bundle([
+            { path: 'v1/articles', methods: { GET: emptyHandler } },
+            { path: 'v1/extra', methods: { GET: emptyHandler } }
+          ])
+        ]
+      })
+    ).toThrow(
+      'declares route GET v1/extra, which none of its operation ids mount'
+    );
+  });
+
   it('refuses an operation with no REST adapter', () => {
     const exampleOperation = {
       id: 'example.read',
@@ -654,5 +696,53 @@ describe('module operation reachability', () => {
       fakeRegistry
     );
     expect(withoutModules.endpoints['news.article.list']).toBeUndefined();
+  });
+
+  it('derives advertised module endpoints from the MCP application bundles', async () => {
+    const credential: ApiCredential = {
+      id: 'module-rest-mcp-credential',
+      kind: 'app-password',
+      userId: 'module-rest-user',
+      clientId: 'module-rest-mcp-credential',
+      name: 'Module REST test',
+      roles: ['admin'],
+      isAdmin: true,
+      canPublish: true,
+      scopes: ['schema:read'],
+      ipAddress: '127.0.0.1',
+      token: 'page-rest-valid'
+    };
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const server = createCmsMcpServer(
+      credential,
+      northstarSiteDefinition,
+      noContactMcpApplication
+    );
+    const client = new Client({
+      name: 'Module REST capabilities',
+      version: '1'
+    });
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const result = await client.callTool({
+        name: agentToolName(northstarSiteDefinition.agent, 'explain_system'),
+        arguments: { topic: 'overview', audience: 'agent' }
+      });
+      const structured = result.structuredContent as {
+        data?: { endpoints?: Record<string, string> };
+      };
+      expect(structured.data?.endpoints?.['news.article.list']).toBe(
+        '/api/v1/articles'
+      );
+      expect(structured.data?.endpoints?.['people.list']).toBe('/api/v1/team');
+      expect(
+        structured.data?.endpoints?.['documentation.page.list']
+      ).toBeUndefined();
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 });

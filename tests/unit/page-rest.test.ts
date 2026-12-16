@@ -15,7 +15,8 @@ import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import {
   createOpenApiDocument,
-  createServerOperationRegistry
+  createServerOperationRegistry,
+  OperationInvocationError
 } from '@carlinacms/sveltekit/server/operations';
 import {
   createApiRouter,
@@ -161,6 +162,18 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 
 function fakeHandler(operationId: string) {
   return async (input: unknown) => {
+    if (operationId === 'page.read') {
+      const candidate = asRecord(input);
+      if (candidate.pageId === 'forbidden-page') {
+        // What the registry throws before a handler runs when the
+        // credential lacks the role the operation requires.
+        throw new OperationInvocationError(
+          403,
+          'operation_forbidden',
+          'Operation "page.read" requires administrator access.'
+        );
+      }
+    }
     if (operationId === 'page.list') {
       return {
         ok: true as const,
@@ -291,6 +304,21 @@ describe('page REST routes through the mounted router', () => {
     await expect(response.json()).resolves.toEqual({
       pages: [{ id: 'page-1', h1: 'Page one' }],
       nextCursor: null
+    });
+  });
+
+  it('maps a registry refusal of a query to its status and code, not 500', async () => {
+    const response = await pageRouter.GET(
+      apiEvent('v1/pages/forbidden-page', {
+        headers: bearer('page-rest-valid')
+      })
+    );
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({
+      error: {
+        code: 'operation_forbidden',
+        message: 'Operation "page.read" requires administrator access.'
+      }
     });
   });
 

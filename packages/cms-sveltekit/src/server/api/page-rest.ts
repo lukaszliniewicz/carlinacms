@@ -17,9 +17,11 @@ import {
   updatePageRestBodySchema,
   validatePageBodySchema
 } from '@carlinacms/sveltekit/server/api/contracts';
-import { parseJsonObject } from '@carlinacms/sveltekit/server/api/auth';
 import {
-  authorizeRestOperation,
+  parseJsonObject,
+  type ApiCredential
+} from '@carlinacms/sveltekit/server/api/auth';
+import {
   invokePageOperation,
   operationContextFromCredential,
   pagePairOperationInput,
@@ -28,9 +30,12 @@ import {
 } from '@carlinacms/sveltekit/server/operations';
 import {
   invokeRestCommand,
+  invokeRestQuery,
   parseRestInput,
   restJsonError as jsonError,
   restResultError as resultError,
+  type RestInvoke,
+  type RestParsed,
   type RestRouteEvent
 } from '@carlinacms/sveltekit/server/api/rest-handler';
 
@@ -75,6 +80,22 @@ const invalidPageGroupId = (event: RestEvent) => {
       );
 };
 
+function pageInvoke<TId extends keyof PageOperationContract>(
+  registry: ServerOperationRegistry,
+  operationId: TId
+): RestInvoke<
+  PageOperationContract[TId]['input'],
+  PageOperationContract[TId]['result']
+> {
+  return (input, credential: ApiCredential, idempotencyKey) =>
+    invokePageOperation(
+      operationId,
+      input,
+      operationContextFromCredential(credential, 'rest', idempotencyKey),
+      registry
+    );
+}
+
 async function invokeCommand<TId extends keyof PageOperationContract, TBody>(
   event: RestEvent,
   registry: ServerOperationRegistry,
@@ -93,243 +114,216 @@ async function invokeCommand<TId extends keyof PageOperationContract, TBody>(
     operationId,
     schema,
     mapInput,
-    (input, credential, idempotencyKey) =>
-      invokePageOperation(
-        operationId,
-        input,
-        operationContextFromCredential(credential, 'rest', idempotencyKey),
-        registry
-      ),
+    pageInvoke(registry, operationId),
     'The page operation could not be completed.',
     { validateParams, mapResult }
   );
 }
 
-export async function handleListPagesRest(
+export function handleListPagesRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.list',
-    registry
+    (routeEvent) =>
+      parseRestInput(
+        listPagesInputSchema,
+        {
+          locale: routeEvent.url.searchParams.get('locale') ?? undefined,
+          status: routeEvent.url.searchParams.get('status') ?? undefined,
+          translationStatus:
+            routeEvent.url.searchParams.get('translationStatus') ?? undefined,
+          limit: routeEvent.url.searchParams.get('limit') ?? undefined,
+          cursor: routeEvent.url.searchParams.get('cursor') ?? undefined
+        },
+        'The query does not match the page contract.'
+      ),
+    pageInvoke(registry, 'page.list'),
+    'Pages could not be listed.',
+    {
+      mapInput: (data) => ({ input: data }),
+      mapResult: (result) =>
+        result.ok
+          ? Response.json({
+              pages: result.pages,
+              nextCursor: result.nextCursor
+            })
+          : resultError(result, 'Pages could not be listed.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const parsed = listPagesInputSchema.safeParse({
-    locale: event.url.searchParams.get('locale') ?? undefined,
-    status: event.url.searchParams.get('status') ?? undefined,
-    translationStatus:
-      event.url.searchParams.get('translationStatus') ?? undefined,
-    limit: event.url.searchParams.get('limit') ?? undefined,
-    cursor: event.url.searchParams.get('cursor') ?? undefined
-  });
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      'invalid_request',
-      'The query does not match the page contract.',
-      parsed.error.flatten()
-    );
-  }
-  const result = await invokePageOperation(
-    'page.list',
-    { input: parsed.data },
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json({
-        pages: result.pages,
-        nextCursor: result.nextCursor
-      })
-    : resultError(result, 'Pages could not be listed.');
 }
 
-export async function handleReadPageRest(
+export function handleReadPageRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.read',
-    registry
+    parsePageId,
+    pageInvoke(registry, 'page.read'),
+    'The page could not be read.',
+    {
+      mapInput: (data) => ({ pageId: data.id }),
+      mapResult: (result) =>
+        result.ok
+          ? Response.json({ page: result.page })
+          : resultError(result, 'The page could not be read.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const params = parsePageId(event);
-  if (!params.ok) return params.response;
-  const result = await invokePageOperation(
-    'page.read',
-    { pageId: params.data.id },
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json({ page: result.page })
-    : resultError(result, 'The page could not be read.');
 }
 
-export async function handlePageTranslationStatusRest(
+export function handlePageTranslationStatusRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.translation-status',
-    registry
+    (routeEvent) =>
+      parseRestInput(
+        translationStatusInputSchema,
+        { id: routeEvent.params.id ?? '' },
+        'The route parameters do not match the page contract.'
+      ),
+    pageInvoke(registry, 'page.translation-status'),
+    'Page translation status could not be read.',
+    {
+      mapInput: (data) => ({ pageId: data.id }),
+      mapResult: (result) =>
+        result
+          ? Response.json(result)
+          : jsonError(404, 'not_found', 'Page not found.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const parsed = translationStatusInputSchema.safeParse({
-    id: event.params.id ?? ''
-  });
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      'invalid_request',
-      'The route parameters do not match the page contract.',
-      parsed.error.flatten()
-    );
-  }
-  const result = await invokePageOperation(
-    'page.translation-status',
-    { pageId: parsed.data.id },
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result
-    ? Response.json(result)
-    : jsonError(404, 'not_found', 'Page not found.');
 }
 
-export async function handleListPageRevisionsRest(
+export function handleListPageRevisionsRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.list-revisions',
-    registry
+    (routeEvent) =>
+      parseRestInput(
+        listPageRevisionsInputSchema,
+        { pageId: routeEvent.params.id ?? '' },
+        'The route parameters do not match the page contract.'
+      ),
+    pageInvoke(registry, 'page.list-revisions'),
+    'Page revisions could not be listed.',
+    {
+      mapResult: (result) =>
+        result.ok
+          ? Response.json({ revisions: result.data }, { status: result.status })
+          : resultError(result, 'Page revisions could not be listed.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const parsed = listPageRevisionsInputSchema.safeParse({
-    pageId: event.params.id ?? ''
-  });
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      'invalid_request',
-      'The route parameters do not match the page contract.',
-      parsed.error.flatten()
-    );
-  }
-  const result = await invokePageOperation(
-    'page.list-revisions',
-    parsed.data,
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json({ revisions: result.data }, { status: result.status })
-    : resultError(result, 'Page revisions could not be listed.');
 }
 
-export async function handleReadPageRevisionRest(
+export function handleReadPageRevisionRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.read-revision',
-    registry
+    parsePageRevisionParams,
+    pageInvoke(registry, 'page.read-revision'),
+    'The page revision could not be read.',
+    {
+      mapResult: (result) =>
+        result.ok
+          ? Response.json({ revision: result.data }, { status: result.status })
+          : resultError(result, 'The page revision could not be read.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const params = parsePageRevisionParams(event);
-  if (!params.ok) return params.response;
-  const result = await invokePageOperation(
-    'page.read-revision',
-    params.data,
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json({ revision: result.data }, { status: result.status })
-    : resultError(result, 'The page revision could not be read.');
 }
 
-export async function handlePreviewPageSeoRest(
+export function handlePreviewPageSeoRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.preview-seo',
-    registry
+    (routeEvent) =>
+      parseRestInput(
+        previewSeoInputSchema,
+        {
+          id: routeEvent.params.id ?? '',
+          source: routeEvent.url.searchParams.get('source') ?? undefined
+        },
+        'The route parameters do not match the page contract.'
+      ),
+    pageInvoke(registry, 'page.preview-seo'),
+    'Page SEO could not be previewed.',
+    {
+      mapInput: (data) => ({ pageId: data.id, source: data.source }),
+      mapResult: (result) =>
+        result.ok
+          ? Response.json({ preview: result.preview })
+          : resultError(result, 'Page SEO could not be previewed.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const parsed = previewSeoInputSchema.safeParse({
-    id: event.params.id ?? '',
-    source: event.url.searchParams.get('source') ?? undefined
-  });
-  if (!parsed.success) {
-    return jsonError(
-      400,
-      'invalid_request',
-      'The route parameters do not match the page contract.',
-      parsed.error.flatten()
-    );
-  }
-  const result = await invokePageOperation(
-    'page.preview-seo',
-    { pageId: parsed.data.id, source: parsed.data.source },
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json({ preview: result.preview })
-    : resultError(result, 'Page SEO could not be previewed.');
 }
 
-export async function handleValidatePageRest(
+export function handleValidatePageRest(
   event: RestEvent,
   registry: ServerOperationRegistry
 ) {
-  const authorization = await authorizeRestOperation(
-    event.request,
-    event.getClientAddress(),
+  return invokeRestQuery(
+    event,
+    registry,
     'page.validate',
-    registry
+    async (
+      routeEvent
+    ): Promise<RestParsed<PageOperationContract['page.validate']['input']>> => {
+      const params = parsePageId(routeEvent);
+      if (!params.ok) return params;
+      const json = parseJsonObject(await routeEvent.request.text());
+      if (!json.ok) return { ok: false, response: json.response };
+      const parsedBody = validatePageBodySchema.safeParse(json.value);
+      if (!parsedBody.success) {
+        return {
+          ok: false,
+          response: jsonError(
+            400,
+            'invalid_request',
+            'The body does not match the page contract.',
+            parsedBody.error.flatten()
+          )
+        };
+      }
+      return {
+        ok: true,
+        data: {
+          pageId: params.data.id,
+          input: { ...parsedBody.data }
+        }
+      };
+    },
+    pageInvoke(registry, 'page.validate'),
+    'The page could not be validated.',
+    {
+      mapResult: (result) =>
+        result.ok
+          ? Response.json(
+              { validation: result.validation },
+              { status: result.status }
+            )
+          : resultError(result, 'The page could not be validated.')
+    }
   );
-  if (!authorization.ok) return authorization.response;
-  const params = parsePageId(event);
-  if (!params.ok) return params.response;
-  const json = parseJsonObject(await event.request.text());
-  if (!json.ok) return json.response;
-  const parsedBody = validatePageBodySchema.safeParse(json.value);
-  if (!parsedBody.success) {
-    return jsonError(
-      400,
-      'invalid_request',
-      'The body does not match the page contract.',
-      parsedBody.error.flatten()
-    );
-  }
-  const result = await invokePageOperation(
-    'page.validate',
-    { pageId: params.data.id, input: { ...parsedBody.data } },
-    operationContextFromCredential(authorization.credential, 'rest'),
-    registry
-  );
-  return result.ok
-    ? Response.json(
-        { validation: result.validation },
-        { status: result.status }
-      )
-    : resultError(result, 'The page could not be validated.');
 }
 
 export function handleCreatePageRest(
