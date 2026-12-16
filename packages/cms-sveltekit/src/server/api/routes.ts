@@ -21,10 +21,34 @@ import {
 } from './editable-surface-rest';
 import { createMcpEndpoint, type McpRequestHandler } from './mcp-endpoint';
 import {
+  handleCreatePageRest,
+  handleCreateTranslationRest,
+  handleDeletePageDraftRest,
+  handleListPageRevisionsRest,
+  handleListPagesRest,
+  handlePageTranslationStatusRest,
+  handlePreviewPageSeoRest,
+  handlePublishPagePairRest,
+  handlePublishPageRest,
+  handleReadPageRest,
+  handleReadPageRevisionRest,
+  handleRestorePageRevisionRest,
+  handleRevertPageRest,
+  handleUnpublishPageRest,
+  handleUpdatePagePairRest,
+  handleUpdatePageRest,
+  handleValidatePageRest
+} from './page-rest';
+import {
   handleOpenApiDocument,
   DEFAULT_PROFILE_REST_OPERATION_IDS
 } from './openapi';
-import type { ApiRoute, ApiRouteEvent, ApiRouteHandler } from './router';
+import {
+  createApiRouter,
+  type ApiRoute,
+  type ApiRouteEvent,
+  type ApiRouteHandler
+} from './router';
 import {
   handleInviteUserRest,
   handleListThemeRevisionsRest,
@@ -41,6 +65,17 @@ import {
   handleValidateThemeRest
 } from './site-operation-rest';
 
+/**
+ * REST routes a module factory built for the engine router, with the
+ * operation ids those routes mount. `createEngineApiRoutes` validates each
+ * id against the registry and the given routes before it advertises the
+ * operation in OpenAPI.
+ */
+export interface ModuleApiRoutes {
+  readonly routes: readonly ApiRoute[];
+  readonly operationIds: readonly string[];
+}
+
 export interface EngineApiRouteOptions {
   readonly registry: ServerOperationRegistry;
   readonly siteDefinition: SiteDefinition;
@@ -51,22 +86,32 @@ export interface EngineApiRouteOptions {
    * document includes them with the engine's.
    */
   readonly siteRestOperationIds?: readonly string[];
+  /**
+   * Module REST route bundles, such as the ones the News, People and
+   * Documentation factories return. Their routes join the engine's, and
+   * their operation ids join the OpenAPI manifest after the same checks
+   * the site's own ids get.
+   */
+  readonly moduleRoutes?: readonly ModuleApiRoutes[];
 }
 
 /**
- * The OpenAPI manifest: the engine profile first, then the site's own REST
- * operations. The registry is lazy, so an id is checked against it when the
- * document is built, not here.
+ * The OpenAPI manifest: the engine profile first, then validated module
+ * operations, then the site's own REST operations. The registry is lazy for
+ * the site's own ids, so those are checked against it when the document is
+ * built, not here; module ids are checked when their routes are validated.
  */
 function mountedRestOperationIds(
-  siteRestOperationIds: readonly string[] | undefined
+  siteRestOperationIds: readonly string[] | undefined,
+  moduleOperationIds: readonly string[] = []
 ): readonly string[] {
-  if (!siteRestOperationIds?.length) return DEFAULT_PROFILE_REST_OPERATION_IDS;
+  if (!siteRestOperationIds?.length && !moduleOperationIds.length)
+    return DEFAULT_PROFILE_REST_OPERATION_IDS;
   const engineOperationIds = new Set<string>(
     DEFAULT_PROFILE_REST_OPERATION_IDS
   );
-  const seen = new Set<string>();
-  for (const operationId of siteRestOperationIds) {
+  const seen = new Set<string>(moduleOperationIds);
+  for (const operationId of siteRestOperationIds ?? []) {
     if (operationId.length === 0) {
       throw new Error(
         'createEngineApiRoutes option "siteRestOperationIds" must not contain an empty operation ID.'
@@ -86,8 +131,85 @@ function mountedRestOperationIds(
   }
   return Object.freeze([
     ...DEFAULT_PROFILE_REST_OPERATION_IDS,
-    ...siteRestOperationIds
+    ...moduleOperationIds,
+    ...(siteRestOperationIds ?? [])
   ]);
+}
+
+function routePathForRestPath(restPath: string): string {
+  const withoutPrefix = restPath.startsWith('/api/')
+    ? restPath.slice('/api/'.length)
+    : restPath;
+  return withoutPrefix.replace(/\{([^}]+)\}/g, '[$1]');
+}
+
+/**
+ * Validate module route bundles against the registry: every declared id
+ * must be an active operation with a REST adapter, and one of the routes
+ * given beside it must mount that adapter's method and path.
+ */
+function validatedModuleRoutes(
+  registry: ServerOperationRegistry,
+  moduleRoutes: readonly ModuleApiRoutes[] | undefined
+): { routes: ApiRoute[]; operationIds: string[] } {
+  const routes: ApiRoute[] = [];
+  const operationIds: string[] = [];
+  if (!moduleRoutes?.length) return { routes, operationIds };
+  const engineOperationIds = new Set<string>(
+    DEFAULT_PROFILE_REST_OPERATION_IDS
+  );
+  const seen = new Set<string>();
+  for (const entry of moduleRoutes) {
+    if (!entry.operationIds.length) {
+      throw new Error(
+        'createEngineApiRoutes option "moduleRoutes" must declare at least one operation ID per entry.'
+      );
+    }
+    for (const operationId of entry.operationIds) {
+      if (operationId.length === 0) {
+        throw new Error(
+          'createEngineApiRoutes option "moduleRoutes" must not contain an empty operation ID.'
+        );
+      }
+      if (engineOperationIds.has(operationId)) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" repeats "${operationId}", which the engine's REST profile already mounts.`
+        );
+      }
+      if (seen.has(operationId)) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" repeats "${operationId}".`
+        );
+      }
+      const operation = registry.get(operationId);
+      if (!operation) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" references inactive operation "${operationId}".`
+        );
+      }
+      const rest = operation.definition.adapters?.rest;
+      if (!rest) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" declares "${operationId}", which has no REST adapter.`
+        );
+      }
+      const expectedPath = routePathForRestPath(rest.path);
+      const matched = entry.routes.some(
+        (route) =>
+          route.path === expectedPath &&
+          route.methods[rest.method] !== undefined
+      );
+      if (!matched) {
+        throw new Error(
+          `createEngineApiRoutes option "moduleRoutes" declares "${operationId}" for ${rest.method} ${rest.path}, which none of the routes given for it mount.`
+        );
+      }
+      seen.add(operationId);
+      operationIds.push(operationId);
+    }
+    routes.push(...entry.routes);
+  }
+  return { routes, operationIds };
 }
 
 /**
@@ -99,8 +221,10 @@ export function createEngineApiRoutes(
   options: EngineApiRouteOptions
 ): ApiRoute[] {
   const { registry, siteDefinition } = options;
+  const moduleMount = validatedModuleRoutes(registry, options.moduleRoutes);
   const mountedOperationIds = mountedRestOperationIds(
-    options.siteRestOperationIds
+    options.siteRestOperationIds,
+    moduleMount.operationIds
   );
   const rest =
     (
@@ -223,8 +347,70 @@ export function createEngineApiRoutes(
     {
       path: 'v1/pages/[id]/editable-surfaces/[surfaceId]/validate',
       methods: { POST: rest(handleValidateEditableSurfaceRest) }
+    },
+    { path: 'v1/pages', methods: { GET: rest(handleListPagesRest) } },
+    {
+      path: 'v1/page-groups',
+      methods: { POST: rest(handleCreatePageRest) }
+    },
+    {
+      path: 'v1/pages/[id]',
+      methods: {
+        GET: rest(handleReadPageRest),
+        PATCH: rest(handleUpdatePageRest),
+        DELETE: rest(handleDeletePageDraftRest)
+      }
+    },
+    {
+      path: 'v1/pages/[id]/translation-status',
+      methods: { GET: rest(handlePageTranslationStatusRest) }
+    },
+    {
+      path: 'v1/pages/[id]/translations',
+      methods: { POST: rest(handleCreateTranslationRest) }
+    },
+    {
+      path: 'v1/pages/[id]/validate',
+      methods: { POST: rest(handleValidatePageRest) }
+    },
+    {
+      path: 'v1/pages/[id]/revisions',
+      methods: { GET: rest(handleListPageRevisionsRest) }
+    },
+    {
+      path: 'v1/pages/[id]/revisions/[revisionId]',
+      methods: { GET: rest(handleReadPageRevisionRest) }
+    },
+    {
+      path: 'v1/pages/[id]/revisions/[revisionId]/restore',
+      methods: { POST: rest(handleRestorePageRevisionRest) }
+    },
+    {
+      path: 'v1/pages/[id]/seo-preview',
+      methods: { GET: rest(handlePreviewPageSeoRest) }
+    },
+    {
+      path: 'v1/pages/[id]/publish',
+      methods: { POST: rest(handlePublishPageRest) }
+    },
+    {
+      path: 'v1/pages/[id]/unpublish',
+      methods: { POST: rest(handleUnpublishPageRest) }
+    },
+    {
+      path: 'v1/pages/[id]/revert',
+      methods: { POST: rest(handleRevertPageRest) }
+    },
+    {
+      path: 'v1/page-groups/[pageGroupId]',
+      methods: { PATCH: rest(handleUpdatePagePairRest) }
+    },
+    {
+      path: 'v1/page-groups/[pageGroupId]/publish',
+      methods: { POST: rest(handlePublishPagePairRest) }
     }
   ];
+  routes.push(...moduleMount.routes);
   if (options.mcp) {
     routes.push({
       path: 'mcp',
@@ -234,5 +420,9 @@ export function createEngineApiRoutes(
       })
     });
   }
+  // Compile the routes now so a module bundle that claims a path shape the
+  // engine or another bundle already mounts fails at composition time,
+  // not on the first request.
+  createApiRouter(routes);
   return routes;
 }

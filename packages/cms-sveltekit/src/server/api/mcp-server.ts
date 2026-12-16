@@ -111,6 +111,12 @@ export type CmsMcpModulePhase =
 
 export interface CmsMcpApplication {
   operationRegistry: ServerOperationRegistry;
+  /**
+   * Operation ids the site mounts through REST module routes, beyond the
+   * engine profile. They join the capabilities endpoint map, whose paths
+   * are read from the registry definitions for these ids.
+   */
+  restOperationIds?: readonly string[];
   blocks?: readonly DynamicBlockDefinition[];
   agentGuidance?: readonly string[];
   capabilityContribution?:
@@ -171,7 +177,8 @@ export function createCmsMcpServer(
               operationRegistry,
               topic,
               audience,
-              capabilityContribution
+              capabilityContribution,
+              application.restOperationIds ?? []
             )
           )
         )
@@ -197,7 +204,8 @@ export function createCmsMcpServer(
                 operationRegistry,
                 'overview',
                 'agent',
-                capabilityContribution
+                capabilityContribution,
+                application.restOperationIds ?? []
               ),
               null,
               2

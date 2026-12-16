@@ -45,17 +45,12 @@ const firstPartyModules: readonly CmsModule[] = [
  * reason, then delete the entry. A new gap fails this test.
  */
 const knownGaps: Readonly<Record<string, readonly OperationTransport[]>> = {
-  'page.validate': ['rest'],
-  'page.update-pair': ['rest', 'mcp'],
-  'page.publish-pair': ['rest', 'mcp'],
-  'page.revert-to-published': ['rest'],
   'calendar.connection.list': ['rest', 'mcp'],
   'calendar.connection.read': ['rest', 'mcp'],
   'calendar.event.list': ['rest', 'mcp'],
   'calendar.publication.list': ['rest', 'mcp'],
   'consent.document-version.publish': ['rest', 'mcp'],
-  'consent.document-version.retire': ['rest', 'mcp'],
-  'news.article.unpublish': ['rest']
+  'consent.document-version.retire': ['rest', 'mcp']
 };
 
 describe('operation transport parity', () => {

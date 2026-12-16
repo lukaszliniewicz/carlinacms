@@ -1,0 +1,658 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CMS_ENGINE_VERSION,
+  createCmsRegistry,
+  type CmsModule,
+  type OperationDefinition
+} from '@carlinacms/core/cms-registry';
+import { coreCmsModule } from '@carlinacms/core/core-module';
+import { newsCmsModule } from '@carlinacms/module-news/definition';
+import { createNewsApiRoutes } from '@carlinacms/module-news/server/rest';
+import { peopleCmsModule } from '@carlinacms/module-people/definition';
+import { createPeopleApiRoutes } from '@carlinacms/module-people/server/rest';
+import { documentationCmsModule } from '@carlinacms/module-documentation/definition';
+import { createDocumentationApiRoutes } from '@carlinacms/module-documentation/server/rest';
+import type {
+  ApiCredential,
+  ApiScope
+} from '@carlinacms/sveltekit/server/api/auth';
+import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
+import {
+  createOpenApiDocument,
+  createServerOperationRegistry
+} from '@carlinacms/agent/operations';
+import {
+  createApiRouter,
+  type ApiRoute,
+  type ApiRouteEvent
+} from '@carlinacms/sveltekit/server/api/router';
+import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
+import { northstarSiteDefinition } from '$lib/site/definition';
+import {
+  noContactModuleApiRoutes,
+  noContactOperationRegistry
+} from '../fixtures/no-contact/application';
+import {
+  noPeopleModuleApiRoutes,
+  noPeopleOperationRegistry
+} from '../fixtures/no-people/application';
+
+/**
+ * The real credential lookup needs a database. These fakes keep its
+ * contract instead: no token is 401, a token whose scopes do not cover
+ * the operation is 403, and each other known token gets exactly the
+ * scopes the operation requires. Idempotency is kept in memory, keyed
+ * by credential, key, method, path and body, like the stored version.
+ */
+vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@carlinacms/sveltekit/server/api/auth')
+    >();
+  const idempotentResponses = new Map<
+    string,
+    { status: number; body: unknown }
+  >();
+  const errorResponse = (status: number, code: string, message: string) =>
+    Response.json({ error: { code, message } }, { status });
+  return {
+    ...actual,
+    authenticateApiRequest: async (
+      request: Request,
+      ipAddress: string,
+      requiredScopes: ApiScope[] = []
+    ) => {
+      const token =
+        request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ??
+        request.headers.get('x-northstar-app-password') ??
+        undefined;
+      if (!token) {
+        return {
+          ok: false as const,
+          response: errorResponse(
+            401,
+            'missing_token',
+            'Authenticate with OAuth or a scoped app password.'
+          )
+        };
+      }
+      if (token !== 'page-rest-valid' && token !== 'page-rest-limited') {
+        return {
+          ok: false as const,
+          response: errorResponse(
+            401,
+            'invalid_token',
+            'The credential is invalid, expired, revoked, or intended for another resource.'
+          )
+        };
+      }
+      const scopes: ApiScope[] =
+        token === 'page-rest-limited'
+          ? []
+          : [...new Set([...requiredScopes, 'content:read' as ApiScope])];
+      const missing = requiredScopes.filter((scope) => !scopes.includes(scope));
+      if (missing.length) {
+        return {
+          ok: false as const,
+          response: errorResponse(
+            403,
+            'insufficient_scope',
+            `Missing scope: ${missing.join(', ')}.`
+          )
+        };
+      }
+      const credential: ApiCredential = {
+        id: 'page-rest-credential',
+        kind: 'app-password',
+        userId: 'page-rest-user',
+        clientId: 'page-rest-credential',
+        name: 'Page REST test',
+        roles: ['admin'],
+        isAdmin: true,
+        canPublish: true,
+        scopes,
+        ipAddress,
+        token
+      };
+      return { ok: true as const, credential };
+    },
+    idempotentJson: async (
+      request: Request,
+      credential: ApiCredential,
+      rawBody: string,
+      perform: () => Promise<Response>
+    ) => {
+      const key = request.headers.get('idempotency-key');
+      if (!key) {
+        return errorResponse(
+          400,
+          'missing_idempotency_key',
+          'Send an Idempotency-Key header for every mutation.'
+        );
+      }
+      const fingerprint = [
+        credential.id,
+        key,
+        request.method,
+        new URL(request.url).pathname,
+        rawBody
+      ].join('\n');
+      const stored = idempotentResponses.get(fingerprint);
+      if (stored) {
+        return Response.json(stored.body, {
+          status: stored.status,
+          headers: { 'idempotency-replayed': 'true' }
+        });
+      }
+      const response = await perform();
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => ({
+          error: {
+            code: 'invalid_response',
+            message: 'Operation returned a non-JSON response.'
+          }
+        }));
+      idempotentResponses.set(fingerprint, {
+        status: response.status,
+        body
+      });
+      return Response.json(body, { status: response.status });
+    }
+  };
+});
+
+const handlerCalls = new Map<string, number>();
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+
+const lockCheckedOperations = new Set([
+  'news.article.update-metadata',
+  'people.update',
+  'documentation.page.update-metadata'
+]);
+
+function fakeHandler(operationId: string) {
+  return async (input: unknown) => {
+    handlerCalls.set(operationId, (handlerCalls.get(operationId) ?? 0) + 1);
+    if (lockCheckedOperations.has(operationId)) {
+      const candidate = asRecord(input);
+      const nested = asRecord(candidate.input);
+      const lockVersion = candidate.lockVersion ?? nested.lockVersion;
+      if (lockVersion !== 2) {
+        return {
+          ok: false as const,
+          status: 409,
+          message: 'The record changed elsewhere.',
+          details: { code: 'record.changed_elsewhere' }
+        };
+      }
+    }
+    return {
+      ok: true as const,
+      status: 200,
+      data: { id: 'item-1', lockVersion: 3 }
+    };
+  };
+}
+
+const fakeCms = createCmsRegistry({
+  engineVersion: CMS_ENGINE_VERSION,
+  modules: [
+    coreCmsModule,
+    newsCmsModule,
+    peopleCmsModule,
+    documentationCmsModule
+  ]
+});
+const fakeRegistry = createServerOperationRegistry(
+  fakeCms,
+  fakeCms.operations.map((definition) => ({
+    id: definition.id,
+    handler: fakeHandler(definition.id)
+  }))
+);
+const moduleRoutes = [
+  createNewsApiRoutes({ registry: fakeRegistry }),
+  createPeopleApiRoutes({ registry: fakeRegistry }),
+  createDocumentationApiRoutes({ registry: fakeRegistry })
+];
+const moduleRouter = createApiRouter(
+  createEngineApiRoutes({
+    registry: fakeRegistry,
+    siteDefinition: northstarSiteDefinition,
+    moduleRoutes
+  })
+);
+
+function apiEvent(path: string, init: RequestInit = {}): ApiRouteEvent {
+  const url = new URL(`https://example.test/api/${path}`);
+  return {
+    params: { path: path.split('?')[0] },
+    route: { id: '/api/[...path]' },
+    url,
+    request: new Request(url, init),
+    getClientAddress: () => '127.0.0.1'
+  } as unknown as ApiRouteEvent;
+}
+
+const bearer = (token: string) => ({
+  authorization: `Bearer ${token}`
+});
+
+const openApiPath = (routePath: string) =>
+  `/api/${routePath.replace(/\[([A-Za-z]+)\]/g, '{$1}')}`;
+
+const moduleSpecs = [
+  {
+    name: 'news',
+    operationId: 'news.article.update-metadata',
+    queryPath: 'v1/articles',
+    commandPath: 'v1/articles/group-1',
+    validBody: { lockVersion: 2, featured: true },
+    staleBody: { lockVersion: 1, featured: true },
+    invalidBody: { lockVersion: 'two' }
+  },
+  {
+    name: 'people',
+    operationId: 'people.update',
+    queryPath: 'v1/team?locale=en',
+    commandPath: 'v1/team/person-1',
+    validBody: { lockVersion: 2, name: 'Updated name' },
+    staleBody: { lockVersion: 1, name: 'Updated name' },
+    invalidBody: { lockVersion: 'two' }
+  },
+  {
+    name: 'documentation',
+    operationId: 'documentation.page.update-metadata',
+    queryPath: 'v1/documentation?locale=en',
+    commandPath: 'v1/documentation/group-1',
+    validBody: { lockVersion: 2, sortOrder: 3 },
+    staleBody: { lockVersion: 1, sortOrder: 3 },
+    invalidBody: { lockVersion: 'two' }
+  }
+] as const;
+
+for (const spec of moduleSpecs) {
+  describe(`${spec.name} REST routes through the mounted router`, () => {
+    const command = (
+      body: unknown,
+      token: string,
+      idempotencyKey: string
+    ): RequestInit => ({
+      method: 'PATCH',
+      headers: {
+        ...bearer(token),
+        'content-type': 'application/json',
+        'idempotency-key': idempotencyKey
+      },
+      body: typeof body === 'string' ? body : JSON.stringify(body)
+    });
+
+    it('answers 401 without a credential', async () => {
+      const response = await moduleRouter.GET(apiEvent(spec.queryPath));
+      expect(response.status).toBe(401);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'missing_token' }
+      });
+    });
+
+    it('answers 403 when the credential lacks the operation scope', async () => {
+      const response = await moduleRouter.GET(
+        apiEvent(spec.queryPath, {
+          headers: bearer('page-rest-limited')
+        })
+      );
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'insufficient_scope' }
+      });
+    });
+
+    it('answers 400 for a body outside the operation contract', async () => {
+      const response = await moduleRouter.PATCH(
+        apiEvent(
+          spec.commandPath,
+          command(
+            spec.invalidBody,
+            'page-rest-valid',
+            `${spec.name}-invalid-body`
+          )
+        )
+      );
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'invalid_request' }
+      });
+    });
+
+    it('answers 200 for a query', async () => {
+      const response = await moduleRouter.GET(
+        apiEvent(spec.queryPath, {
+          headers: bearer('page-rest-valid')
+        })
+      );
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual({
+        id: 'item-1',
+        lockVersion: 3
+      });
+    });
+
+    it('answers 409 for a stale lockVersion', async () => {
+      const response = await moduleRouter.PATCH(
+        apiEvent(
+          spec.commandPath,
+          command(spec.staleBody, 'page-rest-valid', `${spec.name}-stale-lock`)
+        )
+      );
+      expect(response.status).toBe(409);
+    });
+
+    it('replays an idempotent command without invoking it twice', async () => {
+      handlerCalls.set(spec.operationId, 0);
+      const init = command(
+        spec.validBody,
+        'page-rest-valid',
+        `${spec.name}-replay-1`
+      );
+      const first = await moduleRouter.PATCH(apiEvent(spec.commandPath, init));
+      const replay = await moduleRouter.PATCH(apiEvent(spec.commandPath, init));
+      expect(first.status).toBe(200);
+      expect(replay.status).toBe(200);
+      expect(replay.headers.get('idempotency-replayed')).toBe('true');
+      await expect(replay.json()).resolves.toEqual(await first.clone().json());
+      expect(handlerCalls.get(spec.operationId)).toBe(1);
+    });
+  });
+}
+
+describe('moduleRoutes validation', () => {
+  const emptyHandler = async () => new Response(null);
+  const engineOptions = () => ({
+    registry: fakeRegistry,
+    siteDefinition: northstarSiteDefinition
+  });
+
+  it('refuses an inactive operation id', () => {
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [{ routes: [], operationIds: ['news.missing'] }]
+      })
+    ).toThrow('inactive operation "news.missing"');
+  });
+
+  it('refuses an operation id the engine already mounts', () => {
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [{ routes: [], operationIds: ['page.list'] }]
+      })
+    ).toThrow('already mounts');
+  });
+
+  it('refuses repeated operation ids across bundles', () => {
+    const route = {
+      path: 'v1/team/[id]',
+      methods: { GET: emptyHandler }
+    };
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [
+          { routes: [route], operationIds: ['people.read'] },
+          { routes: [route], operationIds: ['people.read'] }
+        ]
+      })
+    ).toThrow('repeats "people.read"');
+  });
+
+  it('refuses an operation whose route does not mount its method and path', () => {
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [
+          {
+            routes: [{ path: 'v1/articles', methods: { POST: emptyHandler } }],
+            operationIds: ['news.article.list']
+          }
+        ]
+      })
+    ).toThrow('none of the routes given for it mount');
+  });
+
+  it('refuses an operation with no REST adapter', () => {
+    const exampleOperation = {
+      id: 'example.read',
+      moduleId: 'example',
+      kind: 'query',
+      description: 'Read an example record.',
+      policy: {
+        audiences: ['staff', 'api'],
+        role: 'editor',
+        scopes: ['site:read'],
+        sideEffect: 'none',
+        idempotency: 'none',
+        optimisticLock: false,
+        dataClassification: 'internal',
+        automation: 'automatic'
+      },
+      adapters: {}
+    } as const satisfies OperationDefinition;
+    const exampleModule: CmsModule = {
+      id: 'example',
+      label: 'Example',
+      version: '1.0.0',
+      engineVersion: `^${CMS_ENGINE_VERSION}`,
+      operations: [exampleOperation]
+    };
+    const customCms = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [coreCmsModule, exampleModule]
+    });
+    const customRegistry = createServerOperationRegistry(
+      customCms,
+      customCms.operations.map((definition) => ({
+        id: definition.id,
+        handler: fakeHandler(definition.id)
+      }))
+    );
+    expect(() =>
+      createEngineApiRoutes({
+        registry: customRegistry,
+        siteDefinition: northstarSiteDefinition,
+        moduleRoutes: [
+          {
+            routes: [{ path: 'v1/examples', methods: { GET: emptyHandler } }],
+            operationIds: ['example.read']
+          }
+        ]
+      })
+    ).toThrow('has no REST adapter');
+  });
+
+  it('refuses two bundles claiming the same path shape', () => {
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [
+          {
+            routes: [{ path: 'v1/team/[id]', methods: { GET: emptyHandler } }],
+            operationIds: ['people.read']
+          },
+          {
+            routes: [
+              { path: 'v1/team/[id]', methods: { PATCH: emptyHandler } }
+            ],
+            operationIds: ['people.update']
+          }
+        ]
+      })
+    ).toThrow('claim the same path');
+  });
+
+  it('refuses an empty operation id', () => {
+    expect(() =>
+      createEngineApiRoutes({
+        ...engineOptions(),
+        moduleRoutes: [{ routes: [], operationIds: [''] }]
+      })
+    ).toThrow('empty operation ID');
+  });
+});
+
+describe('module operation reachability', () => {
+  const modules = [newsCmsModule, peopleCmsModule, documentationCmsModule];
+
+  it('mounts every declared module REST operation and lists it in OpenAPI', () => {
+    const routes = createEngineApiRoutes({
+      registry: fakeRegistry,
+      siteDefinition: northstarSiteDefinition,
+      moduleRoutes
+    });
+    const mounted = new Set(
+      routes
+        .filter((route: ApiRoute) => route.path.startsWith('v1/'))
+        .flatMap((route) =>
+          Object.keys(route.methods).map(
+            (method) => `${method} ${openApiPath(route.path)}`
+          )
+        )
+    );
+    const openApi = createOpenApiDocument(
+      northstarSiteDefinition,
+      fakeRegistry,
+      {
+        mountedOperationIds: [
+          ...DEFAULT_PROFILE_REST_OPERATION_IDS,
+          ...moduleRoutes.flatMap((bundle) => bundle.operationIds)
+        ]
+      }
+    );
+    for (const moduleDefinition of modules) {
+      for (const operation of moduleDefinition.operations) {
+        const rest = operation.adapters?.rest;
+        if (!rest) continue;
+        expect(
+          mounted.has(`${rest.method} ${rest.path}`),
+          `${operation.id} is declared for REST but not mounted`
+        ).toBe(true);
+        const documented =
+          openApi.paths[rest.path]?.[rest.method.toLowerCase()];
+        expect(documented?.operationId, operation.id).toBe(rest.operationId);
+        expect(documented?.['x-carlinacms-operation-id'], operation.id).toBe(
+          operation.id
+        );
+      }
+    }
+  });
+
+  it('mounts the fixture bundles for News and People', () => {
+    const routes = createEngineApiRoutes({
+      registry: noContactOperationRegistry,
+      siteDefinition: northstarSiteDefinition,
+      moduleRoutes: noContactModuleApiRoutes
+    });
+    const mounted = new Set(
+      routes
+        .filter((route) => route.path.startsWith('v1/'))
+        .flatMap((route) =>
+          Object.keys(route.methods).map(
+            (method) => `${method} ${openApiPath(route.path)}`
+          )
+        )
+    );
+    for (const operation of [
+      ...newsCmsModule.operations,
+      ...peopleCmsModule.operations
+    ]) {
+      const rest = operation.adapters?.rest;
+      if (!rest) continue;
+      expect(
+        mounted.has(`${rest.method} ${rest.path}`),
+        `${operation.id} is missing from the fixture composition`
+      ).toBe(true);
+    }
+    const openApi = createOpenApiDocument(
+      northstarSiteDefinition,
+      noContactOperationRegistry,
+      {
+        mountedOperationIds: [
+          ...DEFAULT_PROFILE_REST_OPERATION_IDS,
+          ...noContactModuleApiRoutes.flatMap((bundle) => bundle.operationIds)
+        ]
+      }
+    );
+    expect(openApi.paths['/api/v1/articles']?.get?.operationId).toBe(
+      'listArticles'
+    );
+    expect(openApi.paths['/api/v1/team']?.get?.operationId).toBe(
+      'listTeamMembers'
+    );
+    expect(
+      openApi.paths['/api/v1/pages/{id}/unpublish-article']?.post?.operationId
+    ).toBe('unpublishArticle');
+  });
+
+  it('mounts only the News bundle in the no-people fixture', () => {
+    expect(noPeopleOperationRegistry.has('people.list')).toBe(false);
+    const routes = createEngineApiRoutes({
+      registry: noPeopleOperationRegistry,
+      siteDefinition: northstarSiteDefinition,
+      moduleRoutes: noPeopleModuleApiRoutes
+    });
+    const mounted = new Set(
+      routes.flatMap((route) =>
+        Object.keys(route.methods).map(
+          (method) => `${method} ${openApiPath(route.path)}`
+        )
+      )
+    );
+    expect(mounted.has('GET /api/v1/articles')).toBe(true);
+    expect(mounted.has('GET /api/v1/team')).toBe(false);
+  });
+
+  it('advertises module endpoints in capabilities only when mounted ids are passed', async () => {
+    const additionalOperationIds = moduleRoutes.flatMap(
+      (bundle) => bundle.operationIds
+    );
+    const withModules = await getAgentCapabilities(
+      northstarSiteDefinition,
+      fakeRegistry,
+      'overview',
+      'agent',
+      {},
+      additionalOperationIds
+    );
+    const routes = createEngineApiRoutes({
+      registry: fakeRegistry,
+      siteDefinition: northstarSiteDefinition,
+      moduleRoutes,
+      mcp: { fetch: async () => new Response(null) }
+    });
+    const mountedPaths = new Set(
+      routes.map((route) => openApiPath(route.path))
+    );
+    for (const [name, endpoint] of Object.entries(withModules.endpoints)) {
+      expect(
+        mountedPaths.has(endpoint),
+        `${name} advertises unmounted endpoint ${endpoint}`
+      ).toBe(true);
+    }
+    expect(withModules.endpoints['news.article.list']).toBe('/api/v1/articles');
+    expect(withModules.endpoints['people.list']).toBe('/api/v1/team');
+    expect(withModules.endpoints['documentation.page.list']).toBe(
+      '/api/v1/documentation'
+    );
+
+    const withoutModules = await getAgentCapabilities(
+      northstarSiteDefinition,
+      fakeRegistry
+    );
+    expect(withoutModules.endpoints['news.article.list']).toBeUndefined();
+  });
+});

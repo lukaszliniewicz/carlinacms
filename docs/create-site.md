@@ -380,6 +380,45 @@ frontend/admin surface editors and MCP tools. Keep their route parameters,
 `Idempotency-Key`, `lockVersion`, and response contracts intact when a site
 replaces one at its default path.
 
+The generated profile also mounts the core page REST adapters:
+
+- `GET /api/v1/pages` and `POST /api/v1/page-groups`;
+- `GET|PATCH|DELETE /api/v1/pages/{id}`;
+- `GET /api/v1/pages/{id}/translation-status` and
+  `GET /api/v1/pages/{id}/seo-preview`;
+- `POST /api/v1/pages/{id}/translations`, `/validate`, `/publish`,
+  `/unpublish` and `/revert`;
+- `GET /api/v1/pages/{id}/revisions`,
+  `GET /api/v1/pages/{id}/revisions/{revisionId}` and
+  `POST /api/v1/pages/{id}/revisions/{revisionId}/restore`;
+- `PATCH /api/v1/page-groups/{pageGroupId}` and
+  `POST /api/v1/page-groups/{pageGroupId}/publish`.
+
+These endpoints invoke the same page operations as the editor and the MCP
+tools, with the same scopes, optimistic locking and idempotency rules. Keep
+their route parameters, `Idempotency-Key`, `lockVersion`, and response
+contracts intact when a site replaces one at its default path.
+
+The News, People and Documentation modules declare REST adapters of their
+own, and no generated profile selects them. A site that selects one of these
+modules mounts its routes explicitly, by passing the module factory bundle
+in the `moduleRoutes` option of `createEngineApiRoutes` in its API route:
+
+```ts
+moduleRoutes: [
+  createNewsApiRoutes({ registry }),
+  createPeopleApiRoutes({ registry }),
+  createDocumentationApiRoutes({ registry })
+]
+```
+
+Each factory comes from the module's `server/rest` entry point, for example
+`@carlinacms/module-news/server/rest`. The engine checks every declared
+operation id against the registry and the routes given for it, mounts the
+routes, and adds the ids to the OpenAPI manifest. Pass the same bundle's
+`operationIds` as `restOperationIds` in the MCP application so the
+capabilities endpoint map advertises the module routes too.
+
 It also mounts the global presentation and user-administration adapters:
 
 - `GET /api/v1/site`;
@@ -396,12 +435,15 @@ discovery remain accurate.
 
 The generated OpenAPI handler uses
 `DEFAULT_PROFILE_REST_OPERATION_IDS`, which exactly matches these default
-REST mounts and the editable-surface routes above. An implementation that adds
-a mounted module REST adapter passes an extended operation-ID manifest to
+REST mounts, the editable-surface routes and the page routes above. An
+implementation that adds a mounted module REST adapter passes an extended
+operation-ID manifest to
 `handleOpenApiDocument`. A site that mounts its own REST operations passes
 their ids as `createEngineApiRoutes`'s `siteRestOperationIds`, which the
-engine appends to the default manifest. Registry metadata alone is not proof
-that a route is reachable.
+engine appends to the default manifest. Module route bundles passed as
+`moduleRoutes` are appended the same way, after the engine has checked each
+id against the registry and the routes given for it. Registry metadata alone
+is not proof that a route is reachable.
 
 The generated `scripts/media-worker.ts` mounts the lease-safe worker exported
 by `@carlinacms/media`. Persistent deployments run `pnpm media:worker` as a

@@ -228,6 +228,11 @@ export const newsCmsModule = {
       optimisticLock: true,
       auditAction: 'article.unpublish',
       adapters: {
+        rest: {
+          method: 'POST',
+          path: '/api/v1/pages/{id}/unpublish-article',
+          operationId: 'unpublishArticle'
+        },
         mcp: { name: 'unpublish_article', title: 'Unpublish article language' },
         ui: { actions: ['admin.news.unpublish'] }
       }

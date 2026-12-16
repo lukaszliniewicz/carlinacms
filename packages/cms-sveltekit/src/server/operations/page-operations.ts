@@ -80,6 +80,33 @@ type PagePairPublishInput = PagePairBaseInput & {
   intent: Exclude<PagePairIntent, 'save'>;
 };
 
+/**
+ * Build an operation input from the two page drafts a pair save or publish
+ * carries. Shared by the staff pair endpoint and the REST and MCP pair
+ * adapters so each draft's `id` and `lockVersion` are read the same way.
+ */
+export function pagePairOperationInput<TIntent extends PagePairIntent>(args: {
+  readonly pageGroupId: string;
+  readonly source: Record<string, unknown>;
+  readonly target: Record<string, unknown>;
+  readonly intent: TIntent;
+  readonly reviewDecision?: 'publish_anyway';
+}): PagePairBaseInput & { intent: TIntent } {
+  return {
+    pageGroupId: args.pageGroupId,
+    sourcePageId: String(args.source.id ?? ''),
+    targetPageId: String(args.target.id ?? ''),
+    sourceInput: args.source,
+    targetInput: args.target,
+    ...(args.reviewDecision ? { reviewDecision: args.reviewDecision } : {}),
+    intent: args.intent,
+    lockVersion: {
+      source: args.source.lockVersion,
+      target: args.target.lockVersion
+    }
+  };
+}
+
 export type { PagePairIntent };
 
 export interface PageOperationContract {
