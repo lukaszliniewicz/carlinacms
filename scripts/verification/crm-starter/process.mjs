@@ -259,8 +259,7 @@ export function createSiteServer({
       await waitForServer(origin, child);
       await callback(origin);
     } catch (cause) {
-      // The caught error can contain secrets; retaining it as a cause would leak them.
-      // eslint-disable-next-line preserve-caught-error
+      // eslint-disable-next-line preserve-caught-error -- The caught error can contain secrets, so only its redacted message is kept.
       throw new Error(
         `${redact(cause instanceof Error ? cause.message : String(cause), Object.values(env))}\n${redact(output.join('').slice(-8_000), Object.values(env))}`
       );

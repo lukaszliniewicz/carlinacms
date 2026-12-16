@@ -113,7 +113,7 @@
       <p>{noticeText.description}</p>
     </div>
     {#if editorNotice.href.startsWith('/') && !editorNotice.href.startsWith('//')}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external destinations are preserved. -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Only internal paths reach this branch and they use resolve(); the rule does not see through the Pathname assertion. -->
       <a class="button-secondary" href={resolve(editorNotice.href as Pathname)}
         >{noticeText.label} <ExternalLink aria-hidden="true" /></a
       >
