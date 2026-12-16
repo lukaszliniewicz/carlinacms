@@ -574,7 +574,9 @@ export function registerCoreMcpOperations(
               expiresInDays: input.expiresInDays,
               rateLimitPerMinute: input.rateLimitPerMinute
             },
-            operationContextFromCredential(credential, 'mcp', idempotencyKey)
+            operationContextFromCredential(credential, 'mcp', idempotencyKey, {
+              operatorAttested: true
+            })
           );
           if (!result.ok) {
             return {
@@ -1482,7 +1484,8 @@ export function registerCoreMcpOperations(
             operationContextFromCredential(
               credential,
               'mcp',
-              args.idempotencyKey
+              args.idempotencyKey,
+              { operatorAttested: true }
             )
           );
           return {

@@ -164,7 +164,11 @@ export function registerModuleMcpOperations<TId extends string>(
           const result: unknown = await registry.invoke(
             id,
             input,
-            operationContextFromCredential(credential, 'mcp', key)
+            operationContextFromCredential(credential, 'mcp', key, {
+              // registerMcpOperation refused the call unless it was attested.
+              operatorAttested:
+                operation.definition.policy.attestation === 'operator'
+            })
           );
           return toolResult(moduleResultEnvelope(result, moduleLabel));
         } catch (error) {

@@ -104,6 +104,11 @@ export type OperationContext =
       readonly surface: Extract<OperationSurface, 'rest' | 'mcp'>;
       readonly principal: ApiOperationPrincipal;
       readonly idempotencyKey?: string;
+      /**
+       * Set when the call passed the MCP operator-attestation check, so audit
+       * records can say an agent asserted the person's authorisation.
+       */
+      readonly operatorAttested?: true;
     }
   | {
       readonly surface: 'public-protocol';
@@ -162,10 +167,12 @@ export function operationActorSurface(
 export function operationContextFromCredential(
   credential: ApiCredential,
   surface: Extract<OperationSurface, 'rest' | 'mcp'>,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  options: { readonly operatorAttested?: boolean } = {}
 ): OperationContext {
   return {
     surface,
+    ...(options.operatorAttested ? { operatorAttested: true as const } : {}),
     principal: {
       kind: 'api',
       userId: credential.userId,

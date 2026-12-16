@@ -50,7 +50,11 @@ export function registerPeopleMcpOperations(
     registry.invoke<PeopleOperationContract[TId]['result']>(
       id,
       input,
-      operationContextFromCredential(credential, 'mcp', idempotencyKey)
+      operationContextFromCredential(credential, 'mcp', idempotencyKey, {
+        // registerMcpOperation refused the call unless it was attested.
+        operatorAttested:
+          registry.get(id)?.definition.policy.attestation === 'operator'
+      })
     );
   const toolName = (id: keyof PeopleOperationContract) =>
     mcpOperationToolName(siteDefinition, id, registry);
