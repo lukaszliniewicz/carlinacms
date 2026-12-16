@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
+import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 import type { EditableSurfaceDefinition } from '@carlinacms/core/editable-surfaces';
 import type { db } from '@carlinacms/sveltekit/server/db';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
@@ -13,6 +14,7 @@ import {
   normalizeStructuredContent,
   structuredMediaReferences
 } from './structured-content';
+import { dataBlockMediaReferences } from './page-blocks';
 
 type CoreTransaction = Parameters<
   NonNullable<typeof db>['transaction']
@@ -57,6 +59,16 @@ const structuredMediaIds = (
   );
 };
 
+const blockMediaIds = (
+  bodyHtml: string,
+  blocks: readonly BlockDefinition[]
+): string[] =>
+  blocks.length
+    ? dataBlockMediaReferences(bodyHtml, {
+        getBlockByKind: (kind) => blocks.find((block) => block.kind === kind)
+      }).map((reference) => reference.mediaId)
+    : [];
+
 export function pageMediaReferences(input: {
   heroMediaId?: string | null;
   socialMediaId?: string | null;
@@ -79,18 +91,23 @@ export function pageMediaReferences(input: {
  */
 export function publicationSnapshotMediaReferences(
   snapshot: unknown,
-  surfaces: readonly EditableSurfaceDefinition[]
+  surfaces: readonly EditableSurfaceDefinition[],
+  blocks: readonly BlockDefinition[] = []
 ): PageMediaReferences {
   const page = record(snapshot);
   const seo = record(page?.seo);
+  const bodyHtml = typeof page?.bodyHtml === 'string' ? page.bodyHtml : '';
   return pageMediaReferences({
     heroMediaId: mediaIdFromPath(page?.hero, /^\/media\/([^/?#]+)$/),
     socialMediaId: mediaIdFromPath(
       seo?.socialImage,
       /^\/media\/([^/?#]+)\/social\.jpg$/
     ),
-    bodyHtml: typeof page?.bodyHtml === 'string' ? page.bodyHtml : '',
-    structuredMediaIds: structuredMediaIds(page?.structuredContent, surfaces)
+    bodyHtml,
+    structuredMediaIds: [
+      ...structuredMediaIds(page?.structuredContent, surfaces),
+      ...blockMediaIds(bodyHtml, blocks)
+    ]
   });
 }
 
@@ -102,16 +119,17 @@ export function draftPageMediaReferences(
     bodyHtml: string;
     structuredContent: unknown;
   },
-  surfaces: readonly EditableSurfaceDefinition[]
+  surfaces: readonly EditableSurfaceDefinition[],
+  blocks: readonly BlockDefinition[] = []
 ): PageMediaReferences {
   return pageMediaReferences({
     heroMediaId: page.heroMediaId,
     socialMediaId: page.socialMediaId,
     bodyHtml: page.bodyHtml,
-    structuredMediaIds: structuredMediaIds(
-      fromJsonColumn(page.structuredContent),
-      surfaces
-    )
+    structuredMediaIds: [
+      ...structuredMediaIds(fromJsonColumn(page.structuredContent), surfaces),
+      ...blockMediaIds(page.bodyHtml, blocks)
+    ]
   });
 }
 
@@ -149,7 +167,8 @@ export function pageMediaUsageEntries(
 export async function publishedPageMediaReferences(
   tx: CoreTransaction,
   pageId: string,
-  surfaces: readonly EditableSurfaceDefinition[]
+  surfaces: readonly EditableSurfaceDefinition[],
+  blocks: readonly BlockDefinition[] = []
 ): Promise<PageMediaReferences | null> {
   const [publication] = await tx
     .select({ snapshot: pagePublications.snapshot })
@@ -159,7 +178,8 @@ export async function publishedPageMediaReferences(
   return publication
     ? publicationSnapshotMediaReferences(
         fromJsonColumn(publication.snapshot),
-        surfaces
+        surfaces,
+        blocks
       )
     : null;
 }

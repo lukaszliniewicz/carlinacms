@@ -3,6 +3,7 @@
   import { beforeNavigate } from '$app/navigation';
   import { onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { splitAtManagedBlock } from '@carlinacms/sveltekit/content/dynamic-blocks';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type {
     CoreSiteSettings,
     HeroVariant,
@@ -114,6 +115,7 @@
     children,
     editableSurfaces = [],
     editorProfile = defaultPageEditorProfile,
+    dataBlocks,
     managedBlock,
     managedBlockRenderer,
     structuredEditor,
@@ -129,6 +131,8 @@
     translationReviewPolicy?: TranslationReviewPolicy;
     editableSurfaces?: readonly EditableSurfaceDefinition[];
     editorProfile?: ResolvedPageEditorProfile;
+    /** The site's data blocks, which the body's palette offers. */
+    dataBlocks?: readonly BlockDefinition[];
     navigation: NavItem[];
     settings: CoreSiteSettings;
     locale: Locale;
@@ -807,6 +811,7 @@
               editorRole={isAdmin ? 'admin' : 'editor'}
               {locales}
               dynamicBlock={pageDynamicBlock}
+              {dataBlocks}
               heroPreview={{
                 src: heroSrc,
                 alt: heroAlt,
@@ -879,6 +884,8 @@
                   {locale}
                   dynamicBlock={pageDynamicBlock}
                   {managedBlockRenderer}
+                  {dataBlocks}
+                  allowedBlocks={editorProfile.allowedBlocks}
                   variant="inline"
                   ariaDescribedBy={fieldDescribedBy('bodyHtml')}
                   bind:paletteOpen

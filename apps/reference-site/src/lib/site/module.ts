@@ -1,4 +1,5 @@
 import type { CmsModule } from '@carlinacms/core/cms-registry';
+import { northstarCallToActionBlock } from './blocks';
 
 export const northstarSiteModule = {
   id: 'northstar',
@@ -20,8 +21,11 @@ export const northstarSiteModule = {
       fields: {
         hero: false
       },
+      // The feature layout keeps its body to running text, section headings
+      // and calls to action; the cards carry the rest.
+      allowedBlocks: ['paragraph', 'heading-2', 'call-to-action'],
       agentGuidance:
-        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields.'
+        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields. The body allows paragraphs, level-2 headings and calls to action only.'
     }
   ],
   editableSurfaces: [
@@ -241,7 +245,8 @@ export const northstarSiteModule = {
         'New feature pages use the editable surface. This marker remains only for compatible reads.',
       agentGuidance:
         'Do not edit legacy marker content; manage the registered feature-card surface instead.'
-    }
+    },
+    northstarCallToActionBlock
   ],
   contributions: [
     {

@@ -39,6 +39,11 @@ export interface PageEditorProfileDefinition {
       Record<PageEditorFieldId, boolean | Partial<PageEditorFieldAvailability>>
     >
   >;
+  /**
+   * The persisted block kinds this page kind's body allows. Omitted means
+   * every registered block kind is allowed.
+   */
+  readonly allowedBlocks?: readonly string[];
   readonly agentGuidance?: string;
 }
 
@@ -54,6 +59,7 @@ export interface ResolvedPageEditorProfile {
   readonly fields: Readonly<
     Record<PageEditorFieldId, PageEditorFieldAvailability>
   >;
+  readonly allowedBlocks?: readonly string[];
   readonly agentGuidance?: string;
 }
 
@@ -139,6 +145,20 @@ export function validatePageEditorProfileDefinition(
       );
     }
   }
+  if (profile.allowedBlocks !== undefined) {
+    if (
+      !Array.isArray(profile.allowedBlocks) ||
+      !profile.allowedBlocks.length ||
+      profile.allowedBlocks.some(
+        (kind) => typeof kind !== 'string' || !identifierPattern.test(kind)
+      ) ||
+      new Set(profile.allowedBlocks).size !== profile.allowedBlocks.length
+    ) {
+      throw new Error(
+        `Page-editor profile "${profile.id}" has invalid allowed blocks.`
+      );
+    }
+  }
   if (profile.agentGuidance !== undefined && !profile.agentGuidance.trim()) {
     throw new Error(
       `Page-editor profile "${profile.id}" has empty agent guidance.`
@@ -157,6 +177,9 @@ export function resolvePageEditorProfile(
       contentTypeId: profile.appliesTo.contentTypeId,
       pageKinds: Object.freeze([...profile.appliesTo.pageKinds])
     }),
+    ...(profile.allowedBlocks
+      ? { allowedBlocks: Object.freeze([...profile.allowedBlocks]) }
+      : {}),
     fields: Object.freeze(
       Object.fromEntries(
         PAGE_EDITOR_FIELD_IDS.map((field) => {

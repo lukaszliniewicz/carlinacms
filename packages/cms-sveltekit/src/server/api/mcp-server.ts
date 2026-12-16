@@ -75,6 +75,7 @@ import {
   uploadApiMedia
 } from './mcp/module-operation-registration';
 import { repairPageMediaUsages } from '@carlinacms/sveltekit/server/content/page-media-usage-repair';
+import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import {
   agentResourceName,
   agentResourceUri,
@@ -241,18 +242,34 @@ export function createCmsMcpServer(
         outputSchema: toolEnvelopeSchema,
         annotations: readableAnnotations
       },
-      async ({ locale }) => {
-        const blocks = blockCatalog(locale, tool, [
-          ...(application.blocks ?? [])
-        ]);
+      async ({ locale, pageKind }) => {
+        const allowedBlocks = pageKind
+          ? getConfiguredCmsRegistry().getPageEditorProfile('page', pageKind)
+              .allowedBlocks
+          : undefined;
+        const blocks = blockCatalog(
+          locale,
+          tool,
+          [...(application.blocks ?? [])],
+          {
+            ...(pageKind
+              ? {
+                  pageKind,
+                  ...(allowedBlocks ? { allowedBlocks } : {})
+                }
+              : {})
+          }
+        );
         return toolResult(
           success({
             blocks,
+            ...(pageKind ? { pageKind } : {}),
             rules: [
               'Keep each block ID stable when editing.',
               'Send exactly one top-level HTML element per block.',
               'Use H2 for sections and H3 only below an H2.',
-              'Managed blocks are edited through their dedicated tools.'
+              'Managed blocks are edited through their dedicated tools.',
+              'Data blocks store their values as JSON; translate only the localized fields and keep shared fields and the JSON structure unchanged.'
             ]
           })
         );

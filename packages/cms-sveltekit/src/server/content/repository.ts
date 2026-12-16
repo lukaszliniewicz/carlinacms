@@ -20,6 +20,8 @@ import {
 import { projectStructuredContent } from '@carlinacms/core/editable-surfaces';
 import { resolveResponsiveImageSource } from '@carlinacms/sveltekit/server/responsive-media';
 import { sanitizeTranslationBlockState } from './sanitize';
+import { dataBlockMediaReferences } from './page-blocks';
+import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 
 type PageContent = CorePageContent<string>;
 
@@ -115,8 +117,36 @@ const publicPage = (page: PageContent): PageContent => ({
 });
 
 const withResponsiveMedia = async (page: PageContent): Promise<PageContent> => {
-  const heroMedia = await resolveResponsiveImageSource(page.hero);
-  return heroMedia ? { ...page, heroMedia } : page;
+  const references = dataBlockMediaReferences(
+    page.bodyHtml,
+    getConfiguredCmsRegistry()
+  );
+  const mediaIds = [
+    ...new Set(references.map((reference) => reference.mediaId))
+  ];
+  const [heroMedia, blockMediaEntries] = await Promise.all([
+    resolveResponsiveImageSource(page.hero),
+    Promise.all(
+      mediaIds.map(
+        async (mediaId) =>
+          [
+            mediaId,
+            await resolveResponsiveImageSource(`/media/${mediaId}`)
+          ] as const
+      )
+    )
+  ]);
+  const blockMedia: Record<string, ResponsiveImageSource> = {};
+  for (const [mediaId, source] of blockMediaEntries) {
+    if (source) blockMedia[mediaId] = source;
+  }
+  return {
+    ...page,
+    ...(heroMedia ? { heroMedia } : {}),
+    ...(Object.keys(blockMedia).length
+      ? { blockMedia: Object.freeze(blockMedia) }
+      : {})
+  };
 };
 
 const resolvedPublicPage = (page: PageContent) =>

@@ -19,6 +19,8 @@
     pageTextField,
     type PageFieldId
   } from '@carlinacms/core/page-fields';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
+  import { isDataBlock } from '@carlinacms/core/data-blocks';
   import type {
     PageContent,
     SiteLocale,
@@ -128,6 +130,7 @@
     initialBlockState,
     initialFieldState,
     dynamicBlock,
+    dataBlocks,
     initialStructuredContent,
     initialSourceStructuredContent,
     editableSurfaces = [],
@@ -155,6 +158,8 @@
     editorProfile?: ResolvedPageEditorProfile;
     surface?: PageEditorSurface;
     dynamicBlock?: DynamicBlock;
+    /** The site's data blocks, so their forms open from a translation unit. */
+    dataBlocks?: readonly BlockDefinition[];
     heroPreview?: HeroPreview;
     onedithero?: () => void;
     locales?: SiteLocale[];
@@ -325,10 +330,18 @@
     sourceId?: string;
     targetId?: string;
   } | null>(null);
+  // The page kind's allowed blocks narrow this palette as they do the
+  // per-block editors, and its data blocks are offered here too.
+  const availableDynamicBlocks = $derived([
+    ...(dynamicBlock ? [dynamicBlock] : []),
+    ...(dataBlocks ?? []).filter(isDataBlock)
+  ]);
   const availablePaletteElements = $derived(
-    paletteElements(dynamicBlock ? [dynamicBlock] : [])
+    paletteElements(availableDynamicBlocks, editorProfile.allowedBlocks)
   );
-  const availableDynamicBlocks = $derived(dynamicBlock ? [dynamicBlock] : []);
+  const opensBlockDialog = (kind: string) =>
+    ['highlight', 'quoteCard', 'figure', 'gallery'].includes(kind) ||
+    kind.startsWith('data:');
   const mappedTargetBySource = $derived(
     new Map(
       Object.entries(blockState).map(([targetId, state]) => [
@@ -747,7 +760,7 @@
       );
       sourceBlocks = insertAt(sourceBlocks, sourceInsert, sourceBlock);
       inserted = { side: 'source', id: sourceBlock.id };
-      if (['highlight', 'quoteCard', 'figure', 'gallery'].includes(kind))
+      if (opensBlockDialog(kind))
         pendingBlockDialog = {
           side: 'source',
           id: sourceBlock.id,
@@ -763,7 +776,7 @@
       );
       targetBlocks = insertAt(targetBlocks, targetInsert, targetBlock);
       inserted = { side: 'target', id: targetBlock.id };
-      if (['highlight', 'quoteCard', 'figure', 'gallery'].includes(kind))
+      if (opensBlockDialog(kind))
         pendingBlockDialog = {
           side: 'target',
           id: targetBlock.id,
@@ -795,7 +808,7 @@
         status: 'copied',
         acknowledgeSource: true
       };
-      if (['highlight', 'quoteCard', 'figure', 'gallery'].includes(kind)) {
+      if (opensBlockDialog(kind)) {
         const side = anchor?.side ?? 'source';
         pendingBlockDialog = {
           side,
@@ -1390,6 +1403,8 @@
                               variant="translation"
                               submitValue={false}
                               {dynamicBlock}
+                              {dataBlocks}
+                              allowedBlocks={editorProfile.allowedBlocks}
                               openBlockDialogOnMount={pendingBlockDialog?.side ===
                                 'source' &&
                                 pendingBlockDialog.id === sourceBlock.id}
@@ -1507,6 +1522,8 @@
                               variant="translation"
                               submitValue={false}
                               {dynamicBlock}
+                              {dataBlocks}
+                              allowedBlocks={editorProfile.allowedBlocks}
                               openBlockDialogOnMount={pendingBlockDialog?.side ===
                                 'target' && pendingBlockDialog.id === targetId}
                               onblockdialogclose={finishPendingBlockDialog}
@@ -1647,6 +1664,8 @@
                             variant="translation"
                             submitValue={false}
                             {dynamicBlock}
+                            {dataBlocks}
+                            allowedBlocks={editorProfile.allowedBlocks}
                             openBlockDialogOnMount={pendingBlockDialog?.side ===
                               'target' && pendingBlockDialog.id === orphan.id}
                             onblockdialogclose={finishPendingBlockDialog}

@@ -16,7 +16,7 @@ the [quality gates](quality-gates.md) cover validation.
 | Conventional pages | `coreCmsModule`, `RegularPage`, built-in block kit | Public styles, selected content and thin mounts |
 | Fixed custom layout with editable copy/media | `EditableSurfaceDefinition`, structured-content helpers | Own renderer, stable field paths and declared editing controls |
 | Page kind omits standard fields | `PageEditorProfileDefinition` | Select visible fields separately for frontend/admin editing; retain canonical stored values |
-| Editor-composable content | `BlockDefinition`, built-in/managed block contracts | Registered stable kind/version, adapter IDs and actual renderer/editor wiring |
+| Editor-composable content | `defineDataBlock` for a section editors place and fill in; built-in and managed block contracts | A field schema, one public component mapped to its renderer adapter, and `allowedBlocks` on the page kind's profile where the palette should be narrower |
 | Independently managed records | Site domain or proven reusable module | Repository/service/operations, schema, projection and thin mounts |
 | Editable presentation | `createBaseThemeDefinition`, namespaced theme tokens | Defaults, consumed/editable vocabulary, CSS and accessibility |
 | Reusable integration | Versioned Core capability plus server provider | Explicit composition, provider configuration and supervised effects |
@@ -91,20 +91,93 @@ this identity boundary and cancels the previous editor's pending work on teardow
 The default editor has an explicit built-in ProseMirror kit: text/headings/lists,
 quotation/code/table, feature cards, media/gallery and diagrams. Registered
 metadata carries identity, version, localized fields, media roles, structural
-capabilities and authoring guidance. Managed blocks place domain content whose
-records are edited through their own operations.
+capabilities and authoring guidance; the built-ins' `markup` also produces the
+body sanitiser's allowlist. Managed blocks place domain content whose records
+are edited through their own operations.
 
-Adapter IDs describe contracts; registration alone does not dynamically load an
-arbitrary renderer or editor. A new custom block needs actual installation/module
-adapter wiring. Fixed custom sections usually fit surfaces more easily than a
-new editor node. Preserve stable block/item IDs and the existing HTML storage
-contract; do not introduce a new page-builder format for one custom section.
+A **data block** is the way to give editors a custom section they can place
+anywhere in a body. Declare it with `defineDataBlock` from
+`@carlinacms/core/data-blocks`, using the editable-surface field kinds (text,
+link, media, number, boolean, enum and collections of those; rich text inside a
+block is not supported yet):
 
-Current limitation: rich-text `allowedBlocks` is declaration metadata, not an
-enforced palette/value filter in the generic field control. Do not rely on it as
-validation or authorization. A restrictive custom authoring policy needs an
-explicit editor/server adapter until that capability is implemented and tested.
-Shared sanitizer, field permission and lifecycle validation still apply.
+```ts
+import { defineDataBlock } from '@carlinacms/core/data-blocks';
+
+export const callToActionBlock = defineDataBlock({
+  id: 'example.call-to-action',
+  moduleId: 'example',
+  kind: 'call-to-action',
+  schemaVersion: 1,
+  label: 'Call to action',
+  description: 'A heading, a sentence and one link.',
+  renderer: 'example.call-to-action',
+  fields: [
+    {
+      path: 'heading',
+      kind: 'text',
+      label: 'Heading',
+      required: true,
+      maxLength: 90,
+      localization: 'localized',
+      capabilities: { value: true, visibility: false, order: false, count: false },
+      permissions: { read: 'public', write: 'editor' }
+    }
+  ],
+  agentGuidance: 'Keep the heading short.'
+});
+```
+
+List it in the module's `blocks`. The page HTML stores it as one empty
+`section.data-content-block` whose `data-block-data` attribute holds the values
+as JSON; `serializeDataBlock` writes one. Editors fill it in through a form
+generated from the fields, the server validates the values with the surface
+validator on every write path (UI, REST and MCP), and translation tracks it by
+block id like any other block. Render it by mapping the renderer adapter to a
+component in a layout that wraps the public page and the edit view:
+
+```svelte
+<script lang="ts">
+  import { setDataBlockRendering } from '@carlinacms/sveltekit/content/data-block-rendering';
+  import CallToActionBlock from './CallToActionBlock.svelte';
+
+  const { data } = $props();
+  setDataBlockRendering({
+    blocks: [callToActionBlock],
+    components: { 'example.call-to-action': CallToActionBlock },
+    media: () => data.page?.blockMedia
+  });
+</script>
+```
+
+The component receives `values`, `kind`, `blockId`, `media` (responsive image
+sources by media ID; `dataBlockImage` turns a media value into
+`ResponsiveImage` props) and `preview`, which is true inside the editor, where
+the same component previews the block inertly. The reference site's call to
+action (`apps/reference-site/src/lib/site/blocks.ts`) is a worked example.
+
+`allowedBlocks` on a `PageEditorProfileDefinition` lists the persisted block
+kinds a page kind's body may contain, and must include `paragraph`. The editor
+palette, its toolbar, paste and import offer only those, and the server rejects
+any other block with `page.blocks_invalid`. Blocks a page already had before
+its kind was restricted stay accepted, up to the number it holds, so an
+existing page can still be saved. A rich-text surface field's `allowedBlocks`
+is enforced the same way.
+
+A data block's values are published in the page HTML, so each field is
+readable publicly and writable by editors (or code-owned); the registry refuses
+other field roles.
+
+Data blocks belong in the page body. The editor offers them where its caller
+passes `dataBlocks` (the page editor, the translation workspace and the
+frontend body editor do), and a rich-text surface field may neither list nor
+hold one. A site that edits pages in place returns
+`dataBlocks: registry.blocks.filter(isDataBlock)` from its public page load
+for signed-in users, as the starter does.
+
+Fixed custom sections usually fit surfaces more easily than a block. Preserve
+stable block/item IDs and the existing HTML storage contract; do not introduce a
+new page-builder format for one custom section.
 
 See [frontend editing interaction and accessibility](frontend-editing-experience.md)
 for palettes, focus return, media dialogs and narrow-layout acceptance.

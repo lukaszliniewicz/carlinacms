@@ -3,12 +3,22 @@ import type {
   Locale,
   NavItem
 } from '@carlinacms/core/content-types';
+import { serializeDataBlock } from '@carlinacms/core/data-blocks';
+import { northstarCallToActionBlock } from './blocks';
 import { featureStructuredContent } from './features';
 import { withPageIntro } from './page-intro';
 
 type ReferencePage = CorePageContent<string>;
 
 const updatedAt = '2026-07-25T00:00:00.000Z';
+
+const callToAction = (values: Record<string, unknown>) =>
+  serializeDataBlock({
+    kind: northstarCallToActionBlock.kind,
+    schemaVersion: northstarCallToActionBlock.schemaVersion,
+    values,
+    blockId: 'features-call-to-action'
+  });
 
 function page(
   locale: Locale,
@@ -84,7 +94,7 @@ export const pages: ReferencePage[] = [
     'features',
     'A small system with a long memory.',
     'Three deliberate capabilities cover the work most teams lose between meetings.',
-    `<p data-block-id="features-intro">Northstar is intentionally narrow. It preserves the information that helps a project move without asking the team to maintain a second project.</p><p data-block-id="features-outro">The feature grid belongs to this application. Its layout stays in site code while CarlinaCMS stores its declared content.</p>`,
+    `<p data-block-id="features-intro">Northstar is intentionally narrow. It preserves the information that helps a project move without asking the team to maintain a second project.</p>${callToAction({ heading: 'Try it with one team', text: 'Northstar works best when one team keeps its decisions there for a month.', link: { href: '/en', label: 'Start from the overview' }, tone: 'accent' })}<p data-block-id="features-outro">The feature grid belongs to this application. Its layout stays in site code while CarlinaCMS stores its declared content.</p>`,
     'Explore Northstar features for durable decisions, calmer updates, and clearer project handoffs.',
     {
       kind: 'feature-overview',
@@ -96,7 +106,7 @@ export const pages: ReferencePage[] = [
     'funktionen',
     'Ein kleines System mit langem Gedächtnis.',
     'Drei bewusst gewählte Funktionen bewahren das, was zwischen Meetings oft verloren geht.',
-    `<p data-block-id="features-intro">Northstar ist bewusst fokussiert. Es bewahrt die Informationen, die ein Projekt voranbringen, ohne dass das Team dafür ein zweites Projekt pflegen muss.</p><p data-block-id="features-outro">Die Funktionsübersicht gehört dieser Anwendung. Ihr Layout bleibt im Site-Code; ihre deklarierten Inhalte werden durch CarlinaCMS gespeichert.</p>`,
+    `<p data-block-id="features-intro">Northstar ist bewusst fokussiert. Es bewahrt die Informationen, die ein Projekt voranbringen, ohne dass das Team dafür ein zweites Projekt pflegen muss.</p>${callToAction({ heading: 'Mit einem Team ausprobieren', text: 'Northstar wirkt am besten, wenn ein Team seine Entscheidungen einen Monat lang dort festhält.', link: { href: '/de', label: 'Zur Übersicht' }, tone: 'accent' })}<p data-block-id="features-outro">Die Funktionsübersicht gehört dieser Anwendung. Ihr Layout bleibt im Site-Code; ihre deklarierten Inhalte werden durch CarlinaCMS gespeichert.</p>`,
     'Northstar-Funktionen für nachvollziehbare Entscheidungen, ruhigere Updates und klarere Projektübergaben.',
     {
       seedKey: 'page:features',

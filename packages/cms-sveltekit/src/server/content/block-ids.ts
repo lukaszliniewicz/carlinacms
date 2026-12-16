@@ -1,5 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TranslationBlockState } from '@carlinacms/core/content-types';
+import {
+  readTagAttributes,
+  setTagAttribute
+} from '@carlinacms/core/block-markup';
 import { sanitizeTranslationBlockState } from './sanitize';
 
 const voidElements = new Set([
@@ -19,6 +23,9 @@ const voidElements = new Set([
   'wbr'
 ]);
 
+const startTag = (html: string) =>
+  /^<[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/i.exec(html)?.[0] ?? '';
+
 export type { TranslationBlockState } from '@carlinacms/core/content-types';
 
 const blockHash = (html: string) =>
@@ -26,7 +33,9 @@ const blockHash = (html: string) =>
     .update(
       html
         .normalize('NFC')
-        .replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/gi, '')
+        .replace(/<[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/gi, (tag) =>
+          setTagAttribute(tag, 'data-block-id', undefined)
+        )
         .replace(/\s+/g, ' ')
         .trim()
     )
@@ -55,16 +64,12 @@ export function normalizeTopLevelBlockIds(
 
     if (name && closing) depth = Math.max(0, depth - 1);
     if (name && !closing && depth === 0) {
-      const current = tag
-        .match(/\sdata-block-id=(?:"([^"]*)"|'([^']*)')/i)
-        ?.slice(1)
-        .find(Boolean);
+      const current = readTagAttributes(tag)['data-block-id'] || undefined;
       const blockId = current && !used.has(current) ? current : makeId();
       used.add(blockId);
       ids.push(blockId);
       if (current !== blockId) {
-        tag = tag.replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/i, '');
-        tag = tag.replace(/(\/?>)$/, ` data-block-id="${blockId}"$1`);
+        tag = setTagAttribute(tag, 'data-block-id', blockId);
       }
     }
     output += tag;
@@ -94,13 +99,32 @@ export function cloneBlocksForTranslation(html: string) {
       status: 'copied'
     };
   }
-  const targetHtml = source.html.replace(
-    /data-block-id="([^"]+)"/g,
-    (attribute, blockId) => {
-      const replacement = replacements.get(blockId);
-      return replacement ? `data-block-id="${replacement}"` : attribute;
+  let targetHtml = '';
+  let depth = 0;
+  let cursor = 0;
+  const tagPattern =
+    /<!--[^]*?-->|<![^>]*>|<\/?([a-z][a-z0-9-]*)(?:\s[^<>]*?)?\/?>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(source.html))) {
+    targetHtml += source.html.slice(cursor, match.index);
+    let tag = match[0];
+    const name = match[1]?.toLowerCase();
+    const closing = tag.startsWith('</');
+    const selfClosing =
+      tag.endsWith('/>') || (name ? voidElements.has(name) : false);
+    if (name && closing) depth = Math.max(0, depth - 1);
+    if (name && !closing && depth === 0) {
+      const current = readTagAttributes(tag)['data-block-id'];
+      const replacement = current ? replacements.get(current) : undefined;
+      if (replacement) {
+        tag = setTagAttribute(tag, 'data-block-id', replacement);
+      }
     }
-  );
+    targetHtml += tag;
+    if (name && !closing && !selfClosing) depth += 1;
+    cursor = tagPattern.lastIndex;
+  }
+  targetHtml += source.html.slice(cursor);
   return {
     sourceHtml: source.html,
     targetHtml,
@@ -141,7 +165,7 @@ export function structuredBlocks(
       ((!closing && selfClosing && depth === 0) || (closing && depth === 0))
     ) {
       const blockHtml = normalized.html.slice(start, tagPattern.lastIndex);
-      const id = blockHtml.match(/data-block-id="([^"]+)"/)?.[1] ?? '';
+      const id = readTagAttributes(startTag(blockHtml))['data-block-id'] ?? '';
       const translation = state?.[id];
       blocks.push({
         id,

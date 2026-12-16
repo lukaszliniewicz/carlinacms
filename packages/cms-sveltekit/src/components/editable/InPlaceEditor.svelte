@@ -78,6 +78,7 @@
     canPublish,
     managedBlock,
     managedBlockRenderer,
+    dataBlocks,
     children
   }: {
     page: PageContent;
@@ -93,6 +94,7 @@
     canPublish?: boolean;
     managedBlock?: EditDraftOptions['managedBlock'];
     managedBlockRenderer?: EditDraftOptions['managedBlockRenderer'];
+    dataBlocks?: EditDraftOptions['dataBlocks'];
     children: Snippet;
   } = $props();
 
@@ -115,6 +117,7 @@
       locales,
       managedBlock,
       managedBlockRenderer,
+      dataBlocks,
       changed: () => {
         if (session && !session.disposed) session.markChanged();
       },

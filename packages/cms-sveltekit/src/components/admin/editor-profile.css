@@ -429,6 +429,32 @@ body:has(.inline-editor-toolbar) {
   height: auto;
 }
 
+/* A data block: the site's component as an inert preview, named above. */
+.ProseMirror .editor-data-block {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 1rem;
+  padding: 0.6rem;
+  border: 1px dashed var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.55);
+  cursor: pointer;
+}
+
+.ProseMirror .editor-data-block.ProseMirror-selectednode {
+  border-style: solid;
+  border-color: var(--cms-admin-link);
+}
+
+.ProseMirror .editor-data-block-label {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ProseMirror .editor-data-block-preview {
+  min-width: 0;
+}
+
 .ProseMirror table {
   display: block;
   overflow-x: auto;

@@ -75,6 +75,8 @@
           variant="inline"
           dynamicBlock={draft.managedBlock}
           managedBlockRenderer={draft.managedBlockRenderer}
+          dataBlocks={draft.dataBlocks}
+          allowedBlocks={draft.allowedBlocks}
           ariaLabel={field.label}
           ariaDescribedBy={issues.length ? issueId : undefined}
           {placeholder}

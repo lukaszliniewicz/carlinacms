@@ -1,10 +1,17 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   cloneBlocksForTranslation,
   normalizeTopLevelBlockIds,
   structuredBlocks
 } from '@carlinacms/sveltekit/server/content/block-ids';
+import { translationBlockHash } from '@carlinacms/sveltekit/server/content/translation-metadata';
 import { sanitizeRichText } from '@carlinacms/sveltekit/server/content/sanitize';
+import {
+  readDataBlockAttributes,
+  serializeDataBlock
+} from '@carlinacms/core/data-blocks';
+import { topLevelElements } from '@carlinacms/core/block-markup';
 
 describe('translation block identity', () => {
   it('assigns stable IDs only to top-level blocks and preserves existing IDs', () => {
@@ -35,6 +42,35 @@ describe('translation block identity', () => {
     expect(target.every((block) => block.translationStatus === 'copied')).toBe(
       true
     );
+  });
+
+  it('keeps data block values and schema while giving the target block a new ID', () => {
+    const values = {
+      heading: 'Café "quote" & <tag>',
+      link: { href: '/en/features', label: 'Explore' },
+      tone: 'accent'
+    };
+    const html = serializeDataBlock({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values,
+      blockId: 'source-cta'
+    });
+    const cloned = cloneBlocksForTranslation(html);
+    const [sourceElement] = topLevelElements(cloned.sourceHtml);
+    const [targetElement] = topLevelElements(cloned.targetHtml);
+
+    expect(sourceElement!.attributes['data-block-id']).toBe('source-cta');
+    expect(targetElement!.attributes['data-block-id']).not.toBe('source-cta');
+    expect(targetElement!.attributes['data-block-data']).toBe(
+      sourceElement!.attributes['data-block-data']
+    );
+    expect(readDataBlockAttributes(targetElement!.attributes)).toEqual({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values,
+      blockId: targetElement!.attributes['data-block-id']
+    });
   });
 
   it('keeps block identities through rich-text sanitization', () => {
@@ -86,5 +122,97 @@ describe('translation block identity', () => {
         '<video src="/media/video-1" aria-label="Preview" style="object-position:50% 101%"></video>'
     );
     expect(html).not.toContain('object-position');
+  });
+
+  it('reads a data block id from its attribute, not from field text', () => {
+    const html = sanitizeRichText(
+      serializeDataBlock({
+        kind: 'call-to-action',
+        schemaVersion: 1,
+        values: { heading: " data-block-id='spoof' data-content-block='x'" },
+        blockId: 'real'
+      })
+    );
+    const result = normalizeTopLevelBlockIds(html, () => 'generated');
+    expect(result.ids).toEqual(['real']);
+    expect(result.html).toBe(html);
+    expect(structuredBlocks(html).blocks.map((block) => block.id)).toEqual([
+      'real'
+    ]);
+
+    const missing = html.replace(' data-block-id="real"', '');
+    const assigned = normalizeTopLevelBlockIds(missing, () => 'generated');
+    expect(assigned.ids).toEqual(['generated']);
+    expect(assigned.html).toContain("data-block-id='spoof'");
+    expect(assigned.html.endsWith('data-block-id="generated"></section>')).toBe(
+      true
+    );
+  });
+
+  it('replaces decoded block ids when cloning blocks for translation', () => {
+    const html = '<p data-block-id="a&amp;b">Text</p>';
+    const cloned = cloneBlocksForTranslation(html);
+    const [source] = structuredBlocks(cloned.sourceHtml).blocks;
+    const [target] = structuredBlocks(cloned.targetHtml, cloned.state).blocks;
+
+    expect(cloned.sourceHtml).toContain('data-block-id="a&amp;b"');
+    expect(source?.id).toBe('a&b');
+    expect(target?.id).not.toBe('a&b');
+    expect(target?.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(target?.sourceBlockId).toBe('a&b');
+    expect(
+      topLevelElements(cloned.targetHtml)[0]?.attributes['data-block-id']
+    ).toBe(target?.id);
+    expect(cloned.targetHtml).not.toContain('a&amp;b');
+  });
+
+  it('hashes ordinary blocks identically while stripping only real block-id tokens', () => {
+    const oldBlockHash = (html: string) =>
+      createHash('sha256')
+        .update(
+          html
+            .normalize('NFC')
+            .replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+        )
+        .digest('hex');
+    const html =
+      '<section data-block-id="outer"><p data-block-id="inner">Nested</p></section>' +
+      '<ul data-block-id=\'list-1\'><li data-block-id="item-1">Item</li></ul>' +
+      serializeDataBlock({
+        kind: 'call-to-action',
+        schemaVersion: 1,
+        values: { heading: 'Hello' },
+        blockId: 'cta-1'
+      });
+
+    expect(translationBlockHash(html)).toBe(oldBlockHash(html));
+    const cloned = cloneBlocksForTranslation(html);
+    for (const state of Object.values(cloned.state)) {
+      if (state.sourceSnapshot) {
+        expect(state.sourceHash).toBe(oldBlockHash(state.sourceSnapshot));
+      }
+    }
+  });
+
+  it('hashes changes inside data-block-data instead of stripping them as block ids', () => {
+    const first = serializeDataBlock({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values: { heading: "Value data-block-id='one'" },
+      blockId: 'same'
+    });
+    const second = serializeDataBlock({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values: { heading: "Value data-block-id='two'" },
+      blockId: 'same'
+    });
+
+    expect(translationBlockHash(first)).not.toBe(translationBlockHash(second));
+    const firstState = Object.values(cloneBlocksForTranslation(first).state);
+    const secondState = Object.values(cloneBlocksForTranslation(second).state);
+    expect(firstState[0]?.sourceHash).not.toBe(secondState[0]?.sourceHash);
   });
 });

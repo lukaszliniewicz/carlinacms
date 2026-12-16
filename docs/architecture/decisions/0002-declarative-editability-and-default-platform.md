@@ -126,9 +126,21 @@ definitions include validation, localized fields, media roles, structure
 capabilities, rendering/editing adapters, migration policy, and agent
 guidance.
 
-Implementation status, 2026-11-14: the registry accepts and freezes these
-declarations, but `adapters` and `allowedBlocks` have no consumer yet and a
-custom block can only be a managed placeholder. Closing this gap is future platform work.
+A custom block that editors fill in is a data block: a registered block with
+a field schema in the editable-surface field kinds. It is stored in the page
+HTML as one empty element whose attribute holds its values as JSON, edited
+through a form generated from the schema, validated on the server against the
+same schema, rendered by the site component its renderer adapter names, and
+tracked for translation by block id. A page kind's editor profile may list the
+block kinds its body allows; the palette, paste and server validation all
+enforce that list. Built-in blocks declare their markup, from which the body
+sanitiser's allowlist is derived, so the catalogue and the sanitiser cannot
+drift apart.
+
+Implementation status, 2026-12-16: data blocks and per-kind `allowedBlocks`
+are implemented (P3.1). Data blocks are placed only in the page body; a
+rich-text field inside a data block, or a data block inside a rich-text surface
+field, is not yet supported.
 
 The existing HTML representation remains supported. This decision does not
 authorize a big-bang block-storage rewrite.

@@ -6,6 +6,7 @@
     SiteLocale,
     TranslationReviewPolicy
   } from '@carlinacms/core/content-types';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type { EditableSurfaceDefinition } from '@carlinacms/core/editable-surfaces';
   import type { ResolvedPageEditorProfile } from '@carlinacms/core/page-editor-profile';
   import type { LocaleMessages } from '@carlinacms/sveltekit/i18n/messages';
@@ -21,6 +22,8 @@
     translationReviewPolicy?: TranslationReviewPolicy;
     editableSurfaces?: readonly EditableSurfaceDefinition[];
     editorProfile?: ResolvedPageEditorProfile;
+    /** The site's data blocks, for the body's palette and form. */
+    dataBlocks?: readonly BlockDefinition[];
     isAdmin?: boolean;
     canPublish?: boolean;
     editMode?: boolean;
@@ -88,6 +91,7 @@
     translationReviewPolicy={data.translationReviewPolicy}
     editableSurfaces={data.editableSurfaces}
     editorProfile={data.editorProfile}
+    dataBlocks={data.dataBlocks}
     navigation={data.navigation ?? []}
     settings={data.settings as CoreSiteSettings}
     locale={data.locale as PageContent['locale']}
@@ -113,6 +117,7 @@
       translationReviewPolicy={data.translationReviewPolicy}
       editableSurfaces={data.editableSurfaces}
       editorProfile={data.editorProfile}
+      dataBlocks={data.dataBlocks}
       isAdmin={data.isAdmin}
       canPublish={data.canPublish}
       {managedBlock}

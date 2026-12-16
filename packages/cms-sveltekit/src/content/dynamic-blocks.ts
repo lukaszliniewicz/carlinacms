@@ -1,4 +1,6 @@
+import { topLevelElements } from '@carlinacms/core/block-markup';
 import type { Locale } from '@carlinacms/core/content-types';
+import { isDataBlockElement } from '@carlinacms/core/data-blocks';
 import { fallbackLocaleMessages } from '@carlinacms/sveltekit/i18n/messages';
 
 export type ManagedBlockKind = string;
@@ -16,14 +18,17 @@ export function splitAtManagedBlock(
   html: string,
   kind: ManagedBlockKind
 ): { before: string; after: string } | null {
-  const pattern = new RegExp(
-    `<section\\b(?=[^>]*\\bdata-content-block=(?:"${kind}"|'${kind}'))[^>]*>[\\s\\S]*?<\\/section>`,
-    'i'
+  // Attributes are tokenised, so a data block whose field text mentions
+  // data-content-block is never taken for the managed section.
+  const element = topLevelElements(html).find(
+    (candidate) =>
+      candidate.tagName === 'section' &&
+      candidate.attributes['data-content-block'] === kind &&
+      !isDataBlockElement(candidate.tagName, candidate.attributes)
   );
-  const match = pattern.exec(html);
-  if (!match) return null;
+  if (!element) return null;
   return {
-    before: html.slice(0, match.index),
-    after: html.slice(match.index + match[0].length)
+    before: html.slice(0, element.start),
+    after: html.slice(element.end)
   };
 }

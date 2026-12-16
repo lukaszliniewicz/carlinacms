@@ -1,6 +1,13 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity';
-  import { onMount, tick, untrack } from 'svelte';
+  import {
+    getAllContexts,
+    mount as mountComponent,
+    onMount,
+    tick,
+    untrack,
+    unmount
+  } from 'svelte';
   import {
     ArrowDown,
     ArrowUp,
@@ -29,7 +36,9 @@
     Undo2
   } from '@lucide/svelte';
   import {
+    Fragment,
     Schema,
+    Slice,
     DOMParser as ProseMirrorDOMParser,
     DOMSerializer,
     type MarkType,
@@ -88,6 +97,21 @@
     type PaletteBlockKind
   } from '@carlinacms/sveltekit/editor/block-catalog';
   import ElementPalette from './ElementPalette.svelte';
+  import DataBlockDialog from './DataBlockDialog.svelte';
+  import {
+    DATA_BLOCK_CLASS,
+    initialDataBlockValues,
+    isDataBlock,
+    readDataBlockAttributes,
+    type DataBlockDefinition
+  } from '@carlinacms/core/data-blocks';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
+  import {
+    dataBlockComponent,
+    dataBlockRendering
+  } from '@carlinacms/sveltekit/content/data-block-rendering';
+  import { currentInterfaceLanguage } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { dataBlockText } from './data-block.text';
   import DocxImportDialog from './DocxImportDialog.svelte';
   import EditorDialog from './EditorDialog.svelte';
   import LanguageMarkDialog from './LanguageMarkDialog.svelte';
@@ -106,6 +130,11 @@
   const t = useInterfaceText(richTextText);
   const tc = useInterfaceText(commonText);
   const tp = useInterfaceText(blockPaletteText);
+  const td = useInterfaceText(dataBlockText);
+  const rendering = dataBlockRendering();
+  // Block previews mount outside this component's tree; they keep its
+  // contexts (interface language, theme) as if they were rendered inside it.
+  const editorContexts = getAllContexts();
   const format = useInterfaceFormat();
 
   type Accent = 'blue' | 'yellow' | 'soft';
@@ -153,6 +182,8 @@
     readonly = false,
     placeholder,
     onblockremove,
+    dataBlocks,
+    allowedBlocks,
     paletteOpen = $bindable(false)
   }: {
     value: string;
@@ -181,6 +212,16 @@
      * it the inline variant asks before removing.
      */
     onblockremove?: (message: string, undo: () => void) => void;
+    /**
+     * Data blocks editors may place. Without it the editor offers the
+     * blocks of the site's data block rendering context, if any.
+     */
+    dataBlocks?: readonly BlockDefinition[];
+    /**
+     * Persisted block kinds this field allows, from the page kind's editor
+     * profile or a rich-text field. Unset allows every registered block.
+     */
+    allowedBlocks?: readonly string[];
     paletteOpen?: boolean;
   } = $props();
   /* eslint-enable prefer-const */
@@ -242,8 +283,26 @@
   const availableDynamicBlocks = $derived(
     dynamicBlocks?.length ? dynamicBlocks : dynamicBlock ? [dynamicBlock] : []
   );
+  // Text-only and compact fields hold text, never a data block.
+  const availableDataBlocks = $derived(
+    textOnly || variant === 'compact'
+      ? []
+      : (dataBlocks ?? []).filter(isDataBlock)
+  );
+  const dataBlockDefinition = (kind: string) =>
+    availableDataBlocks.find((block) => block.kind === kind);
+  const dataBlockLabel = (definition: BlockDefinition) =>
+    definition.labels?.[currentInterfaceLanguage()] ?? definition.label;
+  let dataDialog = $state<{
+    definition: DataBlockDefinition;
+    values: Record<string, unknown>;
+    editing: boolean;
+  } | null>(null);
   const availablePaletteElements = $derived(
-    paletteElements(availableDynamicBlocks).filter(
+    paletteElements(
+      [...availableDynamicBlocks, ...availableDataBlocks],
+      allowedBlocks
+    ).filter(
       (element) =>
         (variant !== 'compact' && !textOnly) || element.category === 'Text'
     )
@@ -664,6 +723,48 @@
       ['p', editorMessages.managedPageSection]
     ]
   });
+  // Data blocks live only at the top level of a body: their own group,
+  // which the document accepts and no list, quotation or table cell does.
+  nodes = nodes.addToEnd('dataBlock', {
+    group: 'topblock',
+    atom: true,
+    draggable: true,
+    attrs: {
+      kind: { default: '' },
+      schemaVersion: { default: 1 },
+      values: { default: '{}' }
+    },
+    parseDOM: [
+      {
+        tag: `section.${DATA_BLOCK_CLASS}[data-content-block]`,
+        getAttrs: (node) => {
+          const element = node as HTMLElement;
+          const block = readDataBlockAttributes({
+            'data-content-block':
+              element.getAttribute('data-content-block') ?? undefined,
+            'data-block-schema':
+              element.getAttribute('data-block-schema') ?? undefined,
+            'data-block-data':
+              element.getAttribute('data-block-data') ?? undefined
+          });
+          return {
+            kind: block.kind,
+            schemaVersion: block.schemaVersion ?? 0,
+            values: JSON.stringify(block.values ?? {})
+          };
+        }
+      }
+    ],
+    toDOM: (node) => [
+      'section',
+      {
+        class: `${DATA_BLOCK_CLASS} content-block-${node.attrs.kind}`,
+        'data-content-block': node.attrs.kind,
+        'data-block-schema': String(node.attrs.schemaVersion),
+        'data-block-data': node.attrs.values
+      }
+    ]
+  });
   nodes = nodes.addToEnd('figure', {
     group: 'block',
     atom: true,
@@ -815,11 +916,16 @@
     'mermaid',
     'gallery',
     'dynamicBlock',
+    'dataBlock',
     'figure'
   ]) {
     const spec = nodes.get(name);
     if (spec) nodes = nodes.update(name, addBlockIdentity(spec));
   }
+  nodes = nodes.update('doc', {
+    ...nodes.get('doc'),
+    content: '(block | topblock)+'
+  });
   const marks = basicSchema.spec.marks
     .addToEnd('language', {
       attrs: { lang: {} },
@@ -839,6 +945,107 @@
       toDOM: () => ['cite', 0]
     });
   const schema = new Schema({ nodes, marks });
+
+  // The persisted block kind of a top-level node, as the server classifies
+  // the HTML it writes.
+  const nodeBlockKind = (node: ProseMirrorNode): string | undefined => {
+    const name = node.type.name;
+    if (name === 'heading')
+      return node.attrs.level === 3 ? 'heading-3' : 'heading-2';
+    if (name === 'dynamicBlock' || name === 'dataBlock')
+      return String(node.attrs.kind);
+    return (
+      {
+        paragraph: 'paragraph',
+        bullet_list: 'bullet-list',
+        ordered_list: 'ordered-list',
+        blockquote: 'blockquote',
+        table: 'table',
+        code_block: 'code',
+        mermaid: 'mermaid',
+        addressBlock: 'address',
+        highlight: 'highlight',
+        quoteCard: 'quote',
+        figure: 'figure',
+        gallery: 'gallery'
+      } as Record<string, string>
+    )[name];
+  };
+  const allows = (kind: string) =>
+    !allowedBlocks || allowedBlocks.includes(kind);
+  const blockAllowed = (node: ProseMirrorNode) => {
+    if (
+      node.type.name === 'dataBlock' &&
+      !dataBlockDefinition(String(node.attrs.kind))
+    )
+      return false;
+    const kind = nodeBlockKind(node);
+    return kind ? allows(kind) : !allowedBlocks;
+  };
+  // Disallowed top-level blocks by kind ('' for an unclassified block).
+  const disallowedCounts = (doc: ProseMirrorNode) => {
+    const counts: Record<string, number> = {};
+    doc.forEach((node) => {
+      if (blockAllowed(node)) return;
+      const kind =
+        node.type.name === 'dataBlock'
+          ? `data:${String(node.attrs.kind)}`
+          : (nodeBlockKind(node) ?? '');
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    });
+    return counts;
+  };
+  // What the document held when the editor opened: blocks stored before the
+  // page kind was narrowed stay, as the server keeps them, and Undo may bring
+  // back one that was deleted, up to that number of each kind.
+  let storedDisallowed: Record<string, number> | undefined;
+  // Pasted or imported blocks this field does not allow become paragraphs of
+  // their text, so nothing typed is lost and nothing disallowed arrives.
+  const allowedContent = (fragment: Fragment) => {
+    const nodes: ProseMirrorNode[] = [];
+    let changed = false;
+    fragment.forEach((node) => {
+      if (!node.isBlock || blockAllowed(node)) {
+        nodes.push(node);
+        return;
+      }
+      changed = true;
+      const text = node.textContent.trim();
+      if (text && allows('paragraph')) {
+        nodes.push(schema.nodes.paragraph.create(null, schema.text(text)));
+      }
+    });
+    return changed ? Fragment.fromArray(nodes) : fragment;
+  };
+  // The backstop for every other route (a toolbar command, a keyboard
+  // shortcut, a drop): no change may add a block this field does not allow.
+  const allowedBlocksOnly = new Plugin({
+    filterTransaction(transaction, state) {
+      if (!allowedBlocks && !availableDataBlocks.length) return true;
+      storedDisallowed ??= disallowedCounts(state.doc);
+      if (!transaction.docChanged || transaction.getMeta('ensureBlockIds'))
+        return true;
+      const before = disallowedCounts(state.doc);
+      for (const [kind, count] of Object.entries(
+        disallowedCounts(transaction.doc)
+      )) {
+        if (
+          count > (before[kind] ?? 0) &&
+          count > (storedDisallowed[kind] ?? 0)
+        )
+          return false;
+      }
+      return true;
+    },
+    props: {
+      transformPasted(slice) {
+        const content = allowedContent(slice.content);
+        return content === slice.content ? slice : new Slice(content, 0, 0);
+      },
+      // A paste whose every block was refused must not clear the selection.
+      handlePaste: (_view, _event, slice) => slice.content.size === 0
+    }
+  });
 
   const stableBlockIds = new Plugin({
     appendTransaction(_transactions, _oldState, newState) {
@@ -883,6 +1090,10 @@
     if (node.type.name === 'quoteCard') return tp('quoteCardLabel');
     if (node.type.name === 'dynamicBlock')
       return String(node.attrs.label || t('managedSection'));
+    if (node.type.name === 'dataBlock') {
+      const definition = dataBlockDefinition(String(node.attrs.kind));
+      return definition ? dataBlockLabel(definition) : String(node.attrs.kind);
+    }
     return node.type.name;
   };
 
@@ -1165,7 +1376,8 @@
         'highlight',
         'quoteCard',
         'gallery',
-        'mermaid'
+        'mermaid',
+        'dataBlock'
       ].includes(current.node.type.name),
       duplicable: current.node.type.name !== 'dynamicBlock'
     };
@@ -1197,7 +1409,8 @@
           'highlight',
           'quoteCard',
           'gallery',
-          'mermaid'
+          'mermaid',
+          'dataBlock'
         ].includes(current.node.type.name),
         duplicable: current.node.type.name !== 'dynamicBlock'
       };
@@ -1752,7 +1965,8 @@
       `<div>${result.html}</div>`,
       'text/html'
     ).body.firstElementChild as HTMLElement;
-    const imported = ProseMirrorDOMParser.fromSchema(schema).parse(source);
+    const parsed = ProseMirrorDOMParser.fromSchema(schema).parse(source);
+    const imported = parsed.copy(allowedContent(parsed.content));
     if (!imported.childCount) {
       docxNotice = t('importNoElements');
       return;
@@ -1786,7 +2000,13 @@
         )
       )
     );
+    const before = view.state.doc;
     view.dispatch(transaction.scrollIntoView());
+    if (view.state.doc === before) {
+      // The allowed-blocks filter refused the import.
+      docxNotice = t('importNoElements');
+      return;
+    }
     docxDialog = false;
     insertionTarget = null;
     view.focus();
@@ -1877,15 +2097,66 @@
     else if (kind === 'quoteCard') startBlock('quote');
     else if (kind === 'figure') startBlock('figure');
     else if (kind === 'gallery') startBlock('gallery');
-    else {
+    else if (kind.startsWith('data:')) {
+      const definition = dataBlockDefinition(kind.slice('data:'.length));
+      if (definition) startDataBlock(definition);
+    } else {
       const managed = availableDynamicBlocks.find(
         (block) => `managed:${block.kind}` === kind
       );
       if (managed) insertDynamicBlock(managed);
     }
   };
+  const startDataBlock = (definition: DataBlockDefinition) => {
+    paletteOpen = false;
+    editingRange = null;
+    dataDialog = {
+      definition,
+      values: initialDataBlockValues(definition),
+      editing: false
+    };
+  };
+  const parsedValues = (raw: unknown): Record<string, unknown> => {
+    try {
+      const value = JSON.parse(String(raw));
+      return value && typeof value === 'object' && !Array.isArray(value)
+        ? value
+        : {};
+    } catch {
+      return {};
+    }
+  };
+  const saveDataBlock = (values: Record<string, unknown>) => {
+    const current = dataDialog;
+    if (!current) return;
+    dataDialog = null;
+    insertNode(
+      schema.nodes.dataBlock.create({
+        kind: current.definition.kind,
+        schemaVersion: current.definition.schemaVersion,
+        values: JSON.stringify(values)
+      })
+    );
+  };
+  const closeDataDialog = () => {
+    dataDialog = null;
+    editingRange = null;
+    insertionTarget = null;
+    finishMountedDialog(false);
+  };
   const editBlock = (node: ProseMirrorNode, pos: number) => {
     if (readonly) return false;
+    if (node.type.name === 'dataBlock') {
+      const definition = dataBlockDefinition(String(node.attrs.kind));
+      if (!definition) return false;
+      editingRange = { from: pos, to: pos + node.nodeSize };
+      dataDialog = {
+        definition,
+        values: parsedValues(node.attrs.values),
+        editing: true
+      };
+      return true;
+    }
     if (
       !['figure', 'highlight', 'quoteCard', 'gallery', 'mermaid'].includes(
         node.type.name
@@ -2054,6 +2325,78 @@
     ];
   };
 
+  // A data block shows the site's own component as a preview, inert so it
+  // never takes focus or clicks; without one it shows its text values.
+  const dataBlockView = (initial: ProseMirrorNode) => {
+    let node = initial;
+    const dom = document.createElement('div');
+    dom.className = 'editor-data-block';
+    dom.contentEditable = 'false';
+    const heading = document.createElement('div');
+    heading.className = 'editor-data-block-label';
+    const preview = document.createElement('div');
+    preview.className = 'editor-data-block-preview';
+    preview.inert = true;
+    dom.append(heading, preview);
+    let instance: Record<string, unknown> | undefined;
+    const render = () => {
+      if (instance) void unmount(instance);
+      instance = undefined;
+      preview.replaceChildren();
+      const kind = String(node.attrs.kind);
+      const definition = dataBlockDefinition(kind);
+      const label = definition ? dataBlockLabel(definition) : kind;
+      heading.textContent = label;
+      dom.setAttribute('aria-label', label);
+      const values = parsedValues(node.attrs.values);
+      const resolved = dataBlockComponent(rendering, {
+        kind,
+        schemaVersion: Number(node.attrs.schemaVersion),
+        values
+      });
+      if (resolved) {
+        instance = mountComponent(resolved.component, {
+          target: preview,
+          context: editorContexts,
+          props: {
+            values: resolved.values,
+            kind,
+            blockId: node.attrs.blockId ?? undefined,
+            media: rendering?.media?.() ?? {},
+            preview: true
+          }
+        });
+        return;
+      }
+      const summary = Object.values(values)
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .join(' · ');
+      preview.textContent =
+        summary.length > 160 ? `${summary.slice(0, 159)}…` : summary;
+      if (!summary) preview.textContent = td('noPreview');
+    };
+    render();
+    return {
+      dom,
+      update(next: ProseMirrorNode) {
+        if (next.type !== node.type) return false;
+        const changed =
+          next.attrs.values !== node.attrs.values ||
+          next.attrs.kind !== node.attrs.kind ||
+          next.attrs.schemaVersion !== node.attrs.schemaVersion;
+        node = next;
+        if (changed) render();
+        return true;
+      },
+      ignoreMutation: () => true,
+      destroy() {
+        if (instance) void unmount(instance);
+      }
+    };
+  };
+
   onMount(() => {
     let editorReady = false;
     const parser = new window.DOMParser();
@@ -2080,40 +2423,44 @@
           keymap(baseKeymap),
           tableEditing(),
           blockHandles,
-          stableBlockIds
+          stableBlockIds,
+          allowedBlocksOnly
         ]
       }),
       attributes: inline
         ? { class: 'rendered-content frontend-editor-document' }
         : {},
-      nodeViews: managedBlockRenderer
-        ? {
-            dynamicBlock(node) {
-              const dom = document.createElement('div');
-              dom.className = 'inline-managed-block-node';
-              dom.contentEditable = 'false';
-              dom.setAttribute(
-                'aria-label',
-                String(node.attrs.label || t('managedPageSection'))
-              );
-              const cleanup = managedBlockRenderer(
-                {
-                  kind: String(node.attrs.kind),
-                  label: String(node.attrs.label)
-                },
-                dom
-              );
-              return {
-                dom,
-                stopEvent: () => true,
-                ignoreMutation: () => true,
-                destroy: () => {
-                  if (typeof cleanup === 'function') cleanup();
-                }
-              };
+      nodeViews: {
+        dataBlock: dataBlockView,
+        ...(managedBlockRenderer
+          ? {
+              dynamicBlock(node: ProseMirrorNode) {
+                const dom = document.createElement('div');
+                dom.className = 'inline-managed-block-node';
+                dom.contentEditable = 'false';
+                dom.setAttribute(
+                  'aria-label',
+                  String(node.attrs.label || t('managedPageSection'))
+                );
+                const cleanup = managedBlockRenderer(
+                  {
+                    kind: String(node.attrs.kind),
+                    label: String(node.attrs.label)
+                  },
+                  dom
+                );
+                return {
+                  dom,
+                  stopEvent: () => true,
+                  ignoreMutation: () => true,
+                  destroy: () => {
+                    if (typeof cleanup === 'function') cleanup();
+                  }
+                };
+              }
             }
-          }
-        : {},
+          : {})
+      },
       dispatchTransaction(transaction) {
         // Read-only stops what the view itself does not: a double-click's
         // dialog, a drop, a toolbar. Block ids may still be assigned.
@@ -2238,22 +2585,22 @@
             >{t('transformParagraph')}</span
           ></button
         >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 2 }))}
-          ><Heading2 aria-hidden="true" /><span class="visually-hidden"
-            >{t('transformHeading2')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 3 }))}
-          ><Heading3 aria-hidden="true" /><span class="visually-hidden"
-            >{t('transformHeading3')}</span
-          ></button
-        >
+        {#if allows('heading-2')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 2 }))}
+            ><Heading2 aria-hidden="true" /><span class="visually-hidden"
+              >{t('transformHeading2')}</span
+            ></button
+          >{/if}
+        {#if allows('heading-3')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 3 }))}
+            ><Heading3 aria-hidden="true" /><span class="visually-hidden"
+              >{t('transformHeading3')}</span
+            ></button
+          >{/if}
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
@@ -2268,27 +2615,27 @@
             >{t('italic')}</span
           ></button
         >
-        <button
-          type="button"
-          onclick={() => command(wrapInList(schema.nodes.bullet_list))}
-          ><List aria-hidden="true" /><span class="visually-hidden"
-            >{t('bulletedList')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() => command(wrapInList(schema.nodes.ordered_list))}
-          ><ListOrdered aria-hidden="true" /><span class="visually-hidden"
-            >{t('numberedList')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() => command(wrapIn(schema.nodes.blockquote))}
-          ><Quote aria-hidden="true" /><span class="visually-hidden"
-            >{t('blockquote')}</span
-          ></button
-        >
+        {#if allows('bullet-list')}<button
+            type="button"
+            onclick={() => command(wrapInList(schema.nodes.bullet_list))}
+            ><List aria-hidden="true" /><span class="visually-hidden"
+              >{t('bulletedList')}</span
+            ></button
+          >{/if}
+        {#if allows('ordered-list')}<button
+            type="button"
+            onclick={() => command(wrapInList(schema.nodes.ordered_list))}
+            ><ListOrdered aria-hidden="true" /><span class="visually-hidden"
+              >{t('numberedList')}</span
+            ></button
+          >{/if}
+        {#if allows('blockquote')}<button
+            type="button"
+            onclick={() => command(wrapIn(schema.nodes.blockquote))}
+            ><Quote aria-hidden="true" /><span class="visually-hidden"
+              >{t('blockquote')}</span
+            ></button
+          >{/if}
         <button
           type="button"
           aria-keyshortcuts="Control+K Meta+K"
@@ -2540,29 +2887,29 @@
       onfocusout={() => requestAnimationFrame(positionTextToolbar)}
     >
       {#if textFormattingAvailable}
-        <button
-          type="button"
-          onclick={() => command(setBlockType(schema.nodes.paragraph))}
-          ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
-            >{t('textParagraph')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 2 }))}
-          ><Heading2 aria-hidden="true" /><span class="visually-hidden"
-            >{t('headingLevel2')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 3 }))}
-          ><Heading3 aria-hidden="true" /><span class="visually-hidden"
-            >{t('headingLevel3')}</span
-          ></button
-        >
+        {#if allows('paragraph')}<button
+            type="button"
+            onclick={() => command(setBlockType(schema.nodes.paragraph))}
+            ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
+              >{t('textParagraph')}</span
+            ></button
+          >{/if}
+        {#if allows('heading-2')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 2 }))}
+            ><Heading2 aria-hidden="true" /><span class="visually-hidden"
+              >{t('headingLevel2')}</span
+            ></button
+          >{/if}
+        {#if allows('heading-3')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 3 }))}
+            ><Heading3 aria-hidden="true" /><span class="visually-hidden"
+              >{t('headingLevel3')}</span
+            ></button
+          >{/if}
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
@@ -2619,27 +2966,27 @@
           role="group"
           aria-label={t('moreTextFormatting')}
         >
-          <button
-            type="button"
-            onclick={() => {
-              command(wrapInList(schema.nodes.bullet_list));
-              textMoreOpen = false;
-            }}><List aria-hidden="true" />{t('bulletedList')}</button
-          >
-          <button
-            type="button"
-            onclick={() => {
-              command(wrapInList(schema.nodes.ordered_list));
-              textMoreOpen = false;
-            }}><ListOrdered aria-hidden="true" />{t('numberedList')}</button
-          >
-          <button
-            type="button"
-            onclick={() => {
-              command(wrapIn(schema.nodes.blockquote));
-              textMoreOpen = false;
-            }}><Quote aria-hidden="true" />{t('blockquote')}</button
-          >
+          {#if allows('bullet-list')}<button
+              type="button"
+              onclick={() => {
+                command(wrapInList(schema.nodes.bullet_list));
+                textMoreOpen = false;
+              }}><List aria-hidden="true" />{t('bulletedList')}</button
+            >{/if}
+          {#if allows('ordered-list')}<button
+              type="button"
+              onclick={() => {
+                command(wrapInList(schema.nodes.ordered_list));
+                textMoreOpen = false;
+              }}><ListOrdered aria-hidden="true" />{t('numberedList')}</button
+            >{/if}
+          {#if allows('blockquote')}<button
+              type="button"
+              onclick={() => {
+                command(wrapIn(schema.nodes.blockquote));
+                textMoreOpen = false;
+              }}><Quote aria-hidden="true" />{t('blockquote')}</button
+            >{/if}
           <button
             type="button"
             onclick={() => {
@@ -3087,4 +3434,15 @@
       {/if}
     </div>
   </EditorDialog>
+{/if}
+
+{#if dataDialog}
+  <DataBlockDialog
+    definition={dataDialog.definition}
+    values={dataDialog.values}
+    editing={dataDialog.editing}
+    {locale}
+    onsave={saveDataBlock}
+    onclose={closeDataDialog}
+  />
 {/if}

@@ -69,6 +69,10 @@ import {
   structuredPlainText,
   validatePageStructuredContent
 } from '@carlinacms/sveltekit/server/content/structured-content';
+import {
+  dataBlockMediaReferences,
+  validatePageBlocks
+} from '@carlinacms/sveltekit/server/content/page-blocks';
 
 export type PageListInput = {
   locale?: string;
@@ -339,6 +343,7 @@ export async function validateApiPageMutation(
     };
   }
   const currentStructured = fromJsonColumn(current.structuredContent);
+  const registry = getConfiguredCmsRegistry();
   const structured = validatePageStructuredContent({
     raw:
       input.structuredContent !== undefined
@@ -346,7 +351,7 @@ export async function validateApiPageMutation(
         : currentStructured,
     current: currentStructured,
     source: source ? fromJsonColumn(source.structuredContent) : undefined,
-    registry: getConfiguredCmsRegistry(),
+    registry,
     pageKind: current.kind,
     mode: 'publish',
     actorRole
@@ -362,10 +367,37 @@ export async function validateApiPageMutation(
       }
     };
   }
-  const structuredMedia = structuredMediaReferences(
-    structured.payload,
-    structured.surfaces
-  );
+  const blocks = validatePageBlocks({
+    bodyHtml: normalizedBody,
+    registry,
+    pageKind: current.kind,
+    mode: 'publish',
+    actorRole,
+    current: current.bodyHtml,
+    ...(source ? { source: source.bodyHtml } : {}),
+    translationBlockState: {
+      ...(fromJsonColumn<TranslationBlockState | null>(
+        current.translationBlockState
+      ) ?? {}),
+      ...(parsed.data.translationBlockState as
+        TranslationBlockState | undefined)
+    }
+  });
+  if (!blocks.valid) {
+    return {
+      ok: true as const,
+      status: 422,
+      validation: {
+        valid: false,
+        blockIssues: blocks.issues,
+        currentLockVersion: current.lockVersion
+      }
+    };
+  }
+  const structuredMedia = [
+    ...structuredMediaReferences(structured.payload, structured.surfaces),
+    ...dataBlockMediaReferences(normalizedBody, registry)
+  ];
   const structuredMediaIds = [
     ...new Set(structuredMedia.map((item) => item.mediaId))
   ];

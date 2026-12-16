@@ -134,6 +134,11 @@ export interface CorePageContent<Kind extends string = string> {
   hero?: string;
   /** Request-time projection of derivative rows for safe responsive output. */
   heroMedia?: ResponsiveImageSource;
+  /**
+   * Request-time projection of derivative rows for images that data blocks
+   * in the body reference, keyed by media ID.
+   */
+  blockMedia?: Readonly<Record<string, ResponsiveImageSource>>;
   heroVariant?: HeroVariant;
   heroAlt?: string;
   heroDecorative?: boolean;

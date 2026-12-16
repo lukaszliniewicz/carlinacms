@@ -56,6 +56,10 @@ import {
   validatePageStructuredContent
 } from '@carlinacms/sveltekit/server/content/structured-content';
 import {
+  dataBlockMediaReferences,
+  validatePageBlocks
+} from '@carlinacms/sveltekit/server/content/page-blocks';
+import {
   richTextMediaIds,
   richTextMediaReferences,
   validateRichTextMediaReferences
@@ -227,9 +231,10 @@ export async function createSourcePage(
         details: { code: 'page.body_media_invalid' }
       };
   }
+  const registry = getConfiguredCmsRegistry();
   const structured = validatePageStructuredContent({
     raw: content.data.structuredContent,
-    registry: getConfiguredCmsRegistry(),
+    registry,
     pageKind: 'standard',
     mode: 'draft',
     actorRole: actor.isAdmin ? 'admin' : 'editor'
@@ -244,10 +249,27 @@ export async function createSourcePage(
       structuredContentIssues: structured.issues
     };
   }
-  const structuredMedia = structuredMediaReferences(
-    structured.payload,
-    structured.surfaces
-  );
+  const blocks = validatePageBlocks({
+    bodyHtml,
+    registry,
+    pageKind: 'standard',
+    mode: 'draft',
+    actorRole: actor.isAdmin ? 'admin' : 'editor'
+  });
+  if (!blocks.valid) {
+    return {
+      ok: false as const,
+      status: 400,
+      message:
+        'Page blocks do not match this page kind or their registered data block schemas.',
+      details: { code: 'page.blocks_invalid' },
+      blockIssues: blocks.issues
+    };
+  }
+  const structuredMedia = [
+    ...structuredMediaReferences(structured.payload, structured.surfaces),
+    ...dataBlockMediaReferences(bodyHtml, registry)
+  ];
   const structuredMediaIds = [
     ...new Set(structuredMedia.map((item) => item.mediaId))
   ];
@@ -486,6 +508,35 @@ export async function createPageTranslation(
           details: { code: 'page.structured_content_invalid' }
         };
       }
+      const sourceBlocks = validatePageBlocks({
+        bodyHtml: cloned.sourceHtml,
+        registry,
+        pageKind: source.kind,
+        mode: 'draft',
+        current: source.bodyHtml
+      });
+      const targetBlocks = validatePageBlocks({
+        bodyHtml: cloned.targetHtml,
+        registry,
+        pageKind: source.kind,
+        mode: 'draft',
+        current: source.bodyHtml,
+        source: cloned.sourceHtml,
+        translationBlockState: cloned.state
+      });
+      if (!sourceBlocks.valid || !targetBlocks.valid) {
+        return {
+          ok: false as const,
+          status: 409,
+          message:
+            'The source page blocks no longer match their registered data block schemas.',
+          details: { code: 'page.blocks_invalid' },
+          blockIssues: {
+            source: sourceBlocks.issues,
+            target: targetBlocks.issues
+          }
+        };
+      }
       const [latest] = await tx
         .select()
         .from(revisions)
@@ -568,10 +619,15 @@ export async function createPageTranslation(
           heroMediaId: source.heroMediaId,
           socialMediaId: source.socialMediaId,
           bodyHtml: cloned.targetHtml,
-          structuredMediaIds: structuredMediaReferences(
-            translatedValidation.payload,
-            editableSurfaces
-          ).map((reference) => reference.mediaId)
+          structuredMediaIds: [
+            ...structuredMediaReferences(
+              translatedValidation.payload,
+              editableSurfaces
+            ).map((reference) => reference.mediaId),
+            ...dataBlockMediaReferences(cloned.targetHtml, registry).map(
+              (reference) => reference.mediaId
+            )
+          ]
         })
       ]);
       await tx.insert(auditEvents).values({

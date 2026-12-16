@@ -1049,4 +1049,130 @@ test.describe.serial('browser suite', () => {
       ).toBeVisible();
     });
   });
+
+  test('data block: renders publicly and is placed through its form on a restricted page', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await test.step('the seeded call to action renders with the site component', async () => {
+        await page.goto('/en/features');
+        const block = page.locator('aside.call-to-action');
+        await expect(
+          block.getByRole('heading', { name: 'Try it with one team' })
+        ).toBeVisible();
+        await expect(
+          block.getByRole('link', { name: /Start from the overview/u })
+        ).toHaveAttribute('href', '/en');
+      });
+
+      await test.step('the feature page offers only its three allowed blocks', async () => {
+        await page.goto('/en/features?edit=1');
+        await expect(
+          page.getByLabel('Page heading', { exact: true })
+        ).toBeVisible();
+        await editingToolbar(page)
+          .getByRole('button', { name: 'Add block', exact: true })
+          .click();
+        const palette = page.getByRole('complementary', { name: 'Add block' });
+        await expect(palette).toBeVisible();
+        for (const allowed of [
+          /^Paragraph/u,
+          /^Heading 2/u,
+          /^Call to action/u
+        ]) {
+          await expect(
+            palette.getByRole('button', { name: allowed })
+          ).toBeVisible();
+        }
+        for (const refused of [/^Bulleted list/u, /^Table/u, /^Heading 3/u]) {
+          await expect(
+            palette.getByRole('button', { name: refused })
+          ).toHaveCount(0);
+        }
+        await palette.getByRole('button', { name: /^Call to action/u }).click();
+      });
+
+      await test.step('the form shows errors beside the fields, then places the block', async () => {
+        const dialog = page.getByRole('dialog', { name: 'Call to action' });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Place section' }).click();
+        await expect(
+          dialog.getByText('This field is required: Heading.')
+        ).toBeVisible();
+        await dialog
+          .getByLabel('Heading', { exact: true })
+          .fill('Placed by the browser suite');
+        await dialog
+          .getByLabel('Destination', { exact: true })
+          .fill('/en/privacy');
+        await dialog
+          .getByLabel('Link label', { exact: true })
+          .fill('Read the privacy notes');
+        await dialog.getByRole('button', { name: 'Place section' }).click();
+        await expect(dialog).toBeHidden();
+        const body = page.getByRole('group', { name: 'Page content' });
+        // The preview is inert, so it is found by its text, not its role.
+        await expect(
+          body.getByText('Placed by the browser suite', { exact: true })
+        ).toBeVisible();
+      });
+
+      await test.step('the draft saves and keeps the block after a reload', async () => {
+        const saved = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PATCH' &&
+            (response.request().postData() ?? '').includes(
+              'Placed by the browser suite'
+            ),
+          { timeout: 30_000 }
+        );
+        await editingToolbar(page)
+          .getByRole('button', { name: 'Save draft', exact: true })
+          .click();
+        const response = await saved;
+        expect(
+          response.ok(),
+          'the save carrying the data block succeeded'
+        ).toBe(true);
+        // Read before the reload, which discards the response body.
+        const { lockVersion } = (await response.json()) as {
+          lockVersion: number;
+        };
+        await page.reload();
+        await expect(
+          page
+            .getByRole('group', { name: 'Page content' })
+            .getByText('Placed by the browser suite', { exact: true })
+        ).toBeVisible();
+
+        // The API refuses a fourth block kind on the same page, as the
+        // palette does: replay the editor's save with a heading 3 added.
+        const request = response.request();
+        const input = JSON.parse(request.postData() ?? '{}') as {
+          bodyHtml: string;
+          lockVersion: number;
+        };
+        const refused = await page.request.patch(request.url(), {
+          headers: { origin: new URL(request.url()).origin },
+          data: {
+            ...input,
+            bodyHtml: `${input.bodyHtml}<h3>Not allowed here</h3>`,
+            lockVersion
+          }
+        });
+        expect(refused.status(), 'the API refuses a fourth block kind').toBe(
+          400
+        );
+        expect(await refused.json()).toMatchObject({
+          code: 'page.blocks_invalid',
+          blockIssues: [
+            expect.objectContaining({
+              code: 'block_not_allowed',
+              kind: 'heading-3'
+            })
+          ]
+        });
+      });
+    });
+  });
 });

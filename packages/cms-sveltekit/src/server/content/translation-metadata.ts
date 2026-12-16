@@ -11,6 +11,7 @@ import type {
   StructuredContentPayload
 } from '@carlinacms/core/editable-surfaces';
 import { structuredTranslationFieldValues } from '@carlinacms/core/editable-field-paths';
+import { setTagAttribute } from '@carlinacms/core/block-markup';
 import { structuredBlocks } from './block-ids';
 import { sanitizeTranslationBlockState } from './sanitize';
 
@@ -62,7 +63,9 @@ export function translationHash(value: unknown) {
 
 export function translationBlockHash(html: string) {
   return translationHash(
-    html.replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/gi, '')
+    html.replace(/<[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/gi, (tag) =>
+      setTagAttribute(tag, 'data-block-id', undefined)
+    )
   );
 }
 
