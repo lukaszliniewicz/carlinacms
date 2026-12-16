@@ -25,6 +25,7 @@ import {
   listCollectionsInputSchema,
   lockedCollectionRecordBodySchema,
   publishCollectionRecordBodySchema,
+  removeCollectionRecordBodySchema,
   reorderCollectionRecordsBodySchema,
   updateCollectionRecordBodySchema
 } from './contracts';
@@ -171,12 +172,22 @@ export function createCollectionApiRoutes(
             event,
             registry,
             collectionOperationIds.remove,
-            lockedCollectionRecordBodySchema,
+            removeCollectionRecordBodySchema,
             (body, routeEvent) => ({
               ...params(routeEvent),
               lockVersion: body.lockVersion
             }),
-            invokeFor(collectionOperationIds.remove),
+            (input, credential, idempotencyKey) =>
+              registry.invoke(
+                collectionOperationIds.remove,
+                input,
+                operationContextFromCredential(
+                  credential,
+                  'rest',
+                  idempotencyKey,
+                  { operatorAttested: true }
+                )
+              ),
             'The collection record could not be removed.',
             { validateParams: invalidRecordParams }
           )

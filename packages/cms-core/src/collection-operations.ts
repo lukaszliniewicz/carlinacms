@@ -224,7 +224,7 @@ export const collectionOperations: readonly OperationDefinition[] = [
     {
       role: 'editor',
       scopes: ['content:write'],
-      sideEffect: 'draft',
+      sideEffect: 'immediate-live',
       optimisticLock: true,
       audit: collectionAuditActions.reorder,
       adapters: {

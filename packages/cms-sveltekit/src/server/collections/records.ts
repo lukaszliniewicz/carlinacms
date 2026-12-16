@@ -22,13 +22,17 @@ import {
   COLLECTION_RECORD_ENTITY_TYPE,
   collectionAuditActions
 } from '@carlinacms/core/collection-operations';
-import type { CmsRegistry } from '@carlinacms/core/cms-registry';
+import type {
+  BlockDefinition,
+  CmsRegistry
+} from '@carlinacms/core/cms-registry';
 import type { TranslationReviewPolicy } from '@carlinacms/core/content-types';
 import { fromJsonColumn } from '../db/json';
 import { collectionPublications, collectionRecords } from '../db/schema/core';
 import {
   mediaKind,
   normalizeStructuredContent,
+  richTextSurfaceIssues,
   structuredMediaReferences
 } from '../content/structured-content';
 import { createLocalizedRecordStore } from '../records/store';
@@ -171,6 +175,7 @@ const validationFailure = (
  */
 async function recordPatch(
   collection: CollectionDefinition,
+  blocks: readonly BlockDefinition[],
   input: Record<string, unknown>,
   current: CollectionRecord | undefined,
   context: LocalizedRecordInputContext<CollectionRecord>
@@ -201,12 +206,27 @@ async function recordPatch(
     ...(current ? { current: current.values } : {}),
     ...(context.source ? { source: context.source.values } : {})
   });
-  if (!validation.valid) {
+  // Rich text keeps to the blocks its field allows, as on pages.
+  const valuesPrefix = `structuredContent.surfaces.${surface.id}.values.`;
+  const blockIssues = richTextSurfaceIssues(
+    collectionPayload(collection, values),
+    [surface],
+    blocks
+  ).map((issue) => ({
+    ...issue,
+    path: issue.path.startsWith(valuesPrefix)
+      ? issue.path.slice(valuesPrefix.length)
+      : issue.path
+  }));
+  if (!validation.valid || blockIssues.length) {
     return validationFailure(
       'The record does not match its collection’s fields.',
       {
         code: 'collection.values_invalid',
-        issues: validation.issues.filter((issue) => issue.severity === 'error')
+        issues: [
+          ...validation.issues.filter((issue) => issue.severity === 'error'),
+          ...blockIssues
+        ]
       }
     );
   }
@@ -302,7 +322,9 @@ const mediaPhases = { draft: ['draft'], published: ['published'] } as const;
 
 /** Build the store of one collection over the shared engine tables. */
 export function createCollectionRecordStore(
-  collection: CollectionDefinition
+  collection: CollectionDefinition,
+  /** The site's blocks, to hold rich text to the blocks a field allows. */
+  blocks: readonly BlockDefinition[] = []
 ): LocalizedRecordStore<CollectionRecord> {
   const surface = collectionSurface(collection);
   return createLocalizedRecordStore<
@@ -375,9 +397,9 @@ export function createCollectionRecordStore(
     label: (record) => record.title,
     input: {
       create: (input, context) =>
-        recordPatch(collection, input, undefined, context),
+        recordPatch(collection, blocks, input, undefined, context),
       update: (input, current, _row, context) =>
-        recordPatch(collection, input, current, context)
+        recordPatch(collection, blocks, input, current, context)
     },
     translation: {
       snapshot: translationSnapshot,
@@ -415,7 +437,8 @@ export function createCollectionRecordStore(
  * collection has no store.
  */
 export function createCollectionStores(
-  registry: Pick<CmsRegistry, 'getCollection'>
+  registry: Pick<CmsRegistry, 'getCollection'> &
+    Partial<Pick<CmsRegistry, 'blocks'>>
 ) {
   const stores = new Map<string, LocalizedRecordStore<CollectionRecord>>();
   return (
@@ -430,7 +453,7 @@ export function createCollectionStores(
     if (!collection) return undefined;
     let store = stores.get(collection.id);
     if (!store) {
-      store = createCollectionRecordStore(collection);
+      store = createCollectionRecordStore(collection, registry.blocks ?? []);
       stores.set(collection.id, store);
     }
     return { collection, store };

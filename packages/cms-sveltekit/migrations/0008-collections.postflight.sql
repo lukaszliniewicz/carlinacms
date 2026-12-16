@@ -134,6 +134,7 @@ WITH shape AS (
   (SELECT GROUP_CONCAT(CONCAT(non_unique, ':', column_name) ORDER BY seq_in_index SEPARATOR ',') FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'collection_publications' AND index_name = 'collection_publications_record_unique') AS publications_record_unique,
   (SELECT GROUP_CONCAT(CONCAT(non_unique, ':', column_name) ORDER BY seq_in_index SEPARATOR ',') FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'collection_publications' AND index_name = 'collection_publications_slug_unique') AS publications_slug_unique,
   (SELECT GROUP_CONCAT(CONCAT(non_unique, ':', column_name) ORDER BY seq_in_index SEPARATOR ',') FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'collection_publications' AND index_name = 'collection_publications_date_idx') AS publications_date,
+  (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name IN ('collection_records', 'collection_publications') AND sub_part IS NOT NULL) AS prefix_parts,
   (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'collection_records') AS records_fk_count,
   (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'collection_publications') AS publications_fk_count,
   (SELECT GROUP_CONCAT(CONCAT(kcu.referenced_table_name, '.', kcu.referenced_column_name, ':', REPLACE(UPPER(rc.delete_rule), ' ', '')) ORDER BY kcu.constraint_name SEPARATOR '|')
@@ -182,6 +183,7 @@ SELECT
     AND publications_record_unique = '0:record_id'
     AND publications_slug_unique = '0:collection_id,0:locale,0:slug'
     AND publications_date = '1:collection_id,1:locale,1:first_published_at'
+    AND prefix_parts = 0
     AND records_fk_count = 1 AND publications_fk_count = 2
     AND records_locale_fk IN ('site_locales.code:RESTRICT', 'site_locales.code:NOACTION')
     AND publications_record_fk = 'collection_records.id:CASCADE'
@@ -201,6 +203,7 @@ SELECT
     AND publications_record_unique = '0:record_id'
     AND publications_slug_unique = '0:collection_id,0:locale,0:slug'
     AND publications_date = '1:collection_id,1:locale,1:first_published_at'
+    AND prefix_parts = 0
     AND records_fk_count = 1 AND publications_fk_count = 2
     AND records_locale_fk IN ('site_locales.code:RESTRICT', 'site_locales.code:NOACTION')
     AND publications_record_fk = 'collection_records.id:CASCADE'

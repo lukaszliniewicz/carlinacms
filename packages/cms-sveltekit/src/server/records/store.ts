@@ -20,6 +20,7 @@ import type {
   MySqlUpdateSetSource
 } from 'drizzle-orm/mysql-core';
 import { db } from '../db';
+import { ambientTransaction } from '../db/ambient-transaction';
 import { isDuplicateKeyError } from '../db/errors';
 import { fromJsonColumn } from '../db/json';
 import { affectedRowCount } from '../db/results';
@@ -63,6 +64,18 @@ import type {
 type Row = Record<string, unknown>;
 type Database = NonNullable<typeof db>;
 type Recording = Database | LocalizedRecordTransaction;
+
+/** Rolls a creation back when its slug is taken. */
+class SlugTaken extends Error {}
+
+/**
+ * Where a write runs: inside the API idempotency envelope's transaction when
+ * there is one, as a savepoint, so the record and the stored replay commit
+ * or roll back together; otherwise on the pool. Only called after `db` was
+ * checked, so it is defined.
+ */
+const writer = (): Database =>
+  (ambientTransaction() as Database | undefined) ?? (db as Database);
 
 /** Canonical JSON with sorted object keys, for the default snapshot hash. */
 function canonicalJson(value: unknown): string {
@@ -535,7 +548,7 @@ export function createLocalizedRecordStore<
   const base: Omit<LocalizedRecordStore<TRecord>, 'reorder'> = {
     async create(input: Record<string, unknown>, actor: LocalizedRecordActor) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       const configuration = await getSiteConfiguration();
       const locale = String(input.locale ?? configuration.primaryLocale);
       const configured = await getSiteLocale(locale, { includeDrafts: true });
@@ -558,11 +571,6 @@ export function createLocalizedRecordStore<
       });
       if (!validation.ok) return validation;
       const patch = validation.patch;
-      if (
-        keys.slug &&
-        (await slugTaken(database, locale, patch[keys.slug], undefined))
-      )
-        return slugFailure(patch[keys.slug]);
       let sortOrder: number | undefined;
       if (sortOrderColumn) {
         const [{ highest }] = await database
@@ -598,6 +606,13 @@ export function createLocalizedRecordStore<
       const created = record(row);
       try {
         await database.transaction(async (tx) => {
+          // Checked with the write, so a slug another record took meanwhile,
+          // as a draft or a publication, refuses this one.
+          if (
+            keys.slug &&
+            (await slugTaken(tx, locale, patch[keys.slug], undefined))
+          )
+            throw new SlugTaken();
           if (groups && groupKeys) {
             await tx.insert(groups).values({
               [groupKeys.id]: identity.translationGroupId,
@@ -617,7 +632,10 @@ export function createLocalizedRecordStore<
           );
         });
       } catch (cause) {
-        if (keys.slug && isDuplicateKeyError(cause))
+        if (
+          keys.slug &&
+          (cause instanceof SlugTaken || isDuplicateKeyError(cause))
+        )
           return slugFailure(patch[keys.slug]);
         throw cause;
       }
@@ -635,7 +653,7 @@ export function createLocalizedRecordStore<
       actor: LocalizedRecordActor
     ) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       const [targetDefinition, configuration] = await Promise.all([
         getSiteLocale(input.locale, { includeDrafts: true }),
         getSiteConfiguration()
@@ -789,7 +807,7 @@ export function createLocalizedRecordStore<
       actor: LocalizedRecordActor
     ) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       if (intent === 'publish' && !(actor.canPublish ?? actor.isAdmin))
         return failure(403, messages.publishRequiresAdmin);
       const expectedVersion = Number(input.lockVersion);
@@ -1149,7 +1167,7 @@ export function createLocalizedRecordStore<
 
     async remove(id: string, lockVersion: number, actor: LocalizedRecordActor) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       if (!actor.isAdmin) return failure(403, messages.removeRequiresAdmin);
       const outcome = await database.transaction(
         async (
@@ -1316,7 +1334,7 @@ export function createLocalizedRecordStore<
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<TRecord>> => {
     if (!db) return failure(503, messages.databaseNotConfigured);
-    const database = db;
+    const database = writer();
     if (!(actor.canPublish ?? actor.isAdmin))
       return failure(403, messages.publishRequiresAdmin);
     if (!Number.isInteger(lockVersion) || lockVersion < 1)
@@ -1405,7 +1423,7 @@ export function createLocalizedRecordStore<
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<LocalizedRecordReorderResult[]>> => {
     if (!db) return failure(503, messages.databaseNotConfigured);
-    const database = db;
+    const database = writer();
     if (!(await getSiteLocale(locale, { includeDrafts: true })))
       return failure(400, messages.unknownLocale);
     if (

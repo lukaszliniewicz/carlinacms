@@ -25,7 +25,9 @@ collections: a scope that restricts a store to part of shared tables, slug
 uniqueness across drafts and publications, a publication projection,
 `unpublish`, the acting user's id on creation, and the write intent, actor
 and translation source in the input-validation context. Modules that do not
-use them are unchanged.
+use them are unchanged. Every localized record store now writes inside the
+API idempotency envelope's transaction when called through REST or MCP, so a
+record and its stored replay commit or roll back together.
 
 Migration: apply `@carlinacms/sveltekit:0008` to move the SvelteKit schema
 from version 8 to 9; it creates `collection_records` and

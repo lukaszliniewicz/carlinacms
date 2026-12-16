@@ -39,12 +39,14 @@ List it in the `collections` of the module that declares it (the site module
 for a site). Fields use the editable-surface field kinds and keep their stable
 paths: each collection validates through a synthetic surface
 `collection.<id>`, so rich text is sanitised and translations are checked as
-for pages. Required fields are required in drafts too.
+for pages, including a rich-text field's allowed blocks. Field paths are
+flat (no dots), since a record's values are one object keyed by path.
+Required fields are required in drafts too.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `id` | | Stable identifier, lower-case words joined by hyphens, at most 48 characters |
-| `title` | | A required single-line text field that names each record |
+| `title` | | A required, publicly readable single-line text field that names each record |
 | `localized` | `true` | `false` keeps records in the primary locale and serves them in every locale |
 | `ordering` | `'manual'` | `'manual'` (reorderable), `'newest'` (first publication) or `'title'` |
 | `tags` | `false` | Free tags, normalised to lower case, at most 20 per record |
@@ -93,7 +95,13 @@ keyed by field path; an update replaces the fields it sends and keeps the
 others, and `null` clears an optional field. Publication may save changes in
 the same call. The translation-review policy applies as it does for pages.
 The manual order is a property of the list, not of a record's content, so a
-reorder takes effect on the public site at once, without publication.
+reorder takes effect on the public site at once, without publication. It
+sends the whole order of one language, so a manually ordered collection
+holds at most 2,000 records per language. Withdrawing a record and
+publishing it again starts its first-publication date afresh. A REST
+removal sends `operatorAttested: true` with the lock version, as the MCP
+tool does. Every answer carries only the field values the caller's role
+may read.
 
 ## Public reads
 

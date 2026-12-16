@@ -88,7 +88,9 @@ const posts = defineCollection({
     field('title', 'text', { required: true, maxLength: 200 }),
     field('summary', 'text', { multiline: true }),
     field('body', 'rich-text'),
-    field('cover', 'media', { acceptedKinds: ['image'] })
+    field('cover', 'media', { acceptedKinds: ['image'] }),
+    field('excerpt', 'rich-text', { allowedBlocks: ['paragraph'] }),
+    field('note', 'text', { permissions: { read: 'admin', write: 'admin' } })
   ],
   route: { segment: 'blog', seo: { description: 'summary', image: 'cover' } }
 });
@@ -185,6 +187,8 @@ function data<T>(result: { ok: boolean } & Record<string, unknown>): T {
   return result.data as T;
 }
 
+type Envelope = { ok: boolean } & Record<string, unknown>;
+
 type Post = {
   id: string;
   slug: string | null;
@@ -192,6 +196,7 @@ type Post = {
   status: string;
   tags: string[];
   translationGroupId: string;
+  values: Record<string, unknown>;
 };
 
 beforeAll(async () => {
@@ -605,5 +610,47 @@ describe('collections', () => {
       "SELECT COUNT(*) AS total FROM audit_events WHERE entity_type = 'collection_record' AND JSON_EXTRACT(payload, '$.collection') = 'posts'"
     );
     expect(Number(audit?.total)).toBeGreaterThan(0);
+  });
+
+  it('answers only the values the reader may read and holds rich text to its blocks', async () => {
+    const created = data<Post>(
+      (await engine.handlers.get('collection.create')!(
+        {
+          collection: 'posts',
+          input: { values: { title: 'Internal note', note: 'Admins only' } }
+        },
+        staffContext('admin')
+      )) as Envelope
+    );
+    expect(created.values.note).toBe('Admins only');
+    const read = async (role: 'editor' | 'admin') =>
+      (await engine.handlers.get('collection.read')!(
+        { collection: 'posts', id: created.id },
+        staffContext(role)
+      )) as Envelope;
+    expect(data<Post>(await read('editor')).values).not.toHaveProperty('note');
+    expect(data<Post>(await read('admin')).values.note).toBe('Admins only');
+    expect(
+      await postStore().save(
+        created.id,
+        {
+          lockVersion: created.lockVersion,
+          values: { excerpt: '<h2>Not a paragraph</h2>' }
+        },
+        'save',
+        actor('admin')
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 400,
+      details: {
+        issues: [
+          expect.objectContaining({
+            code: 'block_not_allowed',
+            path: 'excerpt'
+          })
+        ]
+      }
+    });
   });
 });

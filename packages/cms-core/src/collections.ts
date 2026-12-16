@@ -96,6 +96,14 @@ export const collectionIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Record slugs: the page slug rule, at most 180 characters. */
 export const collectionSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const COLLECTION_SLUG_MAX_LENGTH = 180;
+/** A collection field's path: flat, since record values are one object. */
+export const COLLECTION_FIELD_PATH_MAX_LENGTH = 120;
+export const collectionFieldPathPattern = /^[a-z][a-z0-9-]{0,119}$/;
+/**
+ * The most records one manually ordered collection can hold per language:
+ * a reorder sends the whole order in one request.
+ */
+export const COLLECTION_REORDER_MAX_ITEMS = 2000;
 export const COLLECTION_TITLE_MAX_LENGTH = 255;
 export const COLLECTION_TAG_MAX_LENGTH = 60;
 export const COLLECTION_TAG_LIMIT = 20;
@@ -266,7 +274,21 @@ export function validateCollectionDefinition(
       `${name} title "${collection.title}" must name a required single-line text field.`
     );
   }
+  // The title is copied into publications, lists, slugs and audit entries,
+  // so it is public by declaration rather than by projection.
+  if (title.permissions.read !== 'public') {
+    throw new Error(
+      `${name} title "${collection.title}" must be publicly readable.`
+    );
+  }
   for (const field of collection.fields) {
+    // Record values are one flat object keyed by field path: partial
+    // updates, the title column and media decoration read it by key.
+    if (!collectionFieldPathPattern.test(field.path)) {
+      throw new Error(
+        `${name} field "${field.path}" must use a flat path of at most ${COLLECTION_FIELD_PATH_MAX_LENGTH} lower-case letters, digits and hyphens.`
+      );
+    }
     if (field.capabilities.visibility) {
       throw new Error(
         `${name} field "${field.path}" cannot expose visibility; records are shown or not as a whole.`

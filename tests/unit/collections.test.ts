@@ -117,6 +117,28 @@ describe('defineCollection', () => {
         ]
       },
       /visibility/
+    ],
+    [
+      'a title that only administrators may read',
+      {
+        fields: [
+          field('title', 'text', {
+            required: true,
+            permissions: { read: 'admin', write: 'admin' }
+          })
+        ]
+      },
+      /publicly readable/
+    ],
+    [
+      'a dotted field path',
+      {
+        fields: [
+          field('title', 'text', { required: true }),
+          field('hero.cover', 'media')
+        ]
+      },
+      /flat path/
     ]
   ])('refuses %s', (_name, override, message) => {
     expect(() => registryWith({ ...base, ...(override as object) })).toThrow(
@@ -256,6 +278,20 @@ describe('collection transports', () => {
       }
     }
   );
+
+  it('asks the REST caller to attest a permanent removal', async () => {
+    const { removeCollectionRecordBodySchema } =
+      await import('@carlinacms/sveltekit/server/collections/contracts');
+    expect(
+      removeCollectionRecordBodySchema.safeParse({ lockVersion: 2 }).success
+    ).toBe(false);
+    expect(
+      removeCollectionRecordBodySchema.safeParse({
+        lockVersion: 2,
+        operatorAttested: true
+      }).success
+    ).toBe(true);
+  });
 
   it('registers no collection tool on a site without collections', async () => {
     const plain = createServerOperationRegistry(

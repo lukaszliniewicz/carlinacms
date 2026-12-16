@@ -1,8 +1,14 @@
 import { collectionOperationIds } from '@carlinacms/core/collection-operations';
 import {
+  collectionPayload,
   collectionSurface,
+  collectionSurfaceId,
   type CollectionDefinition
 } from '@carlinacms/core/collections';
+import {
+  projectStructuredContent,
+  type EditableReadRole
+} from '@carlinacms/core/editable-surfaces';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import type { OperationContext } from '../operations/context';
 import type { OperationRegistration } from '../operations/registry';
@@ -21,6 +27,54 @@ const unknownCollection = (collection: unknown): LocalizedRecordFailure => ({
   message: 'Unknown collection.',
   details: { code: 'collection.not_found', collection }
 });
+
+const readerRole = (context: OperationContext): EditableReadRole =>
+  'isAdmin' in context.principal && context.principal.isAdmin
+    ? 'admin'
+    : 'editor';
+
+/** A record with only the values `role` may read. */
+function projectRecord(
+  collection: CollectionDefinition,
+  record: CollectionRecord,
+  role: EditableReadRole
+): CollectionRecord {
+  const projected = projectStructuredContent(
+    collectionPayload(collection, record.values, record.schemaVersion),
+    [collectionSurface(collection)],
+    role
+  );
+  const values = projected?.surfaces[collectionSurfaceId(collection.id)]
+    ?.values as Record<string, unknown> | undefined;
+  return { ...record, values: values ?? {} };
+}
+
+const isRecord = (value: unknown): value is CollectionRecord =>
+  Boolean(value && typeof value === 'object' && 'values' in value);
+
+/** Project every record an operation result carries for the reader. */
+function projectResult<TResult>(
+  collection: CollectionDefinition,
+  result: TResult,
+  role: EditableReadRole
+): TResult {
+  const envelope = result as { ok?: boolean; data?: unknown };
+  if (!envelope?.ok) return result;
+  const data = envelope.data;
+  const project = (value: unknown) =>
+    isRecord(value) ? projectRecord(collection, value, role) : value;
+  if (Array.isArray(data))
+    return { ...envelope, data: data.map(project) } as TResult;
+  if (isRecord(data)) return { ...envelope, data: project(data) } as TResult;
+  if (data && typeof data === 'object' && 'record' in data) {
+    const wrapped = data as { record: unknown };
+    return {
+      ...envelope,
+      data: { ...wrapped, record: project(wrapped.record) }
+    } as TResult;
+  }
+  return result;
+}
 
 /** The catalogue entry an agent or a script reads to write records. */
 export function collectionCatalogueEntry(collection: CollectionDefinition) {
@@ -53,8 +107,11 @@ export function createCollectionOperationRegistrations(
   const storeFor = registry
     ? createCollectionStores(registry)
     : () => undefined;
-  const withStore = <TResult>(
+  // Every answer carries only the field values the caller's role may read,
+  // the same projection for REST, MCP and the admin screens.
+  const withStore = async <TResult>(
     collectionId: unknown,
+    context: OperationContext,
     run: (
       store: LocalizedRecordStore<CollectionRecord>,
       collection: CollectionDefinition
@@ -62,9 +119,12 @@ export function createCollectionOperationRegistrations(
   ): Promise<TResult | LocalizedRecordFailure> => {
     const found =
       typeof collectionId === 'string' ? storeFor(collectionId) : undefined;
-    return found
-      ? run(found.store, found.collection)
-      : Promise.resolve(unknownCollection(collectionId));
+    if (!found) return unknownCollection(collectionId);
+    return projectResult(
+      found.collection,
+      await run(found.store, found.collection),
+      readerRole(context)
+    );
   };
 
   return [
@@ -79,18 +139,20 @@ export function createCollectionOperationRegistrations(
     },
     {
       id: collectionOperationIds.list,
-      handler: ({
-        collection,
-        locale
-      }: CollectionInput & { locale?: string }) =>
-        withStore(collection, (store) =>
+      handler: (
+        { collection, locale }: CollectionInput & { locale?: string },
+        context: OperationContext
+      ) =>
+        withStore(collection, context, (store) =>
           store.list(locale, { includeDrafts: true })
         )
     },
     {
       id: collectionOperationIds.read,
-      handler: ({ collection, id }: CollectionInput & { id: string }) =>
-        withStore(collection, (store) => store.get(id))
+      handler: (
+        { collection, id }: CollectionInput & { id: string },
+        context: OperationContext
+      ) => withStore(collection, context, (store) => store.get(id))
     },
     {
       id: collectionOperationIds.create,
@@ -101,7 +163,7 @@ export function createCollectionOperationRegistrations(
         }: CollectionInput & { input: Record<string, unknown> },
         context: OperationContext
       ) =>
-        withStore(collection, (store) =>
+        withStore(collection, context, (store) =>
           store.create(input, localizedRecordActor(context))
         )
     },
@@ -118,7 +180,7 @@ export function createCollectionOperationRegistrations(
         },
         context: OperationContext
       ) =>
-        withStore(collection, (store, definition) =>
+        withStore(collection, context, (store, definition) =>
           definition.localized
             ? store.createTranslation(id, input, localizedRecordActor(context))
             : Promise.resolve<LocalizedRecordFailure>({
@@ -140,7 +202,7 @@ export function createCollectionOperationRegistrations(
         }: CollectionInput & { id: string; input: Record<string, unknown> },
         context: OperationContext
       ) =>
-        withStore(collection, (store) =>
+        withStore(collection, context, (store) =>
           store.save(id, input, 'save', localizedRecordActor(context))
         )
     },
@@ -154,7 +216,7 @@ export function createCollectionOperationRegistrations(
         }: CollectionInput & { id: string; input: Record<string, unknown> },
         context: OperationContext
       ) =>
-        withStore(collection, (store) =>
+        withStore(collection, context, (store) =>
           store.save(id, input, 'publish', localizedRecordActor(context))
         )
     },
@@ -168,7 +230,7 @@ export function createCollectionOperationRegistrations(
         }: CollectionInput & { id: string; lockVersion: number },
         context: OperationContext
       ) =>
-        withStore(collection, (store) =>
+        withStore(collection, context, (store) =>
           store.unpublish
             ? store.unpublish(id, lockVersion, localizedRecordActor(context))
             : Promise.resolve(unknownCollection(collection))
@@ -184,7 +246,7 @@ export function createCollectionOperationRegistrations(
         }: CollectionInput & { id: string; lockVersion: number },
         context: OperationContext
       ) =>
-        withStore(collection, (store) =>
+        withStore(collection, context, (store) =>
           store.remove(id, lockVersion, localizedRecordActor(context))
         )
     },
@@ -201,7 +263,7 @@ export function createCollectionOperationRegistrations(
         },
         context: OperationContext
       ) =>
-        withStore(collection, (store, definition) =>
+        withStore(collection, context, (store, definition) =>
           definition.ordering === 'manual' && store.reorder
             ? store.reorder(locale, items, localizedRecordActor(context))
             : Promise.resolve<LocalizedRecordFailure>({

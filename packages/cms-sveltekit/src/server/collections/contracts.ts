@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  COLLECTION_FIELD_PATH_MAX_LENGTH,
+  COLLECTION_REORDER_MAX_ITEMS,
   COLLECTION_SLUG_MAX_LENGTH,
   COLLECTION_TAG_LIMIT,
   COLLECTION_TAG_MAX_LENGTH,
@@ -15,7 +17,10 @@ export const collectionIdSchema = z
   .max(48)
   .regex(collectionIdPattern);
 
-const valuesSchema = z.record(z.string().min(1).max(120), z.unknown());
+const valuesSchema = z.record(
+  z.string().min(1).max(COLLECTION_FIELD_PATH_MAX_LENGTH),
+  z.unknown()
+);
 const slugSchema = z.string().max(COLLECTION_SLUG_MAX_LENGTH).nullable();
 const tagsSchema = boundedArray(
   z.string().max(COLLECTION_TAG_MAX_LENGTH),
@@ -115,6 +120,11 @@ export const lockedCollectionRecordBodySchema = z
   .object({ lockVersion: z.number().int().min(1) })
   .strict();
 
+/** Removal is permanent: the REST caller attests the operator authorised it. */
+export const removeCollectionRecordBodySchema = lockedCollectionRecordBodySchema
+  .extend({ operatorAttested: z.literal(true) })
+  .strict();
+
 export const unpublishCollectionRecordInputSchema =
   lockedCollectionRecordBodySchema
     .extend({
@@ -140,7 +150,7 @@ export const reorderCollectionRecordsBodySchema = z
     locale: localeSchema,
     items: boundedArray(
       z.object({ id: idSchema, lockVersion: z.number().int().min(1) }).strict(),
-      500,
+      COLLECTION_REORDER_MAX_ITEMS,
       { min: 1 }
     )
   })

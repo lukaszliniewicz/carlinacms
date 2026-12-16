@@ -2949,6 +2949,47 @@ try {
     'Collections postflight after refused media-usage rollback'
   );
 
+  // A site table referencing the collection tables refuses the rollback
+  // before either table is dropped.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    CREATE TABLE site_collection_links (
+      id VARCHAR(36) NOT NULL PRIMARY KEY,
+      record_id VARCHAR(36) NOT NULL,
+      CONSTRAINT site_collection_links_record_fk
+        FOREIGN KEY (record_id) REFERENCES collection_records (id)
+    ) ENGINE=InnoDB
+  `);
+  await expectCollectionsRollbackRefused(
+    'Collections rollback with a referencing site table'
+  );
+  await assertCollectionsTablesPresent(
+    'Collections refused referenced rollback',
+    [
+      ['collection_records', 0],
+      ['collection_publications', 0]
+    ]
+  );
+  await connection.query('DROP TABLE site_collection_links');
+
+  // A prefix index cannot stand in for a unique slug index.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    ALTER TABLE collection_records
+      DROP INDEX collection_records_slug_unique,
+      ADD CONSTRAINT collection_records_slug_unique
+        UNIQUE (collection_id, locale, slug(1))
+  `);
+  await check(
+    files.collections.postflight,
+    0,
+    'Collections postflight with a prefix slug index'
+  );
+
   // Site-history adoption: the reference site's generated drizzle migration
   // creates the same collection tables and passes the package postflight
   // without replaying the package SQL.
