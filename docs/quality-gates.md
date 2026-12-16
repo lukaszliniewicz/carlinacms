@@ -59,7 +59,8 @@ unrelated dependency declarations must not affect fingerprints. Formatting hashe
 whole files after Git-compatible CRLF-to-LF normalization.
 
 New findings, increased counts, changed versions, expired reviews and stale entries
-fail. Use `quality:report` for ignored diagnostics and `quality:prune` only after
+fail. A review expires only while its baseline lists a finding; an empty
+baseline accepts nothing and never expires. Use `quality:report` for ignored diagnostics and `quality:prune` only after
 fixing findings. Pruning cannot accept new debt or renew a review. Never regenerate
 an acceptance baseline to obtain green output. Current measured counts belong in
 the release record for that run, not permanent policy.
