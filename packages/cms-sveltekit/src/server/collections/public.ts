@@ -19,7 +19,10 @@ import {
   collectionSurface,
   type CollectionDefinition
 } from '@carlinacms/core/collections';
-import { projectStructuredContent } from '@carlinacms/core/editable-surfaces';
+import {
+  projectStructuredContent,
+  type EditableFieldDefinition
+} from '@carlinacms/core/editable-surfaces';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 import { db } from '../db';
 import { fromJsonColumn } from '../db/json';
@@ -107,6 +110,58 @@ async function storageLocale(
     : (await getSiteConfiguration()).primaryLocale;
 }
 
+/** Whether a stored value has the shape its field's current kind takes. */
+function fitsKind(field: EditableFieldDefinition, value: unknown): boolean {
+  switch (field.kind) {
+    case 'text':
+    case 'rich-text':
+    case 'enum':
+      return typeof value === 'string';
+    case 'number':
+      return typeof value === 'number';
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'collection':
+      return Array.isArray(value);
+    default:
+      return objectValue(value) !== undefined;
+  }
+}
+
+/**
+ * Only the values that match their field's current kind, item fields
+ * included: a value stored under an earlier kind (an array where the field
+ * is now text, say) could otherwise carry fields the projection never saw.
+ */
+function keepFitting(
+  fields: readonly EditableFieldDefinition[],
+  values: Record<string, unknown>
+): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const field of fields) {
+    const value = values[field.path];
+    if (value === undefined || !fitsKind(field, value)) continue;
+    kept[field.path] =
+      field.kind === 'collection' && Array.isArray(value)
+        ? value.flatMap((entry) => {
+            const item = objectValue(entry);
+            return item && typeof item.id === 'string'
+              ? [
+                  {
+                    id: item.id,
+                    ...keepFitting(
+                      field.fields as readonly EditableFieldDefinition[],
+                      item
+                    )
+                  }
+                ]
+              : [];
+          })
+        : value;
+  }
+  return kept;
+}
+
 async function decorateMedia(
   collection: CollectionDefinition,
   values: Record<string, unknown>
@@ -181,7 +236,10 @@ async function publicRecord(
     tags: Array.isArray(tags)
       ? tags.filter((tag): tag is string => typeof tag === 'string')
       : [],
-    values: await decorateMedia(collection, { ...projected }),
+    values: await decorateMedia(
+      collection,
+      keepFitting(collection.fields, projected)
+    ),
     publishedAt: isoDate(row.publishedAt),
     firstPublishedAt: isoDate(row.firstPublishedAt)
   };

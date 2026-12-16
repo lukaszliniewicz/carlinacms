@@ -653,4 +653,95 @@ describe('collections', () => {
       }
     });
   });
+
+  it('refuses a new record once a manual list holds its most in a language', async () => {
+    const [{ held }] = await rows<{ held: number | string }>(
+      "SELECT COUNT(*) AS held FROM collection_records WHERE collection_id = 'faqs' AND locale = 'en'"
+    );
+    // Fill the list to its limit directly; the store's own writes stop there.
+    await fixture.query(
+      `INSERT INTO collection_records
+         (id, collection_id, locale, translation_group_id, title, sort_key, tags, payload)
+       SELECT CONCAT('cap-', n), 'faqs', 'en', CONCAT('cap-', n),
+              CONCAT('Question ', n), 10000 + n, '[]', '{}'
+         FROM (
+           SELECT a.d + 10 * b.d + 100 * c.d + 1000 * e.d AS n
+             FROM (SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a
+             CROSS JOIN (SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b
+             CROSS JOIN (SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c
+             CROSS JOIN (SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2) e
+         ) numbers
+        WHERE n < ?`,
+      [2000 - Number(held)]
+    );
+    try {
+      expect(
+        await faqStore().create(
+          { values: { question: 'One too many?', answer: 'Yes.' } },
+          actor('editor')
+        )
+      ).toMatchObject({ ok: false, status: 409 });
+    } finally {
+      await fixture.query(
+        "DELETE FROM collection_records WHERE id LIKE 'cap-%'"
+      );
+    }
+    expect(
+      await faqStore().create(
+        { values: { question: 'Room again?', answer: 'Yes.' } },
+        actor('editor')
+      )
+    ).toMatchObject({ ok: true, status: 201 });
+  });
+
+  it('drops a published value whose field has since changed kind', async () => {
+    const created = data<Post>(
+      await postStore().create(
+        { values: { title: 'Changed kind', summary: 'Kept.' } },
+        actor('admin')
+      )
+    );
+    const published = data<Post>(
+      await postStore().save(
+        created.id,
+        { lockVersion: created.lockVersion, values: {} },
+        'publish',
+        actor('admin')
+      )
+    );
+    // An array stored where the field is now text, as after a kind change.
+    const [stored] = await rows<{ snapshot: unknown }>(
+      'SELECT snapshot FROM collection_publications WHERE record_id = ?',
+      [published.id]
+    );
+    const parse = (value: unknown) =>
+      (typeof value === 'string' ? JSON.parse(value) : value) as Record<
+        string,
+        any
+      >;
+    const snapshot = parse(stored?.snapshot);
+    const payload = parse(snapshot.payload);
+    payload.values.summary = [{ secret: 'x' }];
+    await fixture.query(
+      'UPDATE collection_publications SET snapshot = ? WHERE record_id = ?',
+      [JSON.stringify({ ...snapshot, payload }), published.id]
+    );
+    const list = await engine.loadCollectionList(
+      'posts',
+      'en',
+      { pageSize: 100 },
+      registry
+    );
+    const listed = list?.items.find((item) => item.id === published.id);
+    expect(listed?.title).toBe('Changed kind');
+    const detail = await engine.loadCollectionRecord(
+      'posts',
+      'en',
+      published.slug ?? '',
+      registry
+    );
+    expect(detail?.record.title).toBe('Changed kind');
+    expect(listed?.values).not.toHaveProperty('summary');
+    expect(detail?.record.values).not.toHaveProperty('summary');
+  });
 });

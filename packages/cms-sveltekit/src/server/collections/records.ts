@@ -9,6 +9,7 @@
  * public queries read.
  */
 import {
+  COLLECTION_REORDER_MAX_ITEMS,
   COLLECTION_TITLE_MAX_LENGTH,
   collectionPayload,
   collectionSlug,
@@ -425,7 +426,12 @@ export function createCollectionRecordStore(
     },
     creation: {
       primaryLocaleOnly: true,
-      identity: (id) => ({ translationGroupId: id })
+      identity: (id) => ({ translationGroupId: id }),
+      // A reorder sends the whole list, so a manual list stays within what
+      // one reorder may carry.
+      ...(collection.ordering === 'manual'
+        ? { maxPerLocale: COLLECTION_REORDER_MAX_ITEMS }
+        : {})
     },
     // Public collection reads are not cached, so there is nothing to drop.
     invalidate: () => undefined

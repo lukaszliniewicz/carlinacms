@@ -12,7 +12,16 @@
  * definition's `fromRow`.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, getTableColumns, max, ne } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  max,
+  ne
+} from 'drizzle-orm';
 import type {
   MySqlColumn,
   MySqlInsertValue,
@@ -67,6 +76,8 @@ type Recording = Database | LocalizedRecordTransaction;
 
 /** Rolls a creation back when its slug is taken. */
 class SlugTaken extends Error {}
+/** Rolls a creation back when its locale holds its most records. */
+class LocaleFull extends Error {}
 
 /**
  * Where a write runs: inside the API idempotency envelope's transaction when
@@ -391,6 +402,21 @@ export function createLocalizedRecordStore<
    * Whether another record in the scope and locale holds this slug, as a
    * draft or as a publication.
    */
+  /**
+   * Whether a locale already holds its most records. The count is a locking
+   * read, so two writers cannot both take the last place.
+   */
+  async function localeFull(run: Recording, locale: string) {
+    const limit = definition.creation.maxPerLocale;
+    if (limit === undefined) return false;
+    const [{ total }] = await run
+      .select({ total: count() })
+      .from(records)
+      .where(and(eq(localeColumn, locale), inScope))
+      .for('update');
+    return Number(total) >= limit;
+  }
+
   async function slugTaken(
     run: Recording,
     locale: string,
@@ -613,6 +639,7 @@ export function createLocalizedRecordStore<
             (await slugTaken(tx, locale, patch[keys.slug], undefined))
           )
             throw new SlugTaken();
+          if (await localeFull(tx, locale)) throw new LocaleFull();
           if (groups && groupKeys) {
             await tx.insert(groups).values({
               [groupKeys.id]: identity.translationGroupId,
@@ -632,6 +659,8 @@ export function createLocalizedRecordStore<
           );
         });
       } catch (cause) {
+        if (cause instanceof LocaleFull)
+          return failure(409, messages.localeFull);
         if (
           keys.slug &&
           (cause instanceof SlugTaken || isDuplicateKeyError(cause))
@@ -698,6 +727,8 @@ export function createLocalizedRecordStore<
             )
             .limit(1)) as unknown as Row[];
           if (existing) return failure(409, messages.translationExists);
+          if (await localeFull(tx, input.locale))
+            return failure(409, messages.localeFull);
           if (groups && groupKeys && groupIdColumn) {
             const [group] = (await tx
               .select({ id: groupIdColumn })

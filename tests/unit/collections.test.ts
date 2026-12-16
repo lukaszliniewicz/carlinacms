@@ -139,6 +139,19 @@ describe('defineCollection', () => {
         ]
       },
       /flat path/
+    ],
+    [
+      'a dotted path inside repeated items',
+      {
+        fields: [
+          field('title', 'text', { required: true }),
+          field('links', 'collection', {
+            itemLabel: 'Link',
+            fields: [field('hero.cover', 'media')]
+          })
+        ]
+      },
+      /links > hero\.cover/
     ]
   ])('refuses %s', (_name, override, message) => {
     expect(() => registryWith({ ...base, ...(override as object) })).toThrow(

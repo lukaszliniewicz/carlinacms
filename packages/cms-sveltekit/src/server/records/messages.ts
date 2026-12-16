@@ -30,6 +30,7 @@ export interface LocalizedRecordStoreMessages {
   slugTaken: string;
   unpublishNotPublished: string;
   unpublishConflict: string;
+  localeFull: string;
 }
 
 export const defaultLocalizedRecordMessages: LocalizedRecordStoreMessages = {
@@ -72,5 +73,7 @@ export const defaultLocalizedRecordMessages: LocalizedRecordStoreMessages = {
     'Another record in this language already uses that slug. Choose another one.',
   unpublishNotPublished: 'This record is not published.',
   unpublishConflict:
-    'This record changed elsewhere. Read it again before unpublishing it.'
+    'This record changed elsewhere. Read it again before unpublishing it.',
+  localeFull:
+    'This list already holds as many records in this language as it can.'
 };

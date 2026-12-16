@@ -284,9 +284,15 @@ export function validateCollectionDefinition(
   for (const field of collection.fields) {
     // Record values are one flat object keyed by field path: partial
     // updates, the title column and media decoration read it by key.
-    if (!collectionFieldPathPattern.test(field.path)) {
+    const offending = [
+      field,
+      ...(field.kind === 'collection' ? field.fields : [])
+    ].find((declared) => !collectionFieldPathPattern.test(declared.path));
+    if (offending) {
+      const shown =
+        offending === field ? field.path : `${field.path} > ${offending.path}`;
       throw new Error(
-        `${name} field "${field.path}" must use a flat path of at most ${COLLECTION_FIELD_PATH_MAX_LENGTH} lower-case letters, digits and hyphens.`
+        `${name} field "${shown}" must use a flat path of at most ${COLLECTION_FIELD_PATH_MAX_LENGTH} lower-case letters, digits and hyphens.`
       );
     }
     if (field.capabilities.visibility) {

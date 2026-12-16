@@ -288,6 +288,11 @@ export interface LocalizedRecordStoreDefinition<
     primaryLocaleOnly: boolean;
     /** Translation group and seed identity of a new editor record. */
     identity(id: string): LocalizedRecordCreateIdentity;
+    /**
+     * The most records one locale may hold. Creation and translation into a
+     * full locale are refused with 409, checked with the write.
+     */
+    maxPerLocale?: number;
   };
   /** Drop cached public projections; omit the locale for the whole module. */
   invalidate(locale?: string): void;
