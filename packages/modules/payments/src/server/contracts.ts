@@ -37,6 +37,10 @@ export interface PaymentsSystemActor {
 export interface PaymentsStaffActor {
   readonly surface: 'admin' | 'mcp';
   readonly actorId: string;
+  /** API credential that acted; set only for an MCP actor. */
+  readonly credentialId?: string;
+  /** Set when the MCP call passed the operator attestation check. */
+  readonly operatorAttested?: true;
 }
 export type PaymentsActor = PaymentsSystemActor | PaymentsStaffActor;
 

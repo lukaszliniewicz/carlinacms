@@ -178,7 +178,7 @@ function baseCapabilities(
       publication:
         'Pages and module-owned records have draft/publication boundaries. Settings, navigation, redirects, and locale-message changes take effect immediately.',
       operationGovernance:
-        'Each authenticated operation exposes a data classification and automation classification. human-confirmed means a workflow should obtain and record an appropriate human decision; it is guidance metadata, not a server-verifiable attestation. human-only operations are deliberately absent from API and MCP discovery.',
+        'Each authenticated operation exposes a data classification and automation classification. human-confirmed means a workflow should obtain and record an appropriate human decision. High-impact commands (refunds, merges, anonymization, permanent deletions, legal-document publication) also require operatorAttested: true, which you may set only when the person you act for has explicitly authorised that exact action; the server cannot verify it, and the credential scope remains the control. human-only operations are absent from API and MCP discovery.',
       navigation:
         'Pages and navigation are separate resources. Creating or publishing a page never places it in a menu; add a localized navigation item explicitly after selecting one of the implementation-declared menu areas.',
       mediaDiscovery:

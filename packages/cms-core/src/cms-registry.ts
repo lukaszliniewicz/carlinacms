@@ -34,8 +34,9 @@ export type OperationHttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export type OperationDataClassification =
   'public' | 'internal' | 'personal' | 'restricted';
 /**
- * Governance metadata for automation. `human-confirmed` is guidance and
- * discovery metadata only; it is not a server-verifiable attestation.
+ * Governance metadata for automation. `human-confirmed` alone is guidance and
+ * discovery metadata; a high-impact command adds `policy.attestation`, which
+ * MCP enforces as an operator statement the server still cannot verify.
  */
 export type OperationAutomation =
   'automatic' | 'human-confirmed' | 'human-only';
@@ -107,6 +108,15 @@ export interface OperationPolicyDefinition {
   readonly automation: OperationAutomation;
   /** Why human review is required. Required for human-only and high-impact human-confirmed operations. */
   readonly automationReason?: string;
+  /**
+   * `operator`: an agent may run this human-confirmed command only with
+   * `operatorAttested: true`, stating that the person it acts for explicitly
+   * authorised this exact action. The server cannot verify the statement;
+   * the scopes above remain the control. Declare it on high-impact commands:
+   * refunds, merges, anonymization, permanent deletions and publishing legal
+   * documents.
+   */
+  readonly attestation?: 'operator';
   /** Required exactly when this operation permits the public-protocol audience. */
   readonly publicProtocol?: PublicProtocolPolicyDefinition;
   readonly audit?: {
@@ -829,6 +839,22 @@ export function validateCmsRegistry(
         throw new Error(
           `Operation "${operation.id}" declares an empty automation reason.`
         );
+      }
+      const attestation: unknown = operation.policy.attestation;
+      if (attestation !== undefined) {
+        if (attestation !== 'operator') {
+          throw new Error(
+            `Operation "${operation.id}" declares an unknown attestation "${String(attestation)}".`
+          );
+        }
+        if (
+          operation.kind !== 'command' ||
+          operation.policy.automation !== 'human-confirmed'
+        ) {
+          throw new Error(
+            `Operation "${operation.id}" declares an operator attestation, which only a human-confirmed command may require.`
+          );
+        }
       }
       if (
         operation.policy.automation === 'human-only' &&

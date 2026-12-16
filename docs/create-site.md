@@ -296,6 +296,8 @@ through two rest routes that the engine serves:
   given the site's MCP server, the authenticated `/api/mcp` endpoint.
 
 A new engine screen or endpoint therefore arrives with a package upgrade.
+See [agent access](agent-access.md) for credential administration through the
+screen and MCP.
 Mounted screens use named form actions; the router refuses SvelteKit's
 `default` action, because SvelteKit cannot mix the two on one route. A module
 screen names its registered `admin-screen` contribution, and the router takes

@@ -129,6 +129,12 @@ export interface CmsMcpApplication {
     additionalPublicPaths?(): Promise<readonly string[]>;
     resolvePagePath?(page: Record<string, unknown>): Promise<string>;
   };
+  /**
+   * Called once per phase the credential may reach: `publish` runs for
+   * `content:publish` or `content:delete`. Register each tool through
+   * `registerMcpOperation`, which offers it only when the credential holds
+   * that operation's own scopes.
+   */
   registerModuleOperations?(
     server: McpServer,
     credential: ApiCredential,
@@ -323,7 +329,13 @@ export function createCmsMcpServer(
     );
   }
 
-  if (hasScope(credential, 'content:publish')) {
+  // Removals register in the publish phase too, so a credential that may
+  // delete but not publish reaches them. Each tool's own scopes still decide
+  // whether it is offered.
+  if (
+    hasScope(credential, 'content:publish') ||
+    hasScope(credential, 'content:delete')
+  ) {
     application.registerModuleOperations?.(
       server,
       credential,
@@ -370,7 +382,7 @@ export function createCmsMcpServer(
       {
         title: 'List media',
         description:
-          'List media assets and generated variants using cursor pagination.',
+          'List media assets and generated variants using cursor pagination. Optionally search original filenames with query and filter by mimeTypes, as the media picker does.',
         inputSchema: listMediaInputSchema,
         outputSchema: toolEnvelopeSchema,
         annotations: readableAnnotations

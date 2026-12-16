@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
+import type { CalendarConfiguredChannel } from './configuration';
 import type {
   CalendarAdminActor,
   CalendarAdminService,
@@ -16,6 +17,10 @@ import type {
   CalendarResult
 } from './contracts';
 import { calendarDomainBounds } from './contracts';
+import {
+  calendarConnectionCreateHashFields,
+  calendarOperationHash
+} from './request-hash';
 
 // eslint-disable-next-line no-control-regex -- Deliberate input/protocol byte grammar; reviewed in docs/static-debt-exceptions.md.
 const CONTROL = /[\u0000-\u001f\u007f]/u;
@@ -35,6 +40,8 @@ export interface CalendarServiceOptions {
   readonly repository: CalendarRepository;
   readonly clock?: { now(): Date };
   readonly idFactory?: CalendarIdFactory;
+  /** Deployment-configured channels whose policy updates must stay aligned with. */
+  readonly configuredChannels?: readonly CalendarConfiguredChannel[];
 }
 
 class CalendarInputError extends Error {
@@ -138,15 +145,38 @@ function timezone(value: unknown): string {
 
 function actor(value: CalendarAdminActor): CalendarAdminActor {
   const input = record(value);
-  onlyKeys(input, ['actorId', 'surface']);
-  if (input.surface !== 'admin') throw new Error('forbidden');
+  const allowedKeys = [
+    'actorId',
+    'surface',
+    'credentialId',
+    'operatorAttested'
+  ];
+  if (Object.keys(input).some((key) => !allowedKeys.includes(key)))
+    throw new Error('forbidden');
+  if (input.surface !== 'admin' && input.surface !== 'mcp')
+    throw new Error('forbidden');
+  if (
+    input.surface === 'admin' &&
+    (input.credentialId !== undefined || input.operatorAttested !== undefined)
+  )
+    throw new Error('forbidden');
+  const credentialId =
+    input.credentialId === undefined
+      ? undefined
+      : token(input.credentialId, 36, 'credentialId');
+  if (input.operatorAttested !== undefined && input.operatorAttested !== true)
+    throw new Error('forbidden');
   return Object.freeze({
-    surface: 'admin' as const,
+    surface: input.surface,
     actorId: token(
       input.actorId,
       calendarDomainBounds.actorIdCharacters,
       'actorId'
-    )
+    ),
+    ...(credentialId ? { credentialId } : {}),
+    ...(input.operatorAttested === true
+      ? { operatorAttested: true as const }
+      : {})
   });
 }
 
@@ -261,12 +291,6 @@ function normalizedState(
   });
 }
 
-function operationHash(action: string, fields: readonly unknown[]): string {
-  return createHash('sha256')
-    .update(JSON.stringify([action, ...fields]), 'utf8')
-    .digest('hex');
-}
-
 function command(
   action: string,
   requestIdValue: unknown,
@@ -282,7 +306,7 @@ function command(
   );
   return Object.freeze({
     requestId,
-    requestHash: operationHash(action, fields),
+    requestHash: calendarOperationHash(action, fields),
     correlationId: requestId,
     actor: admin,
     now: now(clock.now()),
@@ -325,6 +349,7 @@ export function createCalendarAdminService(
   const repository = options.repository;
   const clock = options.clock ?? defaultClock;
   const ids = idFactory(options.idFactory ?? defaultIds);
+  const configuredChannels = options.configuredChannels ?? [];
 
   return {
     async listConnections(input, actorValue) {
@@ -385,17 +410,61 @@ export function createCalendarAdminService(
             command(
               'calendar.connection.create',
               requestId,
-              [
-                normalized.code,
-                normalized.label,
-                normalized.providerKey,
-                normalized.providerCalendarKey,
-                normalized.credentialReference,
-                normalized.resourceReference,
-                normalized.direction,
-                normalized.timezone,
-                normalized.stalenessThresholdSeconds
-              ],
+              calendarConnectionCreateHashFields(normalized),
+              admin,
+              clock,
+              ids
+            )
+          )
+        );
+      } catch (error) {
+        if (error instanceof CalendarInputError) return invalid(error);
+        throw error;
+      }
+    },
+    async findCompletedConnectionCreate(input, requestId, actorValue) {
+      try {
+        const admin = actor(actorValue);
+        const candidate = record(input);
+        onlyKeys(candidate, ['code']);
+        const code = token(
+          candidate.code,
+          calendarDomainBounds.codeCharacters,
+          'code'
+        );
+        const request = token(
+          requestId,
+          calendarDomainBounds.requestIdCharacters,
+          'requestId'
+        );
+        const prior = await repository.findCompletedConnectionCreate(
+          request,
+          admin,
+          code
+        );
+        return prior ? result(prior) : null;
+      } catch (error) {
+        if (error instanceof CalendarInputError) return invalid(error);
+        throw error;
+      }
+    },
+    async recordConnectionRefresh(input, requestId, actorValue) {
+      try {
+        const admin = actor(actorValue);
+        const candidate = record(input);
+        onlyKeys(candidate, ['connectionId']);
+        const connectionId = token(
+          candidate.connectionId,
+          calendarDomainBounds.idCharacters,
+          'connectionId'
+        );
+        return result(
+          await repository.recordConnectionRefresh(
+            connectionId,
+            command(
+              'calendar.connection.refresh',
+              requestId,
+              [connectionId],
               admin,
               clock,
               ids
@@ -411,6 +480,31 @@ export function createCalendarAdminService(
       try {
         const admin = actor(actorValue);
         const normalized = normalizedUpdate(input);
+        if (configuredChannels.length > 0) {
+          const current = await repository.readConnection(
+            normalized.connectionId
+          );
+          if (!current) return { ok: false, error: { code: 'not-found' } };
+          const channel = configuredChannels.find(
+            (candidate) => candidate.code === current.code
+          );
+          const field =
+            channel && normalized.direction !== channel.direction
+              ? 'direction'
+              : channel && normalized.timezone !== channel.timezone
+                ? 'timezone'
+                : undefined;
+          if (field) {
+            return Object.freeze({
+              ok: false as const,
+              error: Object.freeze({
+                code: 'calendar.connection.configuration_mismatch' as const,
+                field,
+                status: 409
+              })
+            });
+          }
+        }
         return result(
           await repository.updateConnection(
             normalized,

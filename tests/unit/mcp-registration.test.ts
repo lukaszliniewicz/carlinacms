@@ -69,6 +69,35 @@ describe('MCP operation registration', () => {
       await server.close();
     }
   });
+  it('runs the publish phase, where removals register, for a credential that may only delete', async () => {
+    const phasesFor = async (scopes: ApiScope[]) => {
+      const phases: string[] = [];
+      const server = createCmsMcpServer(
+        credential(scopes),
+        northstarSiteDefinition,
+        {
+          ...northstarMcpApplication,
+          registerModuleOperations(
+            _server,
+            _credential,
+            _definition,
+            _registry,
+            phase
+          ) {
+            phases.push(phase);
+          }
+        }
+      );
+      await server.close();
+      return phases;
+    };
+
+    expect(await phasesFor(['content:read', 'content:delete'])).toContain(
+      'publish'
+    );
+    expect(await phasesFor(['content:read'])).not.toContain('publish');
+  });
+
   it('registers shared site operations exactly once', async () => {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();

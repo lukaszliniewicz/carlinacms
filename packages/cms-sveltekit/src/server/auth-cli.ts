@@ -4,7 +4,11 @@ import { admin, jwt, twoFactor } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import { db } from './db/index';
-import { API_SCOPES, DEFAULT_AGENT_SCOPES } from './api/scopes';
+import {
+  API_SCOPES,
+  DEFAULT_AGENT_SCOPES,
+  SHORT_LIVED_API_SCOPE_EXPIRATIONS
+} from './api/scopes';
 import { mcpValidAudiences } from './api/mcp-config';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 
@@ -57,13 +61,7 @@ export function createCmsSchemaAuth(siteDefinition: SiteDefinition) {
         },
         clientRegistrationDefaultScopes: DEFAULT_AGENT_SCOPES,
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
-        scopeExpirations: {
-          'content:publish': '15m',
-          'users:write': '15m',
-          'crm:read': '15m',
-          'crm:write': '15m',
-          'crm:privacy': '15m'
-        },
+        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS },
         silenceWarnings: { oauthAuthServerConfig: true }
       })
     ]

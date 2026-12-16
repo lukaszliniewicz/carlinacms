@@ -63,7 +63,7 @@ export const peopleCmsModule = {
       translate: ['translations:write'],
       update: ['content:write'],
       publish: ['content:publish'],
-      remove: ['content:publish'],
+      remove: ['content:delete'],
       reorder: ['content:write']
     },
     audit: {

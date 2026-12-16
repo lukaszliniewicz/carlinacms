@@ -40,8 +40,12 @@ export interface CalendarIdFactory {
 }
 
 export interface CalendarAdminActor {
-  readonly surface: 'admin';
+  readonly surface: 'admin' | 'mcp';
   readonly actorId: string;
+  /** API credential that acted; set only for an MCP actor. */
+  readonly credentialId?: string;
+  /** Set when the MCP call passed the operator attestation check. */
+  readonly operatorAttested?: true;
 }
 
 export interface CalendarSystemActor {
@@ -106,6 +110,20 @@ export interface CalendarPublicationListInput {
   readonly limit?: unknown;
 }
 
+/** Operation input for creating a connection from a deployment-configured channel. */
+export interface CalendarConnectionCreateOperationInput {
+  readonly code: unknown;
+}
+
+export interface CalendarConnectionRefreshInput {
+  readonly connectionId: unknown;
+}
+
+export interface CalendarRefreshOutcome {
+  readonly syncJobs: number;
+  readonly publicationJobs: number;
+}
+
 export interface CalendarNormalizedConnectionCreateInput {
   readonly code: string;
   readonly label: string;
@@ -144,8 +162,14 @@ export type CalendarResult<T> =
       readonly ok: false;
       readonly error: {
         readonly code:
-          'invalid-input' | 'not-found' | 'conflict' | 'unavailable';
+          | 'invalid-input'
+          | 'not-found'
+          | 'conflict'
+          | 'unavailable'
+          | 'calendar.connection.configuration_mismatch';
         readonly field?: string;
+        /** The HTTP status, where the code alone does not imply one. */
+        readonly status?: number;
       };
     };
 
@@ -243,6 +267,15 @@ export interface CalendarRepository {
     input: CalendarNormalizedConnectionCreateInput,
     command: CalendarCommandContext
   ): Promise<CalendarRepositoryResult<CalendarConnectionDetail>>;
+  findCompletedConnectionCreate(
+    requestId: string,
+    actor: CalendarActor,
+    code: string
+  ): Promise<CalendarRepositoryResult<CalendarConnectionDetail> | null>;
+  recordConnectionRefresh(
+    connectionId: string,
+    command: CalendarCommandContext
+  ): Promise<CalendarRepositoryResult<{ readonly recorded: true }>>;
   updateConnection(
     input: CalendarNormalizedConnectionUpdateInput,
     command: CalendarCommandContext
@@ -314,6 +347,16 @@ export interface CalendarAdminService {
     requestId: unknown,
     actor: CalendarAdminActor
   ): Promise<CalendarResult<CalendarConnectionDetail>>;
+  findCompletedConnectionCreate(
+    input: CalendarConnectionCreateOperationInput,
+    requestId: unknown,
+    actor: CalendarAdminActor
+  ): Promise<CalendarResult<CalendarConnectionDetail> | null>;
+  recordConnectionRefresh(
+    input: CalendarConnectionRefreshInput,
+    requestId: unknown,
+    actor: CalendarAdminActor
+  ): Promise<CalendarResult<{ readonly recorded: true }>>;
   updateConnection(
     input: CalendarConnectionUpdateInput,
     requestId: unknown,

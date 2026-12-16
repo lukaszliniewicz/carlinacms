@@ -132,6 +132,9 @@ async function actorAudit(
   request: {
     readonly actorId: string;
     readonly ipAddress: string;
+    readonly surface?: 'admin' | 'mcp';
+    readonly credentialId?: string;
+    readonly operatorAttested?: true;
     readonly now: Date;
     readonly idFactory: { next(): string };
     readonly auditCorrelationId: string;
@@ -150,7 +153,9 @@ async function actorAudit(
     payload: {
       version,
       counts,
-      surface: 'admin',
+      surface: request.surface ?? 'admin',
+      ...(request.credentialId ? { credentialId: request.credentialId } : {}),
+      ...(request.operatorAttested ? { operatorAttested: true } : {}),
       correlationId: request.auditCorrelationId
     },
     ipAddress: request.ipAddress,

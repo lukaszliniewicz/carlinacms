@@ -160,6 +160,10 @@ function commandPolicy(
     ...(humanConfirmed.has(name)
       ? { automationReason: shared.automationReason }
       : {}),
+    // Removal is permanent, so it needs the operator's explicit authorisation.
+    ...(commandSideEffects[name] === 'destructive'
+      ? { attestation: 'operator' as const }
+      : {}),
     audit: { action: shared.audit, entityType: shared.entityType }
   };
 }

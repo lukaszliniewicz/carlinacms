@@ -198,6 +198,43 @@ describe('Calendar administrator route adapter', () => {
     );
   });
 
+  it('reports a configured-channel mismatch with a conflict status and field message', async () => {
+    const invoke = vi.fn(async (id: string) => {
+      if (id === 'calendar.connection.read')
+        return { ok: true, value: connection };
+      if (id === 'calendar.connection.update')
+        return {
+          ok: false,
+          error: {
+            code: 'calendar.connection.configuration_mismatch',
+            field: 'timezone'
+          }
+        };
+      throw new Error(`Unexpected operation ${id}`);
+    });
+    const form = new FormData();
+    form.set('connectionId', connection.id);
+    form.set('label', 'Updated calendar');
+    form.set('direction', 'bidirectional');
+    form.set('timezone', 'Europe/London');
+    form.set('stalenessMinutes', '180');
+    form.set('lockVersion', '4');
+    form.set('requestId', 'calendar-update-mismatch-1');
+
+    await expect(
+      createCalendarAdminActions({ invoke } as never).update(
+        adminEvent(form) as never
+      )
+    ).resolves.toMatchObject({
+      status: 409,
+      data: {
+        success: false,
+        message:
+          'The timezone must match the deployment-configured channel for this connection.'
+      }
+    });
+  });
+
   it('requires an explicit permanent-revocation confirmation', async () => {
     const invoke = vi.fn();
     const form = new FormData();

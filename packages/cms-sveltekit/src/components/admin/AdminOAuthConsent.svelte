@@ -38,6 +38,7 @@
     'content:write': 'scopeContentWrite',
     'translations:write': 'scopeTranslationsWrite',
     'content:publish': 'scopeContentPublish',
+    'content:delete': 'scopeContentDelete',
     'media:read': 'scopeMediaRead',
     'media:write': 'scopeMediaWrite',
     'site:read': 'scopeSiteRead',
@@ -47,6 +48,17 @@
     'crm:read': 'scopeCrmRead',
     'crm:write': 'scopeCrmWrite',
     'crm:privacy': 'scopeCrmPrivacy',
+    'booking:read': 'scopeBookingRead',
+    'booking:write': 'scopeBookingWrite',
+    'payments:read': 'scopePaymentsRead',
+    'payments:write': 'scopePaymentsWrite',
+    'payments:refund': 'scopePaymentsRefund',
+    'consent:read': 'scopeConsentRead',
+    'consent:write': 'scopeConsentWrite',
+    'consent:publish': 'scopeConsentPublish',
+    'calendar:read': 'scopeCalendarRead',
+    'calendar:write': 'scopeCalendarWrite',
+    'credentials:manage': 'scopeCredentialsManage',
     offline_access: 'scopeOfflineAccess'
   } as const;
 
@@ -54,12 +66,18 @@
     const key = scopeKeys[scope as keyof typeof scopeKeys];
     return key ? t(key) : scope;
   };
-  const highPrivilege = (scope: string) =>
-    scope === 'content:publish' ||
-    scope === 'site:write' ||
-    scope === 'media:write' ||
-    scope.startsWith('users:') ||
-    scope.startsWith('crm:');
+  // Everything beyond everyday content work is marked: administrator scopes,
+  // site and media writes, and any scope this screen does not know.
+  const everydayScopes = new Set([
+    'schema:read',
+    'content:read',
+    'content:write',
+    'translations:write',
+    'media:read',
+    'site:read',
+    'offline_access'
+  ]);
+  const highPrivilege = (scope: string) => !everydayScopes.has(scope);
 
   const decide = async (accept: boolean) => {
     busy = true;

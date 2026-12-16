@@ -123,11 +123,24 @@ function validActor(value: unknown): value is PaymentsActor {
   if (!value || typeof value !== 'object') return false;
   try {
     const candidate = value as Record<string, unknown>;
+    if (
+      candidate.surface === 'system' &&
+      token(candidate.systemActorId, 120) !== null
+    )
+      return true;
+    if (candidate.surface !== 'admin' && candidate.surface !== 'mcp')
+      return false;
+    if (token(candidate.actorId, 120) === null) return false;
+    if (candidate.surface === 'admin')
+      return (
+        candidate.credentialId === undefined &&
+        candidate.operatorAttested === undefined
+      );
     return (
-      (candidate.surface === 'system' &&
-        token(candidate.systemActorId, 120) !== null) ||
-      ((candidate.surface === 'admin' || candidate.surface === 'mcp') &&
-        token(candidate.actorId, 120) !== null)
+      (candidate.credentialId === undefined ||
+        token(candidate.credentialId, 36) !== null) &&
+      (candidate.operatorAttested === undefined ||
+        candidate.operatorAttested === true)
     );
   } catch {
     return false;

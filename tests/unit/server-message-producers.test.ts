@@ -32,7 +32,16 @@ import {
   completeTemporaryPasswordChange,
   TemporaryPasswordChangeError
 } from '@carlinacms/sveltekit/server/user-provisioning';
+import {
+  CMS_ENGINE_VERSION,
+  createCmsRegistry
+} from '@carlinacms/core/cms-registry';
+import { coreCmsModule } from '@carlinacms/core/core-module';
 import { createAgentAccessActions } from '@carlinacms/agent/admin/agent-access';
+import {
+  createCredentialOperationRegistrations,
+  createServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations';
 import { mediaAdminActions } from '@carlinacms/media/server/routes';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
@@ -227,9 +236,17 @@ describe('menu, redirect and media producers without a database', () => {
 
 describe('agent access without a database', () => {
   it('codes creating an app password', async () => {
-    const actions = createAgentAccessActions({
-      agent: { toolPrefix: 'example' }
-    } as never);
+    const credentialOperations = coreCmsModule.operations.filter((operation) =>
+      operation.id.startsWith('credential.')
+    );
+    const registry = createServerOperationRegistry(
+      createCmsRegistry({
+        engineVersion: CMS_ENGINE_VERSION,
+        modules: [{ ...coreCmsModule, operations: credentialOperations }]
+      }),
+      createCredentialOperationRegistrations({ toolPrefix: 'example' })
+    );
+    const actions = createAgentAccessActions(registry);
     const result = (await actions.create(formEvent({ name: 'Test' }))) as {
       status?: number;
       data?: { code?: string; success?: boolean };

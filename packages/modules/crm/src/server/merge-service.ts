@@ -56,10 +56,19 @@ function sha256Output(value: unknown, field: string): string {
 }
 
 function validActor(actor: CrmMergeActor): void {
-  if (!actor || actor.surface !== 'admin')
+  if (!actor || (actor.surface !== 'admin' && actor.surface !== 'mcp'))
     throw new Error('CRM merge actor is invalid.');
   opaque(actor.userId, 'actor', 36);
   opaque(actor.ipAddress, 'ip address', 64);
+  if (
+    actor.surface === 'admin' &&
+    (actor.credentialId !== undefined || actor.operatorAttested !== undefined)
+  )
+    throw new Error('CRM merge actor is invalid.');
+  if (actor.credentialId !== undefined)
+    opaque(actor.credentialId, 'API credential id', 36);
+  if (actor.operatorAttested !== undefined && actor.operatorAttested !== true)
+    throw new Error('CRM merge actor is invalid.');
 }
 
 function clockNow(clock: CrmMergeServiceOptions['clock']): Date {
@@ -144,6 +153,11 @@ export function createCrmMergeService(
           requestId,
           actorId: actor.userId,
           ipAddress: actor.ipAddress,
+          surface: actor.surface,
+          ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+          ...(actor.operatorAttested
+            ? { operatorAttested: true as const }
+            : {}),
           auditCorrelationId,
           expiresAt,
           now,
@@ -225,6 +239,11 @@ export function createCrmMergeService(
           requestId,
           actorId: actor.userId,
           ipAddress: actor.ipAddress,
+          surface: actor.surface,
+          ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+          ...(actor.operatorAttested
+            ? { operatorAttested: true as const }
+            : {}),
           now,
           auditCorrelationId,
           idFactory

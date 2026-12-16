@@ -50,19 +50,33 @@ function expectedLock(value: unknown): unknown {
 
 function consentAdminActor(context: OperationContext) {
   if (
-    context.surface !== 'admin' ||
-    context.principal.kind !== 'staff' ||
+    !(
+      (context.surface === 'admin' && context.principal.kind === 'staff') ||
+      (context.surface === 'mcp' && context.principal.kind === 'api')
+    ) ||
     !context.principal.isAdmin
   ) {
     throw new Error(
-      'Consent catalogue administration requires an authenticated administrator on the admin surface.'
+      'Consent catalogue administration requires an authenticated administrator.'
     );
   }
   return Object.freeze({
     userId: context.principal.userId,
     ipAddress: context.principal.ipAddress,
-    surface: 'admin' as const
+    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const),
+    ...(context.principal.kind === 'api'
+      ? { credentialId: context.principal.credentialId }
+      : {}),
+    ...(context.surface === 'mcp' && context.operatorAttested
+      ? { operatorAttested: true as const }
+      : {})
   });
+}
+
+function publishEffectiveAt(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed : value;
 }
 
 export interface ConsentCatalogueAdminOperationContract {
@@ -96,7 +110,7 @@ export interface ConsentCatalogueAdminOperationContract {
   };
 }
 
-/** UI-only operation registrations; no REST, OpenAPI, MCP, or public adapter. */
+/** Admin and MCP operation registrations; no REST, OpenAPI, or public adapter. */
 export function createConsentCatalogueAdminOperationRegistrations(
   service: ConsentCatalogueAdminService
 ): readonly OperationRegistration[] {
@@ -165,6 +179,7 @@ export function createConsentCatalogueAdminOperationRegistrations(
         service.publishVersion(
           {
             ...input,
+            effectiveAt: publishEffectiveAt(input?.effectiveAt),
             expectedLockVersion: input?.lockVersion
           },
           consentAdminActor(context)

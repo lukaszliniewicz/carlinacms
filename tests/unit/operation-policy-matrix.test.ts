@@ -44,6 +44,11 @@ const minimumRoleByOperation: Readonly<Record<string, OperationRole>> = {
   'user.list': 'admin',
   'user.invite': 'admin',
   'user.update': 'admin',
+  // Agent credential administration stays admin-only.
+  'credential.list': 'admin',
+  'credential.create': 'admin',
+  'credential.revoke': 'admin',
+  'credential.oauth-grant.revoke': 'admin',
   // Page queries and draft writes are editor work.
   'page.list': 'editor',
   'page.read': 'editor',

@@ -225,7 +225,10 @@ describe('administration router', () => {
         runtime: northstarApplicationRuntime
       }),
       ...createMediaAdminScreens(),
-      ...createAgentAccessAdminScreens(northstarSiteDefinition)
+      ...createAgentAccessAdminScreens(
+        northstarSiteDefinition,
+        getOperationRegistry()
+      )
     ];
     const mounted = createAdminRouter(screens);
     expect(screens.map((screen) => screen.id).sort()).toEqual(

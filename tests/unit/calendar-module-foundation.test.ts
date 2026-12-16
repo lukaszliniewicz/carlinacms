@@ -7,6 +7,7 @@ import {
   isValidCalendarProtectedValue,
   normalizeCalendarProtectedValue
 } from '@carlinacms/module-calendar/server/protected-values';
+import type { CalendarConfiguredChannel } from '@carlinacms/module-calendar/server/configuration';
 import type {
   CalendarConnectionDetail,
   CalendarRepository
@@ -53,6 +54,16 @@ function repository(
           replayed: false
         }) as const
     ),
+    findCompletedConnectionCreate: vi.fn(async () => null),
+    recordConnectionRefresh: vi.fn(
+      async () =>
+        ({
+          kind: 'ok',
+          value: { recorded: true as const },
+          created: true,
+          replayed: false
+        }) as const
+    ),
     updateConnection: vi.fn(
       async () =>
         ({
@@ -88,6 +99,19 @@ function repository(
 }
 
 const admin = { surface: 'admin', actorId: 'admin-1' } as const;
+const configuredChannel = {
+  code: connection.code,
+  label: connection.label,
+  provider: 'google',
+  calendarId: 'calendar@example.test',
+  permissionProfile: 'owned',
+  publicationSummary: 'Reservation',
+  credentialReference: connection.credentialReference,
+  resourceReference: connection.resourceReference,
+  direction: connection.direction,
+  timezone: connection.timezone,
+  stalenessThresholdSeconds: connection.stalenessThresholdSeconds
+} as const satisfies CalendarConfiguredChannel;
 const stalenessNow = new Date('2026-10-14T12:00:00.000Z');
 const stalenessThresholdSeconds = 300;
 
@@ -135,7 +159,7 @@ function expectNoRepositoryWrites(store: CalendarRepository) {
 }
 
 describe('Calendar module foundation', () => {
-  it('registers only private administrator operations and no provider route', () => {
+  it('registers private administrator operations for admin and MCP and no provider route', () => {
     expect(calendarCmsModule.id).toBe('calendar');
     expect(calendarCmsModule.dependencies).toEqual([
       { id: 'core', version: '^1.0.0' }
@@ -148,18 +172,46 @@ describe('Calendar module foundation', () => {
       'calendar.connection.create',
       'calendar.connection.update',
       'calendar.connection.set-state',
+      'calendar.connection.refresh',
+      'calendar.channel.list',
       'calendar.event.list',
       'calendar.publication.list'
     ]);
+    const expectedScopes: Readonly<Record<string, string>> = {
+      'calendar.connection.list': 'calendar:read',
+      'calendar.connection.read': 'calendar:read',
+      'calendar.connection.create': 'calendar:write',
+      'calendar.connection.update': 'calendar:write',
+      'calendar.connection.set-state': 'calendar:write',
+      'calendar.connection.refresh': 'calendar:write',
+      'calendar.channel.list': 'calendar:read',
+      'calendar.event.list': 'calendar:read',
+      'calendar.publication.list': 'calendar:read'
+    };
     for (const operation of calendarCmsModule.operations) {
       if (!operation.policy)
         throw new Error('Calendar operation policy is missing.');
-      expect(operation.policy.audiences).toEqual(['staff']);
+      expect(operation.policy.audiences).toEqual(['staff', 'api']);
+      expect(operation.policy.scopes).toEqual([expectedScopes[operation.id]]);
       expect(operation.policy.dataClassification).toBe('restricted');
       expect(operation.adapters).toHaveProperty('ui');
+      expect(operation.adapters).toHaveProperty('mcp');
       expect(operation.adapters).not.toHaveProperty('rest');
-      expect(operation.adapters).not.toHaveProperty('mcp');
+      expect(operation.adapters?.omitted?.rest).toEqual(expect.any(String));
     }
+    expect(
+      calendarCmsModule.operations.find(
+        (operation) => operation.id === 'calendar.connection.set-state'
+      )?.policy
+    ).toMatchObject({
+      automation: 'human-confirmed',
+      attestation: 'operator'
+    });
+    expect(
+      calendarCmsModule.operations.find(
+        (operation) => operation.id === 'calendar.connection.refresh'
+      )?.policy
+    ).toMatchObject({ automation: 'automatic' });
     const packageSource = readFileSync(
       'packages/modules/calendar/package.json',
       'utf8'
@@ -344,6 +396,58 @@ describe('Calendar module foundation', () => {
       expectNoRepositoryWrites(harness.store);
     }
   );
+
+  it('refuses configured-connection direction and timezone changes that break channel resolution', async () => {
+    const store = repository();
+    const service = createCalendarAdminService({
+      repository: store,
+      configuredChannels: [configuredChannel]
+    });
+    const update = {
+      connectionId: connection.id,
+      label: connection.label,
+      credentialReference: connection.credentialReference,
+      direction: connection.direction,
+      timezone: connection.timezone,
+      stalenessThresholdSeconds: connection.stalenessThresholdSeconds,
+      lockVersion: connection.version
+    };
+
+    await expect(
+      service.updateConnection(
+        { ...update, direction: 'export' },
+        'configured-update-1',
+        admin
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        field: 'direction',
+        status: 409
+      }
+    });
+    await expect(
+      service.updateConnection(
+        { ...update, timezone: 'Europe/London' },
+        'configured-update-2',
+        admin
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'calendar.connection.configuration_mismatch',
+        field: 'timezone',
+        status: 409
+      }
+    });
+    expect(store.updateConnection).not.toHaveBeenCalled();
+
+    await expect(
+      service.updateConnection(update, 'configured-update-3', admin)
+    ).resolves.toMatchObject({ ok: true, value: { version: 2 } });
+    expect(store.updateConnection).toHaveBeenCalledOnce();
+  });
 
   it('normalizes a connection command and derives PII-free idempotency evidence', async () => {
     const store = repository();

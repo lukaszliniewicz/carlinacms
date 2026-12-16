@@ -51,6 +51,8 @@ export type LocalizedRecordActor = {
   ipAddress: string;
   apiKeyId?: string;
   surface: 'admin' | 'rest' | 'mcp';
+  /** Set when an agent attested that its operator confirmed the command. */
+  operatorAttested?: true;
 };
 
 export type LocalizedRecordFailure = {

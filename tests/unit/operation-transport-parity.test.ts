@@ -2,9 +2,9 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   findOperationTransportGaps,
-  type CmsModule,
-  type OperationTransport
+  type CmsModule
 } from '@carlinacms/core/cms-registry';
+import { ADMINISTRATOR_API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import { coreCmsModule } from '@carlinacms/core/core-module';
 import { bookingCmsModule } from '@carlinacms/module-booking/definition';
 import { calendarCmsModule } from '@carlinacms/module-calendar/definition';
@@ -48,31 +48,14 @@ const firstPartyModules: readonly CmsModule[] = [
   ...Object.values(packagedModules)
 ];
 
-/**
- * Operations that neither offer a transport nor say in `adapters.omitted`
- * why they leave it out. The list may only shrink: add the adapter or the
- * reason, then delete the entry. A new gap fails this test.
- */
-const knownGaps: Readonly<Record<string, readonly OperationTransport[]>> = {
-  'calendar.connection.list': ['rest', 'mcp'],
-  'calendar.connection.read': ['rest', 'mcp'],
-  'calendar.event.list': ['rest', 'mcp'],
-  'calendar.publication.list': ['rest', 'mcp'],
-  'consent.document-version.publish': ['rest', 'mcp'],
-  'consent.document-version.retire': ['rest', 'mcp']
-};
-
 describe('operation transport parity', () => {
   const operations = firstPartyModules.flatMap(
     (module) => module.operations ?? []
   );
 
-  it('declares every REST and MCP gap in first-party operations', () => {
-    const gaps: Record<string, OperationTransport[]> = {};
-    for (const gap of findOperationTransportGaps(operations))
-      (gaps[gap.operationId] ??= []).push(gap.transport);
-
-    expect(gaps).toEqual(knownGaps);
+  it('offers REST and MCP for every first-party operation, or says why not', () => {
+    // Add the adapter or an `adapters.omitted` reason; a gap fails here.
+    expect(findOperationTransportGaps(operations)).toEqual([]);
   });
 
   it('covers every first-party module and integration package', () => {
@@ -87,9 +70,70 @@ describe('operation transport parity', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(coreCmsModule.id).toBe('core');
   });
+});
 
-  it('lists only operations that exist', () => {
-    const ids = new Set(operations.map((operation) => operation.id));
-    expect(Object.keys(knownGaps).filter((id) => !ids.has(id))).toEqual([]);
+/**
+ * Maintainer decision M11: everything a role can do in the admin interface
+ * is available through MCP to a credential of that role, and high-impact
+ * commands need the operator's explicit attestation.
+ */
+describe('operation automation parity', () => {
+  const operations = firstPartyModules.flatMap(
+    (module) => module.operations ?? []
+  );
+
+  it('leaves no first-party operation human-only', () => {
+    expect(
+      operations
+        .filter((operation) => operation.policy.automation === 'human-only')
+        .map((operation) => operation.id)
+    ).toEqual([]);
+  });
+
+  it('offers through MCP every operation the admin interface runs', () => {
+    expect(
+      operations
+        .filter(
+          (operation) =>
+            operation.adapters?.ui &&
+            !(
+              operation.policy.audiences.includes('api') &&
+              operation.adapters.mcp
+            )
+        )
+        .map((operation) => operation.id)
+    ).toEqual([]);
+  });
+
+  it('requires the operator attestation for every permanent deletion or merge', () => {
+    expect(
+      operations
+        .filter(
+          (operation) =>
+            operation.kind === 'command' &&
+            operation.policy.sideEffect === 'destructive' &&
+            operation.policy.attestation !== 'operator'
+        )
+        .map((operation) => operation.id)
+    ).toEqual([]);
+  });
+
+  it('gives every attested operation an MCP tool and an administrator scope', () => {
+    const attested = operations.filter(
+      (operation) => operation.policy.attestation === 'operator'
+    );
+    expect(attested.length).toBeGreaterThan(0);
+    for (const operation of attested) {
+      expect(
+        operation.adapters?.mcp,
+        `${operation.id} MCP adapter`
+      ).toBeDefined();
+      expect(
+        operation.policy.scopes.some((scope) =>
+          (ADMINISTRATOR_API_SCOPES as readonly string[]).includes(scope)
+        ),
+        `${operation.id} administrator scope`
+      ).toBe(true);
+    }
   });
 });

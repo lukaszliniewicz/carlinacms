@@ -88,7 +88,7 @@ function inputs() {
 }
 
 describe('Payments operation registrations', () => {
-  it('declares private administrator operations with a version lock only for cancellation', () => {
+  it('declares administrator operations for staff and API with a version lock only for cancellation', () => {
     const operations = paymentsCmsModule.operations;
     expect(operations.map((operation) => operation.id)).toEqual([
       'payments.obligation.read',
@@ -104,21 +104,67 @@ describe('Payments operation registrations', () => {
       )
     ).toBe(true);
     expect(
-      operations.every((operation) => operation.policy?.audiences.length === 1)
+      operations.every(
+        (operation) =>
+          operation.policy?.audiences.length === 2 &&
+          operation.policy.audiences.includes('api')
+      )
     ).toBe(true);
     expect(
       operations.every((operation) => operation.policy?.role === 'admin')
     ).toBe(true);
+    expect(
+      Object.fromEntries(
+        operations.map((operation) => [operation.id, operation.policy?.scopes])
+      )
+    ).toEqual({
+      'payments.obligation.read': ['payments:read'],
+      'payments.obligation.create': ['payments:write'],
+      'payments.collection-attempt.begin': ['payments:write'],
+      'payments.refund.request': ['payments:refund'],
+      'payments.dispute.record': ['payments:write'],
+      'payments.obligation.cancel': ['payments:write']
+    });
+    expect(
+      Object.fromEntries(
+        operations.map((operation) => [
+          operation.id,
+          operation.policy?.automation
+        ])
+      )
+    ).toEqual({
+      'payments.obligation.read': 'automatic',
+      'payments.obligation.create': 'automatic',
+      'payments.collection-attempt.begin': 'automatic',
+      'payments.refund.request': 'human-confirmed',
+      'payments.dispute.record': 'automatic',
+      'payments.obligation.cancel': 'automatic'
+    });
+    const refund = operations.find(
+      (operation) => operation.id === 'payments.refund.request'
+    );
+    expect(refund?.policy?.attestation).toBe('operator');
+    expect(refund?.policy?.automationReason).toMatch(/does not move money/u);
     expect(
       operations
         .filter((operation) => operation.policy?.optimisticLock)
         .map((operation) => operation.id)
     ).toEqual(['payments.obligation.cancel']);
     expect(operations.map((operation) => operation.adapters)).toEqual(
-      operations.map(() => ({
-        ui: { actions: expect.any(Array) }
+      operations.map((operation) => ({
+        ui: { actions: [`admin.${operation.id}`] },
+        mcp: {
+          name: operation.id.replace(/[.-]/gu, '_'),
+          title: operation.description
+        },
+        omitted: { rest: expect.any(String) }
       }))
     );
+    expect(
+      operations.every(
+        (operation) => (operation.adapters?.omitted?.rest?.length ?? 0) > 0
+      )
+    ).toBe(true);
     expect(
       operations.some((operation) =>
         /provider|reconcil|attach|webhook|public/iu.test(operation.id)
@@ -136,7 +182,12 @@ describe('Payments operation registrations', () => {
 
     await expect(
       registrations[0]!.handler({ obligationId: id }, adminContext)
-    ).resolves.toEqual({ id });
+    ).resolves.toEqual({
+      ok: true,
+      status: 200,
+      data: { id },
+      replayed: false
+    });
     await expect(
       registrations[1]!.handler(value.create, adminContext)
     ).resolves.toBe(result);
@@ -174,6 +225,51 @@ describe('Payments operation registrations', () => {
       surface: 'admin',
       actorId: 'admin-1'
     });
+  });
+
+  it('accepts an administrator API principal on the MCP surface and records its surface', async () => {
+    const { service, repository, result } = dependencies();
+    const registrations = createPaymentsOperationRegistrations({
+      service,
+      repository
+    });
+    const mcpContext: OperationContext = {
+      surface: 'mcp',
+      principal: {
+        kind: 'api',
+        userId: 'api-admin-1',
+        isAdmin: true,
+        canPublish: true,
+        scopes: ['payments:write', 'payments:refund'],
+        credentialId: 'credential-1',
+        ipAddress: '127.0.0.1'
+      }
+    };
+    const value = inputs();
+    await expect(
+      registrations[3]!.handler(value.refund, mcpContext)
+    ).resolves.toBe(result);
+    expect(service.requestRefund).toHaveBeenCalledWith(value.refund, {
+      surface: 'mcp',
+      actorId: 'api-admin-1',
+      credentialId: 'credential-1'
+    });
+
+    const nonAdminContext: OperationContext = {
+      surface: 'mcp',
+      principal: {
+        ...mcpContext.principal,
+        isAdmin: false,
+        canPublish: false,
+        userId: 'api-editor-1'
+      }
+    };
+    await expect(
+      registrations[3]!.handler(value.refund, nonAdminContext)
+    ).rejects.toThrow(
+      'Payments administration requires an authenticated administrator.'
+    );
+    expect(service.requestRefund).toHaveBeenCalledTimes(1);
   });
 
   it('keeps older service adapters compatible and cancellation unavailable', async () => {

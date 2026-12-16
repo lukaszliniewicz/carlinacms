@@ -2,7 +2,7 @@
 
 Status: accepted implementation architecture
 
-Last reviewed: 2026-09-23
+Last reviewed: 2026-12-16
 
 This is the accepted target architecture, not a claim that every named module
 or operation is implemented. Invoicing and guest access remain planned; address
@@ -151,6 +151,29 @@ browser bundle or third-party request is absent; each real installation-owned
 provider loader must prove pre-grant absence, exact-gate activation, withdrawal
 behavior, and failure isolation in browser acceptance.
 
+### Consent catalogue MCP tools
+
+`@carlinacms/module-consent/server/mcp` exports
+`registerConsentMcpOperations(server, credential, definition, registry, options?)`.
+An installation that wants the tools calls it from its MCP application's
+`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
+default and no credential gains a scope automatically. The module contributes
+no REST routes.
+
+The seven private catalogue operations declare the staff and API audiences
+with the administrator role. `consent.catalogue.read` needs `consent:read` and
+is automatic. Creating documents, creating draft versions, and saving
+localizations need `consent:write` and are automatic (`consent:write` also
+satisfies `consent:read`). Updating a document, which can disable it, and
+publishing and retiring a document version need `consent:publish`, are
+human-confirmed, and their MCP tools require `operatorAttested: true`; the
+flag is removed before the operation runs and the scope on the credential
+remains the control. Each command's result is stored under its idempotency
+key, so an identical retry returns it instead of a version conflict. The admin screen invokes the
+same operations as before, and its typed confirmation field stays the human
+equivalent in the browser. The public browser-form preference operation stays
+a guarded public protocol with no MCP tool.
+
 Consent registers as a dependent version-2 retention participant. Privacy
 action request fingerprints bind the operation, request identity, exact
 identity-family snapshot, audit provenance, export bounds, evidence-retention
@@ -212,6 +235,44 @@ state, immutable invoice references, and document delivery state. The ING
 adapter initially supports only publicly verified invoice creation and PDF
 download; correction, cancellation, and status capabilities remain explicitly
 unsupported until ING documents or enables them.
+
+### Payments through MCP
+
+`@carlinacms/module-payments/server/mcp` exports
+`registerPaymentsMcpOperations(server, credential, siteDefinition, registry, options?)`.
+An installation mounts it explicitly from its MCP application's
+`registerModuleOperations` hook. Nothing is exposed until an installation does,
+and the module contributes no REST routes. All six operations are available to
+an administrator credential holding their scope:
+
+| Tool | Scope | Automation |
+| --- | --- | --- |
+| `payments.obligation.read` | `payments:read` | automatic |
+| `payments.obligation.create` | `payments:write` | automatic |
+| `payments.collection-attempt.begin` | `payments:write` | automatic |
+| `payments.dispute.record` | `payments:write` | automatic |
+| `payments.obligation.cancel` | `payments:write` | automatic |
+| `payments.refund.request` | `payments:refund` | human-confirmed, operator attestation |
+
+`payments:write` also satisfies `payments:read`; `payments:refund` is separate
+and satisfies neither. The refund tool requires `operatorAttested: true` and
+records a refund request only. It does not move money or call the payment
+provider: the installation refund dispatcher later claims the requested refund
+and executes it with the provider, and completion or failure is recorded
+separately. `collection-attempt.begin` likewise calls no provider; it records
+an attempt in `created` state before provider handoff.
+
+Commands carry the service's `requestId` and `correlationId`. `requestId`
+doubles as the invocation idempotency key and stays in the input because the
+service persists its request receipts with the command. Cancellation also
+carries `lockVersion`; a collection attempt additionally carries its provider
+`idempotencyKey`, which is domain evidence the service hashes. Obligation dates
+are UTC timestamp strings and are converted to the service's date values.
+
+Provider-facing service methods stay installation adapters and webhooks, not
+MCP tools: attaching a provider attempt reference, recording and rejecting
+provider events, reconciling a collection, recovering a provisioned
+obligation, and claiming, completing, failing or suspending a refund dispatch.
 
 ## 3. Package and composition rules
 
@@ -833,6 +894,42 @@ implicit `primary` alias; installation configuration supplies one exact
 calendar ID. Add broader discovery only when a real configuration workflow
 needs it.
 
+### Calendar MCP tools and configured channels
+
+`@carlinacms/module-calendar/server/mcp` exports
+`registerCalendarMcpOperations(server, credential, definition, registry, options?)`.
+An installation that wants the tools calls it from its MCP application's
+`registerModuleOperations` hook in the `domain` phase. Nothing is mounted by
+default and no credential gains a scope automatically. The module contributes
+no REST routes.
+
+Nine operations declare the staff and API audiences with the administrator
+role. The queries `calendar.connection.list`, `calendar.connection.read`,
+`calendar.channel.list`, `calendar.event.list`, and
+`calendar.publication.list` need `calendar:read` and are automatic.
+`calendar.connection.create`, `calendar.connection.update`, and
+`calendar.connection.refresh` need `calendar:write` and are automatic
+(`calendar:write` also satisfies `calendar:read`).
+`calendar.connection.set-state` needs `calendar:write`, is human-confirmed,
+and its MCP tool requires `operatorAttested: true`, because it changes
+externally visible availability and revocation is permanent; the admin
+screen's typed `revoke` confirmation stays the human equivalent in the
+browser. `calendar.connection.refresh` queues a forced scheduler run inside
+the operation, and `calendar.channel.list` lists the deployment-configured
+channels, so the admin refresh action and the setup screen now invoke both
+through the registry like every other Calendar action.
+
+`calendar.connection.create` takes only the configured channel `code`. The
+handler prepares and verifies that channel inside the operation and then
+creates the connection, so an MCP caller can create a connection end to end
+from a deployment-configured channel. The admin setup screen sends the same
+code; prepared provider fields are never caller-supplied.
+
+Google Calendar credentials are deployment-configured: an installation
+supplies the stored credential in its own environment configuration, obtained
+through its own out-of-band flow. The packages provide no browser OAuth route
+for obtaining one, and the MCP tools do not add one.
+
 The first strict synchronization profile accepts non-recurring, date-only
 events. Timed events, recurrence masters, and recurrence exceptions fail the
 whole run as unsupported instead of being guessed across timezone or DST
@@ -1176,6 +1273,44 @@ operation contracts.
 
 The visual booking component may be custom, but its editable copy/media still
 declares stable localization, media, SEO, validation, and agent contracts.
+
+### CRM through MCP
+
+Every operation on the CRM admin screen is also available as an MCP tool to
+an administrator credential, under the scopes its policy declares. The module
+contributes no REST routes. An installation mounts the tools explicitly from
+its MCP application's `registerModuleOperations` hook:
+
+```ts
+import { registerCrmMcpOperations } from '@carlinacms/module-crm/server/mcp';
+
+registerModuleOperations(server, credential, definition, registry, phase) {
+  if (phase === 'domain') {
+    registerCrmMcpOperations(server, credential, definition, registry);
+  }
+}
+```
+
+- `crm:read` covers the five queries: party list and read, candidate search,
+  interaction list, and association read.
+- `crm:write` covers the ordinary commands: party create and update,
+  interaction create, tag and relationship replacement, and merge preparation.
+  Commands take an `idempotencyKey` (8 to 120 letters, digits, dots,
+  underscores, colons or hyphens); the registrar removes it from the tool
+  input and the handlers pass it to the service request ids the admin form
+  supplies directly. Locked commands also take `lockVersion`.
+- `crm.party.merge.apply` additionally needs `crm:privacy` and is the only
+  attested tool: its schema requires `operatorAttested: true`, stating that
+  the person the agent acts for authorised this exact irreversible merge.
+  The admin screen keeps its own typed acknowledgement as the equivalent
+  confirmation there.
+- The association-recovery confirmation on the admin screen guards only the
+  browser's bounded recovery drafts, which can lose submitted values. MCP
+  input is structured, so no equivalent confirmation is needed.
+- The privacy service (export, restrict, rectify, anonymize) is not an
+  operation and stays out of MCP: the module registers it as a retention
+  participant through its contribution, and no admin screen or route exposes
+  it directly.
 
 ## 11. SSR, SEO, media, localization, and security
 

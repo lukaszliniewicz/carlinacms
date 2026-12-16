@@ -51,6 +51,7 @@ import {
   type EditableSurfacePageInput
 } from './editable-surface-operations';
 import { createSiteOperationRegistrations } from './site-operations';
+import { createCredentialOperationRegistrations } from './credential-operations';
 
 type PageIdInput = { pageId: string };
 type PageSeoPreviewInput = PageIdInput & {
@@ -221,7 +222,10 @@ function lifecycleActor(context: OperationContext) {
     canPublish: actor.canPublish ?? actor.isAdmin,
     ipAddress: actor.ipAddress,
     apiKeyId: actor.kind === 'api' ? actor.credentialId : undefined,
-    surface: surface === 'frontend' ? 'admin' : surface
+    surface: surface === 'frontend' ? 'admin' : surface,
+    ...('operatorAttested' in context && context.operatorAttested
+      ? { operatorAttested: true as const }
+      : {})
   };
 }
 
@@ -263,6 +267,7 @@ export function createPageOperationRegistrations(
     : undefined;
   return [
     ...createSiteOperationRegistrations(),
+    ...createCredentialOperationRegistrations(),
     {
       id: 'page.list',
       handler: ({ input }: { input: PageListInput }) => listApiPages(input)

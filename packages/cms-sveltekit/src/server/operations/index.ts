@@ -117,3 +117,19 @@ export {
   invokeSiteOperation,
   type SiteOperationContract
 } from './site-operations';
+export {
+  createAppPassword,
+  createCredentialOperationRegistrations,
+  listAgentCredentials,
+  revokeAppPassword,
+  revokeOAuthGrant,
+  type CredentialActor,
+  type CredentialOperationContract,
+  type CredentialResult,
+  type CreateAppPasswordInput,
+  type CreatedAppPassword,
+  type ListedApiKey,
+  type ListedOAuthConsent,
+  type RevokedAppPassword,
+  type RevokedOAuthGrant
+} from './credential-operations';

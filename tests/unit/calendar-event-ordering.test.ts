@@ -12,6 +12,7 @@ import {
   calendarTransitionAudits
 } from '@carlinacms/module-calendar/server/db-schema';
 import { createCalendarRepository } from '@carlinacms/module-calendar/server/repository';
+import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 const connectionId = 'calendar-connection';
 const providerEventKey = 'a'.repeat(64);
@@ -19,12 +20,17 @@ const currentEvidenceHash = 'b'.repeat(64);
 const nextEvidenceHash = 'c'.repeat(64);
 const observedAt = new Date('2026-10-14T12:00:00.000Z');
 
-function command(): CalendarCommandContext {
+function command(
+  actor: CalendarCommandContext['actor'] = {
+    surface: 'system',
+    systemActorId: 'calendar-worker'
+  }
+): CalendarCommandContext {
   return {
     requestId: 'calendar-ordering-request',
     requestHash: 'd'.repeat(64),
     correlationId: 'calendar-ordering',
-    actor: { surface: 'system', systemActorId: 'calendar-worker' },
+    actor,
     now: observedAt,
     idFactory: { next: () => 'calendar-ordering-audit' }
   };
@@ -93,6 +99,8 @@ function repositoryHarness() {
   let eventUpdates = 0;
   let receipts = 0;
   let audits = 0;
+  const auditRows: unknown[] = [];
+  const coreAuditRows: unknown[] = [];
 
   const tx = {
     select() {
@@ -143,11 +151,15 @@ function repositoryHarness() {
     },
     insert(table: unknown) {
       return {
-        values() {
+        values(value?: unknown) {
           if (table === calendarEvents) eventInserts += 1;
           else if (table === calendarCommandReceipts) receipts += 1;
-          else if (table === calendarTransitionAudits) audits += 1;
-          else throw new Error('Unexpected Calendar repository insert.');
+          else if (table === calendarTransitionAudits) {
+            audits += 1;
+            auditRows.push(value);
+          } else if (table === auditEvents) {
+            coreAuditRows.push(value);
+          } else throw new Error('Unexpected Calendar repository insert.');
           return Promise.resolve();
         }
       };
@@ -163,6 +175,8 @@ function repositoryHarness() {
   return {
     repository: createCalendarRepository({ database }),
     row,
+    auditRows,
+    coreAuditRows,
     counts: () => ({
       transactions,
       eventInserts,
@@ -266,6 +280,89 @@ describe('Calendar provider event ordering', () => {
       receipts: 1,
       audits: 1
     });
+  });
+
+  it('keeps the plain audit actor id and writes MCP provenance to a core audit event', async () => {
+    const observationInput = () =>
+      observation({
+        sequence: 6,
+        evidenceHash: nextEvidenceHash,
+        observedAt: new Date(observedAt.getTime() + 60_000)
+      });
+
+    const attested = repositoryHarness();
+    await attested.repository.upsertEvent(
+      observationInput(),
+      command({
+        surface: 'mcp',
+        actorId: 'calendar-mcp-admin',
+        credentialId: 'calendar-mcp-test-credential',
+        operatorAttested: true
+      })
+    );
+    expect(attested.auditRows).toEqual([
+      expect.objectContaining({
+        actorKind: 'admin',
+        actorId: 'calendar-mcp-admin'
+      })
+    ]);
+    expect(attested.coreAuditRows).toEqual([
+      expect.objectContaining({
+        actorId: 'calendar-mcp-admin',
+        action: 'calendar.event.observe',
+        entityType: 'calendar_event',
+        entityId: 'calendar-event-1',
+        payload: {
+          surface: 'mcp',
+          credentialId: 'calendar-mcp-test-credential',
+          operatorAttested: true,
+          transitionAuditId: 'calendar-ordering-audit'
+        }
+      })
+    ]);
+
+    const unattested = repositoryHarness();
+    await unattested.repository.upsertEvent(
+      observationInput(),
+      command({
+        surface: 'mcp',
+        actorId: 'calendar-mcp-admin',
+        credentialId: 'calendar-mcp-test-credential'
+      })
+    );
+    expect(unattested.auditRows).toEqual([
+      expect.objectContaining({
+        actorKind: 'admin',
+        actorId: 'calendar-mcp-admin'
+      })
+    ]);
+    expect(unattested.coreAuditRows).toEqual([
+      expect.objectContaining({
+        actorId: 'calendar-mcp-admin',
+        payload: {
+          surface: 'mcp',
+          credentialId: 'calendar-mcp-test-credential',
+          transitionAuditId: 'calendar-ordering-audit'
+        }
+      })
+    ]);
+    expect(
+      (
+        unattested.coreAuditRows[0] as {
+          payload: Record<string, unknown>;
+        }
+      ).payload
+    ).not.toHaveProperty('operatorAttested');
+
+    const admin = repositoryHarness();
+    await admin.repository.upsertEvent(
+      observationInput(),
+      command({ surface: 'admin', actorId: 'admin-1' })
+    );
+    expect(admin.auditRows).toEqual([
+      expect.objectContaining({ actorKind: 'admin', actorId: 'admin-1' })
+    ]);
+    expect(admin.coreAuditRows).toEqual([]);
   });
 
   it('keeps rejecting an older observation even when the provider sequence is higher', async () => {

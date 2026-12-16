@@ -41,7 +41,10 @@ export function localizedRecordActor(
     canPublish: actor.canPublish ?? actor.isAdmin,
     ipAddress: actor.ipAddress,
     apiKeyId: actor.kind === 'api' ? actor.credentialId : undefined,
-    surface: surface === 'frontend' ? 'admin' : surface
+    surface: surface === 'frontend' ? 'admin' : surface,
+    ...('operatorAttested' in context && context.operatorAttested
+      ? { operatorAttested: true as const }
+      : {})
   };
 }
 

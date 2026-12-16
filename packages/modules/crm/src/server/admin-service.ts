@@ -183,10 +183,19 @@ function failure<T>(
 }
 
 function validActor(actor: CrmAdminActor): void {
-  if (!actor || actor.surface !== 'admin')
-    throw new Error('CRM administration requires the admin surface.');
+  if (!actor || (actor.surface !== 'admin' && actor.surface !== 'mcp'))
+    throw new Error('CRM administration requires the admin surface or MCP.');
   requireOpaqueToken(actor.userId, 'administrator id', 36);
   requireOpaqueToken(actor.ipAddress, 'administrator IP address', 64);
+  if (
+    actor.surface === 'admin' &&
+    (actor.credentialId !== undefined || actor.operatorAttested !== undefined)
+  )
+    throw new Error('CRM administration requires a valid attestation.');
+  if (actor.credentialId !== undefined)
+    requireOpaqueToken(actor.credentialId, 'API credential id', 36);
+  if (actor.operatorAttested !== undefined && actor.operatorAttested !== true)
+    throw new Error('CRM administration requires a valid attestation.');
 }
 
 function validClock(now: Date): Date {
@@ -547,7 +556,13 @@ export function createCrmAdminService(
     return directoryRepository.upsertBySourceKey(snapshot, {
       now: validClock(clock.now()),
       idFactory,
-      staffAuditMetadata: { actorId: actor.userId, ipAddress: actor.ipAddress }
+      staffAuditMetadata: {
+        actorId: actor.userId,
+        ipAddress: actor.ipAddress,
+        surface: actor.surface,
+        ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+        ...(actor.operatorAttested ? { operatorAttested: true as const } : {})
+      }
     });
   };
 
@@ -711,6 +726,11 @@ export function createCrmAdminService(
           occurredAt: validClock(clock.now()),
           actorId: actor.userId,
           ipAddress: actor.ipAddress,
+          surface: actor.surface,
+          ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+          ...(actor.operatorAttested
+            ? { operatorAttested: true as const }
+            : {}),
           auditCorrelationId,
           idFactory
         });
@@ -762,6 +782,11 @@ export function createCrmAdminService(
           expectedVersion: positiveVersion(input?.lockVersion),
           actorId: actor.userId,
           ipAddress: actor.ipAddress,
+          surface: actor.surface,
+          ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+          ...(actor.operatorAttested
+            ? { operatorAttested: true as const }
+            : {}),
           now: validClock(clock.now()),
           idFactory,
           auditCorrelationId: requireCorrelationId(
@@ -793,6 +818,11 @@ export function createCrmAdminService(
           expectedVersion: positiveVersion(input?.lockVersion),
           actorId: actor.userId,
           ipAddress: actor.ipAddress,
+          surface: actor.surface,
+          ...(actor.credentialId ? { credentialId: actor.credentialId } : {}),
+          ...(actor.operatorAttested
+            ? { operatorAttested: true as const }
+            : {}),
           now: validClock(clock.now()),
           idFactory,
           auditCorrelationId: requireCorrelationId(

@@ -118,6 +118,12 @@ function repositoryHarness(
     async createConnection() {
       return { kind: 'unavailable' };
     },
+    async findCompletedConnectionCreate() {
+      return null;
+    },
+    async recordConnectionRefresh() {
+      return { kind: 'unavailable' };
+    },
     async updateConnection() {
       return { kind: 'unavailable' };
     },

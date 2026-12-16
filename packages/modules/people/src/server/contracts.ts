@@ -124,7 +124,9 @@ export const deletePersonBodySchema = z
 export const deletePersonInputSchema = deletePersonBodySchema
   .extend({
     id: idSchema,
-    idempotencyKey: idempotencyKeySchema
+    idempotencyKey: idempotencyKeySchema,
+    // Removal is permanent: the operator must have authorised it.
+    operatorAttested: z.literal(true)
   })
   .strict();
 

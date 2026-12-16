@@ -97,6 +97,9 @@ export interface CrmAssociationTagReplaceRequest {
   readonly expectedVersion: number;
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   readonly now: Date;
   readonly idFactory: { next(): string };
   readonly auditCorrelationId: string;
@@ -114,6 +117,9 @@ export interface CrmAssociationRelationshipsReplaceRequest {
   readonly expectedVersion: number;
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   readonly now: Date;
   readonly idFactory: { next(): string };
   readonly auditCorrelationId: string;

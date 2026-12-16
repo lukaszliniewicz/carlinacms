@@ -20,5 +20,8 @@ export const { load, actions } = createAdminRouter([
     }
   }),
   ...createMediaAdminScreens(),
-  ...createAgentAccessAdminScreens(northstarSiteDefinition)
+  ...createAgentAccessAdminScreens(
+    northstarSiteDefinition,
+    getOperationRegistry()
+  )
 ]);

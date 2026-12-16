@@ -21,9 +21,22 @@ export async function listMediaRest(
     ['media:read']
   );
   if (!auth.ok) return auth.response;
-  const parsed = listMediaInputSchema.safeParse(
-    Object.fromEntries(event.url.searchParams)
-  );
+  const raw: Record<string, string> = {
+    ...Object.fromEntries(event.url.searchParams)
+  };
+  const mimeTypes = [
+    ...event.url.searchParams.getAll('mime'),
+    ...event.url.searchParams.getAll('mimeTypes')
+  ];
+  const query = raw.q ?? raw.query;
+  delete raw.q;
+  delete raw.mime;
+  delete raw.mimeTypes;
+  const parsed = listMediaInputSchema.safeParse({
+    ...raw,
+    ...(query !== undefined ? { query } : {}),
+    ...(mimeTypes.length ? { mimeTypes } : {})
+  });
   if (!parsed.success) return contractError(parsed.error);
   const result = await listApiMedia(parsed.data);
   if (!result.ok) {

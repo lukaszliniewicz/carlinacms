@@ -10,11 +10,21 @@ export const API_SCOPES = [
   'users:read',
   'users:write',
   'content:publish',
+  'content:delete',
   'crm:read',
   'crm:write',
   'booking:read',
   'booking:write',
-  'crm:privacy'
+  'crm:privacy',
+  'payments:read',
+  'payments:write',
+  'payments:refund',
+  'consent:read',
+  'consent:write',
+  'consent:publish',
+  'calendar:read',
+  'calendar:write',
+  'credentials:manage'
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -33,13 +43,23 @@ export const DEFAULT_AGENT_SCOPES: ApiScope[] = [
 /** Scopes only an administrator credential may exercise, except that a publisher may hold `content:publish`. */
 export const ADMINISTRATOR_API_SCOPES = [
   'content:publish',
+  'content:delete',
   'users:read',
   'users:write',
   'crm:read',
   'crm:write',
   'booking:read',
   'booking:write',
-  'crm:privacy'
+  'crm:privacy',
+  'payments:read',
+  'payments:write',
+  'payments:refund',
+  'consent:read',
+  'consent:write',
+  'consent:publish',
+  'calendar:read',
+  'calendar:write',
+  'credentials:manage'
 ] as const satisfies readonly ApiScope[];
 
 export const API_SCOPE_DESCRIPTIONS: Readonly<Record<ApiScope, string>> =
@@ -50,6 +70,8 @@ export const API_SCOPE_DESCRIPTIONS: Readonly<Record<ApiScope, string>> =
     'translations:write': 'Create and update linked translation drafts.',
     'content:publish':
       'Publish validated drafts to the public website. Publisher or administrator only.',
+    'content:delete':
+      'Permanently delete page drafts and localized records. Administrator only.',
     'media:read': 'Read media metadata and available variants.',
     'media:write': 'Upload media and update metadata.',
     'site:read':
@@ -68,8 +90,45 @@ export const API_SCOPE_DESCRIPTIONS: Readonly<Record<ApiScope, string>> =
     'booking:write':
       'Manage booking inventory, policies, reservations and reviewed financial workflows. Administrator only.',
     'crm:privacy':
-      'Export, restrict, rectify, or anonymize private CRM data. Administrator only.'
+      'Merge CRM parties, and export, restrict, rectify, or anonymize private CRM data. Administrator only.',
+    'payments:read':
+      'Read payment obligations, collection attempts, refunds and disputes. Administrator only.',
+    'payments:write':
+      'Create and cancel payment obligations, begin collection attempts and record disputes. Administrator only.',
+    'payments:refund':
+      'Request refunds of settled payments. Administrator only.',
+    'consent:read':
+      'Read the consent document catalogue, drafts included. Administrator only.',
+    'consent:write':
+      'Create and edit consent documents, versions and translations. Administrator only.',
+    'consent:publish':
+      'Publish or retire consent document versions on the live website. Administrator only.',
+    'calendar:read':
+      'Read calendar connections, events and availability publications. Administrator only.',
+    'calendar:write':
+      'Create, update, refresh and revoke calendar connections. Administrator only.',
+    'credentials:manage':
+      'List, create and revoke agent credentials and OAuth grants. Administrator only. A credential created through MCP can never hold this scope.'
   });
+
+/**
+ * Access-token lifetimes for scopes that publish, touch personal or
+ * financial data, or manage access. Every OAuth server configuration reads
+ * this one table.
+ */
+export const SHORT_LIVED_API_SCOPE_EXPIRATIONS = Object.freeze({
+  'content:publish': '15m',
+  'content:delete': '15m',
+  'users:write': '15m',
+  'crm:read': '15m',
+  'crm:write': '15m',
+  'crm:privacy': '15m',
+  'payments:read': '15m',
+  'payments:write': '15m',
+  'payments:refund': '15m',
+  'consent:publish': '15m',
+  'credentials:manage': '15m'
+} as const satisfies Partial<Record<ApiScope, `${number}m`>>);
 
 export const isAdministratorApiScope = (
   value: string
@@ -117,9 +176,9 @@ export const AGENT_SCOPE_PROFILES = {
     'site:write'
   ],
   // Named for what the scopes do, not for a staff role: this preset is a
-  // credential choice, and `publisher` now names a user role. Private CRM
-  // scopes require deliberate administrator selection and never enter a
-  // preset. Preset names are not persisted (apiKeys store the scope list),
+  // credential choice, and `publisher` now names a user role. Module scopes
+  // (CRM, Booking, Payments, Consent, Calendar) and credential management
+  // require deliberate administrator selection and never enter a preset. Preset names are not persisted (apiKeys store the scope list),
   // so renaming this key breaks no stored credential.
   'full-content': [
     'schema:read',

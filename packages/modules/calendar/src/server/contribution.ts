@@ -18,7 +18,10 @@ import { operationContextFromEditor } from '@carlinacms/sveltekit/server/operati
 import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
 
 import { calendarCmsModule } from '../definition';
-import type { CalendarChannelSetupScreenData } from '../types';
+import type {
+  CalendarChannelSetupScreenData,
+  CalendarConfiguredChannelPresentation
+} from '../types';
 import { createCalendarAdminActions, loadAdminCalendar } from './admin';
 import { createCalendarChannelDeliveryHandlerRegistry } from './channel-delivery';
 import { calendarChannelProviderCollection } from './channel-providers';
@@ -124,7 +127,10 @@ export function calendarContribution(
       const configuration = context.configuration;
       const database = context.database<CalendarDatabase>();
       const repository = createCalendarRepository({ database });
-      const admin = createCalendarAdminService({ repository });
+      const admin = createCalendarAdminService({
+        repository,
+        configuredChannels: configuration.calendar.channels
+      });
       const publicationSource = context.port(
         availabilityPublicationSourceCapability
       );
@@ -173,7 +179,11 @@ export function calendarContribution(
       };
     },
     operations: (lazy) =>
-      createCalendarOperationRegistrations({ service: lazy.services.admin }),
+      createCalendarOperationRegistrations({
+        service: lazy.services.admin,
+        channels: lazy.services.channels,
+        scheduler: lazy.services.scheduler
+      }),
     runtimes: () => [calendarApplicationRuntime],
     adminScreens: (lazy): readonly AdminContributedScreen[] => {
       const baseActions = createCalendarAdminActions(lazy.operationRegistry);
@@ -197,7 +207,7 @@ export function calendarContribution(
           actions: {
             ...baseActions,
             refresh: async (event) => {
-              requireAdmin(event.locals);
+              const editor = requireAdmin(event.locals);
               const form = await event.request.formData();
               const connectionId = form.get('connectionId');
               const requestId = form.get('requestId');
@@ -212,13 +222,27 @@ export function calendarContribution(
                   message: 'The refresh request is invalid.'
                 });
               }
+              const context = {
+                ...operationContextFromEditor(
+                  editor,
+                  event.getClientAddress(),
+                  'admin'
+                ),
+                idempotencyKey: requestId
+              };
+              let result: CalendarResult<unknown>;
               try {
-                await lazy.resolve().scheduler.schedule({
-                  force: true,
-                  connectionId,
-                  requestId
-                });
+                result = await lazy.operationRegistry.invoke<
+                  CalendarResult<unknown>
+                >('calendar.connection.refresh', { connectionId }, context);
               } catch {
+                return fail(503, {
+                  success: false,
+                  message:
+                    'The refresh could not be queued. Check Calendar configuration and storage.'
+                });
+              }
+              if (!result.ok) {
                 return fail(503, {
                   success: false,
                   message:
@@ -235,9 +259,19 @@ export function calendarContribution(
         {
           contribution: 'calendar.admin.setup.screen',
           load: async (event): Promise<CalendarChannelSetupScreenData> => {
-            requireAdmin(event.locals);
-            const channels = await lazy.resolve().channels.listConfigured();
-            return { channels, requestId: randomUUID() };
+            const editor = requireAdmin(event.locals);
+            const context = operationContextFromEditor(
+              editor,
+              event.getClientAddress(),
+              'admin'
+            );
+            const result = await lazy.operationRegistry.invoke<
+              CalendarResult<readonly CalendarConfiguredChannelPresentation[]>
+            >('calendar.channel.list', {}, context);
+            if (!result.ok) {
+              throw new Error('Calendar channels are temporarily unavailable.');
+            }
+            return { channels: result.value, requestId: randomUUID() };
           },
           actions: {
             create: async (event) => {
@@ -258,7 +292,6 @@ export function calendarContribution(
               }
               let result: CalendarResult<CalendarConnectionDetail>;
               try {
-                const input = await lazy.resolve().channels.prepare(code);
                 const context = {
                   ...operationContextFromEditor(
                     editor,
@@ -269,7 +302,7 @@ export function calendarContribution(
                 };
                 result = await lazy.operationRegistry.invoke<
                   CalendarResult<CalendarConnectionDetail>
-                >('calendar.connection.create', input, context);
+                >('calendar.connection.create', { code }, context);
               } catch {
                 return fail(503, {
                   success: false,
@@ -278,6 +311,13 @@ export function calendarContribution(
                 });
               }
               if (!result.ok) {
+                if (result.error.code === 'unavailable') {
+                  return fail(503, {
+                    success: false,
+                    message:
+                      'The provider could not be verified. Check its deployment-owned credentials and target configuration.'
+                  });
+                }
                 return fail(result.error.code === 'conflict' ? 409 : 400, {
                   success: false,
                   message:

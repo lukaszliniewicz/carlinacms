@@ -60,6 +60,9 @@ export interface CrmSystemAuditMetadata {
 export interface CrmStaffAuditMetadata {
   readonly actorId: string;
   readonly ipAddress: string;
+  readonly surface?: 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
 }
 
 export interface CrmAuditEvent {
@@ -79,7 +82,9 @@ export interface CrmAuditEvent {
   }>;
   readonly correlationId: string;
   readonly actorId?: string | null;
-  readonly surface: 'system' | 'admin';
+  readonly surface: 'system' | 'admin' | 'mcp';
+  readonly credentialId?: string;
+  readonly operatorAttested?: true;
   readonly ipAddress?: string | null;
 }
 

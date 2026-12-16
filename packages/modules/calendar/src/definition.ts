@@ -9,9 +9,12 @@ function operation(
   description: string,
   options: {
     readonly action: string;
+    readonly scope: string;
     readonly optimisticLock?: boolean;
     readonly auditAction?: string;
     readonly entityType?: string;
+    /** The MCP tool requires `operatorAttested: true`. */
+    readonly attested?: boolean;
   }
 ): OperationDefinition {
   return {
@@ -20,18 +23,22 @@ function operation(
     kind,
     description,
     policy: {
-      audiences: ['staff'],
+      audiences: ['staff', 'api'],
       role: 'admin',
-      scopes: [],
+      scopes: [options.scope],
       sideEffect: kind === 'command' ? 'immediate-live' : 'none',
       idempotency: kind === 'command' ? 'required' : 'none',
       optimisticLock: options.optimisticLock ?? false,
       dataClassification: 'restricted',
-      automation: kind === 'command' ? 'human-only' : 'automatic',
-      ...(kind === 'command'
+      automation:
+        kind === 'command' && options.attested
+          ? 'human-confirmed'
+          : 'automatic',
+      ...(options.attested
         ? {
             automationReason:
-              'Calendar connection changes affect externally visible availability and require administrator review.'
+              'Changing connection state affects externally visible availability, and revocation is permanent.',
+            attestation: 'operator' as const
           }
         : {}),
       ...(options.auditAction
@@ -43,7 +50,13 @@ function operation(
           }
         : {})
     },
-    adapters: { ui: { actions: [options.action] } }
+    adapters: {
+      ui: { actions: [options.action] },
+      mcp: { name: id.replace(/[.-]/gu, '_'), title: description },
+      omitted: {
+        rest: 'Calendar reaches agents through its MCP tools, which an installation mounts explicitly; the module contributes no REST routes.'
+      }
+    }
   };
 }
 
@@ -63,7 +76,8 @@ export const calendarCmsModule = {
       'query',
       'List private calendar connections.',
       {
-        action: 'admin.calendar.connection-list'
+        action: 'admin.calendar.connection-list',
+        scope: 'calendar:read'
       }
     ),
     operation(
@@ -71,15 +85,17 @@ export const calendarCmsModule = {
       'query',
       'Read one private calendar connection and redacted health.',
       {
-        action: 'admin.calendar.connection-read'
+        action: 'admin.calendar.connection-read',
+        scope: 'calendar:read'
       }
     ),
     operation(
       'calendar.connection.create',
       'command',
-      'Create a provider-neutral calendar connection.',
+      'Create a provider-neutral calendar connection from a configured channel.',
       {
         action: 'admin.calendar.connection-create',
+        scope: 'calendar:write',
         auditAction: 'calendar.connection.create'
       }
     ),
@@ -89,6 +105,7 @@ export const calendarCmsModule = {
       'Update non-secret calendar connection policy.',
       {
         action: 'admin.calendar.connection-update',
+        scope: 'calendar:write',
         optimisticLock: true,
         auditAction: 'calendar.connection.update'
       }
@@ -99,8 +116,29 @@ export const calendarCmsModule = {
       'Pause, resume, or revoke a calendar connection.',
       {
         action: 'admin.calendar.connection-set-state',
+        scope: 'calendar:write',
         optimisticLock: true,
+        attested: true,
         auditAction: 'calendar.connection.set-state'
+      }
+    ),
+    operation(
+      'calendar.connection.refresh',
+      'command',
+      'Queue a forced calendar synchronisation and publication refresh for one connection.',
+      {
+        action: 'admin.calendar.connection-refresh',
+        scope: 'calendar:write',
+        auditAction: 'calendar.connection.refresh'
+      }
+    ),
+    operation(
+      'calendar.channel.list',
+      'query',
+      'List deployment-configured calendar channels and whether each is connected.',
+      {
+        action: 'admin.calendar.channel-list',
+        scope: 'calendar:read'
       }
     ),
     operation(
@@ -108,7 +146,8 @@ export const calendarCmsModule = {
       'query',
       'List normalized private availability events without provider payloads.',
       {
-        action: 'admin.calendar.event-list'
+        action: 'admin.calendar.event-list',
+        scope: 'calendar:read'
       }
     ),
     operation(
@@ -116,7 +155,8 @@ export const calendarCmsModule = {
       'query',
       'List redacted outbound publication state.',
       {
-        action: 'admin.calendar.publication-list'
+        action: 'admin.calendar.publication-list',
+        scope: 'calendar:read'
       }
     )
   ],

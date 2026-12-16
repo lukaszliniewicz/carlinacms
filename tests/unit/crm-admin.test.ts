@@ -126,7 +126,7 @@ function registryFor(implementation: ReturnType<typeof service>) {
 }
 
 describe('CRM administrator operations', () => {
-  it('declares only human administrator UI operations with no API discovery', () => {
+  it('declares administrator operations for the admin surface and MCP with scoped policies', () => {
     const operations = crmCmsModule.operations ?? [];
     expect(operations.map((operation) => operation.id)).toEqual([
       'crm.party.list',
@@ -142,19 +142,43 @@ describe('CRM administrator operations', () => {
       'crm.party.merge.prepare',
       'crm.party.merge.apply'
     ]);
+    const expectedScopes: Readonly<Record<string, readonly string[]>> = {
+      'crm.party.list': ['crm:read'],
+      'crm.party.read': ['crm:read'],
+      'crm.party.find-candidates': ['crm:read'],
+      'crm.party.create': ['crm:write'],
+      'crm.party.update': ['crm:write'],
+      'crm.interaction.list': ['crm:read'],
+      'crm.interaction.create': ['crm:write'],
+      'crm.party.associations.read': ['crm:read'],
+      'crm.party.tags.replace': ['crm:write'],
+      'crm.party.relationships.replace': ['crm:write'],
+      'crm.party.merge.prepare': ['crm:write'],
+      'crm.party.merge.apply': ['crm:write', 'crm:privacy']
+    };
     for (const operation of operations) {
+      const isMergeApply = operation.id === 'crm.party.merge.apply';
       expect(operation.policy).toMatchObject({
-        audiences: ['staff'],
+        audiences: ['staff', 'api'],
         role: 'admin',
-        scopes: [],
-        automation: 'human-only'
+        scopes: expectedScopes[operation.id],
+        automation: isMergeApply ? 'human-confirmed' : 'automatic'
       });
+      if (isMergeApply) {
+        expect(operation.policy?.attestation).toBe('operator');
+      } else {
+        expect(operation.policy?.attestation).toBeUndefined();
+      }
       expect(operation.policy?.dataClassification).toBe(
         operation.id.startsWith('crm.party.merge.') ? 'restricted' : 'personal'
       );
-      expect(operation.adapters).toEqual({ ui: expect.any(Object) });
+      expect(operation.adapters?.ui).toEqual(expect.any(Object));
+      expect(operation.adapters?.mcp).toEqual({
+        name: operation.id.replace(/[.-]/gu, '_'),
+        title: expect.any(String)
+      });
+      expect(operation.adapters?.omitted?.rest).toEqual(expect.any(String));
       expect(operation.adapters?.rest).toBeUndefined();
-      expect(operation.adapters?.mcp).toBeUndefined();
     }
     expect(
       operations
@@ -195,7 +219,8 @@ describe('CRM administrator operations', () => {
       expect.objectContaining({
         sideEffect: 'destructive',
         idempotency: 'required',
-        optimisticLock: true,
+        // Dual expected-version locks are service-enforced; see definition.ts.
+        optimisticLock: false,
         dataClassification: 'restricted'
       })
     ]);
@@ -268,6 +293,30 @@ describe('CRM administrator operations', () => {
       'server-issued-request-1',
       { userId: 'admin-1', ipAddress: '2001:db8::1', surface: 'admin' }
     );
+  });
+
+  it('lets an administrator apply a reviewed merge through the registry', async () => {
+    // Regression: the operation once declared optimisticLock without a
+    // top-level lockVersion, so the registry refused it on every surface.
+    const implementation = service();
+    const registry = registryFor(implementation);
+    await registry.invoke(
+      'crm.party.merge.apply',
+      {
+        survivorPartyId: 'party-1',
+        loserPartyId: 'party-2',
+        survivorExpectedVersion: 3,
+        loserExpectedVersion: 5,
+        planHash: 'a'.repeat(64),
+        reviewToken: 'raw-token',
+        requestId: 'apply-request-1'
+      },
+      operationContextFromEditor(
+        { user: { id: 'admin-1' }, isAdmin: true },
+        '2001:db8::1'
+      )
+    );
+    expect(implementation.applyMerge).toHaveBeenCalledTimes(1);
   });
 
   it('keeps merge receipt and apply commands on the administrator-only operation boundary', async () => {
@@ -375,8 +424,68 @@ describe('CRM administrator operations', () => {
       ipAddress: '127.0.0.1',
       surface: 'admin'
     });
+    expect(event).not.toHaveProperty('credentialId');
+    expect(event).not.toHaveProperty('operatorAttested');
     expect(JSON.stringify(event)).not.toContain('Ada Lovelace');
     expect(JSON.stringify(event)).not.toContain('not-exposed');
+  });
+
+  it('records the MCP surface, credential and attestation in staff audit evidence', () => {
+    const snapshot = {
+      kind: 'person' as const,
+      names: [],
+      contactPoints: [],
+      addresses: [],
+      source: 'crm.manual',
+      sourceKey: 'not-exposed',
+      correlationId: 'caller-1',
+      auditCorrelationId: 'provider-1'
+    };
+    const attested = buildCrmAuditEvent(
+      'crm.party.create',
+      'party-1',
+      1,
+      snapshot,
+      {
+        now: clock,
+        idFactory: { next: () => 'unused' },
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      }
+    );
+    expect(attested).toMatchObject({
+      actorId: 'crm-mcp-admin',
+      surface: 'mcp',
+      credentialId: 'crm-mcp-test-credential',
+      operatorAttested: true
+    });
+
+    const unattested = buildCrmAuditEvent(
+      'crm.party.create',
+      'party-1',
+      1,
+      snapshot,
+      {
+        now: clock,
+        idFactory: { next: () => 'unused' },
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential'
+        }
+      }
+    );
+    expect(unattested).toMatchObject({
+      surface: 'mcp',
+      credentialId: 'crm-mcp-test-credential'
+    });
+    expect(unattested).not.toHaveProperty('operatorAttested');
   });
 
   it('fails closed before touching persistence when the administrator context is malformed', async () => {
@@ -462,12 +571,47 @@ describe('CRM administrator operations', () => {
         auditCorrelationId: 'provider-correlation-1'
       }),
       expect.objectContaining({
-        staffAuditMetadata: { actorId: 'admin-1', ipAddress: '127.0.0.1' }
+        staffAuditMetadata: {
+          actorId: 'admin-1',
+          ipAddress: '127.0.0.1',
+          surface: 'admin'
+        }
       })
     );
     const read = await service.read('party-1', actor);
     expect(read).toMatchObject({ ok: true });
     expect(JSON.stringify(read)).not.toContain('server-issued-request-1');
+
+    await expect(
+      service.create(
+        {
+          kind: 'person',
+          names: [{ display: 'Ada Lovelace' }],
+          contactPoints: [],
+          addresses: []
+        },
+        'server-issued-request-2',
+        {
+          userId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      )
+    ).resolves.toMatchObject({ ok: true, status: 201 });
+    expect(upsertBySourceKey).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      expect.objectContaining({
+        staffAuditMetadata: {
+          actorId: 'crm-mcp-admin',
+          ipAddress: '127.0.0.1',
+          surface: 'mcp',
+          credentialId: 'crm-mcp-test-credential',
+          operatorAttested: true
+        }
+      })
+    );
   });
 
   it('fails closed on read-only records and optimistic-write conflicts', async () => {

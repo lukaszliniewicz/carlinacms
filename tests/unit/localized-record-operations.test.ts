@@ -79,6 +79,9 @@ const peopleCommand = (
       ...(['publish', 'destructive'].includes(options.sideEffect ?? 'draft')
         ? { automationReason: 'This changes public personal-profile content.' }
         : {}),
+      ...(options.sideEffect === 'destructive'
+        ? { attestation: 'operator' as const }
+        : {}),
       audit: { action: options.auditAction, entityType: 'team_member' }
     },
     options.adapters
@@ -175,7 +178,7 @@ const expectedOperations: OperationDefinition[] = [
     }
   }),
   peopleCommand('people.remove', 'Remove a person from the public directory.', {
-    scopes: ['content:publish'],
+    scopes: ['content:delete'],
     role: 'admin',
     sideEffect: 'destructive',
     optimisticLock: true,
@@ -226,7 +229,7 @@ describe('localized record operation definitions', () => {
     expect(peopleCmsModule.operations).toEqual(expectedOperations);
   });
 
-  it('keeps publish at publisher and removal at admin, both human-confirmed', () => {
+  it('keeps publish at publisher and removal at admin, both human-confirmed, removal attested', () => {
     const byId = new Map(
       peopleCmsModule.operations.map((operation) => [operation.id, operation])
     );
@@ -237,9 +240,12 @@ describe('localized record operation definitions', () => {
     });
     expect(byId.get('people.remove')?.policy).toMatchObject({
       role: 'admin',
+      scopes: ['content:delete'],
       automation: 'human-confirmed',
+      attestation: 'operator',
       automationReason: 'This changes public personal-profile content.'
     });
+    expect(byId.get('people.publish')?.policy.attestation).toBeUndefined();
     for (const id of ['people.list', 'people.read']) {
       expect(byId.get(id)?.policy).toMatchObject({
         sideEffect: 'none',
@@ -248,5 +254,37 @@ describe('localized record operation definitions', () => {
       });
       expect(byId.get(id)?.policy?.audit).toBeUndefined();
     }
+  });
+});
+
+describe('localized record actor', () => {
+  const principal = {
+    kind: 'api' as const,
+    userId: 'admin-user-1',
+    isAdmin: true,
+    canPublish: true,
+    roles: ['admin'],
+    scopes: ['content:delete'],
+    credentialId: 'credential-1',
+    ipAddress: '203.0.113.9'
+  };
+
+  it('carries the operator attestation to the audit actor', async () => {
+    const { localizedRecordActor } =
+      await import('@carlinacms/sveltekit/server/records/operations');
+    expect(
+      localizedRecordActor({
+        surface: 'mcp',
+        principal,
+        operatorAttested: true
+      } as never)
+    ).toMatchObject({
+      surface: 'mcp',
+      apiKeyId: 'credential-1',
+      operatorAttested: true
+    });
+    expect(
+      localizedRecordActor({ surface: 'rest', principal } as never)
+    ).not.toHaveProperty('operatorAttested');
   });
 });

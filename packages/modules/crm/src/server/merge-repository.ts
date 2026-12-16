@@ -803,7 +803,9 @@ async function auditMerge(
       survivorPartyId: request.survivorPartyId,
       loserPartyId: request.loserPartyId,
       version,
-      surface: 'admin',
+      surface: request.surface ?? 'admin',
+      ...(request.credentialId ? { credentialId: request.credentialId } : {}),
+      ...(request.operatorAttested ? { operatorAttested: true } : {}),
       correlationId: request.auditCorrelationId
     },
     ipAddress: request.ipAddress,
@@ -1423,7 +1425,11 @@ export function createCrmMergeRepository(
                 survivorPartyId: request.plan.survivorPartyId,
                 loserPartyId: request.plan.loserPartyId,
                 counts: request.plan.counts,
-                surface: 'admin',
+                surface: request.surface ?? 'admin',
+                ...(request.credentialId
+                  ? { credentialId: request.credentialId }
+                  : {}),
+                ...(request.operatorAttested ? { operatorAttested: true } : {}),
                 correlationId: request.auditCorrelationId
               },
               ipAddress: request.ipAddress,
