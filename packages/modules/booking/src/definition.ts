@@ -29,7 +29,10 @@ function operation(
 ): OperationDefinition {
   const adapters: OperationAdapterDefinition = {
     ui: { actions: [options.action] },
-    mcp: { name: id.replace(/[.-]/gu, '_'), title: description }
+    mcp: { name: id.replace(/[.-]/gu, '_'), title: description },
+    omitted: {
+      rest: 'Booking reaches agents through its MCP tools, which an installation mounts explicitly; the module contributes no REST routes.'
+    }
   };
   return {
     id,

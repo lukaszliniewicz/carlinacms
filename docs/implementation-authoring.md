@@ -139,22 +139,55 @@ sources advertise only recorded complete variants with the original fallback.
 
 ## MCP, REST and operations
 
-Every executable operation supplies policy despite the legacy discovery type's
-optional compatibility field: audiences, role/scopes or entitlements, data and
-automation classification, side effects, locks, idempotency and audit. Dashboard,
-frontend editor, REST and MCP invoke that same registered authority. A metadata
-label does not authorize access.
+Every operation supplies policy: audiences, role/scopes or entitlements, data
+and automation classification, side effects, locks, idempotency and audit; the
+type and the registry both reject an operation without one. Dashboard, frontend
+editor, REST and MCP invoke that same registered authority. A metadata label
+does not authorize access.
+
+An operation declares a REST and an MCP adapter, or names in
+`adapters.omitted` why it leaves one out (`omitted: { rest: '…' }`).
+Public-protocol and human-only operations need no reason, since their policy
+rules both transports out. The registry rejects an empty reason, a reason
+beside the adapter it explains, and a reason on an operation whose policy
+already rules the transport out. `findOperationTransportGaps` lists what is
+neither declared nor explained, and the platform's parity test holds
+first-party modules to a list of known gaps that may only shrink. A declared
+adapter is not yet a reachable route or tool; see below.
 
 Preserve site namespaces and existing tool names. Writable dashboard behavior has
 MCP parity unless explicitly human-only; human-confirmed metadata is not an
 operator attestation. Public/guest actions use their own principals and guarded
 contracts. Server providers resolve capability versions and readiness explicitly.
 
+Hand-written MCP tools that are not registry operations are listed in
+`frameworkMcpTools` in
+`packages/cms-sveltekit/src/server/api/mcp/framework-tools.ts`, each with a
+one-sentence reason, and are registered only through `registerFrameworkTool`,
+which rejects a name with no manifest entry. The manifest test
+(`tests/unit/mcp-tool-manifest.test.ts`) checks that every registered tool
+is either a registry MCP adapter or a listed framework tool, and that every
+listed framework tool is registered. Prefer a registry operation for new
+behaviour; a hand-written framework tool is for behaviour that has no
+registry operation behind it yet.
+
 OpenAPI lists mounted REST adapters only. Extend
 `DEFAULT_PROFILE_REST_OPERATION_IDS` when corresponding routes are actually
-mounted. Page operations available through staff/MCP and legacy admin endpoints
-do not automatically become mounted `/api/v1` REST operations. The default
-manifest deliberately omits those unmounted page CRUD routes.
+mounted. The core page operations are mounted under `/api/v1` by the default
+profile, covering page reads, validation, creation, translation, updates,
+page-pair updates and publication, revisions, SEO preview, publication
+changes, draft deletion, revision restore and reverting to the published
+version. A module with REST adapters mounts them the same way: its factory
+returns a route bundle, and the site passes that bundle as `moduleRoutes` to
+`createEngineApiRoutes`. The engine then mounts the routes and adds their
+operation ids to the manifest, after checking each id against the registry
+and the routes given for it. For the engine profile, the capabilities
+endpoint map is derived from the mounted manifest. Module endpoints appear in
+it from the bundles the site passes as `moduleRoutes` in its MCP
+application, not from the router, so the map stays true only while both
+compositions receive the same bundles: define them once as one constant and
+pass it to both. Endpoints a site adds or overrides through its
+capabilities contribution are the site's to keep true.
 
 ## Persistence and acceptance
 

@@ -94,6 +94,7 @@ export {
   createPageOperationRegistrations,
   createPageOperationRegistry,
   invokePageOperation,
+  pagePairOperationInput,
   type PagePairIntent,
   type PageOperationContract,
   pageOperationRegistrations

@@ -296,11 +296,10 @@ OpenAPI, and MCP are adapters over the same permissions, validation,
 optimistic locking, idempotency, audit, and side-effect policy. Page,
 editable-surface, brand, theme, site-SEO, and user-administration operations
 already use this boundary.
-Operations bound to the server registry require policy metadata.
-
-The core type still permits policy-free operation definitions while older
-registrations migrate. Treat that as transitional compatibility, not as
-permission to add new unclassified commands.
+Every operation declares policy metadata; the type and the registry reject one
+without it. An operation that leaves out REST or MCP says why in
+`adapters.omitted`, unless its policy (public-protocol or human-only) already
+rules the transport out.
 
 ## Presentation and module boundary
 
@@ -380,8 +379,6 @@ version, never by overwriting registry content.
   installation and later CRM/Booking reference consumers.
 - Add explicit worker heartbeats; current maintenance health infers worker
   state from queue activity.
-- Complete policy metadata migration so unclassified operations can be
-  rejected by the type and registry contracts.
 - Retire legacy News settings, Team naming, media-alt, and translation
   adapters only through documented expand-migrate-contract releases.
 - Refine the physical `agent` and `media` implementation boundaries only when

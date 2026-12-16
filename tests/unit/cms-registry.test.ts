@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CMS_ENGINE_VERSION,
   createCmsRegistry,
+  findOperationTransportGaps,
   registeredMessageDefaults,
   registeredMessageKeys,
   type CmsModule,
@@ -26,6 +27,17 @@ const moduleDefinition = (
   engineVersion: `^${CMS_ENGINE_VERSION}`,
   ...overrides
 });
+
+const staffReadPolicy = {
+  audiences: ['staff'],
+  role: 'editor',
+  scopes: [],
+  sideEffect: 'none',
+  idempotency: 'none',
+  optimisticLock: false,
+  dataClassification: 'internal',
+  automation: 'automatic'
+} as const;
 
 describe('CMS registry', () => {
   it('composes a branded application without optional modules', () => {
@@ -241,7 +253,8 @@ describe('CMS registry', () => {
                 id: 'shared.read',
                 moduleId: 'first',
                 kind: 'query',
-                description: 'Read.'
+                description: 'Read.',
+                policy: staffReadPolicy
               }
             ]
           }),
@@ -251,7 +264,8 @@ describe('CMS registry', () => {
                 id: 'shared.read',
                 moduleId: 'second',
                 kind: 'query',
-                description: 'Read.'
+                description: 'Read.',
+                policy: staffReadPolicy
               }
             ]
           })
@@ -505,6 +519,192 @@ describe('CMS registry', () => {
         modules: [moduleDefinition('example', { operations: [invalid] })]
       })
     ).toThrow('must declare a valid side-effect classification');
+  });
+
+  it('requires a policy and a reason for each transport an operation leaves out', () => {
+    const staffQuery = {
+      id: 'example.read',
+      moduleId: 'example',
+      kind: 'query',
+      description: 'Read example state.',
+      policy: {
+        audiences: ['staff', 'api'],
+        role: 'editor',
+        scopes: ['content:read'],
+        sideEffect: 'none',
+        idempotency: 'none',
+        optimisticLock: false,
+        dataClassification: 'internal',
+        automation: 'automatic'
+      },
+      adapters: {
+        mcp: { name: 'read_example', title: 'Read example' },
+        omitted: { rest: 'Example clients read through MCP only.' }
+      }
+    } as const satisfies OperationDefinition;
+    const build = (operation: unknown) =>
+      createCmsRegistry({
+        engineVersion: CMS_ENGINE_VERSION,
+        modules: [
+          moduleDefinition('example', {
+            operations: [operation as OperationDefinition]
+          })
+        ]
+      });
+
+    const registry = build(staffQuery);
+    expect(registry.getOperation(staffQuery.id)?.adapters?.omitted).toEqual({
+      rest: 'Example clients read through MCP only.'
+    });
+    expect(
+      Object.isFrozen(registry.getOperation(staffQuery.id)?.adapters?.omitted)
+    ).toBe(true);
+
+    // A reason supplied by a getter survives freezing, so validation and the
+    // gap finder read the same value.
+    class InheritedReason {
+      get rest() {
+        return 'Example clients read through MCP only.';
+      }
+    }
+    const inherited = build({
+      ...staffQuery,
+      adapters: { ...staffQuery.adapters, omitted: new InheritedReason() }
+    });
+    expect(inherited.getOperation(staffQuery.id)?.adapters?.omitted).toEqual({
+      rest: 'Example clients read through MCP only.'
+    });
+    expect(
+      findOperationTransportGaps(
+        inherited.modules.flatMap((module) => module.operations ?? [])
+      )
+    ).toEqual([]);
+
+    const { policy: _policy, ...withoutPolicy } = staffQuery;
+    expect(() => build(withoutPolicy)).toThrow(
+      'must declare an execution policy'
+    );
+    expect(() =>
+      build({
+        ...staffQuery,
+        adapters: { ...staffQuery.adapters, omitted: { rest: '  ' } }
+      })
+    ).toThrow('declares an empty reason for omitting REST');
+    expect(() =>
+      build({
+        ...staffQuery,
+        adapters: {
+          ...staffQuery.adapters,
+          omitted: { mcp: 'Not for agents.' }
+        }
+      })
+    ).toThrow('declares a MCP adapter and a reason for omitting it');
+    for (const omitted of [null, 'REST is not offered.', ['rest']]) {
+      expect(() =>
+        build({
+          ...staffQuery,
+          adapters: { mcp: staffQuery.adapters.mcp, omitted }
+        })
+      ).toThrow('must declare omitted transports as an object of reasons');
+    }
+
+    const humanOnly = {
+      ...staffQuery,
+      policy: {
+        ...staffQuery.policy,
+        audiences: ['staff'],
+        scopes: [],
+        automation: 'human-only',
+        automationReason: 'A person reviews every example.'
+      },
+      adapters: {
+        ui: { actions: ['admin.example.read'] },
+        omitted: { rest: 'A person reviews every example.' }
+      }
+    };
+    expect(() => build(humanOnly)).toThrow(
+      'needs no reason for omitting REST: its policy already rules it out'
+    );
+  });
+
+  it('finds each transport an operation neither offers nor explains', () => {
+    const policy = {
+      audiences: ['staff', 'api'],
+      role: 'editor',
+      scopes: ['content:read'],
+      sideEffect: 'none',
+      idempotency: 'none',
+      optimisticLock: false,
+      dataClassification: 'internal',
+      automation: 'automatic'
+    } as const;
+    const operations: OperationDefinition[] = [
+      {
+        id: 'example.both',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'Offers both transports.',
+        policy,
+        adapters: {
+          rest: {
+            method: 'GET',
+            path: '/api/v1/example',
+            operationId: 'readExample'
+          },
+          mcp: { name: 'read_example', title: 'Read example' }
+        }
+      },
+      {
+        id: 'example.explained',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'Explains the transport it leaves out.',
+        policy,
+        adapters: {
+          mcp: { name: 'list_example', title: 'List example' },
+          omitted: { rest: 'Listed through MCP only.' }
+        }
+      },
+      {
+        id: 'example.blank',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'Gives a blank reason, which explains nothing.',
+        policy,
+        adapters: {
+          mcp: { name: 'blank_example', title: 'Blank example' },
+          omitted: { rest: '  ' }
+        }
+      },
+      {
+        id: 'example.silent',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'Offers neither and says nothing.',
+        policy,
+        adapters: { ui: { actions: ['admin.example.silent'] } }
+      },
+      {
+        id: 'example.person',
+        moduleId: 'example',
+        kind: 'query',
+        description: 'A person decides.',
+        policy: {
+          ...policy,
+          audiences: ['staff'],
+          scopes: [],
+          automation: 'human-only',
+          automationReason: 'A person decides.'
+        },
+        adapters: { ui: { actions: ['admin.example.person'] } }
+      }
+    ];
+
+    expect(findOperationTransportGaps(operations)).toEqual([
+      { operationId: 'example.blank', moduleId: 'example', transport: 'rest' },
+      { operationId: 'example.silent', moduleId: 'example', transport: 'rest' },
+      { operationId: 'example.silent', moduleId: 'example', transport: 'mcp' }
+    ]);
   });
 
   it('rejects incomplete or unregistered default messages', () => {

@@ -127,7 +127,7 @@ Translation readiness reports missing pages, stale or unreviewed translations,
 and unpublished localized variants. Agents receive the same information
 through read operations.
 
-## Documentation operations and MCP
+## Documentation operations, REST and MCP
 
 The module declares and registers these operations:
 
@@ -141,6 +141,16 @@ The module declares and registers these operations:
   slug with optimistic locking.
 
 The site's existing MCP handler registers corresponding site-prefixed tools.
+
+A site that selects the module also mounts its REST routes explicitly, by
+passing `createDocumentationApiRoutes({ registry })` from
+`@carlinacms/module-documentation/server/rest` as a `moduleRoutes` entry to
+`createEngineApiRoutes` in its API route. The engine checks each declared
+operation id against the registry and the routes given for it, mounts the
+routes, and adds the ids to the OpenAPI manifest. Passing the same bundle
+as `moduleRoutes` in the MCP application makes the capabilities endpoint
+map advertise the documentation routes too.
+
 Agent guidance makes the safe workflow explicit:
 
 1. inspect the documentation tree and translation coverage;

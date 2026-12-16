@@ -12,7 +12,8 @@ import {
 } from '@carlinacms/sveltekit/server/operations';
 import {
   invokePageOperation,
-  operationContextFromEditor
+  operationContextFromEditor,
+  pagePairOperationInput
 } from '@carlinacms/sveltekit/server/operations';
 import {
   getAllPages,
@@ -617,21 +618,10 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
     const intent = intents.has(rawIntent) ? rawIntent : 'save';
     const sourceInput = source as Record<string, unknown>;
     const targetInput = target as Record<string, unknown>;
-    const common = {
-      pageGroupId: event.params.pageGroupId,
-      sourcePageId: String(sourceInput.id ?? ''),
-      targetPageId: String(targetInput.id ?? ''),
-      sourceInput,
-      targetInput,
-      reviewDecision:
-        input?.reviewDecision === 'publish_anyway'
-          ? ('publish_anyway' as const)
-          : undefined,
-      lockVersion: {
-        source: sourceInput.lockVersion,
-        target: targetInput.lockVersion
-      }
-    };
+    const reviewDecision =
+      input?.reviewDecision === 'publish_anyway'
+        ? ('publish_anyway' as const)
+        : undefined;
     try {
       const context = operationContextFromEditor(
         access,
@@ -642,16 +632,25 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
         intent === 'save'
           ? await invoke(
               'page.update-pair',
-              { ...common, intent: 'save' },
+              pagePairOperationInput({
+                pageGroupId: event.params.pageGroupId,
+                source: sourceInput,
+                target: targetInput,
+                intent: 'save',
+                reviewDecision
+              }),
               context
             )
           : await invoke(
               'page.publish-pair',
-              {
-                ...common,
+              pagePairOperationInput({
+                pageGroupId: event.params.pageGroupId,
+                source: sourceInput,
+                target: targetInput,
                 intent: intent as
-                  'publish-source' | 'publish-target' | 'publish-both'
-              },
+                  'publish-source' | 'publish-target' | 'publish-both',
+                reviewDecision
+              }),
               context
             );
       return json(result.body, { status: result.status });

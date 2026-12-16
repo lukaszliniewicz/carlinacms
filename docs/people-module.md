@@ -33,7 +33,7 @@ custom homepage layout.
 
 ## Selecting People in an application
 
-Selection currently has four explicit parts:
+Selection currently has five explicit parts:
 
 1. Add `peopleCmsModule` to the application's `CmsRegistry` in
    `src/lib/site/registry.ts`.
@@ -45,6 +45,11 @@ Selection currently has four explicit parts:
    `src/lib/site/server/operations.ts`.
 4. Register `registerPeopleMcpOperations` in the application MCP composition
    in `src/lib/site/server/mcp.ts`.
+5. Mount the People REST routes in the application's API route by passing
+   `createPeopleApiRoutes({ registry })` from
+   `@carlinacms/module-people/server/rest` as a `moduleRoutes` entry to
+   `createEngineApiRoutes`, and pass the same bundle as `moduleRoutes` in
+   the MCP application so the capabilities endpoint map advertises them.
 
 The application message catalog composes `peopleLocaleMessageKeys` and module
 fallbacks in `src/lib/site/messages.ts`. A site that exposes the provided Team
@@ -82,7 +87,7 @@ A People-free application:
 
 - leaves `peopleCmsModule` out of its registry;
 - creates an application runtime without a People runtime;
-- omits People operation and MCP registration;
+- omits People operation, REST route and MCP registration;
 - omits People messages and thin Team compatibility routes;
 - has no People directory block, media usage, or locale-readiness contribution.
 

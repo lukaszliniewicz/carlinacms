@@ -20,9 +20,7 @@ export interface OperationRegistration<TInput = any, TResult = unknown> {
 }
 
 export interface RegisteredOperation {
-  readonly definition: OperationDefinition & {
-    readonly policy: NonNullable<OperationDefinition['policy']>;
-  };
+  readonly definition: OperationDefinition;
   invoke(input: unknown, context: OperationContext): Promise<unknown>;
 }
 
@@ -64,7 +62,7 @@ export class OperationInvocationError extends Error {
 }
 
 function assertInvocationAllowed(
-  definition: RegisteredOperation['definition'],
+  definition: OperationDefinition,
   input: unknown,
   context: OperationContext
 ) {
@@ -213,24 +211,17 @@ export function createServerOperationRegistry(
   }
 
   const operations = Object.freeze(
-    cmsRegistry.operations.flatMap((definition): RegisteredOperation[] => {
-      if (!definition.policy) return [];
+    cmsRegistry.operations.map((definition): RegisteredOperation => {
       const handler = handlers.get(definition.id);
       if (!handler)
-        throw new Error(
-          `Active operation "${definition.id}" has policy metadata but no server handler.`
-        );
-      const registeredDefinition =
-        definition as RegisteredOperation['definition'];
-      return [
-        Object.freeze({
-          definition: registeredDefinition,
-          invoke: async (input: unknown, context: OperationContext) => {
-            assertInvocationAllowed(registeredDefinition, input, context);
-            return handler(input, context);
-          }
-        })
-      ];
+        throw new Error(`Operation "${definition.id}" has no server handler.`);
+      return Object.freeze({
+        definition,
+        invoke: async (input: unknown, context: OperationContext) => {
+          assertInvocationAllowed(definition, input, context);
+          return handler(input, context);
+        }
+      });
     })
   );
   const byId = new Map(

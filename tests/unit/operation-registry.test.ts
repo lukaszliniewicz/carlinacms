@@ -499,7 +499,7 @@ describe('server operation registry', () => {
     expect(
       openApi.paths['/api/v1/pages/{id}/editable-surfaces/{surfaceId}']?.patch
     ).toBeDefined();
-    expect(openApi.paths['/api/v1/pages']).toBeUndefined();
+    expect(openApi.paths['/api/v1/pages']?.get?.operationId).toBe('listPages');
     expect(() =>
       createOpenApiDocument(northstarSiteDefinition, registry, {
         mountedOperationIds: ['page.missing']

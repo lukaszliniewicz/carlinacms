@@ -33,7 +33,7 @@ that News is installed and connect it to the shared engine.
 
 ## Selecting News in an application
 
-Selection currently has four explicit parts:
+Selection currently has five explicit parts:
 
 1. Add `newsCmsModule` to the application's `CmsRegistry` in
    `src/lib/site/registry.ts`.
@@ -45,6 +45,11 @@ Selection currently has four explicit parts:
    application operation registry in `src/lib/site/server/operations.ts`.
 4. Register `registerNewsMcpOperations` in the application MCP composition in
    `src/lib/site/server/mcp.ts`.
+5. Mount the News REST routes in the application's API route by passing
+   `createNewsApiRoutes({ registry })` from
+   `@carlinacms/module-news/server/rest` as a `moduleRoutes` entry to
+   `createEngineApiRoutes`, and pass the same bundle as `moduleRoutes` in
+   the MCP application so the capabilities endpoint map advertises them.
 
 The application message catalog composes `newsLocaleMessageKeys` and the
 module fallbacks in `src/lib/site/messages.ts`. A site that renders the

@@ -9,10 +9,12 @@ import { newsApplicationRuntime } from '@carlinacms/module-news/server/runtime';
 import { newsContentTypeLifecycle } from '@carlinacms/module-news/server/lifecycle';
 import { newsOperationRegistrations } from '@carlinacms/module-news/server/operations';
 import { registerNewsMcpOperations } from '@carlinacms/module-news/server/mcp';
+import { createNewsApiRoutes } from '@carlinacms/module-news/server/rest';
 import { peopleCmsModule } from '@carlinacms/module-people/definition';
 import { createPeopleApplicationRuntime } from '@carlinacms/module-people/server/runtime';
 import { peopleOperationRegistrations } from '@carlinacms/module-people/server/operations';
 import { registerPeopleMcpOperations } from '@carlinacms/module-people/server/mcp';
+import { createPeopleApiRoutes } from '@carlinacms/module-people/server/rest';
 import {
   createPageOperationRegistrations,
   createServerOperationRegistry
@@ -49,8 +51,14 @@ export const noContactOperationRegistry = createServerOperationRegistry(
   ]
 );
 
+export const noContactModuleApiRoutes = [
+  createNewsApiRoutes({ registry: noContactOperationRegistry }),
+  createPeopleApiRoutes({ registry: noContactOperationRegistry })
+];
+
 export const noContactMcpApplication: CmsMcpApplication = {
   operationRegistry: noContactOperationRegistry,
+  moduleRoutes: noContactModuleApiRoutes,
   blocks: noContactCmsRegistry.blocks.filter((block) => block.managed),
   registerModuleOperations(
     server,
