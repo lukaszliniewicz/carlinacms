@@ -3,9 +3,11 @@ import type { EditableFieldDefinition } from '@carlinacms/core/editable-surfaces
 import {
   initialDataBlockValues,
   isDataBlock,
+  isDataBlockElement,
   serializeDataBlock,
   type DataBlockDefinition
 } from '@carlinacms/core/data-blocks';
+import { topLevelElements } from '@carlinacms/core/block-markup';
 import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 import {
   builtInBlockByPaletteKind,
@@ -172,12 +174,8 @@ export function managedKindFromPaletteKind(
 }
 
 export function managedKindFromBlockHtml(html: string): string | undefined {
-  if (
-    /\bdata-block-data\s*=/i.test(html) ||
-    /\bclass=(?:"[^"]*\bdata-content-block\b[^"]*"|'[^']*\bdata-content-block\b[^']*')/i.test(
-      html
-    )
-  ) {
+  const [element] = topLevelElements(html);
+  if (element && isDataBlockElement(element.tagName, element.attributes)) {
     return undefined;
   }
   const kind = html

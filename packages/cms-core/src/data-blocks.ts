@@ -364,68 +364,57 @@ export function validateDataBlockValues(
   if (options.mode !== 'publish') {
     issues = issues.filter((issue) => issue.code !== 'required_field_missing');
   } else {
-    const sourceRoot = recordInput(options.source);
-    const addEmptyRequiredText = (
+    const addMissingRequired = (
       fields: readonly EditableFieldDefinition[],
       container: Record<string, unknown>,
-      sourceContainer: Record<string, unknown> | undefined,
       pathPrefix: string
     ) => {
       for (const field of fields) {
         if (field.kind === 'collection') {
           const entries = container[field.path];
-          if (!Array.isArray(entries)) continue;
-          const sourceEntries = new Map(
-            Array.isArray(sourceContainer?.[field.path])
-              ? (sourceContainer![field.path] as unknown[]).flatMap((entry) => {
-                  const item = recordInput(entry);
-                  return item && typeof item.id === 'string'
-                    ? [[item.id, item] as const]
-                    : [];
-                })
-              : []
-          );
-          // Items are addressed by position, as the surface validator does.
-          entries.forEach((entry, index) => {
-            const item = recordInput(entry);
-            if (!item || typeof item.id !== 'string') return;
-            addEmptyRequiredText(
-              field.fields,
-              item,
-              sourceEntries.get(item.id),
-              `${pathPrefix}${field.path}[${index}].`
-            );
-          });
-          continue;
-        }
-        if (
-          !field.required ||
-          field.localization === 'code-owned' ||
-          field.kind !== 'text' ||
-          container[field.path] !== ''
-        ) {
-          continue;
-        }
-        if (
-          field.localization === 'shared' ||
-          field.localization === 'inherited'
-        ) {
-          const sourceValue = sourceContainer?.[field.path];
-          if (typeof sourceValue === 'string' && sourceValue.trim() !== '') {
-            continue;
+          if (entries === undefined || entries === null) {
+            if (field.required && field.localization !== 'code-owned') {
+              issues.push({
+                severity: 'error',
+                code: 'required_field_missing',
+                path: `${pathPrefix}${field.path}`,
+                message: `${field.label} is required.`,
+                params: { label: field.label }
+              });
+            }
+          } else if (Array.isArray(entries)) {
+            // Items are addressed by position, as the surface validator does.
+            entries.forEach((entry, index) => {
+              const item = recordInput(entry);
+              if (!item || typeof item.id !== 'string') return;
+              addMissingRequired(
+                field.fields,
+                item,
+                `${pathPrefix}${field.path}[${index}].`
+              );
+            });
           }
+          continue;
         }
-        issues.push({
-          severity: 'error',
-          code: 'required_field_missing',
-          path: `${pathPrefix}${field.path}`,
-          message: `${field.label} is required.`,
-          params: { label: field.label }
-        });
+        if (!field.required || field.localization === 'code-owned') continue;
+        const value = container[field.path];
+        if (
+          value === undefined ||
+          value === null ||
+          (field.kind === 'text' && value === '')
+        ) {
+          issues.push({
+            severity: 'error',
+            code: 'required_field_missing',
+            path: `${pathPrefix}${field.path}`,
+            message: `${field.label} is required.`,
+            params: { label: field.label }
+          });
+        }
       }
     };
     if (root) {
-      addEmptyRequiredText(definition.fields, root, sourceRoot, '');
+      addMissingRequired(definition.fields, root, '');
     }
   }
   const seen = new Set<string>();
@@ -456,7 +445,9 @@ export function initialDataBlockValues(
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const field of definition.fields) {
-    if (field.localization === 'code-owned') continue;
+    if (field.localization === 'code-owned' || !field.capabilities.value) {
+      continue;
+    }
     if (field.kind === 'text') values[field.path] = '';
     if (field.kind === 'boolean') values[field.path] = false;
     if (field.kind === 'enum' && field.options[0]) {
@@ -500,9 +491,9 @@ export function dataBlockMediaReferences(
           references.push({
             mediaId: media.mediaId,
             path: `${prefix}${field.path}`,
-            ...(field.acceptedKinds
-              ? { acceptedKinds: field.acceptedKinds }
-              : {})
+            acceptedKinds: field.acceptedKinds?.length
+              ? field.acceptedKinds
+              : ['image']
           });
         }
       }

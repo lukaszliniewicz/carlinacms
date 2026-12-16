@@ -13,10 +13,7 @@
     StructuredContentValidationIssue
   } from '@carlinacms/core/editable-surfaces';
   import { createEditorId } from '@carlinacms/sveltekit/editor/id';
-  import {
-    cloneValue,
-    defaultStructuredFieldValue
-  } from '@carlinacms/sveltekit/editor/structured-surfaces';
+  import { cloneValue } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import {
     serverCode,
     serverTextParts
@@ -82,6 +79,17 @@
       code: serverCode('content', issue.code),
       params: serverTextParts(issue).params
     });
+  // An unset value is left out of the block's data, not stored as empty.
+  const withValue = (
+    record: Record<string, unknown>,
+    path: string,
+    value: unknown
+  ) => {
+    const next = { ...record };
+    if (value === undefined) delete next[path];
+    else next[path] = value;
+    return next;
+  };
   const items = (field: EditableCollectionFieldDefinition) => {
     const value = values[field.path];
     return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
@@ -95,7 +103,17 @@
   const addItem = (field: EditableCollectionFieldDefinition) => {
     const item: Record<string, unknown> = { id: createEditorId() };
     for (const itemField of field.fields) {
-      item[itemField.path] = defaultStructuredFieldValue(itemField);
+      // Fields an editor cannot set stay absent, as for a new block.
+      if (
+        itemField.localization === 'code-owned' ||
+        !itemField.capabilities.value
+      )
+        continue;
+      if (itemField.kind === 'text') item[itemField.path] = '';
+      if (itemField.kind === 'boolean') item[itemField.path] = false;
+      if (itemField.kind === 'enum' && itemField.options[0]) {
+        item[itemField.path] = itemField.options[0].value;
+      }
     }
     setItems(field, [...items(field), item]);
   };
@@ -124,7 +142,7 @@
     setItems(
       field,
       items(field).map((item, itemIndex) =>
-        itemIndex === index ? { ...item, [path]: value } : item
+        itemIndex === index ? withValue(item, path, value) : item
       )
     );
   const errorCount = $derived(
@@ -191,7 +209,7 @@
             issues={fieldIssues(control.path)}
             describedBy={fieldIssues(control.path).length ? issueId : undefined}
             onchange={(value) =>
-              (values = { ...values, [control.path]: value })}
+              (values = withValue(values, control.path, value))}
           />
           {@render issueList(control.path, issueId)}
         </div>

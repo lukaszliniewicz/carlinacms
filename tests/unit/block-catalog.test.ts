@@ -164,6 +164,16 @@ describe('shared element palette catalog', () => {
         '<section data-content-block="gallery"></section>'
       )
     ).toBeUndefined();
+    expect(
+      managedKindFromBlockHtml(
+        '<section class="content-block-data-content-block-team" data-content-block="team"></section>'
+      )
+    ).toBe('team');
+    expect(
+      managedKindFromBlockHtml(
+        '<section class="data-content-block content-block-team" data-content-block="team" data-block-schema="1" data-block-data="{}"></section>'
+      )
+    ).toBeUndefined();
   });
 
   it('localizes a managed counterpart while preserving the supplied target ID', () => {

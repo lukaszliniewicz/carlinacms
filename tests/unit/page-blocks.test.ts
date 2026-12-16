@@ -74,12 +74,23 @@ const validationBlock = defineDataBlock({
       permissions: editorWritable
     },
     {
-      path: 'locked',
-      kind: 'text',
-      label: 'Locked',
-      localization: 'shared',
-      capabilities: { ...valueOnly, value: false },
-      permissions: editorWritable
+      path: 'items',
+      kind: 'collection',
+      label: 'Items',
+      itemLabel: 'Item',
+      localization: 'localized',
+      capabilities: valueOnly,
+      permissions: editorWritable,
+      fields: [
+        {
+          path: 'text',
+          kind: 'text',
+          label: 'Text',
+          localization: 'localized',
+          capabilities: valueOnly,
+          permissions: editorWritable
+        }
+      ]
     }
   ]
 });
@@ -127,6 +138,66 @@ const richTextSurface = {
   ]
 };
 
+const emptyAllowedRichTextSurface = {
+  id: 'fixture.empty-copy',
+  moduleId: 'fixture',
+  schemaVersion: 1,
+  label: 'Empty copy',
+  description: 'Rich text with no allowed blocks.',
+  appliesTo: { contentTypeId: 'page' },
+  fields: [
+    {
+      path: 'copy',
+      kind: 'rich-text' as const,
+      label: 'Copy',
+      localization: 'localized' as const,
+      allowedBlocks: [],
+      capabilities: valueOnly,
+      permissions: editorWritable
+    }
+  ]
+};
+
+const dottedRichTextSurface = {
+  id: 'fixture.dotted-copy',
+  moduleId: 'fixture',
+  schemaVersion: 1,
+  label: 'Dotted copy',
+  description: 'Rich text at dotted and collection paths.',
+  appliesTo: { contentTypeId: 'page' },
+  fields: [
+    {
+      path: 'intro.copy',
+      kind: 'rich-text' as const,
+      label: 'Intro copy',
+      localization: 'localized' as const,
+      allowedBlocks: ['paragraph'],
+      capabilities: valueOnly,
+      permissions: editorWritable
+    },
+    {
+      path: 'panels.list',
+      kind: 'collection' as const,
+      label: 'Panels',
+      itemLabel: 'Panel',
+      localization: 'localized' as const,
+      capabilities: valueOnly,
+      permissions: editorWritable,
+      fields: [
+        {
+          path: 'card.copy',
+          kind: 'rich-text' as const,
+          label: 'Card copy',
+          localization: 'localized' as const,
+          allowedBlocks: ['paragraph'],
+          capabilities: valueOnly,
+          permissions: editorWritable
+        }
+      ]
+    }
+  ]
+};
+
 const fixtureRegistry = createCmsRegistry({
   engineVersion: CMS_ENGINE_VERSION,
   modules: [
@@ -137,7 +208,11 @@ const fixtureRegistry = createCmsRegistry({
       version: '1.0.0',
       engineVersion: `^${CMS_ENGINE_VERSION}`,
       blocks: [validationBlock, requiredMediaBlock],
-      editableSurfaces: [richTextSurface]
+      editableSurfaces: [
+        richTextSurface,
+        emptyAllowedRichTextSurface,
+        dottedRichTextSurface
+      ]
     }
   ]
 });
@@ -304,7 +379,14 @@ describe('page block validation', () => {
   });
 
   it('matches current stored values by block ID for capability checks', () => {
-    const values = { heading: 'Hello', tone: 'calm', locked: 'same' };
+    const values = {
+      heading: 'Hello',
+      tone: 'calm',
+      items: [
+        { id: 'one', text: 'One' },
+        { id: 'two', text: 'Two' }
+      ]
+    };
     const unchanged = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
@@ -314,7 +396,7 @@ describe('page block validation', () => {
     const changed = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
-      values: { ...values, locked: 'changed' },
+      values: { ...values, items: [...values.items].reverse() },
       blockId: 'card-1'
     });
     const base = {
@@ -335,9 +417,9 @@ describe('page block validation', () => {
     });
     expect(result.issues).toEqual([
       expect.objectContaining({
-        code: 'field_not_editable',
+        code: 'collection_order_not_editable',
         blockId: 'card-1',
-        path: 'card-1.locked'
+        path: 'card-1.items'
       })
     ]);
   });
@@ -346,13 +428,13 @@ describe('page block validation', () => {
     const source = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
-      values: { heading: 'Hello', tone: 'calm', locked: 'same' },
+      values: { heading: 'Hello', tone: 'calm' },
       blockId: 'source-card'
     });
     const target = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
-      values: { heading: 'Bonjour', tone: 'bright', locked: 'same' },
+      values: { heading: 'Bonjour', tone: 'bright' },
       blockId: 'target-card'
     });
     const result = validatePageBlocks({
@@ -378,13 +460,13 @@ describe('page block validation', () => {
     const source = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
-      values: { heading: 'Hello', tone: 'calm', locked: 'same' },
+      values: { heading: 'Hello', tone: 'calm' },
       blockId: 'source-card'
     });
     const target = serializeDataBlock({
       kind: 'validation-card',
       schemaVersion: 1,
-      values: { heading: 'Bonjour', tone: 'bright', locked: 'same' },
+      values: { heading: 'Bonjour', tone: 'bright' },
       blockId: 'target-card'
     });
     const result = validatePageBlocks({
@@ -528,5 +610,83 @@ describe('rich-text field allowed blocks', () => {
         })
       );
     }
+  });
+
+  it('treats an explicit empty allowed blocks list as allowing nothing', () => {
+    const result = validatePageStructuredContent({
+      raw: {
+        formatVersion: 1,
+        surfaces: {
+          'fixture.empty-copy': {
+            schemaVersion: 1,
+            values: { copy: '<p data-block-id="p">Hello</p>' }
+          }
+        }
+      },
+      registry: fixtureRegistry,
+      pageKind: 'standard',
+      mode: 'draft'
+    });
+    expect(result.valid).toBe(false);
+    expect(result.issues).toEqual([
+      expect.objectContaining({
+        code: 'block_not_allowed',
+        path: 'structuredContent.surfaces.fixture.empty-copy.values.copy',
+        message: expect.stringContaining('paragraph')
+      })
+    ]);
+  });
+
+  it('checks rich text at dotted top-level, collection and item paths', () => {
+    const raw = (introCopy: string, cardCopy: string) => ({
+      formatVersion: 1 as const,
+      surfaces: {
+        'fixture.dotted-copy': {
+          schemaVersion: 1,
+          values: {
+            intro: { copy: introCopy },
+            panels: {
+              list: [{ id: 'panel-1', card: { copy: cardCopy } }]
+            }
+          }
+        }
+      }
+    });
+    const allowed = validatePageStructuredContent({
+      raw: raw(
+        '<p data-block-id="intro">Hello</p>',
+        '<p data-block-id="card">Hello</p>'
+      ),
+      registry: fixtureRegistry,
+      pageKind: 'standard',
+      mode: 'draft'
+    });
+    expect(allowed.valid).toBe(true);
+    expect(allowed.issues).toEqual([]);
+
+    const disallowed = validatePageStructuredContent({
+      raw: raw(
+        '<p data-block-id="intro">Hello</p><h3 data-block-id="deep">Deep</h3>',
+        '<p data-block-id="card">Hello</p><h3 data-block-id="deeper">Deeper</h3>'
+      ),
+      registry: fixtureRegistry,
+      pageKind: 'standard',
+      mode: 'draft'
+    });
+    expect(disallowed.valid).toBe(false);
+    expect(disallowed.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'block_not_allowed',
+          path: 'structuredContent.surfaces.fixture.dotted-copy.values.intro.copy',
+          message: expect.stringContaining('heading-3')
+        }),
+        expect.objectContaining({
+          code: 'block_not_allowed',
+          path: 'structuredContent.surfaces.fixture.dotted-copy.values.panels.list[panel-1].card.copy',
+          message: expect.stringContaining('heading-3')
+        })
+      ])
+    );
   });
 });

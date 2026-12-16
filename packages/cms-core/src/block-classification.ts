@@ -38,7 +38,10 @@ export function classifyTopLevelBlock(
     element.tagName === 'section' &&
     classNames(element.attributes).includes(managedSectionClass)
   ) {
-    return element.attributes['data-content-block'] || undefined;
+    const kind = element.attributes['data-content-block'];
+    if (!kind) return undefined;
+    const block = blocks.find((candidate) => candidate.kind === kind);
+    return block?.managed ? kind : undefined;
   }
   for (const block of blocks) {
     if (block.markup && markupMatches(block.markup, element)) return block.kind;

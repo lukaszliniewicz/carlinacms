@@ -512,13 +512,15 @@ export async function createPageTranslation(
         bodyHtml: cloned.sourceHtml,
         registry,
         pageKind: source.kind,
-        mode: 'draft'
+        mode: 'draft',
+        current: source.bodyHtml
       });
       const targetBlocks = validatePageBlocks({
         bodyHtml: cloned.targetHtml,
         registry,
         pageKind: source.kind,
         mode: 'draft',
+        current: source.bodyHtml,
         source: cloned.sourceHtml,
         translationBlockState: cloned.state
       });

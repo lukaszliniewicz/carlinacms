@@ -17,6 +17,7 @@ import {
   classifyTopLevelBlock
 } from '@carlinacms/core/block-classification';
 import { paletteBlockTemplate } from '@carlinacms/sveltekit/editor/block-catalog';
+import { peopleDirectoryBlock } from '@carlinacms/module-people/blocks';
 import type { EditableFieldCapabilities } from '@carlinacms/core/editable-surfaces';
 
 const valueOnly: EditableFieldCapabilities = {
@@ -296,6 +297,62 @@ describe('data blocks', () => {
     });
   });
 
+  it('requires a shared field in the block values on publish even when the source has it', () => {
+    const sharedBlock = defineDataBlock({
+      id: 'fixture.shared',
+      moduleId: 'fixture',
+      kind: 'shared-card',
+      schemaVersion: 1,
+      label: 'Shared card',
+      description: 'A block with a required shared field.',
+      renderer: 'fixture.shared',
+      agentGuidance: 'Fill the field.',
+      fields: [
+        {
+          path: 'kicker',
+          kind: 'text',
+          label: 'Kicker',
+          required: true,
+          localization: 'shared',
+          ...editorField
+        }
+      ]
+    });
+    const source = { kicker: 'From source' };
+    const missing = validateDataBlockValues(
+      sharedBlock,
+      {},
+      { mode: 'publish', source: source as Record<string, unknown> }
+    );
+    expect(missing.valid).toBe(false);
+    expect(missing.issues).toEqual([
+      expect.objectContaining({
+        code: 'required_field_missing',
+        path: 'kicker',
+        params: { label: 'Kicker' }
+      })
+    ]);
+    const empty = validateDataBlockValues(
+      sharedBlock,
+      { kicker: '' },
+      { mode: 'publish', source: source as Record<string, unknown> }
+    );
+    expect(empty.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'required_field_missing',
+          path: 'kicker'
+        })
+      ])
+    );
+    const draft = validateDataBlockValues(
+      sharedBlock,
+      {},
+      { mode: 'draft', source: source as Record<string, unknown> }
+    );
+    expect(draft).toEqual({ valid: true, issues: [] });
+  });
+
   it('checks shared fields and collection alignment against the source', () => {
     const source = {
       heading: 'Hello',
@@ -379,6 +436,45 @@ describe('data blocks', () => {
     });
   });
 
+  it('skips fields whose value capability is false when creating initial values', () => {
+    const block = defineDataBlock({
+      id: 'fixture.readonly',
+      moduleId: 'fixture',
+      kind: 'readonly-card',
+      schemaVersion: 1,
+      label: 'Readonly card',
+      description: 'A block with non-editable fields.',
+      renderer: 'fixture.readonly',
+      agentGuidance: 'Keep it read only.',
+      fields: [
+        {
+          path: 'body',
+          kind: 'text',
+          label: 'Body',
+          localization: 'localized',
+          ...editorField
+        },
+        {
+          path: 'computed',
+          kind: 'text',
+          label: 'Computed',
+          localization: 'shared',
+          ...editorField,
+          capabilities: { ...valueOnly, value: false }
+        },
+        {
+          path: 'fixed',
+          kind: 'text',
+          label: 'Fixed',
+          localization: 'code-owned',
+          capabilities: { ...valueOnly, value: false },
+          permissions: { read: 'public', write: 'code' }
+        }
+      ]
+    });
+    expect(initialDataBlockValues(block)).toEqual({ body: '' });
+  });
+
   it('lists media references from values and keeps their accepted kinds', () => {
     expect(
       dataBlockMediaReferences(noteBlock, {
@@ -402,6 +498,87 @@ describe('data blocks', () => {
       }
     ]);
     expect(dataBlockMediaReferences(noteBlock, 'not values')).toEqual([]);
+  });
+
+  it('defaults omitted or empty media accepted kinds to images', () => {
+    const block = defineDataBlock({
+      id: 'fixture.media-defaults',
+      moduleId: 'fixture',
+      kind: 'media-defaults',
+      schemaVersion: 1,
+      label: 'Media defaults',
+      description: 'A block with media fields that omit accepted kinds.',
+      renderer: 'fixture.media-defaults',
+      agentGuidance: 'Choose media.',
+      fields: [
+        {
+          path: 'cover',
+          kind: 'media',
+          label: 'Cover',
+          localization: 'localized',
+          ...editorField
+        },
+        {
+          path: 'gallery',
+          kind: 'media',
+          label: 'Gallery',
+          acceptedKinds: [],
+          localization: 'localized',
+          ...editorField
+        },
+        {
+          path: 'items',
+          kind: 'collection',
+          label: 'Items',
+          itemLabel: 'Item',
+          localization: 'localized',
+          ...editorField,
+          fields: [
+            {
+              path: 'image',
+              kind: 'media',
+              label: 'Image',
+              localization: 'localized',
+              ...editorField
+            },
+            {
+              path: 'video',
+              kind: 'media',
+              label: 'Video',
+              acceptedKinds: ['image', 'video'],
+              localization: 'localized',
+              ...editorField
+            }
+          ]
+        }
+      ]
+    });
+    expect(
+      dataBlockMediaReferences(block, {
+        cover: { mediaId: 'cover-1' },
+        gallery: { mediaId: 'gallery-1' },
+        items: [
+          {
+            id: 'item-1',
+            image: { mediaId: 'item-image' },
+            video: { mediaId: 'item-video' }
+          }
+        ]
+      })
+    ).toEqual([
+      { mediaId: 'cover-1', path: 'cover', acceptedKinds: ['image'] },
+      { mediaId: 'gallery-1', path: 'gallery', acceptedKinds: ['image'] },
+      {
+        mediaId: 'item-image',
+        path: 'items.0.image',
+        acceptedKinds: ['image']
+      },
+      {
+        mediaId: 'item-video',
+        path: 'items.0.video',
+        acceptedKinds: ['image', 'video']
+      }
+    ]);
   });
 
   it('classifies every built-in block from the HTML the palette writes', () => {
@@ -432,7 +609,7 @@ describe('data blocks', () => {
     });
     const managedHtml =
       '<section class="dynamic-content-block content-block-team" data-content-block="team" data-label="Team"><strong>Team</strong></section>';
-    const blocks = [...builtInBlockKit, noteBlock];
+    const blocks = [...builtInBlockKit, noteBlock, peopleDirectoryBlock];
 
     expect(classifyTopLevelBlock(topLevelElements(dataHtml)[0]!, blocks)).toBe(
       'note-card'
@@ -460,5 +637,17 @@ describe('data blocks', () => {
         blocks
       )
     ).toEqual(['paragraph', 'note-card']);
+  });
+
+  it('classifies a managed section only for a registered managed block', () => {
+    const blocks = [...builtInBlockKit, noteBlock, peopleDirectoryBlock];
+    const classify = (kind: string) => {
+      const html = `<section class="dynamic-content-block content-block-${kind}" data-content-block="${kind}" data-label="${kind}"></section>`;
+      return classifyTopLevelBlock(topLevelElements(html)[0]!, blocks);
+    };
+    expect(classify('team')).toBe('team');
+    expect(classify('paragraph')).toBeUndefined();
+    expect(classify('note-card')).toBeUndefined();
+    expect(classify('unregistered')).toBeUndefined();
   });
 });

@@ -33,7 +33,9 @@ const blockHash = (html: string) =>
     .update(
       html
         .normalize('NFC')
-        .replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/gi, '')
+        .replace(/<[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/gi, (tag) =>
+          setTagAttribute(tag, 'data-block-id', undefined)
+        )
         .replace(/\s+/g, ' ')
         .trim()
     )
@@ -97,13 +99,32 @@ export function cloneBlocksForTranslation(html: string) {
       status: 'copied'
     };
   }
-  const targetHtml = source.html.replace(
-    /data-block-id="([^"]+)"/g,
-    (attribute, blockId) => {
-      const replacement = replacements.get(blockId);
-      return replacement ? `data-block-id="${replacement}"` : attribute;
+  let targetHtml = '';
+  let depth = 0;
+  let cursor = 0;
+  const tagPattern =
+    /<!--[^]*?-->|<![^>]*>|<\/?([a-z][a-z0-9-]*)(?:\s[^<>]*?)?\/?>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(source.html))) {
+    targetHtml += source.html.slice(cursor, match.index);
+    let tag = match[0];
+    const name = match[1]?.toLowerCase();
+    const closing = tag.startsWith('</');
+    const selfClosing =
+      tag.endsWith('/>') || (name ? voidElements.has(name) : false);
+    if (name && closing) depth = Math.max(0, depth - 1);
+    if (name && !closing && depth === 0) {
+      const current = readTagAttributes(tag)['data-block-id'];
+      const replacement = current ? replacements.get(current) : undefined;
+      if (replacement) {
+        tag = setTagAttribute(tag, 'data-block-id', replacement);
+      }
     }
-  );
+    targetHtml += tag;
+    if (name && !closing && !selfClosing) depth += 1;
+    cursor = tagPattern.lastIndex;
+  }
+  targetHtml += source.html.slice(cursor);
   return {
     sourceHtml: source.html,
     targetHtml,

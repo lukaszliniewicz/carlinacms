@@ -14,7 +14,10 @@ values against the schema, and `list_block_types` describes its fields. The
 site renders it by calling `setDataBlockRendering` from
 `@carlinacms/sveltekit/content/data-block-rendering` with a component for
 each renderer adapter; `ContentRenderer` and the editor preview both use it.
-Image values arrive resolved as `page.blockMedia`.
+Image values arrive resolved as `page.blockMedia`. A data block's values are
+published in the page HTML, so every field must be readable publicly and
+either writable by editors or code-owned; the registry refuses any other
+field at start.
 
 A page kind's `PageEditorProfileDefinition` may now list `allowedBlocks`
 (persisted block kinds, including `paragraph`). The palette, toolbar, paste,
@@ -44,5 +47,13 @@ in a layout that wraps the page, and, for in-place editing, return
 `dataBlocks: registry.blocks.filter(isDataBlock)` from the public page load
 for signed-in users, as the starter's `load-public-page.ts` now does. An image
 field's value renders through `dataBlockImage` and `page.blockMedia`.
+
+An unset optional number now shows blank and stays unset, and removing an
+optional image clears the field instead of storing an empty reference; this
+applies to surface fields too.
+
+Downgrade: an earlier release renders a data block as an empty section and
+drops its attributes when it saves the page, so take a database backup before
+adopting data blocks and restore it rather than downgrading.
 
 Migration: None.

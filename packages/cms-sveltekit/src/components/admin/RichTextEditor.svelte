@@ -982,13 +982,23 @@
     const kind = nodeBlockKind(node);
     return kind ? allows(kind) : !allowedBlocks;
   };
-  const disallowedCount = (doc: ProseMirrorNode) => {
-    let count = 0;
+  // Disallowed top-level blocks by kind ('' for an unclassified block).
+  const disallowedCounts = (doc: ProseMirrorNode) => {
+    const counts: Record<string, number> = {};
     doc.forEach((node) => {
-      if (!blockAllowed(node)) count += 1;
+      if (blockAllowed(node)) return;
+      const kind =
+        node.type.name === 'dataBlock'
+          ? `data:${String(node.attrs.kind)}`
+          : (nodeBlockKind(node) ?? '');
+      counts[kind] = (counts[kind] ?? 0) + 1;
     });
-    return count;
+    return counts;
   };
+  // What the document held when the editor opened: blocks stored before the
+  // page kind was narrowed stay, as the server keeps them, and Undo may bring
+  // back one that was deleted, up to that number of each kind.
+  let storedDisallowed: Record<string, number> | undefined;
   // Pasted or imported blocks this field does not allow become paragraphs of
   // their text, so nothing typed is lost and nothing disallowed arrives.
   const allowedContent = (fragment: Fragment) => {
@@ -1001,7 +1011,7 @@
       }
       changed = true;
       const text = node.textContent.trim();
-      if (text) {
+      if (text && allows('paragraph')) {
         nodes.push(schema.nodes.paragraph.create(null, schema.text(text)));
       }
     });
@@ -1012,15 +1022,28 @@
   const allowedBlocksOnly = new Plugin({
     filterTransaction(transaction, state) {
       if (!allowedBlocks && !availableDataBlocks.length) return true;
+      storedDisallowed ??= disallowedCounts(state.doc);
       if (!transaction.docChanged || transaction.getMeta('ensureBlockIds'))
         return true;
-      return disallowedCount(transaction.doc) <= disallowedCount(state.doc);
+      const before = disallowedCounts(state.doc);
+      for (const [kind, count] of Object.entries(
+        disallowedCounts(transaction.doc)
+      )) {
+        if (
+          count > (before[kind] ?? 0) &&
+          count > (storedDisallowed[kind] ?? 0)
+        )
+          return false;
+      }
+      return true;
     },
     props: {
       transformPasted(slice) {
         const content = allowedContent(slice.content);
         return content === slice.content ? slice : new Slice(content, 0, 0);
-      }
+      },
+      // A paste whose every block was refused must not clear the selection.
+      handlePaste: (_view, _event, slice) => slice.content.size === 0
     }
   });
 
@@ -1977,7 +2000,13 @@
         )
       )
     );
+    const before = view.state.doc;
     view.dispatch(transaction.scrollIntoView());
+    if (view.state.doc === before) {
+      // The allowed-blocks filter refused the import.
+      docxNotice = t('importNoElements');
+      return;
+    }
     docxDialog = false;
     insertionTarget = null;
     view.focus();
@@ -2858,29 +2887,29 @@
       onfocusout={() => requestAnimationFrame(positionTextToolbar)}
     >
       {#if textFormattingAvailable}
-        <button
-          type="button"
-          onclick={() => command(setBlockType(schema.nodes.paragraph))}
-          ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
-            >{t('textParagraph')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 2 }))}
-          ><Heading2 aria-hidden="true" /><span class="visually-hidden"
-            >{t('headingLevel2')}</span
-          ></button
-        >
-        <button
-          type="button"
-          onclick={() =>
-            command(setBlockType(schema.nodes.heading, { level: 3 }))}
-          ><Heading3 aria-hidden="true" /><span class="visually-hidden"
-            >{t('headingLevel3')}</span
-          ></button
-        >
+        {#if allows('paragraph')}<button
+            type="button"
+            onclick={() => command(setBlockType(schema.nodes.paragraph))}
+            ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
+              >{t('textParagraph')}</span
+            ></button
+          >{/if}
+        {#if allows('heading-2')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 2 }))}
+            ><Heading2 aria-hidden="true" /><span class="visually-hidden"
+              >{t('headingLevel2')}</span
+            ></button
+          >{/if}
+        {#if allows('heading-3')}<button
+            type="button"
+            onclick={() =>
+              command(setBlockType(schema.nodes.heading, { level: 3 }))}
+            ><Heading3 aria-hidden="true" /><span class="visually-hidden"
+              >{t('headingLevel3')}</span
+            ></button
+          >{/if}
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}

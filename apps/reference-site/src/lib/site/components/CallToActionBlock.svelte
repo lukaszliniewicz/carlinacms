@@ -68,10 +68,16 @@
     padding: clamp(1.4rem, 4vw, 2.4rem);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    /* The accent stays lime in both themes, so its ink is fixed too. */
+    --call-to-action-ink: #102a2a;
+    --call-to-action-on-ink: #fffdf6;
+    color: var(--call-to-action-ink);
     background: var(--lime);
   }
 
   .call-to-action-quiet {
+    --call-to-action-ink: var(--ink);
+    --call-to-action-on-ink: var(--panel);
     background: var(--panel);
   }
 
@@ -99,8 +105,8 @@
     gap: 0.6rem;
     margin-top: 1.4rem;
     padding: 0.8rem 1.15rem;
-    color: white;
-    background: var(--ink);
+    color: var(--call-to-action-on-ink);
+    background: var(--call-to-action-ink);
     border-radius: 999px;
     font-weight: 700;
     text-decoration: none;

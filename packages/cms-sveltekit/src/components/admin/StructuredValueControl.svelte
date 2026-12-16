@@ -71,13 +71,8 @@
 
   let mediaPickerOpen = $state(false);
   const textValue = $derived(typeof value === 'string' ? value : '');
-  const numberValue = $derived(
-    typeof value === 'number'
-      ? value
-      : definition.kind === 'number'
-        ? (definition.minimum ?? 0)
-        : 0
-  );
+  // An unset number shows as blank and stays unset until one is entered.
+  const numberValue = $derived(typeof value === 'number' ? value : '');
   const linkValue = $derived(
     value && typeof value === 'object'
       ? (value as StructuredLinkValue)
@@ -232,11 +227,7 @@
           <button
             class="button-secondary"
             type="button"
-            onclick={() =>
-              onchange({
-                ...mediaValue,
-                mediaId: ''
-              })}
+            onclick={() => onchange(undefined)}
           >
             <X aria-hidden="true" />{tc('remove')}
           </button>
@@ -325,7 +316,10 @@
     step={definition.integer ? 1 : definition.step}
     required={definition.required}
     {disabled}
-    oninput={(event) => onchange(Number(event.currentTarget.value))}
+    oninput={(event) => {
+      const entered = event.currentTarget.value;
+      onchange(entered === '' ? undefined : Number(entered));
+    }}
   />
 {:else if definition.kind === 'boolean'}
   <label class="check-field structured-boolean-field">

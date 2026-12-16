@@ -1477,6 +1477,20 @@ export function validateCmsRegistry(
               `${label} cannot expose field visibility inside a data block.`
             );
           }
+          if (field.permissions.read !== 'public') {
+            throw new Error(
+              `${label} must be readable publicly; data block values are published in the page HTML.`
+            );
+          }
+          const codeOwned =
+            field.localization === 'code-owned' &&
+            field.permissions.write === 'code';
+          if (
+            !codeOwned &&
+            (field.permissions.write !== 'editor' || !field.capabilities.value)
+          ) {
+            throw new Error(`${label} must be writable by editors.`);
+          }
           if (field.kind === 'collection') {
             for (const itemField of field.fields) {
               checkDataBlockField(

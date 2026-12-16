@@ -192,22 +192,23 @@ function richTextAllowedBlockIssues(
 ): StructuredContentValidationIssue[] {
   if (
     field.kind !== 'rich-text' ||
-    !field.allowedBlocks?.length ||
+    field.allowedBlocks === undefined ||
     typeof value !== 'string'
   ) {
     return [];
   }
+  const allowedBlocks = field.allowedBlocks;
   const elements = topLevelElements(value);
   const kinds = blockKindsIn(value, blocks);
   if (
     kinds.length === elements.length &&
-    kinds.every((kind) => field.allowedBlocks!.includes(kind))
+    kinds.every((kind) => allowedBlocks.includes(kind))
   ) {
     return [];
   }
   const disallowed = elements
     .map((element) => classifyTopLevelBlock(element, blocks))
-    .filter((kind) => !kind || !field.allowedBlocks!.includes(kind));
+    .filter((kind) => !kind || !allowedBlocks.includes(kind));
   return disallowed.map((kind) => ({
     severity: 'error' as const,
     code: 'block_not_allowed',
@@ -235,7 +236,7 @@ function richTextSurfaceIssues(
       base: string
     ) => {
       for (const field of fields) {
-        const value = container[field.path];
+        const value = valueAtPath(container, field.path);
         const path = `${base}.${field.path}`;
         if (field.kind === 'rich-text') {
           issues.push(

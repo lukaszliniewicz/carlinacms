@@ -214,6 +214,132 @@ describe('registry validation of data blocks', () => {
     ).toThrow(/visibility/);
   });
 
+  it('requires data block fields to be publicly readable and editor writable or code-owned', () => {
+    const fieldsWith = (field: EditableFieldDefinition) =>
+      blocksRegistry([
+        { ...fixtureBlock, fields: [...fixtureBlock.fields, field] }
+      ]);
+
+    const notPublic = {
+      path: 'extra',
+      kind: 'text',
+      label: 'Extra',
+      localization: 'localized',
+      capabilities: valueOnly,
+      permissions: { read: 'editor', write: 'editor' }
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(notPublic)).toThrow(
+      /must be readable publicly; data block values are published in the page HTML\./
+    );
+
+    const capabilitiesDisabled = {
+      path: 'extra',
+      kind: 'text',
+      label: 'Extra',
+      localization: 'localized',
+      capabilities: { ...valueOnly, value: false },
+      permissions: editorWritable
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(capabilitiesDisabled)).toThrow(
+      /must be writable by editors\./
+    );
+
+    const adminOnly = {
+      path: 'extra',
+      kind: 'text',
+      label: 'Extra',
+      localization: 'localized',
+      capabilities: valueOnly,
+      permissions: { read: 'public', write: 'admin' }
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(adminOnly)).toThrow(
+      /must be writable by editors\./
+    );
+
+    const codeNotOwned = {
+      path: 'extra',
+      kind: 'text',
+      label: 'Extra',
+      localization: 'shared',
+      capabilities: {
+        value: false,
+        visibility: false,
+        order: false,
+        count: false
+      },
+      permissions: { read: 'public', write: 'code' }
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(codeNotOwned)).toThrow(
+      /must be writable by editors\./
+    );
+
+    const nestedNotPublic = {
+      path: 'items',
+      kind: 'collection',
+      label: 'Items',
+      itemLabel: 'Item',
+      localization: 'localized',
+      capabilities: valueOnly,
+      permissions: editorWritable,
+      fields: [
+        {
+          path: 'copy',
+          kind: 'text',
+          label: 'Copy',
+          localization: 'localized',
+          capabilities: valueOnly,
+          permissions: { read: 'editor', write: 'editor' }
+        }
+      ]
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(nestedNotPublic)).toThrow(
+      /item field "copy" must be readable publicly/
+    );
+
+    const nestedNotWritable = {
+      path: 'items',
+      kind: 'collection',
+      label: 'Items',
+      itemLabel: 'Item',
+      localization: 'localized',
+      capabilities: valueOnly,
+      permissions: editorWritable,
+      fields: [
+        {
+          path: 'copy',
+          kind: 'text',
+          label: 'Copy',
+          localization: 'localized',
+          capabilities: { ...valueOnly, value: false },
+          permissions: editorWritable
+        }
+      ]
+    } as EditableFieldDefinition;
+    expect(() => fieldsWith(nestedNotWritable)).toThrow(
+      /item field "copy" must be writable by editors\./
+    );
+
+    const codeOwned = {
+      path: 'internal',
+      kind: 'text',
+      label: 'Internal',
+      localization: 'code-owned',
+      capabilities: {
+        value: false,
+        visibility: false,
+        order: false,
+        count: false
+      },
+      permissions: { read: 'public', write: 'code' }
+    } as EditableFieldDefinition;
+    const registry = fieldsWith(codeOwned);
+    expect(
+      registry
+        .getBlockByKind('callout-card')
+        ?.fields?.map((field) => field.path)
+    ).toEqual(['heading', 'image', 'internal']);
+  });
+
   it('validates field schemas with the editable-surface field rules', () => {
     const duplicatePath = [
       {

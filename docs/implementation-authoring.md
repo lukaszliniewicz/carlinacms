@@ -164,6 +164,10 @@ its kind was restricted stay accepted, up to the number it holds, so an
 existing page can still be saved. A rich-text surface field's `allowedBlocks`
 is enforced the same way.
 
+A data block's values are published in the page HTML, so each field is
+readable publicly and writable by editors (or code-owned); the registry refuses
+other field roles.
+
 Data blocks belong in the page body. The editor offers them where its caller
 passes `dataBlocks` (the page editor, the translation workspace and the
 frontend body editor do), and a rich-text surface field may neither list nor
