@@ -25,6 +25,8 @@ function operation(
     readonly entityType?: string;
     readonly action: string;
     readonly automationReason?: string;
+    /** The MCP tool requires `operatorAttested: true`. */
+    readonly attested?: boolean;
   }
 ): OperationDefinition {
   const adapters: OperationAdapterDefinition = {
@@ -51,6 +53,7 @@ function operation(
       automationReason:
         options.automationReason ??
         'Booking availability is an administrator-controlled operational surface.',
+      ...(options.attested ? { attestation: 'operator' as const } : {}),
       ...(options.auditAction
         ? {
             audit: {
@@ -141,6 +144,7 @@ export const bookingCmsModule = {
       'Staff cancellation request for a confirmed payment-backed reservation.',
       {
         action: 'admin.booking.reservation-cancellation-request',
+        attested: true,
         automationReason:
           'Staff review the saved cancellation policy and explicitly authorize refunds and inventory release.',
         optimisticLock: true,
@@ -316,6 +320,7 @@ export const bookingCmsModule = {
       'Publish a validated immutable reservation policy and retire the prior active policy.',
       {
         action: 'admin.booking.reservation-policy-publish',
+        attested: true,
         optimisticLock: true,
         auditAction: 'booking.reservation-policy.publish',
         entityType: 'booking_reservation_policy'
@@ -401,6 +406,7 @@ export const bookingCmsModule = {
       'Record a human-verified reservation stay transition.',
       {
         action: 'admin.booking.reservation-check-in',
+        attested: true,
         optimisticLock: true,
         auditAction: 'booking.reservation.check-in',
         entityType: 'booking_reservation',
@@ -414,6 +420,7 @@ export const bookingCmsModule = {
       'Record a human-verified reservation stay transition.',
       {
         action: 'admin.booking.reservation-complete',
+        attested: true,
         optimisticLock: true,
         auditAction: 'booking.reservation.complete',
         entityType: 'booking_reservation',

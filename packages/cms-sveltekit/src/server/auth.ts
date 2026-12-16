@@ -9,7 +9,8 @@ import * as authSchema from '@carlinacms/sveltekit/server/db/auth-schema.generat
 import { createSmtpMailDelivery } from '@carlinacms/sveltekit/server/mail';
 import {
   API_SCOPES,
-  DEFAULT_AGENT_SCOPES
+  DEFAULT_AGENT_SCOPES,
+  SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { mcpValidAudiences } from '@carlinacms/sveltekit/server/api/mcp-config';
 import { resolveCmsAuthSecretConfiguration } from '@carlinacms/sveltekit/server/auth-secrets';
@@ -102,13 +103,7 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         },
         clientRegistrationDefaultScopes: DEFAULT_AGENT_SCOPES,
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
-        scopeExpirations: {
-          'content:publish': '15m',
-          'users:write': '15m',
-          'crm:read': '15m',
-          'crm:write': '15m',
-          'crm:privacy': '15m'
-        },
+        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS },
         silenceWarnings: { oauthAuthServerConfig: true }
       })
     ]

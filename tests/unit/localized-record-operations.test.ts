@@ -79,6 +79,9 @@ const peopleCommand = (
       ...(['publish', 'destructive'].includes(options.sideEffect ?? 'draft')
         ? { automationReason: 'This changes public personal-profile content.' }
         : {}),
+      ...(options.sideEffect === 'destructive'
+        ? { attestation: 'operator' as const }
+        : {}),
       audit: { action: options.auditAction, entityType: 'team_member' }
     },
     options.adapters
@@ -175,7 +178,7 @@ const expectedOperations: OperationDefinition[] = [
     }
   }),
   peopleCommand('people.remove', 'Remove a person from the public directory.', {
-    scopes: ['content:publish'],
+    scopes: ['content:delete'],
     role: 'admin',
     sideEffect: 'destructive',
     optimisticLock: true,
@@ -226,7 +229,7 @@ describe('localized record operation definitions', () => {
     expect(peopleCmsModule.operations).toEqual(expectedOperations);
   });
 
-  it('keeps publish at publisher and removal at admin, both human-confirmed', () => {
+  it('keeps publish at publisher and removal at admin, both human-confirmed, removal attested', () => {
     const byId = new Map(
       peopleCmsModule.operations.map((operation) => [operation.id, operation])
     );
@@ -237,9 +240,12 @@ describe('localized record operation definitions', () => {
     });
     expect(byId.get('people.remove')?.policy).toMatchObject({
       role: 'admin',
+      scopes: ['content:delete'],
       automation: 'human-confirmed',
+      attestation: 'operator',
       automationReason: 'This changes public personal-profile content.'
     });
+    expect(byId.get('people.publish')?.policy.attestation).toBeUndefined();
     for (const id of ['people.list', 'people.read']) {
       expect(byId.get(id)?.policy).toMatchObject({
         sideEffect: 'none',

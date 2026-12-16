@@ -83,6 +83,10 @@ const pageCommand = (
                 'This changes published or destructive site content.'
             }
           : {}),
+      // A permanent deletion needs the operator's explicit authorisation.
+      ...(options.sideEffect === 'destructive'
+        ? { attestation: 'operator' as const }
+        : {}),
       audit: { action: options.auditAction, entityType: 'page' }
     },
     options.adapters
@@ -775,7 +779,7 @@ export const coreCmsModule = {
       }
     ),
     pageCommand('page.delete-draft', 'Delete an unpublished page draft.', {
-      scopes: ['content:publish'],
+      scopes: ['content:delete'],
       role: 'admin',
       sideEffect: 'destructive',
       optimisticLock: true,

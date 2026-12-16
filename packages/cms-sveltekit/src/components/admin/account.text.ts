@@ -89,6 +89,8 @@ export const accountText = defineInterfaceText({
     scopeContentWrite: 'Create and update page drafts.',
     scopeTranslationsWrite: 'Create and update linked translation drafts.',
     scopeContentPublish: 'Publish validated drafts to the public website.',
+    scopeContentDelete:
+      'Permanently delete page drafts and team records. Administrator only.',
     scopeMediaRead: 'Read media metadata and available variants.',
     scopeMediaWrite: 'Upload media and update metadata.',
     scopeSiteRead:
@@ -102,7 +104,29 @@ export const accountText = defineInterfaceText({
       'Read private CRM contacts and relationship summaries. Administrator only.',
     scopeCrmWrite: 'Create and update private CRM records. Administrator only.',
     scopeCrmPrivacy:
-      'Export, restrict, rectify, or anonymize private CRM data. Administrator only.',
+      'Merge CRM records, and export, restrict, rectify, or anonymize private CRM data. Administrator only.',
+    scopeBookingRead:
+      'Read private booking resources, policies and reservations. Administrator only.',
+    scopeBookingWrite:
+      'Manage booking inventory, policies, reservations and reviewed financial workflows. Administrator only.',
+    scopePaymentsRead:
+      'Read payment obligations, collection attempts, refunds and disputes. Administrator only.',
+    scopePaymentsWrite:
+      'Create and cancel payment obligations and record disputes. Administrator only.',
+    scopePaymentsRefund:
+      'Request refunds of settled payments. Administrator only.',
+    scopeConsentRead:
+      'Read consent documents, drafts included. Administrator only.',
+    scopeConsentWrite:
+      'Create and edit consent documents and their translations. Administrator only.',
+    scopeConsentPublish:
+      'Publish or retire consent documents on the live website. Administrator only.',
+    scopeCalendarRead:
+      'Read calendar connections, events and availability. Administrator only.',
+    scopeCalendarWrite:
+      'Connect, update, refresh and revoke calendars. Administrator only.',
+    scopeCredentialsManage:
+      'List, create and revoke agent credentials. Administrator only.',
     scopeOfflineAccess: 'Refresh short-lived access without another sign-in.'
   },
   pl: {
@@ -197,6 +221,8 @@ export const accountText = defineInterfaceText({
       'Tworzenie i aktualizowanie powiązanych wersji roboczych tłumaczeń.',
     scopeContentPublish:
       'Publikowanie sprawdzonych wersji roboczych w publicznej witrynie.',
+    scopeContentDelete:
+      'Trwałe usuwanie wersji roboczych stron i rekordów zespołu. Tylko dla administratorów.',
     scopeMediaRead: 'Odczyt metadanych mediów i dostępnych wariantów.',
     scopeMediaWrite: 'Przesyłanie mediów i aktualizowanie metadanych.',
     scopeSiteRead:
@@ -212,7 +238,29 @@ export const accountText = defineInterfaceText({
     scopeCrmWrite:
       'Tworzenie i aktualizowanie prywatnych rekordów CRM. Tylko dla administratorów.',
     scopeCrmPrivacy:
-      'Eksportowanie, ograniczanie, prostowanie lub anonimizowanie prywatnych danych CRM. Tylko dla administratorów.',
+      'Scalanie rekordów CRM oraz eksportowanie, ograniczanie, prostowanie lub anonimizowanie prywatnych danych CRM. Tylko dla administratorów.',
+    scopeBookingRead:
+      'Odczyt prywatnych zasobów, zasad i rezerwacji. Tylko dla administratorów.',
+    scopeBookingWrite:
+      'Zarządzanie zasobami, zasadami, rezerwacjami i sprawdzonymi operacjami finansowymi rezerwacji. Tylko dla administratorów.',
+    scopePaymentsRead:
+      'Odczyt zobowiązań płatniczych, prób pobrania, zwrotów i sporów. Tylko dla administratorów.',
+    scopePaymentsWrite:
+      'Tworzenie i anulowanie zobowiązań płatniczych oraz rejestrowanie sporów. Tylko dla administratorów.',
+    scopePaymentsRefund:
+      'Zlecanie zwrotów rozliczonych płatności. Tylko dla administratorów.',
+    scopeConsentRead:
+      'Odczyt dokumentów zgód, także wersji roboczych. Tylko dla administratorów.',
+    scopeConsentWrite:
+      'Tworzenie i edytowanie dokumentów zgód oraz ich tłumaczeń. Tylko dla administratorów.',
+    scopeConsentPublish:
+      'Publikowanie i wycofywanie dokumentów zgód na stronie. Tylko dla administratorów.',
+    scopeCalendarRead:
+      'Odczyt połączeń kalendarzy, wydarzeń i dostępności. Tylko dla administratorów.',
+    scopeCalendarWrite:
+      'Łączenie, aktualizowanie, odświeżanie i odwoływanie kalendarzy. Tylko dla administratorów.',
+    scopeCredentialsManage:
+      'Wyświetlanie, tworzenie i unieważnianie poświadczeń agentów. Tylko dla administratorów.',
     scopeOfflineAccess:
       'Odświeżanie krótkotrwałego dostępu bez ponownego logowania.'
   },
@@ -315,6 +363,8 @@ export const accountText = defineInterfaceText({
       'Verknüpfte Übersetzungsentwürfe erstellen und aktualisieren.',
     scopeContentPublish:
       'Geprüfte Entwürfe auf der öffentlichen Website veröffentlichen.',
+    scopeContentDelete:
+      'Seitenentwürfe und Teameinträge endgültig löschen. Nur für Administratoren.',
     scopeMediaRead: 'Metadaten der Medien und verfügbare Varianten lesen.',
     scopeMediaWrite: 'Medien hochladen und Metadaten aktualisieren.',
     scopeSiteRead:
@@ -330,7 +380,29 @@ export const accountText = defineInterfaceText({
     scopeCrmWrite:
       'Private CRM-Datensätze erstellen und aktualisieren. Nur für Administratoren.',
     scopeCrmPrivacy:
-      'Private CRM-Daten exportieren, einschränken, berichtigen oder anonymisieren. Nur für Administratoren.',
+      'CRM-Datensätze zusammenführen sowie private CRM-Daten exportieren, einschränken, berichtigen oder anonymisieren. Nur für Administratoren.',
+    scopeBookingRead:
+      'Private Buchungsressourcen, Richtlinien und Reservierungen lesen. Nur für Administratoren.',
+    scopeBookingWrite:
+      'Buchungsressourcen, Richtlinien, Reservierungen und geprüfte Finanzabläufe verwalten. Nur für Administratoren.',
+    scopePaymentsRead:
+      'Zahlungsverpflichtungen, Einzugsversuche, Erstattungen und Streitfälle lesen. Nur für Administratoren.',
+    scopePaymentsWrite:
+      'Zahlungsverpflichtungen anlegen und stornieren und Streitfälle erfassen. Nur für Administratoren.',
+    scopePaymentsRefund:
+      'Erstattungen abgerechneter Zahlungen anfordern. Nur für Administratoren.',
+    scopeConsentRead:
+      'Einwilligungsdokumente lesen, Entwürfe eingeschlossen. Nur für Administratoren.',
+    scopeConsentWrite:
+      'Einwilligungsdokumente und ihre Übersetzungen anlegen und bearbeiten. Nur für Administratoren.',
+    scopeConsentPublish:
+      'Einwilligungsdokumente auf der Website veröffentlichen oder zurückziehen. Nur für Administratoren.',
+    scopeCalendarRead:
+      'Kalenderverbindungen, Termine und Verfügbarkeit lesen. Nur für Administratoren.',
+    scopeCalendarWrite:
+      'Kalender verbinden, aktualisieren, synchronisieren und widerrufen. Nur für Administratoren.',
+    scopeCredentialsManage:
+      'Zugangsdaten für Agenten anzeigen, anlegen und widerrufen. Nur für Administratoren.',
     scopeOfflineAccess:
       'Kurzlebigen Zugriff ohne erneute Anmeldung aktualisieren.'
   }

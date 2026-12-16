@@ -5,8 +5,18 @@ import {
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '../auth';
 import type { ServerOperationRegistry } from '../../operations/registry';
+import { failure, toolResult } from './tool-result';
 
 type McpToolHandler = (input: any, extra: any) => any;
+
+/**
+ * The input field an operation with `policy.attestation: 'operator'`
+ * requires. Its tool schema declares it as `z.literal(true)`; the server
+ * cannot verify it, so the credential's scopes remain the control.
+ */
+export const OPERATOR_ATTESTATION_FIELD = 'operatorAttested';
+
+const attestationGuidance = `Human-confirmed: set ${OPERATOR_ATTESTATION_FIELD} to true only when the person you act for has explicitly authorised this exact action, never on your own assumption.`;
 
 export function mcpOperationAvailable(
   credential: ApiCredential,
@@ -61,14 +71,41 @@ export function registerMcpOperation(
   )
     return false;
 
+  const attested = operation.definition.policy.attestation === 'operator';
+  const description =
+    typeof options.description === 'string'
+      ? options.description
+      : operation.definition.description;
   (server.registerTool as any)(
     agentToolName(siteDefinition.agent, adapter.name),
     {
       title: adapter.title,
-      description: operation.definition.description,
-      ...options
+      ...options,
+      description: attested
+        ? `${description} ${attestationGuidance}`
+        : description
     },
-    handler
+    attested
+      ? (input: unknown, extra: unknown) => {
+          // Checked here for every registry tool, before its own handler, so
+          // no tool can leave the attestation out.
+          const record =
+            input && typeof input === 'object'
+              ? (input as Record<string, unknown>)
+              : {};
+          if (record[OPERATOR_ATTESTATION_FIELD] !== true) {
+            return toolResult(
+              failure(
+                400,
+                `This operation requires ${OPERATOR_ATTESTATION_FIELD}: true, stating that the person you act for authorised it.`,
+                undefined,
+                'attestation-required'
+              )
+            );
+          }
+          return handler(input, extra);
+        }
+      : handler
   );
   return true;
 }

@@ -781,6 +781,11 @@ export const pageLockInputSchema = pageLockBodySchema
   })
   .strict();
 
+/** Deleting a draft is permanent: the operator must have authorised it. */
+export const deletePageDraftInputSchema = pageLockInputSchema
+  .extend({ operatorAttested: z.literal(true) })
+  .strict();
+
 export const listMediaInputSchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(25),

@@ -32,6 +32,7 @@ import {
   updateEditableSurfaceInputSchema,
   updateBrandProfileInputSchema,
   updatePageInputSchema,
+  deletePageDraftInputSchema,
   updatePagePairInputSchema,
   updateSiteSeoInputSchema,
   updateThemeInputSchema,
@@ -1278,7 +1279,7 @@ export function registerCoreMcpOperations(
     {
       description:
         'Permanently delete an unpublished custom standard-page draft after explicit confirmation. Managed pages and sources with translations are protected.',
-      inputSchema: pageLockInputSchema,
+      inputSchema: deletePageDraftInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: publishAnnotations
     },

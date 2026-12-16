@@ -155,10 +155,21 @@ neither declared nor explained, and the platform's parity test holds
 first-party modules to a list of known gaps that may only shrink. A declared
 adapter is not yet a reachable route or tool; see below.
 
-Preserve site namespaces and existing tool names. Writable dashboard behavior has
-MCP parity unless explicitly human-only; human-confirmed metadata is not an
-operator attestation. Public/guest actions use their own principals and guarded
-contracts. Server providers resolve capability versions and readiness explicitly.
+Preserve site namespaces and existing tool names. Everything a role can do in
+the dashboard is available through MCP to a credential of that role, so a new
+first-party operation is not `human-only`. `human-confirmed` alone is guidance
+metadata. A high-impact command (a refund, merge, anonymization, permanent
+deletion or legal-document publication) also declares
+`policy.attestation: 'operator'` and its own administrator scope:
+`registerMcpOperation` then refuses the tool without `operatorAttested: true`
+before its handler runs, and its input schema declares that field as
+`z.literal(true)`. The server cannot verify the attestation; the scope on the
+credential is the control. A module registers its tools through
+`registerModuleMcpOperations` (`@carlinacms/sveltekit/server/api/mcp/module-operations`),
+which strips the attestation and the idempotency key before the operation
+runs; Booking's `server/mcp.ts` is the worked example. Public/guest actions
+use their own principals and guarded contracts. Server providers resolve
+capability versions and readiness explicitly.
 
 Hand-written MCP tools that are not registry operations are listed in
 `frameworkMcpTools` in

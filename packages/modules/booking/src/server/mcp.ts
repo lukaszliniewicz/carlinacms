@@ -5,23 +5,15 @@ import {
   type SiteDefinition
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
-import { toolEnvelopeSchema } from '@carlinacms/sveltekit/server/api/mcp/tool-result';
+import { mcpOperationAvailable } from '@carlinacms/sveltekit/server/api/mcp/operation-registration';
+import { registerModuleMcpOperations } from '@carlinacms/sveltekit/server/api/mcp/module-operations';
 import {
-  registerMcpOperation,
-  mcpOperationAvailable
-} from '@carlinacms/sveltekit/server/api/mcp/operation-registration';
-import {
-  failure,
-  success,
-  toolResult,
   readableAnnotations,
-  updateAnnotations
+  success,
+  toolEnvelopeSchema,
+  toolResult
 } from '@carlinacms/sveltekit/server/api/mcp/tool-result';
-import { operationContextFromCredential } from '@carlinacms/sveltekit/server/operation-context';
-import {
-  OperationInvocationError,
-  type ServerOperationRegistry
-} from '@carlinacms/sveltekit/server/operations/registry';
+import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import {
   bookingMcpInputSchemas,
   type BookingMcpOperationId
@@ -37,44 +29,6 @@ export interface BookingMcpOptions {
   >;
 }
 
-function envelope(value: unknown) {
-  if (!value || typeof value !== 'object' || !('ok' in value)) {
-    return failure(503, 'Booking returned an unavailable result.');
-  }
-  if (value.ok === true) {
-    if ('available' in value && value.available === false) {
-      return failure(
-        503,
-        'This installation has not enabled this Booking workflow.',
-        undefined,
-        'disabled'
-      );
-    }
-    return success(value);
-  }
-  const code =
-    'code' in value && typeof value.code === 'string'
-      ? value.code
-      : 'unavailable';
-  const status =
-    'status' in value && typeof value.status === 'number'
-      ? value.status
-      : code === 'invalid-input'
-        ? 400
-        : code === 'not-found'
-          ? 404
-          : code === 'forbidden'
-            ? 403
-            : code === 'conflict'
-              ? 409
-              : 503;
-  const message =
-    'message' in value && typeof value.message === 'string'
-      ? value.message
-      : `Booking operation failed: ${code}.`;
-  return failure(status, message, undefined, code);
-}
-
 /** Explicit installation opt-in. No public protocols or provider credentials are exposed. */
 export function registerBookingMcpOperations(
   server: McpServer,
@@ -84,67 +38,16 @@ export function registerBookingMcpOperations(
   options: BookingMcpOptions = {}
 ): void {
   const ids = Object.keys(bookingMcpInputSchemas) as BookingMcpOperationId[];
-  for (const id of ids) {
-    const operation = registry.get(id);
-    if (!operation) continue;
-    const command = operation.definition.kind === 'command';
-    const attested =
-      id === 'booking.reservation.check-in' ||
-      id === 'booking.reservation.complete' ||
-      id === 'booking.reservation.cancellation.request' ||
-      id === 'booking.reservation-policy.publish';
-    registerMcpOperation(
-      server,
-      credential,
-      definition,
-      registry,
-      id,
-      {
-        inputSchema: bookingMcpInputSchemas[id],
-        outputSchema: toolEnvelopeSchema,
-        description: `${operation.definition.description} ${command ? 'Reuse the same requestId only for the exact same command; read current versions before changing records.' : ''} ${attested ? 'operatorAttested must reflect explicit operator authorization or observation, never an assumption by the agent.' : ''}`,
-        annotations: command
-          ? {
-              ...updateAnnotations,
-              openWorldHint: id === 'booking.reservation.cancellation.request'
-            }
-          : readableAnnotations
-      },
-      async (raw: unknown) => {
-        // Parse here too: direct registered callbacks must not bypass the SDK schema.
-        const parsed = bookingMcpInputSchemas[id].safeParse(raw);
-        if (!parsed.success)
-          return toolResult(failure(400, 'Invalid Booking tool input.'));
-        const input: Record<string, unknown> = { ...parsed.data };
-        delete input.operatorAttested;
-        try {
-          const denied = await options.beforeInvoke?.(id, input);
-          if (denied) return toolResult(failure(denied.status, denied.message));
-          const result: unknown = await registry.invoke(
-            id,
-            input,
-            operationContextFromCredential(
-              credential,
-              'mcp',
-              typeof input.requestId === 'string' ? input.requestId : undefined
-            )
-          );
-          // Booking persists request fingerprints and replay receipts in the same
-          // transaction as each command. A second transport response cache is unnecessary.
-          return toolResult(envelope(result));
-        } catch (error) {
-          if (error instanceof OperationInvocationError)
-            return toolResult(
-              failure(error.status, error.message, undefined, error.code)
-            );
-          // Never return database/provider exceptions, configuration or credentials.
-          return toolResult(
-            failure(503, 'Booking operation is temporarily unavailable.')
-          );
-        }
-      }
-    );
-  }
+  // Booking persists request fingerprints and replay receipts in the same
+  // transaction as each command, so `requestId` stays in the input and no
+  // second transport response cache is needed.
+  registerModuleMcpOperations(server, credential, definition, registry, {
+    moduleLabel: 'Booking',
+    inputSchemas: bookingMcpInputSchemas,
+    idempotencyKeyField: 'requestId',
+    openWorld: (id) => id === 'booking.reservation.cancellation.request',
+    ...(options.beforeInvoke ? { beforeInvoke: options.beforeInvoke } : {})
+  });
   if (mcpOperationAvailable(credential, 'booking.resource.list', registry)) {
     server.registerTool(
       agentToolName(definition.agent, 'booking_capabilities'),
