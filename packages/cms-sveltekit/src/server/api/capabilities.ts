@@ -11,6 +11,7 @@ import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/opera
 import { siteBrandProfileDefinition } from '@carlinacms/core/brand';
 import { siteSeoDefinition } from '@carlinacms/core/site-seo';
 import { siteThemeDefinition } from '@carlinacms/core/theme';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from './openapi';
 
 export type SystemGuideTopic =
   | 'overview'
@@ -82,10 +83,65 @@ export function operationCapabilityCatalog(
     }));
 }
 
+/**
+ * The REST endpoints to advertise: one entry per operation in the mounted
+ * REST manifest, with its path read from the registry definition. The
+ * OpenAPI document and MCP routes are mounted by `createEngineApiRoutes`
+ * itself, so they need no operation entry. Anything not in the manifest is
+ * not advertised here. A site that mounts module REST routes passes their
+ * operation ids as `additionalOperationIds`, and they count in the same way
+ * once mounted.
+ */
+function mountedEndpoints(
+  registry: ServerOperationRegistry,
+  additionalOperationIds: readonly string[] = []
+): Record<string, string> {
+  const endpoints: Record<string, string> = {
+    openapi: '/api/v1/openapi.json',
+    mcp: '/api/mcp'
+  };
+  const pathByOperationId = new Map<string, string>();
+  const seen = new Set<string>();
+  for (const operationId of [
+    ...DEFAULT_PROFILE_REST_OPERATION_IDS,
+    ...additionalOperationIds
+  ]) {
+    if (seen.has(operationId)) continue;
+    seen.add(operationId);
+    const path = registry.get(operationId)?.definition.adapters?.rest?.path;
+    if (!path) continue;
+    pathByOperationId.set(operationId, path);
+    endpoints[operationId] = path;
+  }
+  // The descriptive names agents already read. Their values come from the
+  // same manifest entries above, never from a second list of paths.
+  const aliases: Record<string, string> = {
+    pages: 'page.list',
+    createPageGroup: 'page.create',
+    page: 'page.read',
+    editableSurfaces: 'editable-surface.list',
+    editableSurface: 'editable-surface.read',
+    brand: 'brand.read',
+    theme: 'theme.read',
+    siteSeo: 'site-seo.read',
+    createTranslation: 'page.translate',
+    translationStatus: 'page.translation-status',
+    revisions: 'page.list-revisions',
+    publish: 'page.publish',
+    users: 'user.list'
+  };
+  for (const [alias, operationId] of Object.entries(aliases)) {
+    const path = pathByOperationId.get(operationId);
+    if (path) endpoints[alias] = path;
+  }
+  return endpoints;
+}
+
 function baseCapabilities(
   siteDefinition: SiteDefinition,
   registry: ServerOperationRegistry,
-  contribution: AgentCapabilityContribution = {}
+  contribution: AgentCapabilityContribution = {},
+  additionalMountedOperationIds: readonly string[] = []
 ) {
   const tool = (operation: string) =>
     agentToolName(siteDefinition.agent, operation);
@@ -130,28 +186,7 @@ function baseCapabilities(
       ...contribution.model
     },
     endpoints: {
-      openapi: '/api/v1/openapi.json',
-      pages: '/api/v1/pages',
-      createPageGroup: '/api/v1/page-groups',
-      page: '/api/v1/pages/{id}',
-      editableSurfaces: '/api/v1/editable-surfaces',
-      editableSurface: '/api/v1/pages/{id}/editable-surfaces/{surfaceId}',
-      brand: '/api/v1/site/brand',
-      theme: '/api/v1/site/theme',
-      siteSeo: '/api/v1/site/seo',
-      createTranslation: '/api/v1/pages/{id}/translations',
-      translationStatus: '/api/v1/pages/{id}/translation-status',
-      revisions: '/api/v1/pages/{id}/revisions',
-      publish: '/api/v1/pages/{id}/publish',
-      media: '/api/v1/media',
-      navigation: '/api/v1/navigation',
-      redirects: '/api/v1/redirects',
-      locales: '/api/v1/locales',
-      ...(registry.has('news.article.list')
-        ? { articles: '/api/v1/articles' }
-        : {}),
-      users: '/api/v1/users',
-      mcp: '/api/mcp',
+      ...mountedEndpoints(registry, additionalMountedOperationIds),
       ...contribution.endpoints
     },
     concurrency:
@@ -345,7 +380,8 @@ export async function getAgentCapabilities(
   registry: ServerOperationRegistry,
   topic: SystemGuideTopic = 'overview',
   audience: SystemGuideAudience = 'agent',
-  contribution: AgentCapabilityContribution = {}
+  contribution: AgentCapabilityContribution = {},
+  additionalMountedOperationIds: readonly string[] = []
 ) {
   const [locales, configuration] = await Promise.all([
     getSiteLocales({ includeDrafts: true }),
@@ -353,7 +389,12 @@ export async function getAgentCapabilities(
   ]);
   const guide = topicGuides(siteDefinition, registry)[topic];
   return {
-    ...baseCapabilities(siteDefinition, registry, contribution),
+    ...baseCapabilities(
+      siteDefinition,
+      registry,
+      contribution,
+      additionalMountedOperationIds
+    ),
     requestedGuide: {
       topic,
       audience,

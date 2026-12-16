@@ -423,6 +423,19 @@ export const updatePageInputSchema = z
     }
   );
 
+export const validatePageBodySchema = z
+  .object({
+    lockVersion: z.number().int().min(1),
+    ...pageContentFields
+  })
+  .strict()
+  .refine(
+    (value) => value.bodyHtml === undefined || value.blocks === undefined,
+    {
+      message: 'Send bodyHtml or blocks, not both.'
+    }
+  );
+
 export const validatePageInputSchema = z
   .object({
     id: idSchema,
@@ -563,6 +576,80 @@ export const restorePageRevisionInputSchema = restorePageRevisionBodySchema
   .extend({
     pageId: idSchema,
     revisionId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+/**
+ * One side of a page-pair save or publish. Unlike a single-page update,
+ * which merges with the stored draft, a pair draft replaces it, so the
+ * fields the pair writer requires are required here as well. The field
+ * bounds mirror `pageDraftSchema`, which the pair writer applies again.
+ */
+export const pagePairDraftBodySchema = z
+  .object({
+    id: idSchema,
+    lockVersion: z.number().int().min(1),
+    h1: z.string().min(1).max(255),
+    introduction: z.string().min(1).max(1000),
+    bodyHtml: z.string().max(250_000),
+    eyebrow: z.string().max(120).optional(),
+    structuredContent: structuredContentValueSchema.optional(),
+    heroVariant: z.enum(heroVariantValues).optional(),
+    heroMediaId: z.string().max(36).nullable().optional(),
+    heroAlt: z.string().max(pageTextField('heroAlt').maxLength).optional(),
+    heroDecorative: z.boolean().optional(),
+    heroFocalX: z.number().int().min(0).max(100).optional(),
+    heroFocalY: z.number().int().min(0).max(100).optional(),
+    seoTitle: z.string().max(pageTextField('seoTitle').maxLength).optional(),
+    metaDescription: z
+      .string()
+      .max(pageTextField('metaDescription').maxLength)
+      .optional(),
+    socialTitle: z
+      .string()
+      .max(pageTextField('socialTitle').maxLength)
+      .optional(),
+    socialDescription: z
+      .string()
+      .max(pageTextField('socialDescription').maxLength)
+      .optional(),
+    socialMediaId: z.string().max(36).nullable().optional(),
+    socialImageAlt: z
+      .string()
+      .max(pageTextField('socialImageAlt').maxLength)
+      .optional(),
+    excludeFromSearch: z.boolean().optional(),
+    translationBlockState: z.record(z.string(), z.unknown()).optional(),
+    translationFieldState: z.record(z.string(), z.unknown()).optional()
+  })
+  .strict();
+
+const pagePairBodyFields = {
+  source: pagePairDraftBodySchema,
+  target: pagePairDraftBodySchema,
+  reviewDecision: z.literal('publish_anyway').optional()
+};
+
+export const updatePagePairBodySchema = z.object(pagePairBodyFields).strict();
+
+export const updatePagePairInputSchema = updatePagePairBodySchema
+  .extend({
+    pageGroupId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const publishPagePairBodySchema = z
+  .object({
+    ...pagePairBodyFields,
+    intent: z.enum(['publish-source', 'publish-target', 'publish-both'])
+  })
+  .strict();
+
+export const publishPagePairInputSchema = publishPagePairBodySchema
+  .extend({
+    pageGroupId: idSchema,
     idempotencyKey: idempotencyKeySchema
   })
   .strict();

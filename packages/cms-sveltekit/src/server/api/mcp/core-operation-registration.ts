@@ -24,6 +24,7 @@ import {
   pageLockInputSchema,
   previewSeoInputSchema,
   publishPageInputSchema,
+  publishPagePairInputSchema,
   restorePageRevisionInputSchema,
   restoreThemeRevisionInputSchema,
   toolEnvelopeSchema,
@@ -31,6 +32,7 @@ import {
   updateEditableSurfaceInputSchema,
   updateBrandProfileInputSchema,
   updatePageInputSchema,
+  updatePagePairInputSchema,
   updateSiteSeoInputSchema,
   updateThemeInputSchema,
   updateUserAccessInputSchema,
@@ -42,6 +44,7 @@ import {
   invokePageOperation,
   invokeSiteOperation,
   operationContextFromCredential,
+  pagePairOperationInput,
   type PageOperationContract,
   type SiteOperationContract
 } from '@carlinacms/sveltekit/server/operations';
@@ -949,6 +952,57 @@ export function registerCoreMcpOperations(
     credential,
     siteDefinition,
     registry,
+    'page.update-pair',
+    {
+      description:
+        'Update a linked source and translation draft atomically. Each draft carries its own lockVersion; publishing is never implicit.',
+      inputSchema: updatePagePairInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: updateAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('page.update-pair'),
+        args,
+        async () => {
+          const result = await invoke(
+            'page.update-pair',
+            pagePairOperationInput({
+              pageGroupId: args.pageGroupId,
+              source: args.source,
+              target: args.target,
+              intent: 'save',
+              reviewDecision: args.reviewDecision
+            }),
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.body)
+              : failure(
+                  result.status,
+                  messageFrom(
+                    result.body,
+                    'The page pair could not be updated.'
+                  ),
+                  result.body
+                )
+          };
+        }
+      )
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
     'page.restore-revision',
     {
       description:
@@ -1121,6 +1175,57 @@ export function registerCoreMcpOperations(
         }
       );
     }
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'page.publish-pair',
+    {
+      description:
+        'Publish the source page, the translation, or both pages in a linked pair at their current lockVersions. Use only after explicit user approval.',
+      inputSchema: publishPagePairInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: publishAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('page.publish-pair'),
+        args,
+        async () => {
+          const result = await invoke(
+            'page.publish-pair',
+            pagePairOperationInput({
+              pageGroupId: args.pageGroupId,
+              source: args.source,
+              target: args.target,
+              intent: args.intent,
+              reviewDecision: args.reviewDecision
+            }),
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.body)
+              : failure(
+                  result.status,
+                  messageFrom(
+                    result.body,
+                    'The page pair could not be published.'
+                  ),
+                  result.body
+                )
+          };
+        }
+      )
   );
 
   registerMcpOperation(

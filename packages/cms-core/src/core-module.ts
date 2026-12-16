@@ -536,6 +536,12 @@ export const coreCmsModule = {
       }
     ),
     pageQuery('page.validate', 'Validate a page draft without publishing it.', {
+      rest: {
+        method: 'POST',
+        path: '/api/v1/pages/{id}/validate',
+        operationId: 'validatePage',
+        safe: true
+      },
       mcp: { name: 'validate_page', title: 'Validate page changes' }
     }),
     pageQuery(
@@ -702,6 +708,12 @@ export const coreCmsModule = {
         optimisticLock: true,
         auditAction: 'page-pair.save',
         adapters: {
+          rest: {
+            method: 'PATCH',
+            path: '/api/v1/page-groups/{pageGroupId}',
+            operationId: 'updatePagePair'
+          },
+          mcp: { name: 'update_page_pair', title: 'Update page pair' },
           ui: { actions: ['frontend.translation.save'] }
         }
       }
@@ -732,6 +744,12 @@ export const coreCmsModule = {
         optimisticLock: true,
         auditAction: 'page-pair.publish',
         adapters: {
+          rest: {
+            method: 'POST',
+            path: '/api/v1/page-groups/{pageGroupId}/publish',
+            operationId: 'publishPagePair'
+          },
+          mcp: { name: 'publish_page_pair', title: 'Publish page pair' },
           ui: { actions: ['frontend.translation.publish'] }
         }
       }
@@ -804,6 +822,11 @@ export const coreCmsModule = {
         optimisticLock: true,
         auditAction: 'page.revert-to-published',
         adapters: {
+          rest: {
+            method: 'POST',
+            path: '/api/v1/pages/{id}/revert',
+            operationId: 'revertPageToPublished'
+          },
           mcp: {
             name: 'revert_page_to_published',
             title: 'Revert page draft to published version'

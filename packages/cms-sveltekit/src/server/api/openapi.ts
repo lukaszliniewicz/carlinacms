@@ -26,7 +26,24 @@ export const DEFAULT_PROFILE_REST_OPERATION_IDS = Object.freeze([
   'editable-surface.read',
   'editable-surface.translation-status',
   'editable-surface.validate',
-  'editable-surface.update'
+  'editable-surface.update',
+  'page.list',
+  'page.read',
+  'page.translation-status',
+  'page.list-revisions',
+  'page.read-revision',
+  'page.preview-seo',
+  'page.validate',
+  'page.create',
+  'page.translate',
+  'page.update',
+  'page.update-pair',
+  'page.publish',
+  'page.publish-pair',
+  'page.unpublish',
+  'page.delete-draft',
+  'page.restore-revision',
+  'page.revert-to-published'
 ] as const);
 
 export function handleOpenApiDocument(

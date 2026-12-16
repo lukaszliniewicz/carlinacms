@@ -259,7 +259,7 @@ async function verifyProductionStart(directory) {
       openApi.status !== 200 ||
       openApiBody?.openapi !== '3.1.0' ||
       !openApiBody?.paths?.['/api/v1/site'] ||
-      openApiBody?.paths?.['/api/v1/pages']
+      !openApiBody?.paths?.['/api/v1/pages']
     ) {
       throw new Error(
         'The generated OpenAPI discovery response is incomplete.'

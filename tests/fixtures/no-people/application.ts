@@ -14,6 +14,7 @@ import {
 } from '@carlinacms/agent/operations';
 import type { CmsMcpApplication } from '@carlinacms/agent/mcp-server';
 import { registerNewsMcpOperations } from '@carlinacms/module-news/server/mcp';
+import { createNewsApiRoutes } from '@carlinacms/module-news/server/rest';
 
 export const noPeopleCmsRegistry = createCmsRegistry({
   engineVersion: CMS_ENGINE_VERSION,
@@ -37,8 +38,15 @@ export const noPeopleOperationRegistry = createServerOperationRegistry(
   ]
 );
 
+export const noPeopleModuleApiRoutes = [
+  createNewsApiRoutes({ registry: noPeopleOperationRegistry })
+];
+
 export const noPeopleMcpApplication: CmsMcpApplication = {
   operationRegistry: noPeopleOperationRegistry,
+  restOperationIds: noPeopleModuleApiRoutes.flatMap(
+    (moduleRoutes) => moduleRoutes.operationIds
+  ),
   blocks: [],
   registerModuleOperations(
     server,

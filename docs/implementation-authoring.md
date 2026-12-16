@@ -173,9 +173,18 @@ registry operation behind it yet.
 
 OpenAPI lists mounted REST adapters only. Extend
 `DEFAULT_PROFILE_REST_OPERATION_IDS` when corresponding routes are actually
-mounted. Page operations available through staff/MCP and legacy admin endpoints
-do not automatically become mounted `/api/v1` REST operations. The default
-manifest deliberately omits those unmounted page CRUD routes.
+mounted. The core page operations are mounted under `/api/v1` by the default
+profile, covering page reads, validation, creation, translation, updates,
+page-pair updates and publication, revisions, SEO preview, publication
+changes, draft deletion, revision restore and reverting to the published
+version. A module with REST adapters mounts them the same way: its factory
+returns a route bundle, and the site passes that bundle as `moduleRoutes` to
+`createEngineApiRoutes`. The engine then mounts the routes and adds their
+operation ids to the manifest, after checking each id against the registry
+and the routes given for it. The capabilities endpoint map is derived from
+the mounted manifest, so it advertises only mounted routes; a site passes
+its module bundles' operation ids as the MCP application's
+`restOperationIds` for the module endpoints to appear there too.
 
 ## Persistence and acceptance
 

@@ -20,6 +20,14 @@ import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
 import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
 import { createMediaAdminScreens } from '@carlinacms/media/server/mount';
 import { createAgentAccessAdminScreens } from '@carlinacms/agent/admin/agent-access';
+import {
+  CMS_ENGINE_VERSION,
+  createCmsRegistry,
+  type CmsModule,
+  type OperationDefinition
+} from '@carlinacms/core/cms-registry';
+import { coreCmsModule } from '@carlinacms/core/core-module';
+import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import { northstarApplicationRuntime } from '$lib/site/server/application-runtime';
 import { getOperationRegistry } from '$lib/site/server/operations';
@@ -335,16 +343,49 @@ describe('API router', () => {
   });
 
   it('adds a site’s own REST operation to the OpenAPI document', async () => {
-    const registry = getOperationRegistry();
     const engineIds: readonly string[] = DEFAULT_PROFILE_REST_OPERATION_IDS;
-    const siteOperation = registry.operations.find((operation) => {
-      const rest = operation.definition.adapters?.rest;
-      return rest !== undefined && !engineIds.includes(operation.definition.id);
+    const siteOperation = {
+      id: 'example.read',
+      moduleId: 'example',
+      kind: 'query',
+      description: 'Read an example site record.',
+      policy: {
+        audiences: ['staff', 'api'],
+        role: 'editor',
+        scopes: ['site:read'],
+        sideEffect: 'none',
+        idempotency: 'none',
+        optimisticLock: false,
+        dataClassification: 'internal',
+        automation: 'automatic'
+      },
+      adapters: {
+        rest: {
+          method: 'GET',
+          path: '/api/v1/examples',
+          operationId: 'getExample'
+        }
+      }
+    } as const satisfies OperationDefinition;
+    const siteModule: CmsModule = {
+      id: 'example',
+      label: 'Example',
+      version: '1.0.0',
+      engineVersion: `^${CMS_ENGINE_VERSION}`,
+      operations: [siteOperation]
+    };
+    const cms = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [coreCmsModule, siteModule]
     });
-    if (!siteOperation)
-      throw new Error('The registry has no unmounted REST test operation.');
-    const rest = siteOperation.definition.adapters?.rest;
-    if (!rest) throw new Error('The test operation has no REST adapter.');
+    const registry = createServerOperationRegistry(
+      cms,
+      cms.operations.map((definition) => ({
+        id: definition.id,
+        handler: async () => ({ ok: true })
+      }))
+    );
+    const rest = siteOperation.adapters.rest;
 
     const document = async (routes: ReturnType<typeof createEngineApiRoutes>) =>
       (await (
@@ -365,7 +406,7 @@ describe('API router', () => {
       createEngineApiRoutes({
         registry,
         siteDefinition: northstarSiteDefinition,
-        siteRestOperationIds: [siteOperation.definition.id]
+        siteRestOperationIds: [siteOperation.id]
       })
     );
     expect(
