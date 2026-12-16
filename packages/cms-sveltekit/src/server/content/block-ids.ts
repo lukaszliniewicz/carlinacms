@@ -1,5 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { TranslationBlockState } from '@carlinacms/core/content-types';
+import {
+  readTagAttributes,
+  setTagAttribute
+} from '@carlinacms/core/block-markup';
 import { sanitizeTranslationBlockState } from './sanitize';
 
 const voidElements = new Set([
@@ -18,6 +22,9 @@ const voidElements = new Set([
   'track',
   'wbr'
 ]);
+
+const startTag = (html: string) =>
+  /^<[a-z][a-z0-9-]*(?:\s[^<>]*?)?\/?>/i.exec(html)?.[0] ?? '';
 
 export type { TranslationBlockState } from '@carlinacms/core/content-types';
 
@@ -55,16 +62,12 @@ export function normalizeTopLevelBlockIds(
 
     if (name && closing) depth = Math.max(0, depth - 1);
     if (name && !closing && depth === 0) {
-      const current = tag
-        .match(/\sdata-block-id=(?:"([^"]*)"|'([^']*)')/i)
-        ?.slice(1)
-        .find(Boolean);
+      const current = readTagAttributes(tag)['data-block-id'] || undefined;
       const blockId = current && !used.has(current) ? current : makeId();
       used.add(blockId);
       ids.push(blockId);
       if (current !== blockId) {
-        tag = tag.replace(/\sdata-block-id=(?:"[^"]*"|'[^']*')/i, '');
-        tag = tag.replace(/(\/?>)$/, ` data-block-id="${blockId}"$1`);
+        tag = setTagAttribute(tag, 'data-block-id', blockId);
       }
     }
     output += tag;
@@ -141,7 +144,7 @@ export function structuredBlocks(
       ((!closing && selfClosing && depth === 0) || (closing && depth === 0))
     ) {
       const blockHtml = normalized.html.slice(start, tagPattern.lastIndex);
-      const id = blockHtml.match(/data-block-id="([^"]+)"/)?.[1] ?? '';
+      const id = readTagAttributes(startTag(blockHtml))['data-block-id'] ?? '';
       const translation = state?.[id];
       blocks.push({
         id,

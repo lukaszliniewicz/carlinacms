@@ -42,6 +42,8 @@ export const pageServerText = defineInterfaceText({
       'A media item used in a section is missing or has the wrong type.',
     'page.structured_content_invalid':
       'This page content is not in the expected form.',
+    'page.blocks_invalid':
+      'Page blocks are not allowed here or do not match their data block fields.',
     'page.publish_blocked':
       'Publishing is blocked until the listed issues are resolved.',
     'page.publish_source_first':
@@ -202,6 +204,8 @@ export const pageServerText = defineInterfaceText({
       'Element multimediów użyty w sekcji nie istnieje lub ma niewłaściwy typ.',
     'page.structured_content_invalid':
       'Treść tej strony nie ma oczekiwanej formy.',
+    'page.blocks_invalid':
+      'Bloki strony nie są tu dozwolone lub nie pasują do pól swoich bloków danych.',
     'page.publish_blocked':
       'Publikacja jest zablokowana do czasu rozwiązania wymienionych problemów.',
     'page.publish_source_first':
@@ -374,6 +378,8 @@ export const pageServerText = defineInterfaceText({
       'Ein in einem Abschnitt verwendeter Medien-Eintrag fehlt oder hat den falschen Typ.',
     'page.structured_content_invalid':
       'Der Inhalt dieser Seite hat nicht die erwartete Form.',
+    'page.blocks_invalid':
+      'Seitenblöcke sind hier nicht erlaubt oder passen nicht zu den Feldern ihrer Datenblöcke.',
     'page.publish_blocked':
       'Die Veröffentlichung ist blockiert, bis die aufgeführten Probleme behoben sind.',
     'page.publish_source_first':

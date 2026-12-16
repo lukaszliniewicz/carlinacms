@@ -16,18 +16,25 @@ describe('frontend editor presentation contract', () => {
     const field = source(
       'packages/cms-sveltekit/src/components/admin/StructuredFieldControl.svelte'
     );
+    // The media control lives in the value control, which every structured
+    // field and the data block form share.
+    const valueControl = source(
+      'packages/cms-sveltekit/src/components/admin/StructuredValueControl.svelte'
+    );
 
     expect(() => compile(dialog, { generate: 'server' })).not.toThrow();
     expect(() => compile(pickerDialog, { generate: 'server' })).not.toThrow();
     expect(() => compile(field, { generate: 'server' })).not.toThrow();
+    expect(() => compile(valueControl, { generate: 'server' })).not.toThrow();
     expect(dialog).toContain('<dialog');
     expect(dialog).toContain('node.showModal()');
     expect(dialog).toContain('restoreFocus');
     expect(dialog).toContain('oncancel=');
     expect(pickerDialog).toContain('<MediaPicker');
-    expect(field).toContain('<MediaPickerDialog');
-    expect(field).toContain('aria-haspopup="dialog"');
-    expect(field).not.toContain('structured-media-picker');
+    expect(field).toContain('<StructuredValueControl');
+    expect(valueControl).toContain('<MediaPickerDialog');
+    expect(valueControl).toContain('aria-haspopup="dialog"');
+    expect(valueControl).not.toContain('structured-media-picker');
   });
 
   it('styles the current rich-text and media-picker DOM contract', () => {

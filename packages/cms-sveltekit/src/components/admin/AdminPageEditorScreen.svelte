@@ -32,6 +32,7 @@
     translationReviewPolicy={data.translationReviewPolicy}
     editableSurfaces={data.editableSurfaces}
     editorProfile={data.editorProfile}
+    dataBlocks={data.dataBlocks}
     {form}
     isAdmin={data.isAdmin}
     canPublish={data.canPublish}

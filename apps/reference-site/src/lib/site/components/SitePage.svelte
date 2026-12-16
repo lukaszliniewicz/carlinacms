@@ -2,10 +2,21 @@
   import FrontendEditorLauncher from '@carlinacms/sveltekit/components/FrontendEditorLauncher.svelte';
   import SeoHead from '@carlinacms/sveltekit/components/SeoHead.svelte';
   import ThemeHead from '@carlinacms/sveltekit/components/ThemeHead.svelte';
+  import { setDataBlockRendering } from '@carlinacms/sveltekit/content/data-block-rendering';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
+  import { northstarCallToActionBlock } from '../blocks';
   import { northstarSiteDefinition } from '../definition';
+  import CallToActionBlock from './CallToActionBlock.svelte';
 
   const { data }: { data: Record<string, any> } = $props();
+
+  // Data blocks in the body render with these components, publicly and as
+  // previews in the editor.
+  setDataBlockRendering({
+    blocks: [northstarCallToActionBlock],
+    components: { 'northstar.call-to-action': CallToActionBlock },
+    media: () => data.page?.blockMedia
+  });
 
   // The public view and the edit view are loaded separately, so anonymous
   // visitors never download the editor.

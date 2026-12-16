@@ -1,5 +1,6 @@
 import { getContext, setContext, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
+import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 import type {
   HeroVariant,
   PageContent,
@@ -198,6 +199,8 @@ export interface EditDraftOptions {
     block: { kind: string; label: string },
     target: HTMLElement
   ) => void | (() => void);
+  /** The site's data blocks, which the body's palette offers. */
+  dataBlocks?: readonly BlockDefinition[];
 }
 
 /**
@@ -309,6 +312,13 @@ export class EditDraft {
   }
   get managedBlockRenderer() {
     return this.#options.managedBlockRenderer;
+  }
+  get dataBlocks() {
+    return this.#options.dataBlocks;
+  }
+  /** The block kinds the body allows, from the page kind's profile. */
+  get allowedBlocks() {
+    return this.#options.profile.allowedBlocks;
   }
 
   enabled(field: PageEditorFieldId) {

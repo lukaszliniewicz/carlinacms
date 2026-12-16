@@ -49,6 +49,10 @@ export const builtInBlockKit = [
       renderer: 'rich-text.html',
       editor: 'rich-text.inline'
     },
+    markup: {
+      tag: 'p',
+      tags: { p: {} }
+    },
     authoring: contentAuthoring(
       'Replace the example text while retaining one top-level paragraph.'
     ),
@@ -72,6 +76,10 @@ export const builtInBlockKit = [
       renderer: 'rich-text.html',
       editor: 'rich-text.inline'
     },
+    markup: {
+      tag: 'h2',
+      tags: { h2: { attributes: ['id'] } }
+    },
     authoring: contentAuthoring(
       'Replace the heading text while retaining one H2 element.',
       ['Use H2 for page sections.']
@@ -94,6 +102,10 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.html',
       editor: 'rich-text.inline'
+    },
+    markup: {
+      tag: 'h3',
+      tags: { h3: { attributes: ['id'] } }
     },
     authoring: contentAuthoring(
       'Replace the heading text while retaining one H3 element.',
@@ -119,6 +131,10 @@ export const builtInBlockKit = [
       renderer: 'rich-text.html',
       editor: 'rich-text.list'
     },
+    markup: {
+      tag: 'ul',
+      tags: { ul: {}, li: {}, p: {} }
+    },
     authoring: contentAuthoring(
       'Edit list-item paragraphs and add or remove list items.',
       ['Keep a single UL as the top-level element.']
@@ -142,6 +158,10 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.html',
       editor: 'rich-text.list'
+    },
+    markup: {
+      tag: 'ol',
+      tags: { ol: {}, li: {}, p: {} }
     },
     authoring: contentAuthoring(
       'Edit list-item paragraphs and add or remove list items.',
@@ -168,6 +188,10 @@ export const builtInBlockKit = [
       renderer: 'rich-text.html',
       editor: 'rich-text.inline'
     },
+    markup: {
+      tag: 'blockquote',
+      tags: { blockquote: {}, p: {} }
+    },
     authoring: contentAuthoring(
       'Edit the quoted paragraph inside one blockquote element.'
     ),
@@ -191,6 +215,19 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.html',
       editor: 'rich-text.table'
+    },
+    markup: {
+      tag: 'table',
+      tags: {
+        table: {},
+        tbody: {},
+        thead: {},
+        tfoot: {},
+        tr: {},
+        th: { attributes: ['colspan', 'rowspan'] },
+        td: { attributes: ['colspan', 'rowspan'] },
+        p: {}
+      }
     },
     authoring: {
       configurable: true,
@@ -224,6 +261,13 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.code',
       editor: 'rich-text.code'
+    },
+    markup: {
+      tag: 'pre',
+      tags: {
+        pre: { attributes: ['data-language'], classes: ['content-code-block'] },
+        code: { classPatterns: [/^language-[a-z0-9-]+$/] }
+      }
     },
     authoring: {
       configurable: true,
@@ -259,6 +303,23 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.mermaid',
       editor: 'rich-text.mermaid'
+    },
+    markup: {
+      tag: 'figure',
+      classes: ['content-diagram'],
+      tags: {
+        figure: {
+          attributes: [
+            'data-content-block',
+            'data-diagram-title',
+            'data-diagram-description'
+          ],
+          classes: ['content-diagram']
+        },
+        pre: { classes: ['content-diagram-source'] },
+        code: {},
+        figcaption: {}
+      }
     },
     authoring: {
       configurable: true,
@@ -305,6 +366,10 @@ export const builtInBlockKit = [
       renderer: 'rich-text.html',
       editor: 'rich-text.inline'
     },
+    markup: {
+      tag: 'address',
+      tags: { address: {} }
+    },
     authoring: contentAuthoring(
       'Edit the contact details inside one address element.'
     ),
@@ -326,6 +391,33 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.highlight',
       editor: 'rich-text.highlight'
+    },
+    markup: {
+      tag: 'aside',
+      classes: ['content-highlight'],
+      tags: {
+        aside: {
+          attributes: [
+            'data-content-block',
+            'data-accent',
+            'data-eyebrow',
+            'data-heading',
+            'data-text',
+            'data-href',
+            'data-label'
+          ],
+          classes: [
+            'content-highlight',
+            'accent-blue',
+            'accent-yellow',
+            'accent-soft'
+          ]
+        },
+        span: { classes: ['highlight-kicker'] },
+        h2: {},
+        p: {},
+        a: { classes: ['highlight-link'] }
+      }
     },
     authoring: {
       configurable: true,
@@ -362,6 +454,24 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.quote-card',
       editor: 'rich-text.quote-card'
+    },
+    markup: {
+      tag: 'figure',
+      classes: ['quote-card'],
+      tags: {
+        figure: {
+          attributes: [
+            'data-content-block',
+            'data-accent',
+            'data-quote',
+            'data-attribution'
+          ],
+          classes: ['quote-card', 'accent-blue', 'accent-yellow', 'accent-soft']
+        },
+        blockquote: {},
+        p: {},
+        figcaption: {}
+      }
     },
     authoring: {
       configurable: true,
@@ -410,6 +520,50 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.figure',
       editor: 'rich-text.figure'
+    },
+    markup: {
+      tag: 'figure',
+      excludedClasses: ['quote-card', 'content-diagram'],
+      tags: {
+        figure: {
+          attributes: [
+            'data-media-id',
+            'data-media-kind',
+            'data-aspect',
+            'data-focal-x',
+            'data-focal-y'
+          ],
+          classes: ['content-media']
+        },
+        a: { classes: ['content-media-frame'] },
+        img: {
+          attributes: [
+            'src',
+            'alt',
+            'width',
+            'height',
+            'loading',
+            'decoding',
+            'style'
+          ]
+        },
+        video: {
+          attributes: [
+            'src',
+            'poster',
+            'width',
+            'height',
+            'controls',
+            'preload',
+            'playsinline',
+            'aria-label',
+            'style'
+          ]
+        },
+        source: { attributes: ['src', 'type'] },
+        track: { attributes: ['src', 'kind', 'srclang', 'label', 'default'] },
+        figcaption: {}
+      }
     },
     authoring: {
       configurable: true,
@@ -471,6 +625,55 @@ export const builtInBlockKit = [
     adapters: {
       renderer: 'rich-text.gallery',
       editor: 'rich-text.gallery'
+    },
+    markup: {
+      tag: 'section',
+      classes: ['content-gallery'],
+      tags: {
+        section: {
+          attributes: ['aria-label', 'data-content-block'],
+          classes: ['content-gallery']
+        },
+        figure: {
+          attributes: [
+            'data-media-id',
+            'data-media-kind',
+            'data-aspect',
+            'data-focal-x',
+            'data-focal-y',
+            'data-more'
+          ],
+          classes: ['gallery-overflow']
+        },
+        a: {},
+        img: {
+          attributes: [
+            'src',
+            'alt',
+            'width',
+            'height',
+            'loading',
+            'decoding',
+            'style'
+          ]
+        },
+        video: {
+          attributes: [
+            'src',
+            'poster',
+            'width',
+            'height',
+            'controls',
+            'preload',
+            'playsinline',
+            'aria-label',
+            'style'
+          ]
+        },
+        source: { attributes: ['src', 'type'] },
+        track: { attributes: ['src', 'kind', 'srclang', 'label', 'default'] },
+        figcaption: {}
+      }
     },
     authoring: {
       configurable: true,

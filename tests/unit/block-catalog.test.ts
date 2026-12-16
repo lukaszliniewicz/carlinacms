@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dataBlockDefinitions,
   localizeManagedBlock,
   managedKindFromBlockHtml,
   paletteBlockAuthoringGuide,
   paletteBlockTemplate,
   paletteElements
 } from '@carlinacms/sveltekit/editor/block-catalog';
+import { blockCatalog } from '@carlinacms/sveltekit/server/api/mcp/runtime';
 import { builtInBlockKit } from '@carlinacms/core/block-kit';
+import { classifyTopLevelBlock } from '@carlinacms/core/block-classification';
+import {
+  isDataBlock,
+  readDataBlockAttributes
+} from '@carlinacms/core/data-blocks';
+import { topLevelElements } from '@carlinacms/core/block-markup';
 import { peopleDirectoryBlockDescriptor } from '@carlinacms/module-people/blocks';
+import { northstarCmsRegistry } from '../../apps/reference-site/src/lib/site/registry';
 
 describe('shared element palette catalog', () => {
   it('offers every standard block and appends managed widgets', () => {
@@ -171,5 +180,129 @@ describe('shared element palette catalog', () => {
     expect(target.html).toContain('data-block-id="target-team"');
     expect(target.html).toContain('Teamverzeichnis');
     expect(target.html).not.toContain('Team directory');
+  });
+
+  it('offers registered data blocks with their fields and filters by block kind', () => {
+    const blocks = northstarCmsRegistry.blocks;
+    const dataBlocks = dataBlockDefinitions(blocks);
+    expect(dataBlocks.map((block) => block.kind)).toEqual(['call-to-action']);
+
+    const elements = paletteElements(blocks as never);
+    expect(
+      elements.every((element) => typeof element.blockKind === 'string')
+    ).toBe(true);
+    expect(
+      elements.find((element) => element.kind === 'paragraph')?.blockKind
+    ).toBe('paragraph');
+    expect(
+      elements.find((element) => element.kind === 'heading2')?.blockKind
+    ).toBe('heading-2');
+    const data = elements.find(
+      (element) => element.kind === 'data:call-to-action'
+    );
+    expect(data).toMatchObject({
+      kind: 'data:call-to-action',
+      blockKind: 'call-to-action',
+      label: 'Call to action',
+      category: 'Feature',
+      contract: {
+        schemaVersion: 1,
+        localizedFields: ['heading', 'text', 'image', 'link'],
+        fields: expect.arrayContaining([
+          expect.objectContaining({ path: 'heading', kind: 'text' })
+        ])
+      }
+    });
+
+    const filtered = paletteElements(
+      [...blocks, { kind: 'team', label: 'Team directory' }] as never,
+      ['paragraph', 'call-to-action', 'team']
+    );
+    expect(filtered.map((element) => element.kind)).toEqual(
+      expect.arrayContaining([
+        'paragraph',
+        'data:call-to-action',
+        'managed:team'
+      ])
+    );
+    expect(filtered.map((element) => element.kind)).not.toContain('heading2');
+    expect(filtered.map((element) => element.kind)).not.toContain('figure');
+  });
+
+  it('creates a data block template with initial values', () => {
+    const blocks = northstarCmsRegistry.blocks;
+    const template = paletteBlockTemplate(
+      'data:call-to-action',
+      'en',
+      'Example',
+      'cta-template',
+      blocks as never
+    );
+    expect(template.type).toBe('section');
+    const [element] = topLevelElements(template.html);
+    expect(classifyTopLevelBlock(element!, blocks)).toBe('call-to-action');
+    expect(readDataBlockAttributes(element!.attributes)).toEqual({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values: { heading: '', text: '', tone: 'accent' },
+      blockId: 'cta-template'
+    });
+    expect(managedKindFromBlockHtml(template.html)).toBeUndefined();
+  });
+
+  it('includes data blocks, fields and example HTML in the MCP catalogue', () => {
+    const blocks = northstarCmsRegistry.blocks.filter(
+      (block) => block.managed || isDataBlock(block)
+    );
+    const allowedBlocks = northstarCmsRegistry.getPageEditorProfile(
+      'page',
+      'feature-overview'
+    ).allowedBlocks!;
+    const catalogue = blockCatalog('en', (operation) => operation, blocks, {
+      pageKind: 'feature-overview',
+      allowedBlocks
+    });
+
+    const data = catalogue.find(
+      (entry) => entry.kind === 'data:call-to-action'
+    ) as Record<string, any> | undefined;
+    expect(data).toBeDefined();
+    expect(data!.blockKind).toBe('call-to-action');
+    expect(data!.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'heading',
+          kind: 'text',
+          label: 'Heading',
+          required: true,
+          localization: 'localized',
+          maxLength: 90
+        }),
+        expect.objectContaining({
+          path: 'link',
+          kind: 'link',
+          required: true,
+          allowedSchemes: ['internal', 'https', 'mailto']
+        })
+      ])
+    );
+    expect(data!.example.html).toContain('data-content-block="call-to-action"');
+    expect(data!.example.html).toContain('data-block-schema="1"');
+    expect(data!.allowedForPageKind).toBe(true);
+    expect(data!.translationGuidance).toContain('localized fields');
+    expect(
+      catalogue.find((entry) => entry.kind === 'paragraph')?.allowedForPageKind
+    ).toBe(true);
+    expect(
+      catalogue.find((entry) => entry.kind === 'figure')?.allowedForPageKind
+    ).toBe(false);
+
+    const unfiltered = blockCatalog('en', (operation) => operation, blocks);
+    expect(
+      Object.prototype.hasOwnProperty.call(
+        unfiltered.find((entry) => entry.kind === 'data:call-to-action'),
+        'allowedForPageKind'
+      )
+    ).toBe(false);
   });
 });

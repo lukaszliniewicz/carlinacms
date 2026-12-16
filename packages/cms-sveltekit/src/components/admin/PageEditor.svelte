@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { onDestroy, onMount, untrack } from 'svelte';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type {
     PageContent,
     SiteLocale,
@@ -122,6 +123,7 @@
     isAdmin,
     canPublish,
     dynamicBlock,
+    dataBlocks,
     moduleNotice
   }: {
     page: PageContent;
@@ -137,6 +139,8 @@
     isAdmin: boolean;
     /** Publishers and administrators. Defaults to `isAdmin`. */
     canPublish?: boolean;
+    /** The site's data blocks, which the body's palette offers. */
+    dataBlocks?: readonly BlockDefinition[];
     dynamicBlock?: {
       kind: string;
       label: string;
@@ -958,6 +962,7 @@
       initialEditBoth={editBothPages}
       {locales}
       dynamicBlock={pageDynamicBlock}
+      {dataBlocks}
       onmodechange={(enabled) => (editBothPages = enabled)}
       onchange={workspaceChanged}
     />
@@ -1068,6 +1073,8 @@
                 value={draft.bodyHtml}
                 locale={page.locale}
                 dynamicBlock={pageDynamicBlock}
+                {dataBlocks}
+                allowedBlocks={editorProfile.allowedBlocks}
                 ariaDescribedBy={fieldDescribedBy('bodyHtml')}
                 translationBlockState={blockState}
                 onchange={(html) => (draft.bodyHtml = html)}

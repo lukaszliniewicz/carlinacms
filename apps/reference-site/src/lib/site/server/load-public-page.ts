@@ -7,6 +7,7 @@ import { resolveEditMode } from '@carlinacms/sveltekit/server/edit-mode';
 import { getSiteConfiguration } from '@carlinacms/sveltekit/server/locale';
 import { localizedPath } from '@carlinacms/sveltekit/seo';
 import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
+import { isDataBlock } from '@carlinacms/core/data-blocks';
 import '$lib/site/application';
 import { northstarCmsRegistry } from '../registry';
 import { northstarApplicationRuntime } from './application-runtime';
@@ -84,7 +85,11 @@ export async function loadPublicPage(
     // Editor-only: the anonymous projector also strips this key, but a
     // signed-in editor's frontend edit view reads it from the load data.
     ...(request.locals.user
-      ? { interfaceLanguage: request.locals.interfaceLanguage }
+      ? {
+          interfaceLanguage: request.locals.interfaceLanguage,
+          // The site's data blocks, for the body's palette and form.
+          dataBlocks: northstarCmsRegistry.blocks.filter(isDataBlock)
+        }
       : {})
   };
   return request.locals.user ? data : projectAnonymousPublicData(data);

@@ -732,7 +732,10 @@ export const setPrimaryLocaleInputSchema = setPrimaryLocaleBodySchema
   .strict();
 
 export const listBlockTypesInputSchema = z
-  .object({ locale: localeSchema.default('en') })
+  .object({
+    locale: localeSchema.default('en'),
+    pageKind: z.string().trim().min(1).max(100).optional()
+  })
   .strict();
 export const previewSeoInputSchema = z
   .object({

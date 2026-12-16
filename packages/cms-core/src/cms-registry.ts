@@ -1,7 +1,13 @@
 import type { MediaDerivativeRecipe } from './media-derivatives';
 import {
+  DATA_BLOCK_EDITOR_ADAPTER,
+  defineDataBlock,
+  isDataBlock
+} from './data-blocks';
+import {
   editableSurfaceApplies,
   validateEditableSurfaceDefinition,
+  type EditableFieldDefinition,
   type EditableSurfaceDefinition
 } from './editable-surfaces';
 import {
@@ -218,6 +224,35 @@ export interface BlockAuthoringDefinition {
   readonly workflow?: readonly string[];
 }
 
+/** What a block's stored HTML may use on one element. */
+export interface BlockMarkupTagDefinition {
+  /** Attributes the block's markup allows on this tag. */
+  readonly attributes?: readonly string[];
+  /** Exact class names the block's markup allows on this tag. */
+  readonly classes?: readonly string[];
+  /** Patterns for class names the block's markup allows on this tag. */
+  readonly classPatterns?: readonly RegExp[];
+}
+
+/**
+ * How a built-in block's stored HTML is recognised and which tags,
+ * attributes and classes its markup uses. The server sanitiser derives its
+ * configuration from these declarations.
+ */
+export interface BlockMarkupDefinition {
+  /** The top-level element that identifies the block. */
+  readonly tag: string;
+  /** Classes the top-level element must carry. */
+  readonly classes?: readonly string[];
+  /** Classes that show the element belongs to another block kind. */
+  readonly excludedClasses?: readonly string[];
+  /**
+   * Tags the block's markup may contain, including its top-level element,
+   * with the attributes and classes the block allows on each.
+   */
+  readonly tags: Readonly<Record<string, BlockMarkupTagDefinition>>;
+}
+
 export interface BlockDefinition {
   readonly id: string;
   readonly moduleId: string;
@@ -237,6 +272,16 @@ export interface BlockDefinition {
   readonly adminPath?: string;
   readonly translationGuidance?: string;
   readonly agentGuidance: string;
+  /** Markup recognition and allowed markup of a built-in block. */
+  readonly markup?: BlockMarkupDefinition;
+  /**
+   * The field schema of a data block, in the editable-surface field kinds.
+   * A block with fields stores its values as JSON on one empty element,
+   * is edited through a generated form, and is rendered by the site
+   * component its renderer adapter names. Declare one with
+   * `defineDataBlock` from `@carlinacms/core/data-blocks`.
+   */
+  readonly fields?: readonly EditableFieldDefinition[];
 }
 
 export interface ModuleContributionDefinition {
@@ -326,6 +371,7 @@ export interface CmsRegistryDefinition {
 }
 
 const identifierPattern = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
+const dataBlockKindPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const messageKeyPattern = /^[a-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*$/;
 const semanticVersionPattern = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/;
 const publicProtocolFieldNamePattern = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
@@ -481,6 +527,9 @@ function freezeModule(module: CmsModule): CmsModule {
           ...profile.appliesTo,
           pageKinds: Object.freeze([...profile.appliesTo.pageKinds])
         }),
+        ...(profile.allowedBlocks
+          ? { allowedBlocks: Object.freeze([...profile.allowedBlocks]) }
+          : {}),
         ...(profile.fields
           ? {
               fields: Object.freeze(
@@ -746,6 +795,7 @@ export function validateCmsRegistry(
   const editableSurfaces = new Set<string>();
   const blocks = new Set<string>();
   const blockKinds = new Set<string>();
+  const dataBlockKinds = new Set<string>();
   const blockPaletteKinds = new Set<string>();
   const messageNamespaces = new Set<string>();
   const messageKeys = new Set<string>();
@@ -1380,6 +1430,102 @@ export function validateCmsRegistry(
       if (!block.agentGuidance.trim()) {
         throw new Error(`Block "${block.id}" must declare agent guidance.`);
       }
+      if (block.fields !== undefined) {
+        if (!dataBlockKindPattern.test(block.kind)) {
+          throw new Error(
+            `Data block "${block.id}" kind "${block.kind}" must use lower-case words joined by hyphens.`
+          );
+        }
+        if (block.managed || block.palette.category === 'Managed') {
+          throw new Error(`Data block "${block.id}" cannot be managed.`);
+        }
+        if (block.adapters.editor !== DATA_BLOCK_EDITOR_ADAPTER) {
+          throw new Error(
+            `Data block "${block.id}" must use the "${DATA_BLOCK_EDITOR_ADAPTER}" editor adapter.`
+          );
+        }
+        if (!Array.isArray(block.fields) || !block.fields.length) {
+          throw new Error(
+            `Data block "${block.id}" must declare at least one field.`
+          );
+        }
+        validateEditableSurfaceDefinition({
+          id: block.id,
+          moduleId: block.moduleId,
+          schemaVersion: block.schemaVersion,
+          label: block.label,
+          description: block.description,
+          appliesTo: { contentTypeId: 'data-block' },
+          fields: block.fields
+        });
+        const checkDataBlockField = (
+          field: EditableFieldDefinition,
+          label: string
+        ) => {
+          if (field.kind === 'rich-text') {
+            throw new Error(
+              `${label}: rich text inside data blocks is not supported yet; use a multiline text field.`
+            );
+          }
+          if (field.path.includes('.')) {
+            throw new Error(
+              `${label} cannot use a dotted field path "${field.path}".`
+            );
+          }
+          if (field.capabilities.visibility) {
+            throw new Error(
+              `${label} cannot expose field visibility inside a data block.`
+            );
+          }
+          if (field.kind === 'collection') {
+            for (const itemField of field.fields) {
+              checkDataBlockField(
+                itemField,
+                `${label} item field "${itemField.path}"`
+              );
+            }
+          }
+        };
+        for (const field of block.fields) {
+          checkDataBlockField(
+            field,
+            `Data block "${block.id}" field "${field.path}"`
+          );
+        }
+        const derived = defineDataBlock({
+          id: block.id,
+          moduleId: block.moduleId,
+          kind: block.kind,
+          schemaVersion: block.schemaVersion,
+          label: block.label,
+          ...(block.labels ? { labels: block.labels } : {}),
+          description: block.description,
+          category: block.palette.category,
+          paletteKind: block.palette.kind,
+          fields: block.fields,
+          renderer: block.adapters.renderer,
+          ...(block.translationGuidance
+            ? { translationGuidance: block.translationGuidance }
+            : {}),
+          agentGuidance: block.agentGuidance
+        });
+        if (
+          JSON.stringify(block.localizedFields) !==
+          JSON.stringify(derived.localizedFields)
+        ) {
+          throw new Error(
+            `Data block "${block.id}" localizedFields must match the paths its fields derive.`
+          );
+        }
+        if (
+          JSON.stringify(block.mediaRoles) !==
+          JSON.stringify(derived.mediaRoles)
+        ) {
+          throw new Error(
+            `Data block "${block.id}" mediaRoles must match the media fields it declares.`
+          );
+        }
+      }
       if (
         typeof block.structuralCapabilities.insert !== 'boolean' ||
         typeof block.structuralCapabilities.remove !== 'boolean' ||
@@ -1441,6 +1587,7 @@ export function validateCmsRegistry(
       }
       blocks.add(block.id);
       blockKinds.add(block.kind);
+      if (isDataBlock(block)) dataBlockKinds.add(block.kind);
       blockPaletteKinds.add(block.palette.kind);
     }
 
@@ -1641,12 +1788,54 @@ export function validateCmsRegistry(
           `Page-editor profile "${profile.id}" references missing content type "${profile.appliesTo.contentTypeId}".`
         );
       }
+      for (const kind of profile.allowedBlocks ?? []) {
+        if (!blockKinds.has(kind)) {
+          throw new Error(
+            `Page-editor profile "${profile.id}" allows unknown block kind "${kind}".`
+          );
+        }
+      }
+      if (
+        profile.allowedBlocks &&
+        !profile.allowedBlocks.includes('paragraph')
+      ) {
+        throw new Error(
+          `Page-editor profile "${profile.id}" allowed blocks must include paragraph.`
+        );
+      }
     }
     for (const surface of module.editableSurfaces ?? []) {
       if (!contentTypes.has(surface.appliesTo.contentTypeId)) {
         throw new Error(
           `Editable surface "${surface.id}" references missing content type "${surface.appliesTo.contentTypeId}".`
         );
+      }
+      const checkAllowedBlocks = (
+        field: EditableFieldDefinition,
+        owner: string
+      ) => {
+        if (field.kind === 'rich-text' && field.allowedBlocks) {
+          for (const kind of field.allowedBlocks) {
+            if (!blockKinds.has(kind)) {
+              throw new Error(
+                `Editable field "${owner}.${field.path}" allows unknown block kind "${kind}".`
+              );
+            }
+            if (dataBlockKinds.has(kind)) {
+              throw new Error(
+                `Editable field "${owner}.${field.path}" allows data block "${kind}"; data blocks belong in the page body only.`
+              );
+            }
+          }
+        }
+        if (field.kind === 'collection') {
+          for (const itemField of field.fields) {
+            checkAllowedBlocks(itemField, owner);
+          }
+        }
+      };
+      for (const field of surface.fields) {
+        checkAllowedBlocks(field, surface.id);
       }
     }
   }

@@ -1,4 +1,12 @@
 import type { Locale } from '@carlinacms/core/content-types';
+import type { EditableFieldDefinition } from '@carlinacms/core/editable-surfaces';
+import {
+  initialDataBlockValues,
+  isDataBlock,
+  serializeDataBlock,
+  type DataBlockDefinition
+} from '@carlinacms/core/data-blocks';
+import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 import {
   builtInBlockByPaletteKind,
   builtInBlockKit,
@@ -24,10 +32,13 @@ export const BLOCK_PALETTE_SCOPE_MIME = 'application/x-cms-element-scope';
 
 export type PaletteScope = 'single' | 'source' | 'both' | 'target';
 export type BuiltInBlockKind = BuiltInBlockPaletteKind;
-export type PaletteBlockKind = BuiltInBlockKind | `managed:${string}`;
+export type PaletteBlockKind =
+  BuiltInBlockKind | `managed:${string}` | `data:${string}`;
 
 export type PaletteElement = {
   kind: PaletteBlockKind;
+  /** The persisted kind stored in the page HTML. */
+  blockKind: string;
   label: string;
   description: string;
   category: 'Text' | 'Feature' | 'Media' | 'Managed';
@@ -40,6 +51,7 @@ export type PaletteElement = {
     adapters?: BlockAdapterDefinition;
     translationGuidance?: string;
     agentGuidance?: string;
+    fields?: readonly EditableFieldDefinition[];
   };
 };
 
@@ -65,11 +77,13 @@ export type DynamicBlockDefinition = {
   authoring?: BlockAuthoringDefinition;
   translationGuidance?: string;
   agentGuidance?: string;
+  fields?: readonly EditableFieldDefinition[];
 };
 
 export const standardPaletteElements: PaletteElement[] = builtInBlockKit.map(
   (block) => ({
     kind: block.palette.kind,
+    blockKind: block.kind,
     label: block.label,
     description: block.description,
     category: block.palette.category,
@@ -85,31 +99,67 @@ export const standardPaletteElements: PaletteElement[] = builtInBlockKit.map(
   })
 );
 
+/** The data blocks among registered blocks, in declaration order. */
+export function dataBlockDefinitions(
+  blocks: readonly BlockDefinition[]
+): DataBlockDefinition[] {
+  return blocks.filter(isDataBlock);
+}
+
 export function paletteElements(
-  dynamicBlocks: DynamicBlockDefinition[] = []
+  dynamicBlocks: DynamicBlockDefinition[] = [],
+  allowedBlocks?: readonly string[]
 ): PaletteElement[] {
+  const allows = (blockKind: string) =>
+    !allowedBlocks || allowedBlocks.includes(blockKind);
+  const dataBlockElements = dynamicBlocks
+    .filter((block) => Array.isArray(block.fields))
+    .filter((block) => allows(block.kind))
+    .map((block) => ({
+      kind: `data:${block.kind}` as const,
+      blockKind: block.kind,
+      label: block.label,
+      description: block.description ?? 'Data block',
+      category:
+        block.palette && block.palette.category !== 'Managed'
+          ? block.palette.category
+          : ('Feature' as const),
+      contract: {
+        schemaVersion: block.schemaVersion,
+        localizedFields: block.localizedFields,
+        mediaRoles: block.mediaRoles,
+        structuralCapabilities: block.structuralCapabilities,
+        adapters: block.adapters,
+        translationGuidance: block.translationGuidance,
+        agentGuidance: block.agentGuidance,
+        fields: block.fields
+      }
+    }));
+  const managedBlockElements = dynamicBlocks
+    .filter((block) => !Array.isArray(block.fields) && block.managed !== false)
+    .filter((block) => allows(block.kind))
+    .map((block) => ({
+      kind: `managed:${block.kind}` as const,
+      blockKind: block.kind,
+      label: block.label,
+      description:
+        block.description ?? 'Managed content shared with its dedicated editor',
+      category: 'Managed' as const,
+      managedKind: block.kind,
+      contract: {
+        schemaVersion: block.schemaVersion,
+        localizedFields: block.localizedFields,
+        mediaRoles: block.mediaRoles,
+        structuralCapabilities: block.structuralCapabilities,
+        adapters: block.adapters,
+        translationGuidance: block.translationGuidance,
+        agentGuidance: block.agentGuidance
+      }
+    }));
   return [
-    ...standardPaletteElements,
-    ...dynamicBlocks
-      .filter((block) => block.managed !== false)
-      .map((block) => ({
-        kind: `managed:${block.kind}` as const,
-        label: block.label,
-        description:
-          block.description ??
-          'Managed content shared with its dedicated editor',
-        category: 'Managed' as const,
-        managedKind: block.kind,
-        contract: {
-          schemaVersion: block.schemaVersion,
-          localizedFields: block.localizedFields,
-          mediaRoles: block.mediaRoles,
-          structuralCapabilities: block.structuralCapabilities,
-          adapters: block.adapters,
-          translationGuidance: block.translationGuidance,
-          agentGuidance: block.agentGuidance
-        }
-      }))
+    ...standardPaletteElements.filter((element) => allows(element.blockKind)),
+    ...dataBlockElements,
+    ...managedBlockElements
   ];
 }
 
@@ -122,6 +172,14 @@ export function managedKindFromPaletteKind(
 }
 
 export function managedKindFromBlockHtml(html: string): string | undefined {
+  if (
+    /\bdata-block-data\s*=/i.test(html) ||
+    /\bclass=(?:"[^"]*\bdata-content-block\b[^"]*"|'[^']*\bdata-content-block\b[^']*')/i.test(
+      html
+    )
+  ) {
+    return undefined;
+  }
   const kind = html
     .match(/\bdata-content-block=(?:"([a-z0-9-]+)"|'([a-z0-9-]+)')/i)
     ?.slice(1)
@@ -194,6 +252,29 @@ export function paletteBlockTemplate(
   id: string = createEditorId(),
   dynamicBlocks: DynamicBlockDefinition[] = []
 ): TranslationHtmlBlock {
+  if (kind.startsWith('data:')) {
+    const dataKind = kind.slice('data:'.length);
+    const definition = dynamicBlocks.find(
+      (block) => block.kind === dataKind && Array.isArray(block.fields)
+    );
+    if (!definition?.fields) {
+      throw new Error(`Unknown data block kind "${dataKind}".`);
+    }
+    const values = initialDataBlockValues({
+      fields: definition.fields
+    } as DataBlockDefinition);
+    return {
+      id,
+      type: 'section',
+      html: serializeDataBlock({
+        kind: definition.kind,
+        schemaVersion: definition.schemaVersion ?? 1,
+        values,
+        blockId: id
+      })
+    };
+  }
+
   const managedKind = managedKindFromPaletteKind(kind);
   if (managedKind) {
     const definition = dynamicBlocks.find(

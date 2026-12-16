@@ -28,7 +28,7 @@ export function agentInstructions(
   const guidance = additionalGuidance.length
     ? ` ${additionalGuidance.join(' ')}`
     : '';
-  return `Use plain language and choose the narrowest tool for the user’s goal. If the user asks how the site or workflow works, call ${explainSystem} with the relevant topic and audience, then explain the returned guide conversationally. Read resources before changing them and preserve lockVersion and stable block IDs.${guidance} Validate page content before saving. Publishing, unpublishing, deletion, failed-job retries, and immediately public site-setting changes require explicit user approval. The configured translation-review policy applies equally to UI and MCP; advisory publication can use reviewDecision "publish_anyway", while required review cannot be bypassed. Every write requires a fresh idempotency key; keys are retained for 24 hours. Paginate large lists.`;
+  return `Use plain language and choose the narrowest tool for the user’s goal. If the user asks how the site or workflow works, call ${explainSystem} with the relevant topic and audience, then explain the returned guide conversationally. Read resources before changing them and preserve lockVersion and stable block IDs.${guidance} For data blocks, translate only the localized field values and keep shared fields and the stored JSON structure unchanged. Validate page content before saving. Publishing, unpublishing, deletion, failed-job retries, and immediately public site-setting changes require explicit user approval. The configured translation-review policy applies equally to UI and MCP; advisory publication can use reviewDecision "publish_anyway", while required review cannot be bypassed. Every write requires a fresh idempotency key; keys are retained for 24 hours. Paginate large lists.`;
 }
 
 export {
@@ -48,20 +48,29 @@ import { failure, toolResult } from './tool-result';
 export function blockCatalog(
   locale: Parameters<typeof paletteBlockTemplate>[1],
   toolName: (operation: string) => string,
-  dynamicBlocks: DynamicBlockDefinition[] = []
+  dynamicBlocks: DynamicBlockDefinition[] = [],
+  options: {
+    readonly pageKind?: string;
+    readonly allowedBlocks?: readonly string[];
+  } = {}
 ) {
   const localizedBlocks = dynamicBlocks.map((block) => ({
     ...block,
     label: block.labels?.[locale] ?? block.label
   }));
   return paletteElements(localizedBlocks).map((block, index) => {
-    const registered = block.managedKind
-      ? localizedBlocks.find(
-          (candidate) => candidate.kind === block.managedKind
-        )
-      : undefined;
+    const registered = localizedBlocks.find((candidate) =>
+      Array.isArray(candidate.fields)
+        ? `data:${candidate.kind}` === block.kind
+        : block.managedKind
+          ? candidate.kind === block.managedKind
+          : false
+    );
+    const fields = registered?.fields ?? block.contract?.fields;
+    const isDataBlock = block.kind.startsWith('data:');
     return {
       ...block,
+      ...(fields ? { fields } : {}),
       example: paletteBlockTemplate(
         block.kind,
         locale,
@@ -69,6 +78,23 @@ export function blockCatalog(
         `example-block-${index + 1}`,
         localizedBlocks
       ),
+      ...(isDataBlock
+        ? {
+            translationGuidance: [
+              block.contract?.translationGuidance,
+              'Translate only the localized fields of a data block; keep shared fields and the JSON structure unchanged.'
+            ]
+              .filter(Boolean)
+              .join(' ')
+          }
+        : {}),
+      ...(options.pageKind !== undefined
+        ? {
+            allowedForPageKind:
+              !options.allowedBlocks ||
+              options.allowedBlocks.includes(block.blockKind)
+          }
+        : {}),
       authoring: registered?.authoring
         ? registeredBlockAuthoringGuide(registered.authoring, toolName)
         : paletteBlockAuthoringGuide(block.kind, toolName)

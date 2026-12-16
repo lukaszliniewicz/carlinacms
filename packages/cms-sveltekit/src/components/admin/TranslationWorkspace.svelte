@@ -19,6 +19,7 @@
     pageTextField,
     type PageFieldId
   } from '@carlinacms/core/page-fields';
+  import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type {
     PageContent,
     SiteLocale,
@@ -128,6 +129,7 @@
     initialBlockState,
     initialFieldState,
     dynamicBlock,
+    dataBlocks,
     initialStructuredContent,
     initialSourceStructuredContent,
     editableSurfaces = [],
@@ -155,6 +157,8 @@
     editorProfile?: ResolvedPageEditorProfile;
     surface?: PageEditorSurface;
     dynamicBlock?: DynamicBlock;
+    /** The site's data blocks, so their forms open from a translation unit. */
+    dataBlocks?: readonly BlockDefinition[];
     heroPreview?: HeroPreview;
     onedithero?: () => void;
     locales?: SiteLocale[];
@@ -1390,6 +1394,8 @@
                               variant="translation"
                               submitValue={false}
                               {dynamicBlock}
+                              {dataBlocks}
+                              allowedBlocks={editorProfile.allowedBlocks}
                               openBlockDialogOnMount={pendingBlockDialog?.side ===
                                 'source' &&
                                 pendingBlockDialog.id === sourceBlock.id}
@@ -1507,6 +1513,8 @@
                               variant="translation"
                               submitValue={false}
                               {dynamicBlock}
+                              {dataBlocks}
+                              allowedBlocks={editorProfile.allowedBlocks}
                               openBlockDialogOnMount={pendingBlockDialog?.side ===
                                 'target' && pendingBlockDialog.id === targetId}
                               onblockdialogclose={finishPendingBlockDialog}
@@ -1647,6 +1655,8 @@
                             variant="translation"
                             submitValue={false}
                             {dynamicBlock}
+                            {dataBlocks}
+                            allowedBlocks={editorProfile.allowedBlocks}
                             openBlockDialogOnMount={pendingBlockDialog?.side ===
                               'target' && pendingBlockDialog.id === orphan.id}
                             onblockdialogclose={finishPendingBlockDialog}

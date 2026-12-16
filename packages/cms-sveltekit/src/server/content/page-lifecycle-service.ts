@@ -123,7 +123,8 @@ export async function unpublishPage(
           getConfiguredCmsRegistry().getEditableSurfacesFor(
             'page',
             current.kind
-          )
+          ),
+          getConfiguredCmsRegistry().blocks
         )
       ]);
       await contentTypeLifecycle?.unpublished({

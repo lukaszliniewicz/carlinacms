@@ -3,9 +3,25 @@ import {
   type EditableFieldDefinition,
   type EditableSurfaceDefinition,
   type StructuredContentPayload,
+  type StructuredContentValidationIssue,
   type StructuredContentValidationOptions
 } from '@carlinacms/core/editable-surfaces';
-import type { CmsRegistry } from '@carlinacms/core/cms-registry';
+import {
+  blockKindsIn,
+  classifyTopLevelBlock
+} from '@carlinacms/core/block-classification';
+import {
+  readTagAttributes,
+  topLevelElements
+} from '@carlinacms/core/block-markup';
+import {
+  DATA_BLOCK_CLASS,
+  isDataBlockElement
+} from '@carlinacms/core/data-blocks';
+import type {
+  BlockDefinition,
+  CmsRegistry
+} from '@carlinacms/core/cms-registry';
 import type { PageContent } from '@carlinacms/core/content-types';
 import { sanitizeRichText } from './sanitize';
 
@@ -144,6 +160,107 @@ export function sanitizePageSnapshot(
   };
 }
 
+/**
+ * Data blocks live in the page body, where their values are validated and
+ * their media tracked; a rich-text field may not carry one at any depth.
+ */
+function richTextDataBlockIssues(
+  field: EditableFieldDefinition,
+  value: unknown,
+  path: string
+): StructuredContentValidationIssue[] {
+  if (typeof value !== 'string' || !value.includes(DATA_BLOCK_CLASS)) {
+    return [];
+  }
+  const count = [...value.matchAll(/<section\b[^>]*>/gi)].filter((match) =>
+    isDataBlockElement('section', readTagAttributes(match[0]))
+  ).length;
+  return Array.from({ length: count }, () => ({
+    severity: 'error' as const,
+    code: 'data_block_not_supported',
+    path,
+    message: `${field.label} cannot hold data blocks; place them in the page body.`,
+    params: { label: field.label }
+  }));
+}
+
+function richTextAllowedBlockIssues(
+  field: EditableFieldDefinition,
+  value: unknown,
+  path: string,
+  blocks: readonly BlockDefinition[]
+): StructuredContentValidationIssue[] {
+  if (
+    field.kind !== 'rich-text' ||
+    !field.allowedBlocks?.length ||
+    typeof value !== 'string'
+  ) {
+    return [];
+  }
+  const elements = topLevelElements(value);
+  const kinds = blockKindsIn(value, blocks);
+  if (
+    kinds.length === elements.length &&
+    kinds.every((kind) => field.allowedBlocks!.includes(kind))
+  ) {
+    return [];
+  }
+  const disallowed = elements
+    .map((element) => classifyTopLevelBlock(element, blocks))
+    .filter((kind) => !kind || !field.allowedBlocks!.includes(kind));
+  return disallowed.map((kind) => ({
+    severity: 'error' as const,
+    code: 'block_not_allowed',
+    path,
+    message: kind
+      ? `${field.label} does not allow "${kind}" blocks.`
+      : `${field.label} contains an unregistered top-level element.`,
+    params: { label: field.label }
+  }));
+}
+
+function richTextSurfaceIssues(
+  payload: StructuredContentPayload | undefined,
+  surfaces: readonly EditableSurfaceDefinition[],
+  blocks: readonly BlockDefinition[]
+): StructuredContentValidationIssue[] {
+  if (!payload) return [];
+  const issues: StructuredContentValidationIssue[] = [];
+  for (const surface of surfaces) {
+    const content = payload.surfaces[surface.id];
+    if (!content) continue;
+    const visit = (
+      fields: readonly EditableFieldDefinition[],
+      container: Record<string, unknown>,
+      base: string
+    ) => {
+      for (const field of fields) {
+        const value = container[field.path];
+        const path = `${base}.${field.path}`;
+        if (field.kind === 'rich-text') {
+          issues.push(
+            ...richTextDataBlockIssues(field, value, path),
+            ...richTextAllowedBlockIssues(field, value, path, blocks)
+          );
+        } else if (field.kind === 'collection' && Array.isArray(value)) {
+          for (const entry of value) {
+            const item = record(entry);
+            if (item && typeof item.id === 'string') {
+              visit(field.fields, item, `${path}[${item.id}]`);
+            }
+          }
+        }
+      }
+    };
+    visit(
+      surface.fields,
+      content.values as Record<string, unknown>,
+      `structuredContent.surfaces.${surface.id}.values`
+    );
+  }
+  return issues;
+}
+
 export function validatePageStructuredContent({
   raw,
   current,
@@ -156,7 +273,7 @@ export function validatePageStructuredContent({
   raw: unknown;
   current?: unknown;
   source?: unknown;
-  registry: Pick<CmsRegistry, 'getEditableSurfacesFor'>;
+  registry: Pick<CmsRegistry, 'getEditableSurfacesFor' | 'blocks'>;
   pageKind: string;
   mode: StructuredContentValidationOptions['mode'];
   actorRole?: StructuredContentValidationOptions['actorRole'];
@@ -177,11 +294,18 @@ export function validatePageStructuredContent({
       source: sourcePayload
     }
   );
+  const blockIssues = richTextSurfaceIssues(payload, surfaces, registry.blocks);
+  const issues = Object.freeze([...validation.issues, ...blockIssues]);
   return {
     payload,
     surfaces,
-    ...validation
+    valid: validation.valid && !blocksHaveErrors(blockIssues),
+    issues
   };
+}
+
+function blocksHaveErrors(issues: readonly StructuredContentValidationIssue[]) {
+  return issues.some((issue) => issue.severity === 'error');
 }
 
 function visitFields(

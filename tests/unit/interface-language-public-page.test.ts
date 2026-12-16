@@ -28,6 +28,7 @@ vi.mock('@carlinacms/sveltekit/seo', () => ({
 vi.mock('$lib/site/application', () => ({}));
 vi.mock('../../apps/reference-site/src/lib/site/registry', () => ({
   northstarCmsRegistry: {
+    blocks: [{ kind: 'paragraph' }, { kind: 'call-to-action', fields: [] }],
     getEditableSurfacesFor: vi.fn(() => []),
     getPageEditorProfile: vi.fn(() => undefined)
   }
@@ -75,7 +76,11 @@ describe('loadPublicPage interfaceLanguage', () => {
         interfaceLanguage: 'pl'
       })
     );
-    expect(data).toMatchObject({ interfaceLanguage: 'pl', isAdmin: false });
+    expect(data).toMatchObject({
+      interfaceLanguage: 'pl',
+      isAdmin: false,
+      dataBlocks: [{ kind: 'call-to-action', fields: [] }]
+    });
   });
 
   it('gives an anonymous visitor no interfaceLanguage', async () => {
@@ -90,6 +95,7 @@ describe('loadPublicPage interfaceLanguage', () => {
       })
     );
     expect('interfaceLanguage' in data).toBe(false);
+    expect('dataBlocks' in data).toBe(false);
   });
 
   it('adds it only for a signed-in user in the template copy too', async () => {
@@ -105,8 +111,9 @@ describe('loadPublicPage interfaceLanguage', () => {
     ]);
     for (const source of [template, reference]) {
       expect(source).toContain(
-        '{ interfaceLanguage: request.locals.interfaceLanguage }'
+        'interfaceLanguage: request.locals.interfaceLanguage,'
       );
+      expect(source).toMatch(/dataBlocks: \w+\.blocks\.filter\(isDataBlock\)/);
       expect(source).toContain('...(request.locals.user');
     }
   });

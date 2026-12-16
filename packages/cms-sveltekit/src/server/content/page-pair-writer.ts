@@ -36,6 +36,7 @@ import {
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
+import { dataBlockMediaReferences, validatePageBlocks } from './page-blocks';
 import {
   richTextMediaIds,
   richTextMediaReferences,
@@ -427,14 +428,63 @@ export async function savePagePairMutation(
           }
         };
       }
-      const sourceStructuredMedia = structuredMediaReferences(
-        sourceStructured.payload,
-        sourceStructured.surfaces
-      );
-      const targetStructuredMedia = structuredMediaReferences(
-        targetStructured.payload,
-        targetStructured.surfaces
-      );
+      const actorRole = access.isAdmin ? 'admin' : 'editor';
+      const sourceBlocks = validatePageBlocks({
+        bodyHtml: sourceBody,
+        registry,
+        pageKind: currentSource.kind,
+        mode: publishSource ? 'publish' : 'draft',
+        actorRole,
+        current: currentSource.bodyHtml
+      });
+      const targetBlocks = validatePageBlocks({
+        bodyHtml: targetBody,
+        registry,
+        pageKind: currentTarget.kind,
+        mode: publishTarget ? 'publish' : 'draft',
+        actorRole,
+        current: currentTarget.bodyHtml,
+        source: sourceBody,
+        translationBlockState: {
+          ...(fromJsonColumn<TranslationBlockState | null>(
+            currentTarget.translationBlockState
+          ) ?? {}),
+          ...(parsedTarget.data.translationBlockState as
+            TranslationBlockState | undefined)
+        }
+      });
+      if (!sourceBlocks.valid || !targetBlocks.valid) {
+        return {
+          ok: false,
+          status: publishSource || publishTarget ? 422 : 400,
+          body: {
+            success: false,
+            code: 'page.blocks_invalid',
+            message:
+              'Page blocks do not match this page kind or their registered data block schemas.',
+            blockIssues: {
+              source: sourceBlocks.issues,
+              target: targetBlocks.issues
+            },
+            sourceLockVersion: currentSource.lockVersion,
+            targetLockVersion: currentTarget.lockVersion
+          }
+        };
+      }
+      const sourceStructuredMedia = [
+        ...structuredMediaReferences(
+          sourceStructured.payload,
+          sourceStructured.surfaces
+        ),
+        ...dataBlockMediaReferences(sourceBody, registry)
+      ];
+      const targetStructuredMedia = [
+        ...structuredMediaReferences(
+          targetStructured.payload,
+          targetStructured.surfaces
+        ),
+        ...dataBlockMediaReferences(targetBody, registry)
+      ];
       const structuredMedia = [
         ...sourceStructuredMedia,
         ...targetStructuredMedia
@@ -874,7 +924,8 @@ export async function savePagePairMutation(
             : await publishedPageMediaReferences(
                 tx,
                 item.page.id,
-                item.surfaces
+                item.surfaces,
+                registry.blocks
               )
         ]);
       }

@@ -63,7 +63,19 @@ export const contentServerText = defineInterfaceText({
     'content.invalid_surface_visibility':
       'Visibility can be stored only for a field that allows it.',
     'content.required_surface_missing':
-      'This section is required before publication: {label}.'
+      'This section is required before publication: {label}.',
+    'content.block_not_allowed': 'This block is not allowed on this page.',
+    'content.data_block_nested':
+      'A data block must sit at the top level of the page.',
+    'content.data_block_not_supported':
+      'Data blocks can be placed only in the page body: {label}.',
+    'content.data_block_unknown': 'This block is not registered on this site.',
+    'content.data_block_schema_mismatch':
+      'This block must use version {expected}: {label}.',
+    'content.data_block_invalid_json':
+      'The values stored in this block cannot be read: {label}.',
+    'content.invalid_data_block_values':
+      'This block needs a set of field values: {label}.'
   },
   pl: {
     'content.field_too_short':
@@ -126,7 +138,20 @@ export const contentServerText = defineInterfaceText({
     'content.invalid_surface_visibility':
       'Widoczność można zapisać tylko dla pola, które na to pozwala.',
     'content.required_surface_missing':
-      'Ta sekcja jest wymagana przed publikacją: {label}.'
+      'Ta sekcja jest wymagana przed publikacją: {label}.',
+    'content.block_not_allowed': 'Ten blok nie jest dozwolony na tej stronie.',
+    'content.data_block_nested':
+      'Blok danych musi znajdować się na najwyższym poziomie strony.',
+    'content.data_block_not_supported':
+      'Bloki danych można umieszczać tylko w treści strony: {label}.',
+    'content.data_block_unknown':
+      'Ten blok nie jest zarejestrowany w tej witrynie.',
+    'content.data_block_schema_mismatch':
+      'Ten blok musi używać wersji {expected}: {label}.',
+    'content.data_block_invalid_json':
+      'Nie można odczytać wartości zapisanych w tym bloku: {label}.',
+    'content.invalid_data_block_values':
+      'Ten blok wymaga zestawu wartości pól: {label}.'
   },
   de: {
     'content.field_too_short':
@@ -191,6 +216,20 @@ export const contentServerText = defineInterfaceText({
     'content.invalid_surface_visibility':
       'Die Sichtbarkeit kann nur für ein Feld gespeichert werden, das dies erlaubt.',
     'content.required_surface_missing':
-      'Dieser Abschnitt ist vor der Veröffentlichung erforderlich: {label}.'
+      'Dieser Abschnitt ist vor der Veröffentlichung erforderlich: {label}.',
+    'content.block_not_allowed':
+      'Dieser Block ist auf dieser Seite nicht erlaubt.',
+    'content.data_block_nested':
+      'Ein Datenblock muss auf der obersten Ebene der Seite stehen.',
+    'content.data_block_not_supported':
+      'Datenblöcke können nur im Seiteninhalt stehen: {label}.',
+    'content.data_block_unknown':
+      'Dieser Block ist auf dieser Website nicht registriert.',
+    'content.data_block_schema_mismatch':
+      'Dieser Block muss Version {expected} verwenden: {label}.',
+    'content.data_block_invalid_json':
+      'Die in diesem Block gespeicherten Werte können nicht gelesen werden: {label}.',
+    'content.invalid_data_block_values':
+      'Dieser Block benötigt eine Reihe von Feldwerten: {label}.'
   }
 });

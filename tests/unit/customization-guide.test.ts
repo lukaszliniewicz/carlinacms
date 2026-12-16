@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('customization guide consumer recipes', () => {
-  it('executes the documented surface and theme through supported public exports', async () => {
+  it('executes the documented surface, data block and theme through supported public exports', async () => {
     const root = process.cwd();
     const source = await readFile(
       path.join(root, 'docs/implementation-authoring.md'),
@@ -13,7 +13,7 @@ describe('customization guide consumer recipes', () => {
     const recipes = [...source.matchAll(/```ts\n([\s\S]*?)\n```/gu)].map(
       (match) => match[1]
     );
-    expect(recipes).toHaveLength(2);
+    expect(recipes).toHaveLength(3);
     const scratch = path.join(root, '.temp/maintenance');
     await mkdir(scratch, { recursive: true });
     const directory = await mkdtemp(path.join(scratch, 'customization-guide-'));
@@ -32,10 +32,12 @@ const registry = createCmsRegistry({
     id: 'example', label: 'Example', version: '1.0.0',
     engineVersion: '^' + CMS_ENGINE_VERSION,
     dependencies: [{ id: 'core', version: '^1.0.0' }],
-    editableSurfaces: [homeCopy]
+    editableSurfaces: [homeCopy],
+    blocks: [callToActionBlock]
   }]
 });
 assert(registry.editableSurfaces.some(surface => surface.id === homeCopy.id));
+assert(registry.blocks.some(block => block.kind === 'call-to-action' && block.fields?.length === 1));
 assert(theme.tokens.some(token => token.id === 'color.primary' && token.editable));
 assert(theme.tokens.some(token => token.id === 'color.background' && !token.editable));
 console.log('customization-recipes-accepted');

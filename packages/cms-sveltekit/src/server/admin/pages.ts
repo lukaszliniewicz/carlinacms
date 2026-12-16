@@ -1,5 +1,6 @@
 import { error, fail, json, redirect } from '@sveltejs/kit';
 import type { ApplicationRuntime } from '@carlinacms/core/application-runtime';
+import { isDataBlock } from '@carlinacms/core/data-blocks';
 import {
   getConfiguredCmsRegistry,
   getConfiguredSiteDefinition
@@ -333,6 +334,7 @@ export async function loadAdminPageEditor(
     'page',
     page.kind
   );
+  const dataBlocks = getConfiguredCmsRegistry().blocks.filter(isDataBlock);
   return {
     siteName: getConfiguredSiteDefinition().name,
     page,
@@ -345,6 +347,7 @@ export async function loadAdminPageEditor(
       translationTarget?.id === page.id ? undefined : translationTarget,
     editableSurfaces,
     editorProfile,
+    dataBlocks,
     modules,
     isAdmin: access.isAdmin,
     canPublish: access.canPublish

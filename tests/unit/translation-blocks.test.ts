@@ -5,6 +5,11 @@ import {
   structuredBlocks
 } from '@carlinacms/sveltekit/server/content/block-ids';
 import { sanitizeRichText } from '@carlinacms/sveltekit/server/content/sanitize';
+import {
+  readDataBlockAttributes,
+  serializeDataBlock
+} from '@carlinacms/core/data-blocks';
+import { topLevelElements } from '@carlinacms/core/block-markup';
 
 describe('translation block identity', () => {
   it('assigns stable IDs only to top-level blocks and preserves existing IDs', () => {
@@ -35,6 +40,35 @@ describe('translation block identity', () => {
     expect(target.every((block) => block.translationStatus === 'copied')).toBe(
       true
     );
+  });
+
+  it('keeps data block values and schema while giving the target block a new ID', () => {
+    const values = {
+      heading: 'Café "quote" & <tag>',
+      link: { href: '/en/features', label: 'Explore' },
+      tone: 'accent'
+    };
+    const html = serializeDataBlock({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values,
+      blockId: 'source-cta'
+    });
+    const cloned = cloneBlocksForTranslation(html);
+    const [sourceElement] = topLevelElements(cloned.sourceHtml);
+    const [targetElement] = topLevelElements(cloned.targetHtml);
+
+    expect(sourceElement!.attributes['data-block-id']).toBe('source-cta');
+    expect(targetElement!.attributes['data-block-id']).not.toBe('source-cta');
+    expect(targetElement!.attributes['data-block-data']).toBe(
+      sourceElement!.attributes['data-block-data']
+    );
+    expect(readDataBlockAttributes(targetElement!.attributes)).toEqual({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values,
+      blockId: targetElement!.attributes['data-block-id']
+    });
   });
 
   it('keeps block identities through rich-text sanitization', () => {
@@ -86,5 +120,30 @@ describe('translation block identity', () => {
         '<video src="/media/video-1" aria-label="Preview" style="object-position:50% 101%"></video>'
     );
     expect(html).not.toContain('object-position');
+  });
+
+  it('reads a data block id from its attribute, not from field text', () => {
+    const html = sanitizeRichText(
+      serializeDataBlock({
+        kind: 'call-to-action',
+        schemaVersion: 1,
+        values: { heading: " data-block-id='spoof' data-content-block='x'" },
+        blockId: 'real'
+      })
+    );
+    const result = normalizeTopLevelBlockIds(html, () => 'generated');
+    expect(result.ids).toEqual(['real']);
+    expect(result.html).toBe(html);
+    expect(structuredBlocks(html).blocks.map((block) => block.id)).toEqual([
+      'real'
+    ]);
+
+    const missing = html.replace(' data-block-id="real"', '');
+    const assigned = normalizeTopLevelBlockIds(missing, () => 'generated');
+    expect(assigned.ids).toEqual(['generated']);
+    expect(assigned.html).toContain("data-block-id='spoof'");
+    expect(assigned.html.endsWith('data-block-id="generated"></section>')).toBe(
+      true
+    );
   });
 });

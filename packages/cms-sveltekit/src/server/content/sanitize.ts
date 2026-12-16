@@ -1,41 +1,152 @@
 import sanitizeHtml from 'sanitize-html';
 import type { TranslationBlockState } from '@carlinacms/core/content-types';
+import { builtInBlockKit } from '@carlinacms/core/block-kit';
+import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 
-const allowedTags = [
-  'p',
-  'h2',
-  'h3',
+/**
+ * Sanitising configuration for stored rich text. Block markup comes from the
+ * built-in block kit declarations; the explicit lists below cover inline
+ * marks, the lightbox anchor attributes and engine-owned managed and data
+ * block sections.
+ */
+export type SanitizerMarkupConfig = {
+  readonly allowedTags: readonly string[];
+  readonly allowedAttributes: Readonly<Record<string, readonly string[]>>;
+  readonly allowedClasses: Readonly<
+    Record<string, readonly (string | RegExp)[]>
+  >;
+};
+
+const inlineMarkupTags = [
   'strong',
   'em',
   'a',
-  'ul',
-  'ol',
-  'li',
-  'blockquote',
-  'figure',
-  'figcaption',
-  'img',
-  'video',
-  'source',
-  'track',
   'span',
-  'cite',
-  'address',
-  'aside',
-  'section',
   'br',
-  'pre',
   'code',
   'kbd',
   'samp',
-  'table',
-  'tbody',
-  'thead',
-  'tfoot',
-  'tr',
-  'th',
-  'td'
-];
+  'cite'
+] as const;
+
+const inlineMarkupAttributes: Readonly<Record<string, readonly string[]>> = {
+  a: [
+    'href',
+    'hreflang',
+    'rel',
+    'aria-label',
+    'data-lightbox-item',
+    'data-lightbox-caption',
+    'data-lightbox-kind',
+    'data-lightbox-group',
+    'data-lightbox-captions-src',
+    'data-lightbox-captions-lang',
+    'data-lightbox-captions-label'
+  ],
+  span: ['lang'],
+  '*': ['class', 'data-block-id']
+};
+
+const engineMarkup = {
+  tags: ['section'],
+  attributes: {
+    section: [
+      'aria-label',
+      'data-content-block',
+      'data-label',
+      'data-block-schema',
+      'data-block-data'
+    ]
+  },
+  classes: {
+    '*': [
+      'timeline',
+      'dynamic-content-block',
+      'data-content-block',
+      /^content-block-[a-z0-9-]+$/
+    ]
+  }
+} satisfies {
+  tags: readonly string[];
+  attributes: Readonly<Record<string, readonly string[]>>;
+  classes: Readonly<Record<string, readonly (string | RegExp)[]>>;
+};
+
+export function sanitizerMarkupConfig(
+  blocks: readonly Pick<BlockDefinition, 'markup'>[] = builtInBlockKit
+): SanitizerMarkupConfig {
+  const tags: string[] = [];
+  const attributes: Record<string, string[]> = {};
+  const classes: Record<string, (string | RegExp)[]> = {};
+  const addTag = (tag: string) => {
+    if (!tags.includes(tag)) tags.push(tag);
+  };
+  const addAttribute = (tag: string, name: string) => {
+    const list = (attributes[tag] ??= []);
+    if (!list.includes(name)) list.push(name);
+  };
+  const addClass = (tag: string, value: string | RegExp) => {
+    const list = (classes[tag] ??= []);
+    if (typeof value === 'string') {
+      if (!list.includes(value)) list.push(value);
+      return;
+    }
+    if (
+      !list.some(
+        (entry) =>
+          entry instanceof RegExp && entry.toString() === value.toString()
+      )
+    ) {
+      list.push(value);
+    }
+  };
+
+  for (const tag of inlineMarkupTags) addTag(tag);
+  for (const [tag, names] of Object.entries(inlineMarkupAttributes)) {
+    for (const name of names) addAttribute(tag, name);
+  }
+  for (const tag of engineMarkup.tags) addTag(tag);
+  for (const [tag, names] of Object.entries(engineMarkup.attributes)) {
+    for (const name of names) addAttribute(tag, name);
+  }
+  for (const [tag, values] of Object.entries(engineMarkup.classes)) {
+    for (const value of values) addClass(tag, value);
+  }
+  for (const block of blocks) {
+    const markup = block.markup;
+    if (!markup) continue;
+    addTag(markup.tag);
+    for (const [tag, definition] of Object.entries(markup.tags)) {
+      addTag(tag);
+      for (const name of definition.attributes ?? []) addAttribute(tag, name);
+      for (const name of definition.classes ?? []) addClass('*', name);
+      for (const pattern of definition.classPatterns ?? []) {
+        addClass(tag, pattern);
+      }
+    }
+  }
+  return Object.freeze({
+    allowedTags: Object.freeze(tags),
+    allowedAttributes: Object.freeze(
+      Object.fromEntries(
+        Object.entries(attributes).map(([tag, names]) => [
+          tag,
+          Object.freeze([...names])
+        ])
+      )
+    ),
+    allowedClasses: Object.freeze(
+      Object.fromEntries(
+        Object.entries(classes).map(([tag, values]) => [
+          tag,
+          Object.freeze([...values])
+        ])
+      )
+    )
+  });
+}
+
+export const sanitizerConfig = sanitizerMarkupConfig();
 
 const focalPositionPattern = /^(?:100|[1-9]?\d)%\s+(?:100|[1-9]?\d)%$/;
 
@@ -57,89 +168,19 @@ const sanitizedHeadingAttributes = (attrs: Record<string, string>) => {
 
 export function sanitizeRichText(html: string): string {
   return sanitizeHtml(html.normalize('NFC'), {
-    allowedTags,
-    allowedAttributes: {
-      a: [
-        'href',
-        'hreflang',
-        'rel',
-        'aria-label',
-        'data-lightbox-item',
-        'data-lightbox-caption',
-        'data-lightbox-kind',
-        'data-lightbox-group',
-        'data-lightbox-captions-src',
-        'data-lightbox-captions-lang',
-        'data-lightbox-captions-label'
-      ],
-      h2: ['id'],
-      h3: ['id'],
-      img: ['src', 'alt', 'width', 'height', 'loading', 'decoding', 'style'],
-      video: [
-        'src',
-        'poster',
-        'width',
-        'height',
-        'controls',
-        'preload',
-        'playsinline',
-        'aria-label',
-        'style'
-      ],
-      source: ['src', 'type'],
-      track: ['src', 'kind', 'srclang', 'label', 'default'],
-      pre: ['data-language'],
-      span: ['lang'],
-      aside: [
-        'data-content-block',
-        'data-accent',
-        'data-eyebrow',
-        'data-heading',
-        'data-text',
-        'data-href',
-        'data-label'
-      ],
-      section: ['aria-label', 'data-content-block', 'data-label'],
-      figure: [
-        'data-content-block',
-        'data-accent',
-        'data-quote',
-        'data-attribution',
-        'data-media-id',
-        'data-media-kind',
-        'data-aspect',
-        'data-focal-x',
-        'data-focal-y',
-        'data-more',
-        'data-diagram-title',
-        'data-diagram-description'
-      ],
-      th: ['colspan', 'rowspan'],
-      td: ['colspan', 'rowspan'],
-      '*': ['class', 'data-block-id']
-    },
-    allowedClasses: {
-      '*': [
-        'timeline',
-        'content-highlight',
-        'content-code-block',
-        'content-media',
-        'content-media-frame',
-        'content-diagram',
-        'content-diagram-source',
-        'accent-blue',
-        'accent-yellow',
-        'accent-soft',
-        'highlight-kicker',
-        'highlight-link',
-        'quote-card',
-        'content-gallery',
-        'gallery-overflow',
-        'dynamic-content-block',
-        /^content-block-[a-z0-9-]+$/
-      ],
-      code: [/^language-[a-z0-9-]+$/]
-    },
+    allowedTags: [...sanitizerConfig.allowedTags],
+    allowedAttributes: Object.fromEntries(
+      Object.entries(sanitizerConfig.allowedAttributes).map(([tag, names]) => [
+        tag,
+        [...names]
+      ])
+    ),
+    allowedClasses: Object.fromEntries(
+      Object.entries(sanitizerConfig.allowedClasses).map(([tag, values]) => [
+        tag,
+        [...values]
+      ])
+    ),
     allowedStyles: {
       img: { 'object-position': [focalPositionPattern] },
       video: { 'object-position': [focalPositionPattern] }

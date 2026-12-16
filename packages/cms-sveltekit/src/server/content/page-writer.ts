@@ -38,6 +38,7 @@ import {
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
+import { dataBlockMediaReferences, validatePageBlocks } from './page-blocks';
 import {
   richTextMediaIds,
   richTextMediaReferences,
@@ -305,13 +306,14 @@ export async function savePageMutation({
       const sourceStructuredContent = sourcePage
         ? fromJsonColumn(sourcePage.structuredContent)
         : undefined;
+      const registry = getConfiguredCmsRegistry();
       const structured = validatePageStructuredContent({
         raw: Object.prototype.hasOwnProperty.call(input, 'structuredContent')
           ? parsed.data.structuredContent
           : currentStructuredContent,
         current: currentStructuredContent,
         source: sourceStructuredContent,
-        registry: getConfiguredCmsRegistry(),
+        registry,
         pageKind: current.kind,
         mode: intent === 'publish' ? 'publish' : 'draft',
         actorRole: access.isAdmin ? 'admin' : 'editor'
@@ -330,10 +332,40 @@ export async function savePageMutation({
           }
         };
       }
-      const structuredMedia = structuredMediaReferences(
-        structured.payload,
-        structured.surfaces
-      );
+      const blocks = validatePageBlocks({
+        bodyHtml: normalizedBody,
+        registry,
+        pageKind: current.kind,
+        mode: intent === 'publish' ? 'publish' : 'draft',
+        actorRole: access.isAdmin ? 'admin' : 'editor',
+        current: current.bodyHtml,
+        ...(sourcePage ? { source: sourcePage.bodyHtml } : {}),
+        translationBlockState: {
+          ...(fromJsonColumn<TranslationBlockState | null>(
+            current.translationBlockState
+          ) ?? {}),
+          ...(parsed.data.translationBlockState as
+            TranslationBlockState | undefined)
+        }
+      });
+      if (!blocks.valid) {
+        return {
+          ok: false,
+          status: intent === 'publish' ? 422 : 400,
+          body: {
+            success: false,
+            code: 'page.blocks_invalid',
+            message:
+              'Page blocks do not match this page kind or their registered data block schemas.',
+            blockIssues: blocks.issues,
+            lockVersion: current.lockVersion
+          }
+        };
+      }
+      const structuredMedia = [
+        ...structuredMediaReferences(structured.payload, structured.surfaces),
+        ...dataBlockMediaReferences(normalizedBody, registry)
+      ];
       const structuredMediaIds = [
         ...new Set(structuredMedia.map((item) => item.mediaId))
       ];
@@ -659,7 +691,8 @@ export async function savePageMutation({
           : await publishedPageMediaReferences(
               tx,
               current.id,
-              structured.surfaces
+              structured.surfaces,
+              registry.blocks
             )
       ]);
 

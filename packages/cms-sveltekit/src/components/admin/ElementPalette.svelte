@@ -16,6 +16,7 @@
     Plus,
     Quote,
     Table2,
+    LayoutTemplate,
     Users,
     Workflow,
     X
@@ -358,6 +359,9 @@
                     aria-hidden="true"
                   />
                 {:else if element.kind === 'gallery'}<GalleryHorizontal
+                    aria-hidden="true"
+                  />
+                {:else if element.kind.startsWith('data:')}<LayoutTemplate
                     aria-hidden="true"
                   />
                 {:else}<Users aria-hidden="true" />{/if}

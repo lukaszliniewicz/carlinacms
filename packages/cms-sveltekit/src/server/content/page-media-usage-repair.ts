@@ -89,8 +89,13 @@ export async function repairPageMediaUsages(
         pagesScanned += 1;
         const surfaces = registry.getEditableSurfacesFor('page', page.kind);
         const resolved = await resolvePageMediaUsages(tx, [
-          draftPageMediaReferences(page, surfaces),
-          await publishedPageMediaReferences(tx, page.id, surfaces)
+          draftPageMediaReferences(page, surfaces, registry.blocks),
+          await publishedPageMediaReferences(
+            tx,
+            page.id,
+            surfaces,
+            registry.blocks
+          )
         ]);
         missingMediaTotal += resolved.missingMediaIds.length;
         for (const mediaId of resolved.missingMediaIds) {

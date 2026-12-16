@@ -9,6 +9,11 @@
     type MermaidDiagramInput
   } from '@carlinacms/sveltekit/diagrams/mermaid';
   import { THEME_PREFERENCE_EVENT } from '@carlinacms/sveltekit/theme-preference';
+  import { splitDataBlocks } from '@carlinacms/core/data-blocks';
+  import {
+    dataBlockComponent,
+    dataBlockRendering
+  } from '@carlinacms/sveltekit/content/data-block-rendering';
 
   export type DiagramLabels = {
     expand: string;
@@ -34,6 +39,13 @@
     diagramLabels?: Partial<DiagramLabels>;
   } = $props();
   let content: HTMLDivElement;
+  // Data blocks render with the site's components; without a rendering
+  // context, or with no data block in the HTML, the body stays one string.
+  const rendering = dataBlockRendering();
+  const segments = $derived(
+    rendering && html.includes('data-block-data') ? splitDataBlocks(html) : null
+  );
+  const blockMedia = $derived(rendering?.media?.() ?? {});
   let items = $state<MediaLightboxItem[]>([]);
   let activeIndex = $state(-1);
   let trigger = $state<HTMLElement | null>(null);
@@ -331,8 +343,27 @@
 </script>
 
 <div class="rendered-content" bind:this={content}>
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
-  {@html html}
+  {#if segments}
+    {#each segments as segment, index (index)}
+      {#if segment.type === 'html'}
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
+        {@html segment.html}
+      {:else}
+        {@const resolved = dataBlockComponent(rendering, segment.block)}
+        {#if resolved}
+          <resolved.component
+            values={resolved.values}
+            kind={segment.block.kind}
+            blockId={segment.block.blockId}
+            media={blockMedia}
+          />
+        {/if}
+      {/if}
+    {/each}
+  {:else}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
+    {@html html}
+  {/if}
 </div>
 <MediaLightbox
   {items}
