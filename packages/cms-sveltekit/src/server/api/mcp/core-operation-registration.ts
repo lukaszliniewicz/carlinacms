@@ -6,6 +6,7 @@ import {
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
+  createAppPasswordInputSchema,
   createSourcePageInputSchema,
   createTranslationInputSchema,
   getBrandProfileInputSchema,
@@ -16,6 +17,7 @@ import {
   getSiteSeoInputSchema,
   getThemeInputSchema,
   inviteUserInputSchema,
+  listAgentCredentialsInputSchema,
   listThemeRevisionsInputSchema,
   listPageRevisionsInputSchema,
   listEditableSurfacesInputSchema,
@@ -27,6 +29,8 @@ import {
   publishPagePairInputSchema,
   restorePageRevisionInputSchema,
   restoreThemeRevisionInputSchema,
+  revokeAppPasswordInputSchema,
+  revokeOAuthGrantInputSchema,
   toolEnvelopeSchema,
   translationStatusInputSchema,
   updateEditableSurfaceInputSchema,
@@ -46,6 +50,7 @@ import {
   invokeSiteOperation,
   operationContextFromCredential,
   pagePairOperationInput,
+  type CredentialOperationContract,
   type PageOperationContract,
   type SiteOperationContract
 } from '@carlinacms/sveltekit/server/operations';
@@ -89,6 +94,16 @@ export function registerCoreMcpOperations(
     input: SiteOperationContract[TId]['input'],
     context: Parameters<typeof invokeSiteOperation>[2]
   ) => invokeSiteOperation(id, input, context, registry);
+  const invokeCredential = <TId extends keyof CredentialOperationContract>(
+    id: TId,
+    input: CredentialOperationContract[TId]['input'],
+    context: Parameters<typeof invokeSiteOperation>[2]
+  ) =>
+    registry.invoke<CredentialOperationContract[TId]['result']>(
+      id,
+      input,
+      context
+    );
   const operationToolName = (id: string) =>
     mcpOperationToolName(siteDefinition, id, registry);
   const readTool = registry.has('page.read')
@@ -499,6 +514,175 @@ export function registerCoreMcpOperations(
         }
       )
   );
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'credential.list',
+    {
+      inputSchema: listAgentCredentialsInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: readableAnnotations
+    },
+    async () => {
+      const result = await invokeCredential(
+        'credential.list',
+        {},
+        operationContextFromCredential(credential, 'mcp')
+      );
+      return toolResult(
+        result.ok
+          ? success(result.data)
+          : failure(result.status, result.message, undefined, result.code)
+      );
+    }
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'credential.create',
+    {
+      inputSchema: createAppPasswordInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: additiveAnnotations
+    },
+    async (args) => {
+      // The token reaches this caller once and is never stored: the
+      // idempotency record keeps the result without it, so a replay says the
+      // token cannot be shown again instead of returning it from the
+      // database.
+      let issuedToken: string | undefined;
+      const response = await idempotentTool(
+        credential,
+        operationToolName('credential.create'),
+        args,
+        async () => {
+          const {
+            operatorAttested: _operatorAttested,
+            idempotencyKey,
+            ...input
+          } = args;
+          const result = await invokeCredential(
+            'credential.create',
+            {
+              name: input.name,
+              scopes: input.scopes,
+              expiresInDays: input.expiresInDays,
+              rateLimitPerMinute: input.rateLimitPerMinute
+            },
+            operationContextFromCredential(credential, 'mcp', idempotencyKey)
+          );
+          if (!result.ok) {
+            return {
+              status: result.status,
+              body: failure(
+                result.status,
+                result.message,
+                undefined,
+                result.code
+              )
+            };
+          }
+          const { appPassword, ...created } = result.data;
+          issuedToken = appPassword;
+          return {
+            status: result.status,
+            body: success({
+              ...created,
+              appPassword: null,
+              appPasswordNotice:
+                'The token was returned once, to the first call, and is never stored. If it was lost, revoke this credential and create another.'
+            })
+          };
+        }
+      );
+      const envelope = response.structuredContent;
+      if (issuedToken === undefined || !envelope.ok) return response;
+      const data = (envelope.data ?? {}) as Record<string, unknown>;
+      const { appPasswordNotice: _notice, ...created } = data;
+      return toolResult({
+        ...envelope,
+        data: { ...created, appPassword: issuedToken }
+      });
+    }
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'credential.revoke',
+    {
+      inputSchema: revokeAppPasswordInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: updateAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('credential.revoke'),
+        args,
+        async () => {
+          const result = await invokeCredential(
+            'credential.revoke',
+            { id: args.id },
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.data)
+              : failure(result.status, result.message, undefined, result.code)
+          };
+        }
+      )
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'credential.oauth-grant.revoke',
+    {
+      inputSchema: revokeOAuthGrantInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: updateAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('credential.oauth-grant.revoke'),
+        args,
+        async () => {
+          const result = await invokeCredential(
+            'credential.oauth-grant.revoke',
+            { id: args.id },
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.data)
+              : failure(result.status, result.message, undefined, result.code)
+          };
+        }
+      )
+  );
+
   registerMcpOperation(
     server,
     credential,

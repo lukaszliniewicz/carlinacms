@@ -51,6 +51,7 @@ import {
   type EditableSurfacePageInput
 } from './editable-surface-operations';
 import { createSiteOperationRegistrations } from './site-operations';
+import { createCredentialOperationRegistrations } from './credential-operations';
 
 type PageIdInput = { pageId: string };
 type PageSeoPreviewInput = PageIdInput & {
@@ -263,6 +264,7 @@ export function createPageOperationRegistrations(
     : undefined;
   return [
     ...createSiteOperationRegistrations(),
+    ...createCredentialOperationRegistrations(),
     {
       id: 'page.list',
       handler: ({ input }: { input: PageListInput }) => listApiPages(input)

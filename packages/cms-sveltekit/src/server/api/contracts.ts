@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageField, pageTextField } from '@carlinacms/core/page-fields';
+import { API_SCOPES } from './scopes';
 import { normalizeLocaleCode } from '@carlinacms/sveltekit/server/locale';
 import {
   structuredContentValueSchema,
@@ -771,6 +772,34 @@ export const updateUserAccessInputSchema = updateUserAccessBodySchema
   .extend({ id: idSchema, idempotencyKey: idempotencyKeySchema })
   .strict();
 
+export const listAgentCredentialsInputSchema = z.object({}).strict();
+
+/** Creating an app password is permanent access issuance: the operator must have authorised it. */
+export const createAppPasswordInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    scopes: z.array(z.enum(API_SCOPES)).min(1).max(API_SCOPES.length),
+    expiresInDays: z.number().int().min(1).max(365).default(90),
+    rateLimitPerMinute: z.number().int().min(10).max(300).default(60),
+    idempotencyKey: idempotencyKeySchema,
+    operatorAttested: z.literal(true)
+  })
+  .strict();
+
+export const revokeAppPasswordInputSchema = z
+  .object({
+    id: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const revokeOAuthGrantInputSchema = z
+  .object({
+    id: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
 export const pageLockBodySchema = z
   .object({ lockVersion: z.number().int().min(1) })
   .strict();
@@ -786,10 +815,35 @@ export const deletePageDraftInputSchema = pageLockInputSchema
   .extend({ operatorAttested: z.literal(true) })
   .strict();
 
+const mediaMimeTypeSchema = z
+  .string()
+  .min(1)
+  .max(120)
+  .regex(
+    /^(?:(?:image|video|audio)\/[a-z0-9.+-]+|application\/pdf|text\/vtt)$/i,
+    'Use a media MIME type such as image/png, video/mp4, application/pdf, or text/vtt.'
+  );
+
 export const listMediaInputSchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(25),
-    cursor: cursorSchema
+    cursor: cursorSchema,
+    query: z
+      .string()
+      .trim()
+      .max(120)
+      .optional()
+      .describe(
+        'Search original media filenames. Empty or omitted lists every filename.'
+      ),
+    mimeTypes: z
+      .array(mediaMimeTypeSchema)
+      .min(1)
+      .max(20)
+      .optional()
+      .describe(
+        'Only list assets with one of these MIME types. Omitted lists every type.'
+      )
   })
   .strict();
 

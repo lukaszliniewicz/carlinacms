@@ -310,7 +310,7 @@ describe('__SITE_NAME__ CarlinaCMS consumer', () => {
     expect(adminMount).toContain('...createEngineAdminScreens({');
     expect(adminMount).toContain('...createMediaAdminScreens()');
     expect(adminMount).toContain(
-      '...createAgentAccessAdminScreens(siteDefinition)'
+      '...createAgentAccessAdminScreens(siteDefinition, getOperationRegistry())'
     );
     // Contributed screens resolve their paths through the site registry.
     expect(adminMount).toContain('...siteComposition.adminScreens');

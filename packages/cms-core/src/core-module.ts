@@ -485,6 +485,103 @@ export const coreCmsModule = {
         }
       }
     ),
+    pageOperation(
+      'credential.list',
+      'query',
+      'List app passwords and OAuth grants for agent credentials.',
+      {
+        audiences: ['staff', 'api'],
+        role: 'admin',
+        scopes: ['credentials:manage'],
+        sideEffect: 'none',
+        idempotency: 'none',
+        optimisticLock: false,
+        dataClassification: 'restricted',
+        automation: 'automatic'
+      },
+      {
+        mcp: {
+          name: 'list_agent_credentials',
+          title: 'List agent credentials'
+        },
+        omitted: {
+          rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
+        },
+        ui: { actions: ['admin.agent-access.load'] }
+      }
+    ),
+    pageOperation(
+      'credential.create',
+      'command',
+      'Create an app password for the calling administrator; the token is returned once.',
+      {
+        audiences: ['staff', 'api'],
+        role: 'admin',
+        scopes: ['credentials:manage'],
+        sideEffect: 'immediate-live',
+        idempotency: 'required',
+        optimisticLock: false,
+        dataClassification: 'restricted',
+        automation: 'human-confirmed',
+        automationReason:
+          'Creating an app password issues a new credential with immediate access, so a person must authorise it.',
+        attestation: 'operator',
+        audit: { action: 'api-key.create', entityType: 'api_key' }
+      },
+      {
+        mcp: { name: 'create_app_password', title: 'Create app password' },
+        omitted: {
+          rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
+        },
+        ui: { actions: ['admin.agent-access.create'] }
+      }
+    ),
+    pageOperation(
+      'credential.revoke',
+      'command',
+      'Revoke an app password so it can no longer authenticate.',
+      {
+        audiences: ['staff', 'api'],
+        role: 'admin',
+        scopes: ['credentials:manage'],
+        sideEffect: 'immediate-live',
+        idempotency: 'required',
+        optimisticLock: false,
+        dataClassification: 'restricted',
+        automation: 'automatic',
+        audit: { action: 'api-key.revoke', entityType: 'api_key' }
+      },
+      {
+        mcp: { name: 'revoke_app_password', title: 'Revoke app password' },
+        omitted: {
+          rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
+        },
+        ui: { actions: ['admin.agent-access.revoke'] }
+      }
+    ),
+    pageOperation(
+      'credential.oauth-grant.revoke',
+      'command',
+      'Revoke an OAuth grant together with its access and refresh tokens.',
+      {
+        audiences: ['staff', 'api'],
+        role: 'admin',
+        scopes: ['credentials:manage'],
+        sideEffect: 'destructive',
+        idempotency: 'required',
+        optimisticLock: false,
+        dataClassification: 'restricted',
+        automation: 'automatic',
+        audit: { action: 'oauth-consent.revoke', entityType: 'oauth_client' }
+      },
+      {
+        mcp: { name: 'revoke_oauth_grant', title: 'Revoke OAuth grant' },
+        omitted: {
+          rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
+        },
+        ui: { actions: ['admin.agent-access.revokeOAuth'] }
+      }
+    ),
     pageQuery('page.list', 'List localized pages.', {
       rest: { method: 'GET', path: '/api/v1/pages', operationId: 'listPages' },
       mcp: { name: 'list_pages', title: 'List pages' }

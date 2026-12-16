@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import {
   applyMediaLocalizationChanges,
   groupMediaLocalizations,
@@ -78,7 +78,20 @@ export type PageListInput = {
   limit: number;
   cursor?: string;
 };
-type MediaListInput = { limit: number; cursor?: string };
+export type MediaListInput = {
+  limit: number;
+  cursor?: string;
+  query?: string;
+  mimeTypes?: readonly string[];
+};
+
+function escapedMediaLikeValue(value: string) {
+  return value.replace(/[!%_]/g, '!$&');
+}
+
+function mediaFilenameMatches(value: string) {
+  return sql`${mediaAssets.originalFilename} LIKE ${`%${escapedMediaLikeValue(value)}%`} ESCAPE '!'`;
+}
 
 export async function listApiPages(input: PageListInput) {
   if (!db)
@@ -461,16 +474,27 @@ export async function listApiMedia(input: MediaListInput) {
       message: 'The database is not configured.'
     };
   const cursor = decodeDateIdCursor(input.cursor);
-  const condition = cursor
-    ? or(
+  const conditions: SQL[] = [];
+  if (cursor) {
+    conditions.push(
+      or(
         lt(mediaAssets.createdAt, cursor.at),
         and(eq(mediaAssets.createdAt, cursor.at), lt(mediaAssets.id, cursor.id))
-      )
-    : undefined;
+      )!
+    );
+  }
+  const filenameQuery = (input.query ?? '')
+    .normalize('NFC')
+    .trim()
+    .slice(0, 120);
+  if (filenameQuery) conditions.push(mediaFilenameMatches(filenameQuery));
+  if (input.mimeTypes?.length) {
+    conditions.push(inArray(mediaAssets.mimeType, [...input.mimeTypes]));
+  }
   const rows = await db
     .select()
     .from(mediaAssets)
-    .where(condition)
+    .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(mediaAssets.createdAt), desc(mediaAssets.id))
     .limit(input.limit + 1);
   const selected = rows.slice(0, input.limit);

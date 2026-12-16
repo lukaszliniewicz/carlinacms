@@ -370,7 +370,7 @@ export function createCmsMcpServer(
       {
         title: 'List media',
         description:
-          'List media assets and generated variants using cursor pagination.',
+          'List media assets and generated variants using cursor pagination. Optionally search original filenames with query and filter by mimeTypes, as the media picker does.',
         inputSchema: listMediaInputSchema,
         outputSchema: toolEnvelopeSchema,
         annotations: readableAnnotations
