@@ -81,6 +81,7 @@ import {
   type SiteDefinition
 } from '@carlinacms/core/site-definition';
 import { registerCoreMcpOperations } from './mcp/core-operation-registration';
+import { registerFrameworkTool } from './mcp/framework-tools';
 import {
   actor,
   additiveAnnotations,
@@ -153,8 +154,10 @@ export function createCmsMcpServer(
   const operationRegistry = application.operationRegistry;
 
   if (hasScope(credential, 'schema:read')) {
-    server.registerTool(
-      tool('explain_system'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'explain_system',
       {
         title: `Explain ${siteDefinition.agent.serverName}`,
         description:
@@ -207,8 +210,10 @@ export function createCmsMcpServer(
       })
     );
 
-    server.registerTool(
-      tool('list_block_types'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_block_types',
       {
         title: 'List page building blocks',
         description:
@@ -316,8 +321,10 @@ export function createCmsMcpServer(
   }
 
   if (hasScope(credential, 'media:read')) {
-    server.registerTool(
-      tool('search_openverse_images'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'search_openverse_images',
       {
         title: 'Search openly licensed images',
         description:
@@ -343,8 +350,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('list_media'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_media',
       {
         title: 'List media',
         description:
@@ -363,8 +372,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('get_media'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'get_media',
       {
         title: 'Get media asset',
         description:
@@ -385,8 +396,10 @@ export function createCmsMcpServer(
   }
 
   if (hasScope(credential, 'media:write')) {
-    server.registerTool(
-      tool('import_openverse_image'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'import_openverse_image',
       {
         title: 'Import an Openverse image',
         description: `Import a user-selected Openverse result into the private media library with its source and attribution. Search first, preserve the licence context, then add localized alt text with ${tool('update_media')} before using the asset.`,
@@ -414,8 +427,10 @@ export function createCmsMcpServer(
         )
     );
 
-    server.registerTool(
-      tool('upload_media'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'upload_media',
       {
         title: 'Upload media',
         description:
@@ -434,8 +449,10 @@ export function createCmsMcpServer(
         })
     );
 
-    server.registerTool(
-      tool('update_media'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'update_media',
       {
         title: 'Update media metadata',
         description:
@@ -462,8 +479,10 @@ export function createCmsMcpServer(
     );
 
     if (credential.isAdmin) {
-      server.registerTool(
-        tool('delete_media'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'delete_media',
         {
           title: 'Delete unused media',
           description:
@@ -491,8 +510,10 @@ export function createCmsMcpServer(
   }
 
   if (hasScope(credential, 'site:read')) {
-    server.registerTool(
-      tool('get_maintenance_status'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'get_maintenance_status',
       {
         title: 'Get website maintenance status',
         description:
@@ -511,8 +532,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('list_failed_jobs'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_failed_jobs',
       {
         title: 'List failed or stuck background jobs',
         description:
@@ -531,8 +554,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('audit_content_links'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'audit_content_links',
       {
         title: 'Audit website links',
         description:
@@ -556,8 +581,10 @@ export function createCmsMcpServer(
     );
 
     if (credential.isAdmin) {
-      server.registerTool(
-        tool('list_audit_events'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'list_audit_events',
         {
           title: 'List CMS audit events',
           description:
@@ -587,8 +614,10 @@ export function createCmsMcpServer(
       'site-read'
     );
 
-    server.registerTool(
-      tool('list_navigation'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_navigation',
       {
         title: 'List website navigation',
         description:
@@ -607,8 +636,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('list_redirects'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_redirects',
       {
         title: 'List redirects',
         description:
@@ -627,8 +658,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('list_locales'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'list_locales',
       {
         title: 'List languages and readiness',
         description:
@@ -647,8 +680,10 @@ export function createCmsMcpServer(
       }
     );
 
-    server.registerTool(
-      tool('get_locale_messages'),
+    registerFrameworkTool(
+      server,
+      siteDefinition.agent,
+      'get_locale_messages',
       {
         title: 'Get interface messages',
         description:
@@ -678,8 +713,10 @@ export function createCmsMcpServer(
     );
 
     if (credential.isAdmin) {
-      server.registerTool(
-        tool('retry_failed_job'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'retry_failed_job',
         {
           title: 'Retry failed background job',
           description: `Re-queue a failed media job or release an errored publication schedule after explicit approval. Read ${tool('list_failed_jobs')} first and send its exact updatedAt timestamp.`,
@@ -704,8 +741,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('repair_page_media_usages'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'repair_page_media_usages',
         {
           title: 'Repair page media usage',
           description:
@@ -734,8 +773,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('update_site_configuration'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'update_site_configuration',
         {
           title: 'Configure site workflow',
           description:
@@ -772,8 +813,10 @@ export function createCmsMcpServer(
         'configuration'
       );
 
-      server.registerTool(
-        tool('add_navigation_item'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'add_navigation_item',
         {
           title: 'Add navigation link',
           description:
@@ -802,8 +845,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('update_navigation_item'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'update_navigation_item',
         {
           title: 'Update navigation link',
           description:
@@ -833,8 +878,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('reorder_navigation'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'reorder_navigation',
         {
           title: 'Reorder navigation links',
           description:
@@ -865,8 +912,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('remove_navigation_item'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'remove_navigation_item',
         {
           title: 'Remove navigation link',
           description:
@@ -896,8 +945,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('add_redirect'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'add_redirect',
         {
           title: 'Add redirect',
           description:
@@ -918,8 +969,10 @@ export function createCmsMcpServer(
           })
       );
 
-      server.registerTool(
-        tool('update_redirect'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'update_redirect',
         {
           title: 'Update redirect',
           description:
@@ -949,8 +1002,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('remove_redirect'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'remove_redirect',
         {
           title: 'Remove redirect',
           description:
@@ -980,8 +1035,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('add_locale'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'add_locale',
         {
           title: 'Add website language',
           description:
@@ -1002,8 +1059,10 @@ export function createCmsMcpServer(
           })
       );
 
-      server.registerTool(
-        tool('update_locale'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'update_locale',
         {
           title: 'Update or activate language',
           description:
@@ -1028,8 +1087,10 @@ export function createCmsMcpServer(
           })
       );
 
-      server.registerTool(
-        tool('update_locale_messages'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'update_locale_messages',
         {
           title: 'Update interface messages',
           description:
@@ -1059,8 +1120,10 @@ export function createCmsMcpServer(
           )
       );
 
-      server.registerTool(
-        tool('set_primary_locale'),
+      registerFrameworkTool(
+        server,
+        siteDefinition.agent,
+        'set_primary_locale',
         {
           title: 'Set primary language',
           description:

@@ -160,6 +160,17 @@ MCP parity unless explicitly human-only; human-confirmed metadata is not an
 operator attestation. Public/guest actions use their own principals and guarded
 contracts. Server providers resolve capability versions and readiness explicitly.
 
+Hand-written MCP tools that are not registry operations are listed in
+`frameworkMcpTools` in
+`packages/cms-sveltekit/src/server/api/mcp/framework-tools.ts`, each with a
+one-sentence reason, and are registered only through `registerFrameworkTool`,
+which rejects a name with no manifest entry. The manifest test
+(`tests/unit/mcp-tool-manifest.test.ts`) checks that every registered tool
+is either a registry MCP adapter or a listed framework tool, and that every
+listed framework tool is registered. Prefer a registry operation for new
+behaviour; a hand-written framework tool is for behaviour that has no
+registry operation behind it yet.
+
 OpenAPI lists mounted REST adapters only. Extend
 `DEFAULT_PROFILE_REST_OPERATION_IDS` when corresponding routes are actually
 mounted. Page operations available through staff/MCP and legacy admin endpoints
