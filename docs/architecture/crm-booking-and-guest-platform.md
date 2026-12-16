@@ -213,6 +213,44 @@ adapter initially supports only publicly verified invoice creation and PDF
 download; correction, cancellation, and status capabilities remain explicitly
 unsupported until ING documents or enables them.
 
+### Payments through MCP
+
+`@carlinacms/module-payments/server/mcp` exports
+`registerPaymentsMcpOperations(server, credential, siteDefinition, registry, options?)`.
+An installation mounts it explicitly from its MCP application's
+`registerModuleOperations` hook. Nothing is exposed until an installation does,
+and the module contributes no REST routes. All six operations are available to
+an administrator credential holding their scope:
+
+| Tool | Scope | Automation |
+| --- | --- | --- |
+| `payments.obligation.read` | `payments:read` | automatic |
+| `payments.obligation.create` | `payments:write` | automatic |
+| `payments.collection-attempt.begin` | `payments:write` | automatic |
+| `payments.dispute.record` | `payments:write` | automatic |
+| `payments.obligation.cancel` | `payments:write` | automatic |
+| `payments.refund.request` | `payments:refund` | human-confirmed, operator attestation |
+
+`payments:write` also satisfies `payments:read`; `payments:refund` is separate
+and satisfies neither. The refund tool requires `operatorAttested: true` and
+records a refund request only. It does not move money or call the payment
+provider: the installation refund dispatcher later claims the requested refund
+and executes it with the provider, and completion or failure is recorded
+separately. `collection-attempt.begin` likewise calls no provider; it records
+an attempt in `created` state before provider handoff.
+
+Commands carry the service's `requestId` and `correlationId`. `requestId`
+doubles as the invocation idempotency key and stays in the input because the
+service persists its request receipts with the command. Cancellation also
+carries `lockVersion`; a collection attempt additionally carries its provider
+`idempotencyKey`, which is domain evidence the service hashes. Obligation dates
+are UTC timestamp strings and are converted to the service's date values.
+
+Provider-facing service methods stay installation adapters and webhooks, not
+MCP tools: attaching a provider attempt reference, recording and rejecting
+provider events, reconciling a collection, recovering a provisioned
+obligation, and claiming, completing, failing or suspending a refund dispatch.
+
 ## 3. Package and composition rules
 
 - Preserve `site -> modules/integrations -> engine`.

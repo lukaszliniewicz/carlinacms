@@ -7,7 +7,9 @@ import type {
   PaymentsRecordDisputeInput,
   PaymentsRepository,
   PaymentsRequestRefundInput,
-  PaymentsObligationRecord
+  PaymentsObligationRecord,
+  PaymentsResult,
+  PaymentsStaffActor
 } from './contracts';
 import type { createPaymentsService } from './service';
 
@@ -31,7 +33,7 @@ export interface PaymentsOperationContract {
   };
   'payments.obligation.read': {
     input: { readonly obligationId: string };
-    result: Promise<PaymentsObligationRecord | null>;
+    result: Promise<PaymentsResult<PaymentsObligationRecord>>;
   };
   'payments.obligation.create': {
     input: PaymentsCreateObligationInput;
@@ -51,31 +53,63 @@ export interface PaymentsOperationContract {
   };
 }
 
-function paymentsStaffActor(context: OperationContext) {
-  try {
-    if (
-      !context ||
-      typeof context !== 'object' ||
-      context.surface !== 'admin' ||
-      !context.principal ||
-      context.principal.kind !== 'staff' ||
-      context.principal.isAdmin !== true ||
-      typeof context.principal.userId !== 'string' ||
-      context.principal.userId.length === 0 ||
-      context.principal.userId.length > 128 ||
-      context.principal.userId.trim() !== context.principal.userId
-    ) {
-      throw new Error();
-    }
-    return {
-      surface: 'admin' as const,
-      actorId: context.principal.userId
-    };
-  } catch {
+function validActorId(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 128 &&
+    value.trim() === value
+  );
+}
+
+function paymentsActor(context: OperationContext): PaymentsStaffActor {
+  const denied = (): never => {
     throw new Error(
-      'Payments administration requires an authenticated administrator on the admin surface.'
+      'Payments administration requires an authenticated administrator.'
     );
+  };
+  if (
+    !context ||
+    typeof context !== 'object' ||
+    !context.principal ||
+    typeof context.principal !== 'object'
+  ) {
+    return denied();
   }
+  const { surface, principal } = context;
+  if (surface === 'admin' && principal.kind === 'staff') {
+    if (principal.isAdmin === true && validActorId(principal.userId)) {
+      return { surface: 'admin', actorId: principal.userId };
+    }
+    return denied();
+  }
+  if (surface === 'mcp' && principal.kind === 'api') {
+    if (principal.isAdmin === true && validActorId(principal.userId)) {
+      return { surface: 'mcp', actorId: principal.userId };
+    }
+    return denied();
+  }
+  return denied();
+}
+
+/**
+ * MCP transports dates as ISO strings; the service contract takes Date
+ * values. Server-side admin callers already pass Dates and are untouched.
+ */
+function withPaymentsDates(
+  input: PaymentsCreateObligationInput
+): PaymentsCreateObligationInput {
+  const { dueAt, expiresAt, provisioningDeadlineAt } = input;
+  const converted = {
+    ...(typeof dueAt === 'string' ? { dueAt: new Date(dueAt) } : {}),
+    ...(typeof expiresAt === 'string'
+      ? { expiresAt: new Date(expiresAt) }
+      : {}),
+    ...(typeof provisioningDeadlineAt === 'string'
+      ? { provisioningDeadlineAt: new Date(provisioningDeadlineAt) }
+      : {})
+  };
+  return Object.keys(converted).length > 0 ? { ...input, ...converted } : input;
 }
 
 /**
@@ -93,8 +127,23 @@ export function createPaymentsOperationRegistrations(
         input: PaymentsOperationContract['payments.obligation.read']['input'],
         context: OperationContext
       ) => {
-        paymentsStaffActor(context);
-        return repository.findObligation(input.obligationId);
+        paymentsActor(context);
+        const obligation = await repository.findObligation(input.obligationId);
+        // Same envelope as the service commands, so MCP maps the read like
+        // every other Payments result instead of reporting it unavailable.
+        return obligation
+          ? {
+              ok: true as const,
+              status: 200 as const,
+              data: obligation,
+              replayed: false as const
+            }
+          : {
+              ok: false as const,
+              status: 404 as const,
+              code: 'not-found' as const,
+              message: 'Payment record was not found.'
+            };
       }
     },
     {
@@ -102,28 +151,32 @@ export function createPaymentsOperationRegistrations(
       handler: async (
         input: PaymentsCreateObligationInput,
         context: OperationContext
-      ) => service.createObligation(input, paymentsStaffActor(context))
+      ) =>
+        service.createObligation(
+          withPaymentsDates(input),
+          paymentsActor(context)
+        )
     },
     {
       id: 'payments.collection-attempt.begin',
       handler: async (
         input: PaymentsBeginCollectionInput,
         context: OperationContext
-      ) => service.beginCollection(input, paymentsStaffActor(context))
+      ) => service.beginCollection(input, paymentsActor(context))
     },
     {
       id: 'payments.refund.request',
       handler: async (
         input: PaymentsRequestRefundInput,
         context: OperationContext
-      ) => service.requestRefund(input, paymentsStaffActor(context))
+      ) => service.requestRefund(input, paymentsActor(context))
     },
     {
       id: 'payments.dispute.record',
       handler: async (
         input: PaymentsRecordDisputeInput,
         context: OperationContext
-      ) => service.recordDispute(input, paymentsStaffActor(context))
+      ) => service.recordDispute(input, paymentsActor(context))
     },
     {
       id: 'payments.obligation.cancel',
@@ -131,7 +184,7 @@ export function createPaymentsOperationRegistrations(
         input: PaymentsCancelObligationInput,
         context: OperationContext
       ) => {
-        const actor = paymentsStaffActor(context);
+        const actor = paymentsActor(context);
         if (!service.cancelObligation) {
           return {
             ok: false as const,
