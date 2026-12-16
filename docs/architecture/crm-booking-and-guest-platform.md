@@ -1177,6 +1177,44 @@ operation contracts.
 The visual booking component may be custom, but its editable copy/media still
 declares stable localization, media, SEO, validation, and agent contracts.
 
+### CRM through MCP
+
+Every operation on the CRM admin screen is also available as an MCP tool to
+an administrator credential, under the scopes its policy declares. The module
+contributes no REST routes. An installation mounts the tools explicitly from
+its MCP application's `registerModuleOperations` hook:
+
+```ts
+import { registerCrmMcpOperations } from '@carlinacms/module-crm/server/mcp';
+
+registerModuleOperations(server, credential, definition, registry, phase) {
+  if (phase === 'domain') {
+    registerCrmMcpOperations(server, credential, definition, registry);
+  }
+}
+```
+
+- `crm:read` covers the five queries: party list and read, candidate search,
+  interaction list, and association read.
+- `crm:write` covers the ordinary commands: party create and update,
+  interaction create, tag and relationship replacement, and merge preparation.
+  Commands take an `idempotencyKey` (8 to 120 letters, digits, dots,
+  underscores, colons or hyphens); the registrar removes it from the tool
+  input and the handlers pass it to the service request ids the admin form
+  supplies directly. Locked commands also take `lockVersion`.
+- `crm.party.merge.apply` additionally needs `crm:privacy` and is the only
+  attested tool: its schema requires `operatorAttested: true`, stating that
+  the person the agent acts for authorised this exact irreversible merge.
+  The admin screen keeps its own typed acknowledgement as the equivalent
+  confirmation there.
+- The association-recovery confirmation on the admin screen guards only the
+  browser's bounded recovery drafts, which can lose submitted values. MCP
+  input is structured, so no equivalent confirmation is needed.
+- The privacy service (export, restrict, rectify, anonymize) is not an
+  operation and stays out of MCP: the module registers it as a retention
+  participant through its contribution, and no admin screen or route exposes
+  it directly.
+
 ## 11. SSR, SEO, media, localization, and security
 
 - The operation context uses discriminated principals for `staff`, `api`,

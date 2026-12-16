@@ -17,7 +17,7 @@ export const CRM_MANUAL_SOURCE = 'crm.manual';
 export interface CrmAdminActor {
   readonly userId: string;
   readonly ipAddress: string;
-  readonly surface: 'admin';
+  readonly surface: 'admin' | 'mcp';
 }
 
 export interface CrmAdminNameInput {

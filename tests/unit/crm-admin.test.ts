@@ -126,7 +126,7 @@ function registryFor(implementation: ReturnType<typeof service>) {
 }
 
 describe('CRM administrator operations', () => {
-  it('declares only human administrator UI operations with no API discovery', () => {
+  it('declares administrator operations for the admin surface and MCP with scoped policies', () => {
     const operations = crmCmsModule.operations ?? [];
     expect(operations.map((operation) => operation.id)).toEqual([
       'crm.party.list',
@@ -142,19 +142,43 @@ describe('CRM administrator operations', () => {
       'crm.party.merge.prepare',
       'crm.party.merge.apply'
     ]);
+    const expectedScopes: Readonly<Record<string, readonly string[]>> = {
+      'crm.party.list': ['crm:read'],
+      'crm.party.read': ['crm:read'],
+      'crm.party.find-candidates': ['crm:read'],
+      'crm.party.create': ['crm:write'],
+      'crm.party.update': ['crm:write'],
+      'crm.interaction.list': ['crm:read'],
+      'crm.interaction.create': ['crm:write'],
+      'crm.party.associations.read': ['crm:read'],
+      'crm.party.tags.replace': ['crm:write'],
+      'crm.party.relationships.replace': ['crm:write'],
+      'crm.party.merge.prepare': ['crm:write'],
+      'crm.party.merge.apply': ['crm:write', 'crm:privacy']
+    };
     for (const operation of operations) {
+      const isMergeApply = operation.id === 'crm.party.merge.apply';
       expect(operation.policy).toMatchObject({
-        audiences: ['staff'],
+        audiences: ['staff', 'api'],
         role: 'admin',
-        scopes: [],
-        automation: 'human-only'
+        scopes: expectedScopes[operation.id],
+        automation: isMergeApply ? 'human-confirmed' : 'automatic'
       });
+      if (isMergeApply) {
+        expect(operation.policy?.attestation).toBe('operator');
+      } else {
+        expect(operation.policy?.attestation).toBeUndefined();
+      }
       expect(operation.policy?.dataClassification).toBe(
         operation.id.startsWith('crm.party.merge.') ? 'restricted' : 'personal'
       );
-      expect(operation.adapters).toEqual({ ui: expect.any(Object) });
+      expect(operation.adapters?.ui).toEqual(expect.any(Object));
+      expect(operation.adapters?.mcp).toEqual({
+        name: operation.id.replace(/[.-]/gu, '_'),
+        title: expect.any(String)
+      });
+      expect(operation.adapters?.omitted?.rest).toEqual(expect.any(String));
       expect(operation.adapters?.rest).toBeUndefined();
-      expect(operation.adapters?.mcp).toBeUndefined();
     }
     expect(
       operations
@@ -195,7 +219,8 @@ describe('CRM administrator operations', () => {
       expect.objectContaining({
         sideEffect: 'destructive',
         idempotency: 'required',
-        optimisticLock: true,
+        // Dual expected-version locks are service-enforced; see definition.ts.
+        optimisticLock: false,
         dataClassification: 'restricted'
       })
     ]);
@@ -268,6 +293,30 @@ describe('CRM administrator operations', () => {
       'server-issued-request-1',
       { userId: 'admin-1', ipAddress: '2001:db8::1', surface: 'admin' }
     );
+  });
+
+  it('lets an administrator apply a reviewed merge through the registry', async () => {
+    // Regression: the operation once declared optimisticLock without a
+    // top-level lockVersion, so the registry refused it on every surface.
+    const implementation = service();
+    const registry = registryFor(implementation);
+    await registry.invoke(
+      'crm.party.merge.apply',
+      {
+        survivorPartyId: 'party-1',
+        loserPartyId: 'party-2',
+        survivorExpectedVersion: 3,
+        loserExpectedVersion: 5,
+        planHash: 'a'.repeat(64),
+        reviewToken: 'raw-token',
+        requestId: 'apply-request-1'
+      },
+      operationContextFromEditor(
+        { user: { id: 'admin-1' }, isAdmin: true },
+        '2001:db8::1'
+      )
+    );
+    expect(implementation.applyMerge).toHaveBeenCalledTimes(1);
   });
 
   it('keeps merge receipt and apply commands on the administrator-only operation boundary', async () => {

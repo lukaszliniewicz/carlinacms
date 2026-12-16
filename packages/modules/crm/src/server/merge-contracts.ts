@@ -17,7 +17,7 @@ export interface CrmMergeHashProvider {
 export interface CrmMergeActor {
   readonly userId: string;
   readonly ipAddress: string;
-  readonly surface: 'admin';
+  readonly surface: 'admin' | 'mcp';
 }
 
 export interface CrmMergePartyRef {

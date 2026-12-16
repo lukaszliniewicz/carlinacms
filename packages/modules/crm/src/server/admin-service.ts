@@ -183,8 +183,8 @@ function failure<T>(
 }
 
 function validActor(actor: CrmAdminActor): void {
-  if (!actor || actor.surface !== 'admin')
-    throw new Error('CRM administration requires the admin surface.');
+  if (!actor || (actor.surface !== 'admin' && actor.surface !== 'mcp'))
+    throw new Error('CRM administration requires the admin surface or MCP.');
   requireOpaqueToken(actor.userId, 'administrator id', 36);
   requireOpaqueToken(actor.ipAddress, 'administrator IP address', 64);
 }

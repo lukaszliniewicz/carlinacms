@@ -13,20 +13,33 @@ import type {
 import type { CrmAdminService } from './admin-service';
 
 function crmAdminActor(context: OperationContext) {
+  const principal = context.principal;
   if (
-    context.surface !== 'admin' ||
-    context.principal.kind !== 'staff' ||
-    !context.principal.isAdmin
+    !(
+      (context.surface === 'admin' && principal.kind === 'staff') ||
+      (context.surface === 'mcp' && principal.kind === 'api')
+    ) ||
+    !principal.isAdmin
   ) {
     throw new Error(
-      'CRM administration requires an authenticated administrator on the admin surface.'
+      'CRM administration requires an authenticated administrator on the admin surface or through MCP.'
     );
   }
   return {
-    userId: context.principal.userId,
-    ipAddress: context.principal.ipAddress,
-    surface: 'admin' as const
+    userId: principal.userId,
+    ipAddress: principal.ipAddress,
+    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const)
   };
+}
+
+/**
+ * The admin form supplies each command's request id in its input; MCP tools
+ * use the shared `idempotencyKey`, which the registrar strips from the input
+ * and places in the operation context. Prefer the explicit field so the
+ * admin path is unchanged.
+ */
+function crmRequestId(context: OperationContext, field: unknown): unknown {
+  return field ?? context.idempotencyKey;
 }
 
 export interface CrmOperationContract {
@@ -43,7 +56,7 @@ export interface CrmOperationContract {
     result: ReturnType<CrmAdminService['findCandidates']>;
   };
   'crm.party.create': {
-    input: { input: CrmAdminPartyInput; createRequestId: unknown };
+    input: { input: CrmAdminPartyInput; createRequestId?: unknown };
     result: ReturnType<CrmAdminService['create']>;
   };
   'crm.party.update': {
@@ -62,7 +75,7 @@ export interface CrmOperationContract {
     input: {
       partyId: unknown;
       input: CrmAdminInteractionInput;
-      requestId: unknown;
+      requestId?: unknown;
     };
     result: ReturnType<CrmAdminService['createInteraction']>;
   };
@@ -82,7 +95,7 @@ export interface CrmOperationContract {
     input: {
       survivorPartyId: unknown;
       loserPartyId: unknown;
-      requestId: unknown;
+      requestId?: unknown;
     };
     result: ReturnType<CrmAdminService['prepareMerge']>;
   };
@@ -94,7 +107,7 @@ export interface CrmOperationContract {
       loserExpectedVersion: unknown;
       planHash: unknown;
       reviewToken: unknown;
-      requestId: unknown;
+      requestId?: unknown;
     };
     result: ReturnType<CrmAdminService['applyMerge']>;
   };
@@ -102,8 +115,10 @@ export interface CrmOperationContract {
 
 /**
  * The installation creates this registration set with its database and lookup
- * protector. No global CRM service, client fetch endpoint, REST route, or MCP
- * adapter is registered by the module.
+ * protector. No global CRM service, client fetch endpoint or REST route is
+ * registered by the module; an installation that wants MCP tools mounts
+ * `registerCrmMcpOperations` explicitly, which invokes these same handlers
+ * through the registry as an administrator API credential.
  */
 export function createCrmOperationRegistrations(
   service: CrmAdminService
@@ -130,9 +145,14 @@ export function createCrmOperationRegistrations(
         {
           input,
           createRequestId
-        }: { input: CrmAdminPartyInput; createRequestId: unknown },
+        }: { input: CrmAdminPartyInput; createRequestId?: unknown },
         context: OperationContext
-      ) => service.create(input, createRequestId, crmAdminActor(context))
+      ) =>
+        service.create(
+          input,
+          crmRequestId(context, createRequestId),
+          crmAdminActor(context)
+        )
     },
     {
       id: 'crm.party.update',
@@ -166,14 +186,14 @@ export function createCrmOperationRegistrations(
         }: {
           partyId: unknown;
           input: CrmAdminInteractionInput;
-          requestId: unknown;
+          requestId?: unknown;
         },
         context: OperationContext
       ) =>
         service.createInteraction(
           partyId,
           input,
-          requestId,
+          crmRequestId(context, requestId),
           crmAdminActor(context)
         )
     },
@@ -202,10 +222,18 @@ export function createCrmOperationRegistrations(
         input: {
           survivorPartyId: unknown;
           loserPartyId: unknown;
-          requestId: unknown;
+          requestId?: unknown;
         },
         context: OperationContext
-      ) => service.prepareMerge(input, crmAdminActor(context))
+      ) =>
+        service.prepareMerge(
+          {
+            survivorPartyId: input.survivorPartyId,
+            loserPartyId: input.loserPartyId,
+            requestId: crmRequestId(context, input.requestId)
+          },
+          crmAdminActor(context)
+        )
     },
     {
       id: 'crm.party.merge.apply',
@@ -217,10 +245,22 @@ export function createCrmOperationRegistrations(
           loserExpectedVersion: unknown;
           planHash: unknown;
           reviewToken: unknown;
-          requestId: unknown;
+          requestId?: unknown;
         },
         context: OperationContext
-      ) => service.applyMerge(input, crmAdminActor(context))
+      ) =>
+        service.applyMerge(
+          {
+            survivorPartyId: input.survivorPartyId,
+            loserPartyId: input.loserPartyId,
+            survivorExpectedVersion: input.survivorExpectedVersion,
+            loserExpectedVersion: input.loserExpectedVersion,
+            planHash: input.planHash,
+            reviewToken: input.reviewToken,
+            requestId: crmRequestId(context, input.requestId)
+          },
+          crmAdminActor(context)
+        )
     }
   ] as const satisfies readonly OperationRegistration[];
 }

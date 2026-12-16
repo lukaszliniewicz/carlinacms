@@ -56,7 +56,7 @@ function sha256Output(value: unknown, field: string): string {
 }
 
 function validActor(actor: CrmMergeActor): void {
-  if (!actor || actor.surface !== 'admin')
+  if (!actor || (actor.surface !== 'admin' && actor.surface !== 'mcp'))
     throw new Error('CRM merge actor is invalid.');
   opaque(actor.userId, 'actor', 36);
   opaque(actor.ipAddress, 'ip address', 64);

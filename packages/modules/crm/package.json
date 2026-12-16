@@ -45,7 +45,9 @@
     "@carlinacms/core": "workspace:0.8.2",
     "@carlinacms/sveltekit": "workspace:0.8.2",
     "drizzle-orm": "0.45.4",
-    "libphonenumber-js": "1.13.18"
+    "libphonenumber-js": "1.13.18",
+    "@modelcontextprotocol/server": "2.0.0-beta.4",
+    "zod": "4.4.3"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1",

@@ -1,0 +1,272 @@
+import { z } from 'zod';
+import { idempotencyKeySchema } from '@carlinacms/sveltekit/server/api/contracts';
+import { CRM_ASSOCIATION_KEY_PATTERN } from './association-contracts';
+
+const PARTY_ID_MAX = 36;
+const REVIEW_TOKEN_MAX = 256;
+const NAME_MAX = 120;
+const ORGANIZATION_MAX = 180;
+const DISPLAY_NAME_MAX = 240;
+const CONTACT_VALUE_MAX = 500;
+const STREET_MAX = 255;
+const LOCALITY_MAX = 120;
+const REGION_MAX = 120;
+const POSTAL_CODE_MAX = 32;
+const ADDRESS_LABEL_MAX = 120;
+const TAG_MAX = 32;
+const RELATIONSHIP_MAX = 64;
+const INTERACTION_TITLE_MAX = 255;
+const INTERACTION_BODY_MAX = 12_000;
+const INTERACTION_BODY_BYTES_MAX = 60_000;
+
+function containsControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/** Mirrors the service's opaque-token grammar for party and cursor ids. */
+function opaqueString(maximum: number) {
+  return z
+    .string()
+    .min(1)
+    .max(maximum)
+    .refine(
+      (value) => value.trim() === value && !containsControlCharacters(value)
+    );
+}
+
+const partyId = opaqueString(PARTY_ID_MAX);
+const lockVersion = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
+const listLimit = z.union([z.literal(25), z.literal(50)]);
+const partyKind = z.enum(['person', 'organization']);
+const partyState = z.enum(['active', 'restricted', 'anonymized', 'merged']);
+
+function validCursorId(value: unknown): boolean {
+  return (
+    typeof value === 'string' &&
+    value.length >= 1 &&
+    value.length <= PARTY_ID_MAX &&
+    value.trim() === value &&
+    !containsControlCharacters(value)
+  );
+}
+
+/**
+ * The service cursor is a two-element JSON array of an ISO timestamp and an
+ * opaque id. The service parses and rejects anything else; this refine keeps
+ * the tool schema to the same shape.
+ */
+function cursorSchema() {
+  return z
+    .string()
+    .min(1)
+    .max(256)
+    .refine((value) => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        return (
+          Array.isArray(parsed) &&
+          parsed.length === 2 &&
+          typeof parsed[0] === 'string' &&
+          Number.isFinite(new Date(parsed[0]).getTime()) &&
+          validCursorId(parsed[1])
+        );
+      } catch {
+        return false;
+      }
+    });
+}
+
+function crmText(maximum: number) {
+  return z
+    .string()
+    .max(maximum)
+    .refine((value) => !containsControlCharacters(value));
+}
+
+const nameInput = z
+  .strictObject({
+    given: crmText(NAME_MAX).optional(),
+    family: crmText(NAME_MAX).optional(),
+    organization: crmText(ORGANIZATION_MAX).optional(),
+    display: crmText(DISPLAY_NAME_MAX).optional()
+  })
+  .refine((name) =>
+    [name.given, name.family, name.organization, name.display].some((field) =>
+      field?.trim()
+    )
+  );
+
+const contactInput = z.strictObject({
+  kind: z.enum(['email', 'phone']),
+  value: z
+    .string()
+    .min(1)
+    .max(CONTACT_VALUE_MAX)
+    .refine((value) => !containsControlCharacters(value)),
+  verified: z.boolean().optional()
+});
+
+const addressInput = z.strictObject({
+  street: z
+    .string()
+    .min(1)
+    .max(STREET_MAX)
+    .refine((value) => !containsControlCharacters(value)),
+  locality: crmText(LOCALITY_MAX).optional(),
+  region: crmText(REGION_MAX).optional(),
+  postalCode: crmText(POSTAL_CODE_MAX).optional(),
+  countryCode: z.string().regex(/^[A-Z]{2}$/u),
+  label: crmText(ADDRESS_LABEL_MAX).optional()
+});
+
+const partyInput = z.strictObject({
+  kind: partyKind,
+  names: z.array(nameInput).max(8),
+  contactPoints: z.array(contactInput).max(16),
+  addresses: z.array(addressInput).max(8)
+});
+
+const associationKey = z.string().regex(CRM_ASSOCIATION_KEY_PATTERN);
+
+function containsInteractionControls(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if ((code <= 0x1f && code !== 0x0a) || (code >= 0x7f && code <= 0x9f)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizedInteractionText(value: string): string {
+  return value.normalize('NFC').replace(/\r\n?/gu, '\n');
+}
+
+const interactionTitle = z.string().refine((value) => {
+  const normalized = normalizedInteractionText(value);
+  const trimmed = normalized.trim();
+  return (
+    trimmed.length > 0 &&
+    Array.from(trimmed).length <= INTERACTION_TITLE_MAX &&
+    !normalized.includes('\n') &&
+    !containsInteractionControls(normalized)
+  );
+});
+
+const interactionBody = z.string().refine((value) => {
+  const normalized = normalizedInteractionText(value);
+  const trimmed = normalized.trim();
+  return (
+    trimmed.length > 0 &&
+    Array.from(trimmed).length <= INTERACTION_BODY_MAX &&
+    new TextEncoder().encode(trimmed).length <= INTERACTION_BODY_BYTES_MAX &&
+    !containsInteractionControls(normalized)
+  );
+});
+
+const distinctParties = (input: {
+  readonly survivorPartyId: string;
+  readonly loserPartyId: string;
+}): boolean => input.survivorPartyId !== input.loserPartyId;
+
+export const crmMcpInputSchemas = {
+  'crm.party.list': z.strictObject({
+    limit: listLimit.optional(),
+    cursor: cursorSchema().optional(),
+    kind: partyKind.optional(),
+    state: partyState.optional()
+  }),
+  'crm.party.read': z.strictObject({
+    partyId
+  }),
+  'crm.party.find-candidates': z.strictObject({
+    kind: partyKind.optional(),
+    contactPoints: z.array(contactInput).max(16).optional(),
+    limit: z.number().int().min(1).max(10).optional()
+  }),
+  'crm.party.create': z.strictObject({
+    input: partyInput,
+    idempotencyKey: idempotencyKeySchema
+  }),
+  'crm.party.update': z.strictObject({
+    partyId,
+    input: partyInput,
+    lockVersion,
+    idempotencyKey: idempotencyKeySchema
+  }),
+  'crm.interaction.list': z.strictObject({
+    partyId,
+    limit: listLimit.optional(),
+    cursor: cursorSchema().optional()
+  }),
+  'crm.interaction.create': z.strictObject({
+    partyId,
+    input: z.strictObject({
+      title: interactionTitle,
+      body: interactionBody
+    }),
+    idempotencyKey: idempotencyKeySchema
+  }),
+  'crm.party.associations.read': z.strictObject({
+    partyId
+  }),
+  'crm.party.tags.replace': z
+    .strictObject({
+      partyId,
+      lockVersion,
+      tagKeys: z.array(associationKey).max(TAG_MAX),
+      idempotencyKey: idempotencyKeySchema
+    })
+    .refine((input) => new Set(input.tagKeys).size === input.tagKeys.length),
+  'crm.party.relationships.replace': z
+    .strictObject({
+      partyId,
+      lockVersion,
+      relationships: z
+        .array(
+          z.strictObject({
+            targetPartyId: partyId,
+            relationType: associationKey
+          })
+        )
+        .max(RELATIONSHIP_MAX),
+      idempotencyKey: idempotencyKeySchema
+    })
+    .refine(
+      (input) =>
+        input.relationships.every(
+          (relationship) => relationship.targetPartyId !== input.partyId
+        ) &&
+        new Set(
+          input.relationships.map(
+            (relationship) =>
+              `${relationship.targetPartyId}\u0000${relationship.relationType}`
+          )
+        ).size === input.relationships.length
+    ),
+  'crm.party.merge.prepare': z
+    .strictObject({
+      survivorPartyId: partyId,
+      loserPartyId: partyId,
+      idempotencyKey: idempotencyKeySchema
+    })
+    .refine(distinctParties),
+  'crm.party.merge.apply': z
+    .strictObject({
+      survivorPartyId: partyId,
+      loserPartyId: partyId,
+      survivorExpectedVersion: lockVersion,
+      loserExpectedVersion: lockVersion,
+      planHash: z.string().regex(/^[a-f0-9]{64}$/u),
+      reviewToken: opaqueString(REVIEW_TOKEN_MAX),
+      idempotencyKey: idempotencyKeySchema,
+      operatorAttested: z.literal(true)
+    })
+    .refine(distinctParties)
+} as const;
+
+export type CrmMcpOperationId = keyof typeof crmMcpInputSchemas;
