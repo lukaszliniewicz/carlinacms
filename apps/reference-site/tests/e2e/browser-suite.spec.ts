@@ -1134,12 +1134,44 @@ test.describe.serial('browser suite', () => {
           response.ok(),
           'the save carrying the data block succeeded'
         ).toBe(true);
+        // Read before the reload, which discards the response body.
+        const { lockVersion } = (await response.json()) as {
+          lockVersion: number;
+        };
         await page.reload();
         await expect(
           page
             .getByRole('group', { name: 'Page content' })
             .getByText('Placed by the browser suite', { exact: true })
         ).toBeVisible();
+
+        // The API refuses a fourth block kind on the same page, as the
+        // palette does: replay the editor's save with a heading 3 added.
+        const request = response.request();
+        const input = JSON.parse(request.postData() ?? '{}') as {
+          bodyHtml: string;
+          lockVersion: number;
+        };
+        const refused = await page.request.patch(request.url(), {
+          headers: { origin: new URL(request.url()).origin },
+          data: {
+            ...input,
+            bodyHtml: `${input.bodyHtml}<h3>Not allowed here</h3>`,
+            lockVersion
+          }
+        });
+        expect(refused.status(), 'the API refuses a fourth block kind').toBe(
+          400
+        );
+        expect(await refused.json()).toMatchObject({
+          code: 'page.blocks_invalid',
+          blockIssues: [
+            expect.objectContaining({
+              code: 'block_not_allowed',
+              kind: 'heading-3'
+            })
+          ]
+        });
       });
     });
   });

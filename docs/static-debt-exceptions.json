@@ -408,7 +408,7 @@
         },
         {
           "path": "packages/cms-sveltekit/src/components/ContentRenderer.svelte",
-          "expression": "{@html html}",
+          "expression": "{@html segment.html}",
           "reason": "Caller supplies CMS-sanitized rich text; this component renders that contract."
         },
         {
@@ -457,6 +457,11 @@
       "reason": "Internal paths use resolve; the analyzer cannot prove mixed external/fragment branches or the existing variantHref helper.",
       "removal": "Analyzer accepts the mixed path contract or link no longer supports mixed destinations.",
       "sites": [
+        {
+          "path": "apps/reference-site/src/lib/site/components/CallToActionBlock.svelte",
+          "expression": "linkHref(href)",
+          "reason": "Internal destinations use resolve(); an editor's external or mailto link is preserved."
+        },
         {
           "path": "apps/reference-site/src/lib/site/components/SiteFooter.svelte",
           "expression": "item.href",

@@ -43,7 +43,9 @@
   // context, or with no data block in the HTML, the body stays one string.
   const rendering = dataBlockRendering();
   const segments = $derived(
-    rendering && html.includes('data-block-data') ? splitDataBlocks(html) : null
+    rendering && html.includes('data-block-data')
+      ? splitDataBlocks(html)
+      : [{ type: 'html' as const, html }]
   );
   const blockMedia = $derived(rendering?.media?.() ?? {});
   let items = $state<MediaLightboxItem[]>([]);
@@ -343,27 +345,22 @@
 </script>
 
 <div class="rendered-content" bind:this={content}>
-  {#if segments}
-    {#each segments as segment, index (index)}
-      {#if segment.type === 'html'}
-        <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
-        {@html segment.html}
-      {:else}
-        {@const resolved = dataBlockComponent(rendering, segment.block)}
-        {#if resolved}
-          <resolved.component
-            values={resolved.values}
-            kind={segment.block.kind}
-            blockId={segment.block.blockId}
-            media={blockMedia}
-          />
-        {/if}
+  {#each segments as segment, index (index)}
+    {#if segment.type === 'html'}
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
+      {@html segment.html}
+    {:else if rendering}
+      {@const resolved = dataBlockComponent(rendering, segment.block)}
+      {#if resolved}
+        <resolved.component
+          values={resolved.values}
+          kind={segment.block.kind}
+          blockId={segment.block.blockId}
+          media={blockMedia}
+        />
       {/if}
-    {/each}
-  {:else}
-    <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
-    {@html html}
-  {/if}
+    {/if}
+  {/each}
 </div>
 <MediaLightbox
   {items}
