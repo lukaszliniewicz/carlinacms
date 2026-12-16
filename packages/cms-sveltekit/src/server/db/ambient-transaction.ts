@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { db } from './index';
+import type { db } from './index';
 
 type Database = NonNullable<typeof db>;
 
@@ -17,9 +17,10 @@ const storage = new AsyncLocalStorage<AmbientTransaction>();
  *
  * The API idempotency envelope holds a pooled connection, inside a
  * transaction, while it runs an operation and stores the result. A service
- * that reads `currentDatabase()` joins that transaction instead of asking the
- * pool for a second connection, so its writes commit with the stored result
- * and concurrent calls cannot exhaust a small pool waiting on each other.
+ * that reads `ambientTransaction()` joins that transaction instead of asking
+ * the pool for a second connection, so its writes commit or roll back with
+ * the stored result, and concurrent calls cannot exhaust a small pool waiting
+ * on each other.
  */
 export function withAmbientTransaction<T>(
   transaction: AmbientTransaction,
@@ -29,9 +30,14 @@ export function withAmbientTransaction<T>(
 }
 
 /**
- * The ambient transaction when one is open, otherwise the engine database
- * client, or `null` when no database is configured.
+ * The envelope's transaction while an operation runs inside it, otherwise
+ * `undefined`.
+ *
+ * Module databases share the engine's connection pool, so a module may run
+ * its writes in it, as a savepoint. A deadlock inside it aborts the whole
+ * transaction, so code that joins it must not retry on its own: the error
+ * rolls the envelope back and the caller retries the request.
  */
-export function currentDatabase(): Database | AmbientTransaction | null {
-  return storage.getStore() ?? db;
+export function ambientTransaction(): AmbientTransaction | undefined {
+  return storage.getStore();
 }

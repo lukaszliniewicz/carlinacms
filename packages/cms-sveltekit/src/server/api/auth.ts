@@ -473,7 +473,7 @@ export async function runIdempotentOperation<T>(
           replayed: true
         };
       }
-      // A service that reads currentDatabase() joins this transaction, so
+      // A service that reads ambientTransaction() joins this transaction, so
       // its writes commit or roll back with the stored result.
       const result = await withAmbientTransaction(tx, perform);
       await tx.insert(apiIdempotencyKeys).values({

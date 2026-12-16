@@ -15,7 +15,8 @@ version, and updating a document (which only changes its kind or enables or
 disables it, so disabling takes a published version offline), need
 `consent:publish`, are human-confirmed, and their MCP tools require
 `operatorAttested: true`. Each Consent command's result is stored under its
-idempotency key, so a retry after a lost response returns it instead of a
+idempotency key, and the change commits in the same transaction as that
+record, so a retry after a lost response returns the result instead of a
 version conflict.
 
 Calendar's operations declare the staff and API audiences. Queries need

@@ -9,7 +9,7 @@ import {
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { hashApiToken } from '@carlinacms/sveltekit/server/api/auth';
 import { db } from '@carlinacms/sveltekit/server/db';
-import { currentDatabase } from '@carlinacms/sveltekit/server/db/ambient-transaction';
+import { ambientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   apiKeys,
@@ -257,7 +257,7 @@ export async function createAppPassword(
   if (!actor.isAdmin) return adminRequired();
   // Through the API this is the idempotency envelope's transaction, so the
   // credential and its stored result commit together.
-  const database = currentDatabase();
+  const database = ambientTransaction() ?? db;
   if (!database) return databaseNotConfigured();
   const name = String(input.name ?? '')
     .normalize('NFC')
@@ -433,7 +433,7 @@ export async function revokeAppPassword(
   actor: CredentialActor
 ): Promise<CredentialOperationContract['credential.revoke']['result']> {
   if (!actor.isAdmin) return adminRequired();
-  const database = currentDatabase();
+  const database = ambientTransaction() ?? db;
   if (!database) return databaseNotConfigured();
   const [key] = await database
     .select()
@@ -490,7 +490,7 @@ export async function revokeOAuthGrant(
   CredentialOperationContract['credential.oauth-grant.revoke']['result']
 > {
   if (!actor.isAdmin) return adminRequired();
-  const database = currentDatabase();
+  const database = ambientTransaction() ?? db;
   if (!database) return databaseNotConfigured();
   const [consent] = await database
     .select()

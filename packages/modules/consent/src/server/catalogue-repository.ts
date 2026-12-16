@@ -11,6 +11,7 @@ import {
   consentPurposes,
   consentSubjects
 } from './db-schema';
+import { ambientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import type { ConsentDatabase } from './database';
 import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
 import { isRetryableConsentDatabaseError } from './database-errors';
@@ -100,6 +101,10 @@ function compareCodePoints(left: string, right: string): number {
 }
 
 async function retry<T>(operation: () => Promise<T>): Promise<T> {
+  // Inside the API idempotency envelope a deadlock aborts the envelope's
+  // whole transaction, so the error must reach it and the caller retries the
+  // request; retrying a savepoint here would run in an aborted transaction.
+  if (ambientTransaction() !== undefined) return operation();
   let failure: unknown;
   for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
     try {
@@ -565,6 +570,13 @@ export function createConsentCatalogueRepository(options: {
   ConsentPreferenceRepository {
   const clock = () => options.clock?.now() ?? now();
   const database = options.database;
+  // A catalogue command run through the API idempotency envelope writes in
+  // the envelope's transaction, on the same connection pool, so the change
+  // and its stored result commit together. Elsewhere it opens its own.
+  const inTransaction = <T>(work: (tx: Transaction) => Promise<T>) => {
+    const ambient = ambientTransaction() as unknown as Transaction | undefined;
+    return ambient ? ambient.transaction(work) : database.transaction(work);
+  };
   const repository: ConsentCatalogueRepository &
     ConsentCatalogueAdminRepository &
     ConsentPreferenceRepository = {
@@ -652,7 +664,7 @@ export function createConsentCatalogueRepository(options: {
       actor?: ConsentCatalogueAdminActor
     ) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           const byId = await selectedDocument(tx, input.id, true);
           const byCode = await tx
             .select()
@@ -739,7 +751,7 @@ export function createConsentCatalogueRepository(options: {
       actor?: ConsentCatalogueAdminActor
     ) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           const docs = await selectedDocument(tx, input.documentId, true);
           const parent = docs[0];
           if (
@@ -812,7 +824,7 @@ export function createConsentCatalogueRepository(options: {
       actor?: ConsentCatalogueAdminActor
     ) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           // Learn the immutable parent before taking locks, then consistently
           // acquire document -> version -> localization.
           const discovered = await selectedVersion(tx, versionId);
@@ -934,7 +946,7 @@ export function createConsentCatalogueRepository(options: {
       actor?: ConsentCatalogueAdminActor
     ) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           // Document locks serialize publication with preference writes. Re-read
           // the version after acquiring its parent to avoid a version->document
           // lock inversion with all other catalogue mutations.
@@ -1037,7 +1049,7 @@ export function createConsentCatalogueRepository(options: {
     },
     async retireVersion(request, actor?: ConsentCatalogueAdminActor) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           const discovered = await selectedVersion(tx, request.versionId);
           if (!discovered[0]) return null;
           const docs = await selectedDocument(
@@ -1101,7 +1113,7 @@ export function createConsentCatalogueRepository(options: {
       actor?: ConsentCatalogueAdminActor
     ) {
       return retry(() =>
-        database.transaction(async (tx) => {
+        inTransaction(async (tx) => {
           const byId = await tx
             .select()
             .from(consentPurposes)
@@ -1316,7 +1328,7 @@ export function createConsentCatalogueRepository(options: {
       const acceptedHashes = new Set(replayHashes);
       const execute = () =>
         retry(() =>
-          database.transaction(async (tx) => {
+          inTransaction(async (tx) => {
             if (policy.optionalPurposes.length === 0)
               return { outcome: 'conflict' } as const;
             const configuredCodes = new Set(
