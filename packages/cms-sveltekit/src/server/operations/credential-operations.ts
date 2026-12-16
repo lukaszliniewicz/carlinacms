@@ -342,7 +342,10 @@ export async function createAppPassword(
       .limit(1);
     if (
       parent &&
-      (Date.now() + days * 86_400_000 > new Date(parent.expiresAt).getTime() ||
+      // A key without an expiry imposes no lifetime cap of its own.
+      ((parent.expiresAt !== null &&
+        Date.now() + days * 86_400_000 >
+          new Date(parent.expiresAt).getTime()) ||
         rateLimit > parent.rateLimitPerMinute)
     ) {
       return {
