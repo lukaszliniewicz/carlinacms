@@ -1080,8 +1080,13 @@ export function registerCoreMcpOperations(
               : failure(
                   result.status,
                   result.message,
-                  undefined,
-                  'code' in result ? result.code : undefined
+                  'details' in result ? result.details : undefined,
+                  'code' in result
+                    ? result.code
+                    : 'details' in result &&
+                        typeof result.details?.code === 'string'
+                      ? result.details.code
+                      : undefined
                 )
           };
         }
@@ -1494,7 +1499,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
           };
         }
       )
@@ -1539,7 +1549,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
           };
         }
       )
@@ -1580,7 +1595,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
           };
         }
       )

@@ -59,7 +59,13 @@
   );
   const result = (action: string) =>
     form?.publishing === action && form?.message ? form : undefined;
-  const confirmMove = (event: SubmitEvent) => {
+  type Submission = {
+    formData: FormData;
+    cancel: () => void;
+  };
+  // Confirmation runs in the enhance callback: preventing the submit event
+  // does not stop an enhanced form, so declining has to cancel it there.
+  const confirmMove = ({ cancel }: Submission) => {
     const target = path(newSlug.trim().toLowerCase());
     if (
       !window.confirm(
@@ -68,20 +74,20 @@
           : t('addressConfirmDraft', { path: target })
       )
     )
-      event.preventDefault();
+      cancel();
   };
-  const prepareSchedule = (event: SubmitEvent) => {
-    const scheduleForm = event.currentTarget as HTMLFormElement;
-    const local = scheduleForm.elements.namedItem(
-      'publishAt'
-    ) as HTMLInputElement | null;
-    const iso = scheduleForm.elements.namedItem(
-      'publishAtIso'
-    ) as HTMLInputElement | null;
-    if (local?.value && iso) iso.value = new Date(local.value).toISOString();
+  // The browser knows the publisher's time zone; the server takes only a
+  // time with an explicit offset.
+  const prepareSchedule = ({ formData }: Submission) => {
+    const local = formData.get('publishAt');
+    if (typeof local === 'string' && local) {
+      const at = new Date(local);
+      if (!Number.isNaN(at.getTime()))
+        formData.set('publishAtIso', at.toISOString());
+    }
   };
-  const confirmCancel = (event: SubmitEvent) => {
-    if (!window.confirm(t('cancelScheduleConfirm'))) event.preventDefault();
+  const confirmCancel = ({ cancel }: Submission) => {
+    if (!window.confirm(t('cancelScheduleConfirm'))) cancel();
   };
 </script>
 
@@ -121,8 +127,7 @@
           method="POST"
           action="?/changeSlug"
           class="page-address-form"
-          onsubmit={confirmMove}
-          use:enhance
+          use:enhance={confirmMove}
         >
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />
@@ -182,8 +187,7 @@
           <form
             method="POST"
             action="?/cancelSchedule"
-            onsubmit={confirmCancel}
-            use:enhance
+            use:enhance={confirmCancel}
           >
             <input type="hidden" name="pageId" value={page.id} />
             <input type="hidden" name="lockVersion" value={lockVersion} />
@@ -200,8 +204,7 @@
           method="POST"
           action="?/schedule"
           class="page-schedule-form"
-          onsubmit={prepareSchedule}
-          use:enhance
+          use:enhance={prepareSchedule}
         >
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />

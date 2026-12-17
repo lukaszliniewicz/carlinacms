@@ -1,3 +1,5 @@
+import type { StructuredContentPayload } from './editable-surfaces';
+
 export const PAGE_EDITOR_FIELD_IDS = [
   'heading',
   'introduction',
@@ -21,7 +23,20 @@ export interface PageEditorFieldAvailability {
 export interface PageKindCreation {
   readonly label: string;
   readonly description?: string;
+  /**
+   * Structured content a new page of this kind starts with, such as the
+   * fixed items of a collection editors cannot add. A page created with
+   * structured content of its own keeps that instead.
+   */
+  readonly initialStructuredContent?: StructuredContentPayload;
 }
+
+/**
+ * Page kinds offered at creation are stored in a 32-character column and
+ * passed through the creation API, which takes hyphenated identifiers.
+ */
+export const creatablePageKindPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+export const creatablePageKindMaxLength = 32;
 
 export interface PageEditorProfileDefinition {
   /**
@@ -189,6 +204,31 @@ export function validatePageEditorProfileDefinition(
   ) {
     throw new Error(
       `Page-editor profile "${profile.id}" has an invalid creation label.`
+    );
+  }
+  if (
+    profile.creation &&
+    profile.appliesTo.pageKinds.some(
+      (kind) =>
+        kind.length > creatablePageKindMaxLength ||
+        !creatablePageKindPattern.test(kind)
+    )
+  ) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" offers a page kind at creation that is not a hyphenated identifier of at most ${creatablePageKindMaxLength} characters.`
+    );
+  }
+  const initial = profile.creation?.initialStructuredContent;
+  if (
+    initial !== undefined &&
+    (typeof initial !== 'object' ||
+      initial === null ||
+      initial.formatVersion !== 1 ||
+      typeof initial.surfaces !== 'object' ||
+      initial.surfaces === null)
+  ) {
+    throw new Error(
+      `Page-editor profile "${profile.id}" has invalid initial structured content.`
     );
   }
   if (profile.agentGuidance !== undefined && !profile.agentGuidance.trim()) {

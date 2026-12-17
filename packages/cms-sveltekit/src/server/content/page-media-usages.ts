@@ -270,7 +270,12 @@ export async function pendingScheduleMediaReferences(
         isNull(pagePublicationSchedules.cancelledAt)
       )
     )
-    .limit(1);
+    .limit(1)
+    // A locking read sees the latest committed schedule, not the snapshot a
+    // repeatable-read transaction began with. MariaDB has no FOR SHARE, and
+    // callers hold the page lock, so the lock order stays page, then
+    // schedule, as every schedule writer takes it.
+    .for('update');
   if (!schedule) return null;
   const snapshot = fromJsonColumn(schedule.snapshot);
   const kind = record(snapshot)?.kind;

@@ -271,6 +271,16 @@ describe('page kind at creation', () => {
       [pageId]
     );
     expect(page?.kind).toBe('feature-overview');
+    // The kind's fixed cards, which editors cannot add, are there to edit.
+    const [stored] = await rows<{ structuredContent: unknown }>(
+      'SELECT structured_content AS structuredContent FROM pages WHERE id = ?',
+      [pageId]
+    );
+    const surfaces = jsonColumn(stored?.structuredContent).surfaces as Record<
+      string,
+      { values: { cards: unknown[] } }
+    >;
+    expect(surfaces['northstar.feature-cards']?.values.cards).toHaveLength(3);
   });
 
   it('refuses the home page and unknown kinds', async () => {
@@ -442,6 +452,21 @@ describe('changing a page address', () => {
     });
   });
 
+  it('finds a redirect as routing does, whatever its letter case', async () => {
+    await run(
+      "INSERT INTO redirects (id, from_path, to_path, status_code, active, lock_version) VALUES ('redirect-case', '/en/Delta', '/en/alpha', 308, TRUE, 1)"
+    );
+    const page = await createPage('epsilon');
+    expect(
+      await engine.changePageSlug(
+        page,
+        { slug: 'delta', lockVersion: await lockOf(page) },
+        publisher
+      )
+    ).toMatchObject({ ok: false, code: 'page.slug_redirected' });
+    await run("DELETE FROM redirects WHERE id = 'redirect-case'");
+  });
+
   it('moves a draft without recording a redirect', async () => {
     const draft = await createPage('draft-only');
     expect(
@@ -550,8 +575,8 @@ describe('scheduled publication', () => {
       [pageId]
     );
     expect(jsonColumn(publication?.snapshot).hero).toBe(`/media/${imageA}`);
-    // The draft saved after scheduling stays unpublished, and its version
-    // is kept for the editor holding it, but the page is live now.
+    // The draft saved after scheduling stays an unpublished draft over the
+    // live publication, at the version the editor holding it has.
     const [page] = await rows<{
       status: string;
       publishedAt: Date | null;
@@ -561,7 +586,7 @@ describe('scheduled publication', () => {
       [pageId]
     );
     expect(page).toMatchObject({
-      status: 'published',
+      status: 'draft',
       publishedAt: expect.any(Date),
       lockVersion: versionBeforeRun
     });
@@ -581,7 +606,11 @@ describe('scheduled publication', () => {
       completedAt: null,
       cancelledAt: expect.any(Date)
     });
-    await makeDue(pageId);
+    // Due, but cancelled: the worker leaves it alone.
+    await run(
+      'UPDATE page_publication_schedules SET publish_at = ? WHERE page_id = ?',
+      [new Date(Date.now() - 1_000), pageId]
+    );
     expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(0);
   });
 

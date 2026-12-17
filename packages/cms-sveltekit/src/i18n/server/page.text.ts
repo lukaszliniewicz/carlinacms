@@ -57,7 +57,7 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_not_allowed':
       'Publisher access is required to schedule publication.',
     'page.schedule_time_invalid':
-      'Choose a publication time at least one minute and at most two years ahead.',
+      'Choose a publication time at least one minute and at most two years ahead. Scheduling in the editor needs JavaScript to read your time zone.',
     'page.schedule_kind_unsupported':
       'This kind of content is scheduled from its own screen.',
     'page.not_scheduled': 'This page has no scheduled publication.',
@@ -239,7 +239,7 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_not_allowed':
       'Planowanie publikacji wymaga uprawnień do publikowania.',
     'page.schedule_time_invalid':
-      'Wybierz termin co najmniej minutę i najwyżej dwa lata od teraz.',
+      'Wybierz termin co najmniej minutę i najwyżej dwa lata od teraz. Planowanie w edytorze wymaga JavaScriptu, aby odczytać Twoją strefę czasową.',
     'page.schedule_kind_unsupported':
       'Publikację tego rodzaju treści planuje się na jej własnym ekranie.',
     'page.not_scheduled': 'Ta strona nie ma zaplanowanej publikacji.',
@@ -436,7 +436,7 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_not_allowed':
       'Zum Planen einer Veröffentlichung ist das Veröffentlichungsrecht nötig.',
     'page.schedule_time_invalid':
-      'Wählen Sie einen Zeitpunkt mindestens eine Minute und höchstens zwei Jahre in der Zukunft.',
+      'Wählen Sie einen Zeitpunkt mindestens eine Minute und höchstens zwei Jahre in der Zukunft. Die Planung im Editor braucht JavaScript, um Ihre Zeitzone zu lesen.',
     'page.schedule_kind_unsupported':
       'Die Veröffentlichung dieser Inhaltsart wird in ihrer eigenen Ansicht geplant.',
     'page.not_scheduled': 'Für diese Seite ist keine Veröffentlichung geplant.',

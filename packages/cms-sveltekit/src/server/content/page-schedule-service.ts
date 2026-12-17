@@ -68,12 +68,33 @@ const failure = (
   details: { code, ...(details ?? {}) }
 });
 
+/**
+ * A full date and time with an explicit offset: a time without one would be
+ * read in the server's time zone, not the publisher's.
+ */
+const offsetDateTimePattern =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/u;
+
 export function parsePublishAt(
   value: unknown,
   now = Date.now()
 ): Date | undefined {
-  if (typeof value !== 'string' && !(value instanceof Date)) return undefined;
-  const publishAt = new Date(value);
+  if (typeof value !== 'string') return undefined;
+  const parts = offsetDateTimePattern.exec(value.trim());
+  if (!parts) return undefined;
+  const [, year, month, day, hour, minute, second] = parts.map(Number);
+  // Date normalises impossible dates such as 31 February into March.
+  const calendar = new Date(Date.UTC(year!, month! - 1, day!));
+  if (
+    calendar.getUTCFullYear() !== year ||
+    calendar.getUTCMonth() !== month! - 1 ||
+    calendar.getUTCDate() !== day ||
+    hour! > 23 ||
+    minute! > 59 ||
+    (second !== undefined && !Number.isNaN(second) && second > 59)
+  )
+    return undefined;
+  const publishAt = new Date(value.trim());
   const time = publishAt.getTime();
   if (Number.isNaN(time)) return undefined;
   if (time < now + minimumScheduleLeadMs) return undefined;
@@ -112,7 +133,7 @@ export async function schedulePage(
     return failure(
       400,
       'page.schedule_time_invalid',
-      'Choose a publication time at least one minute and at most two years ahead.'
+      'Choose a publication time with an explicit time zone offset, at least one minute and at most two years ahead.'
     );
   const registry = getConfiguredCmsRegistry();
   return db.transaction(

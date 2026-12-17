@@ -1248,8 +1248,8 @@ test.describe.serial('browser suite', () => {
           maxRedirects: 0
         });
         expect(old.status()).toBe(308);
-        // A bounded lifetime, so a browser forgets it if the page moves back.
-        expect(old.headers()['cache-control']).toBe('public, max-age=3600');
+        // Never cached, so moving the page back cannot leave a loop.
+        expect(old.headers()['cache-control']).toBe('no-store');
         expect(new URL(old.headers().location ?? '', page.url()).pathname).toBe(
           `/en/${MOVED_SLUG}`
         );

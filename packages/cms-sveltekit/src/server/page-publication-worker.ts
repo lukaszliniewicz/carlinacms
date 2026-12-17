@@ -191,16 +191,13 @@ async function publishClaimed(
         }
       });
     if (newerDraftPreserved) {
-      // The newer draft stays unpublished over the new publication, and its
-      // lock version is kept so the editor holding it can still save. The
-      // page is live now, as after a manual publish.
+      // The newer draft stays an unpublished draft over the new
+      // publication, which marks the page live; its version is kept so the
+      // editor holding it can still save. The page records when it was last
+      // published, as a manual publish does.
       await tx
         .update(pages)
-        .set({
-          status: 'published',
-          publishedAt: now,
-          publishedBy: owned.scheduledBy
-        })
+        .set({ publishedAt: now, publishedBy: owned.scheduledBy })
         .where(eq(pages.id, page.id));
     } else {
       const promoted = await tx
@@ -321,9 +318,12 @@ export async function runPagePublicationWorker(
     `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
   const configuredPollMs =
     options.pollMs ?? Number(process.env.PUBLICATION_POLL_MS ?? 15_000);
-  const pollMs = Number.isFinite(configuredPollMs)
-    ? Math.max(configuredPollMs, 1_000)
-    : 15_000;
+  // Node fires a timer longer than its 32-bit limit after 1 ms, which would
+  // turn an idle worker into a busy loop.
+  const pollMs =
+    Number.isFinite(configuredPollMs) && configuredPollMs <= 2_147_483_647
+      ? Math.max(configuredPollMs, 1_000)
+      : 15_000;
   const once = options.once ?? process.env.WORKER_ONCE === 'true';
   try {
     while (!options.signal?.aborted) {

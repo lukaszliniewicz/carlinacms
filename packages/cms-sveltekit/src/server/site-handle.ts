@@ -197,9 +197,10 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
               headers: {
                 Location: location.toString(),
                 // Browsers keep a permanent redirect indefinitely unless told
-                // otherwise; a bounded lifetime lets a page moved back to an
-                // earlier address be reached again without a redirect loop.
-                'Cache-Control': 'public, max-age=3600',
+                // otherwise. A page move can be undone, and the default
+                // lookup answers only HTML requests, so no cache may reuse
+                // this answer.
+                'Cache-Control': 'no-store',
                 ...(process.env.STAGING_NOINDEX === 'true'
                   ? { 'X-Robots-Tag': 'noindex, nofollow' }
                   : {})

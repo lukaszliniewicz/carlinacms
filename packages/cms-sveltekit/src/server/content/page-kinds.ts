@@ -71,6 +71,19 @@ export function creatablePageKinds(
   return kinds;
 }
 
+/** The structured content a new page of a creatable kind starts with. */
+export function initialStructuredContentFor(
+  registry: PageKindRegistry,
+  kind: string
+) {
+  return registry.pageEditorProfiles.find(
+    (profile) =>
+      profile.appliesTo.contentTypeId === 'page' &&
+      profile.creation &&
+      profile.appliesTo.pageKinds.includes(kind)
+  )?.creation?.initialStructuredContent;
+}
+
 export function isCreatablePageKind(
   registry: PageKindRegistry,
   kind: string

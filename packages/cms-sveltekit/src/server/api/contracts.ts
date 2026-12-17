@@ -1,3 +1,7 @@
+import {
+  creatablePageKindMaxLength,
+  creatablePageKindPattern
+} from '@carlinacms/core/page-editor-profile';
 import { z } from 'zod';
 import { boundedArray } from './bounded-array';
 import { pageField, pageTextField } from '@carlinacms/core/page-fields';
@@ -364,8 +368,8 @@ export const createSourcePageBodySchema = z
     excludeFromSearch: z.boolean().optional(),
     kind: z
       .string()
-      .max(32)
-      .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+      .max(creatablePageKindMaxLength)
+      .regex(creatablePageKindPattern)
       .optional()
       .describe(
         'The page kind; one the site overview lists under creatablePageKinds. Defaults to "standard".'

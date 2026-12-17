@@ -69,6 +69,7 @@ import {
   replacePageMediaUsages
 } from '@carlinacms/sveltekit/server/content/page-media-usages';
 import {
+  initialStructuredContentFor,
   isCreatablePageKind,
   standardPageKind
 } from '@carlinacms/sveltekit/server/content/page-kinds';
@@ -193,7 +194,9 @@ export async function createSourcePage(
       input.socialImageAlt ?? `${h1} — ${siteDefinition.name}`
     ),
     excludeFromSearch: Boolean(input.excludeFromSearch),
-    structuredContent: input.structuredContent,
+    structuredContent:
+      input.structuredContent ??
+      structuredClone(initialStructuredContentFor(registry, kind)),
     lockVersion: 1
   });
   if (!content.success)

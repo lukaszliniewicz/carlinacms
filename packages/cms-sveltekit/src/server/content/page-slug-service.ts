@@ -195,7 +195,16 @@ export async function changePageSlug(
         .from(redirects)
         .orderBy(asc(redirects.id))
         .for('update');
-      const claim = existing.find((entry) => entry.fromPath === newPath);
+      // Compared in SQL, under the column's collation, as routing finds it.
+      const redirectFrom = async (path: string) =>
+        (
+          await tx
+            .select()
+            .from(redirects)
+            .where(eq(redirects.fromPath, path))
+            .limit(1)
+        )[0];
+      const claim = await redirectFrom(newPath);
       // An active redirect from the new address would hide the page there.
       // One that leads back to this page's address (a rename undone) gives
       // way; one that leads elsewhere keeps someone else's old links working.
@@ -272,7 +281,7 @@ export async function changePageSlug(
         await tx.delete(redirects).where(eq(redirects.id, claim.id));
       // Links that already led to the old address reach the page in one hop.
       const retargeted = existing.filter(
-        (entry) => entry.toPath === oldPath && entry.fromPath !== newPath
+        (entry) => entry.toPath === oldPath && entry.id !== claim?.id
       );
       for (const entry of retargeted) {
         await tx
@@ -288,7 +297,7 @@ export async function changePageSlug(
       let redirect: PageSlugChange['redirect'] = null;
       if (publication) {
         redirect = { fromPath: oldPath, toPath: newPath };
-        const previous = existing.find((entry) => entry.fromPath === oldPath);
+        const previous = await redirectFrom(oldPath);
         if (previous) {
           await tx
             .update(redirects)

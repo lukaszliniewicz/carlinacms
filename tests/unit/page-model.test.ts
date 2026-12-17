@@ -114,13 +114,23 @@ describe('page kinds offered at creation', () => {
         profile('ok', ['ok'], { creation: { label: 'OK' } }) as never
       )
     ).not.toThrow();
+    // A kind offered at creation must be one the creation API accepts.
+    for (const kind of ['campaign.v2', `k${'x'.repeat(32)}`])
+      expect(() =>
+        validatePageEditorProfileDefinition(
+          profile('kinds', [kind], { creation: { label: 'Kind' } }) as never
+        )
+      ).toThrow(/hyphenated identifier/u);
   });
 });
 
 describe('scheduled publication time', () => {
   const now = Date.parse('2026-06-01T12:00:00Z');
 
-  it('accepts a time between one minute and two years ahead', () => {
+  it('accepts an offset time between one minute and two years ahead', () => {
+    expect(
+      parsePublishAt('2026-06-01T15:00:00+02:00', now)?.toISOString()
+    ).toBe('2026-06-01T13:00:00.000Z');
     const at = new Date(now + minimumScheduleLeadMs + 1_000).toISOString();
     expect(parsePublishAt(at, now)?.toISOString()).toBe(at);
     expect(
@@ -134,7 +144,13 @@ describe('scheduled publication time', () => {
       new Date(now + 30_000).toISOString(),
       new Date(now + maximumScheduleLeadMs + 60_000).toISOString(),
       'tomorrow',
-      42
+      42,
+      // No offset: it would be read in the server's time zone.
+      '2026-06-01T15:00',
+      '2026-06-01T15:00:00',
+      // Impossible dates are not rolled over into the next month.
+      '2026-02-31T15:00:00Z',
+      '2026-06-01T24:00:00Z'
     ])
       expect(parsePublishAt(value, now)).toBeUndefined();
   });
