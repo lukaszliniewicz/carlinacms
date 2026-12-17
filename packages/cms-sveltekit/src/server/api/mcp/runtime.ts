@@ -58,7 +58,7 @@ export function blockCatalog(
   // the catalogue.
   const localizedBlocks = dynamicBlocks.map(({ labels, ...block }) => ({
     ...block,
-    label: labels?.[locale] ?? block.label
+    label: labels?.[locale] || block.label
   }));
   return paletteElements(localizedBlocks).map((block, index) => {
     const registered = localizedBlocks.find((candidate) =>

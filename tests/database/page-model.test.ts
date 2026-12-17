@@ -788,7 +788,9 @@ describe('a redirect from a live page address', () => {
         adminActor
       )
     ).toMatchObject(refusal);
-    // Moving an active redirect onto the address is refused too.
+    // Moving an active redirect onto another live address is refused too.
+    const secondLive = await createPage('live-second');
+    await publish(secondLive);
     const other = await engine.createRedirect(
       { fromPath: '/en/live-target-old', toPath: '/en/elsewhere' },
       adminActor
@@ -798,10 +800,13 @@ describe('a redirect from a live page address', () => {
     expect(
       await engine.updateRedirect(
         other.data.id,
-        { fromPath: '/en/live-target', lockVersion: other.data.lockVersion },
+        { fromPath: '/en/live-second', lockVersion: other.data.lockVersion },
         adminActor
       )
-    ).toMatchObject({ ok: false, status: 409 });
+    ).toMatchObject({
+      ...refusal,
+      params: { path: '/en/live-second' }
+    });
 
     // Once the page is no longer live, the redirect may lead elsewhere.
     expect(

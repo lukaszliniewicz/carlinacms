@@ -1464,6 +1464,10 @@ test.describe.serial('browser suite', () => {
       await page
         .getByLabel('Interface language', { exact: true })
         .selectOption('pl');
+      // The choice is saved before the page changes language.
+      await expect(
+        page.getByRole('heading', { name: 'Pulpit', exact: true })
+      ).toBeVisible();
 
       await test.step('the redirect screen refuses the address of a live page', async () => {
         await page.goto('/admin/redirects');

@@ -41,3 +41,8 @@ export function primaryLocaleChangeRefusal(
   }
   return null;
 }
+
+/** The refusal message alone, or null; kept for existing callers. */
+export function validatePrimaryLocaleChange(input: PrimaryLocaleChange) {
+  return primaryLocaleChangeRefusal(input)?.message ?? null;
+}

@@ -42,7 +42,7 @@ export type PaletteElement = {
   /** The persisted kind stored in the page HTML. */
   blockKind: string;
   label: string;
-  /** The label in other interface languages, by code; falls back to `label`. */
+  /** The label in other interface languages, by code; a missing or empty one falls back to `label`. */
   labels?: Readonly<Record<string, string>>;
   description: string;
   category: 'Text' | 'Feature' | 'Media' | 'Managed';

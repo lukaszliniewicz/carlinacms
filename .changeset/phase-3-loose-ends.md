@@ -30,6 +30,7 @@ as the error code instead of a generic one; the status and retry hint are
 unchanged.
 
 The block palette shows a data block's label in the interface language from
-the `labels` map `defineDataBlock` already accepts, falling back to `label`.
+the `labels` map `defineDataBlock` already accepts, falling back to `label`
+when a language has no label or an empty one.
 
 Migration: None.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   validateLocaleStatusChange,
-  primaryLocaleChangeRefusal
+  primaryLocaleChangeRefusal,
+  validatePrimaryLocaleChange
 } from '@carlinacms/sveltekit/i18n/locale-rules';
 import {
   defaultLocaleMessages,
@@ -74,6 +75,15 @@ describe('locale administration rules', () => {
         localizedContentGroupsExist: false
       })
     ).toMatchObject({ code: 'locales.primary_not_active' });
+    // The string form stays for existing callers.
+    expect(
+      validatePrimaryLocaleChange({
+        currentPrimaryLocale: 'en',
+        nextPrimaryLocale: 'fr',
+        nextStatus: 'draft',
+        localizedContentGroupsExist: false
+      })
+    ).toBe('The primary language must be active.');
   });
 
   it('requires every typed interface-message key', () => {
