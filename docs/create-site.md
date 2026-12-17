@@ -145,21 +145,34 @@ engine, while the renderer and visual design remain under
 `apps/reference-site/src/lib/site`. A legacy `feature-grid` managed-block
 definition remains registered only so older stored pages keep rendering.
 
-## 4. Supply fallback content
+## 4. Supply the content files
 
-Create code-owned pages, navigation, and localized settings, then configure
-the fallback provider in `src/lib/site/application.ts`:
+Pages, navigation, localized settings, redirects and the media manifest live
+in `content/*.json`. The generated `src/lib/site/content.ts` parses them with
+`parseSiteContent` from `@carlinacms/sveltekit/server/content/site-content`,
+which derives ids, page groups, translation sources and navigation addresses
+from page keys and reports every problem with its file and JSON path. The
+result feeds the fallback provider in `src/lib/site/application.ts`:
 
 ```ts
 configureCmsApplication({ site, registry });
 configureContentFallbackProvider({
-  pages,
-  navigation,
-  settings,
+  pages: siteContent.pages,
+  navigation: siteContent.navigation,
+  settings: siteContent.settings,
   pageByKind,
   pageBySlug
 });
 ```
+
+The same files seed the database (`scripts/seed.ts`), and `pnpm
+content:verify` checks them without a build or a database, including each
+image against its SHA-256. A page's hero and social image name a key in
+`content/media.json`, the format `pnpm media:manifest` imports; the seed
+links the imported asset through its checksum and records the page's media
+usage, and `pnpm run setup` imports the images and seeds again. The generated
+`docs/content.md` describes the files for editors and agents; the package
+ships their JSON Schemas in `@carlinacms/sveltekit/schemas/`.
 
 Every server entry point must import this bootstrap before it calls services
 that read the active application. Import it from hooks, workers, tests, CLI

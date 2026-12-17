@@ -1045,7 +1045,13 @@ describe('CarlinaCMS distribution tooling', () => {
         path.join(target, 'src/lib/site/content.ts'),
         'utf8'
       );
-      expect(content).toMatch(/site-[a-f0-9]{12}-group-about/);
+      expect(content).toMatch(/idPrefix: 'site-[a-f0-9]{12}'/);
+      const settings = JSON.parse(
+        await readFile(path.join(target, 'content/settings.json'), 'utf8')
+      );
+      expect(settings.locales.en.siteName).toBe(
+        'Mary\'s "Cottage" & Spa {East}'
+      );
       const workers = await readFile(
         path.join(target, 'src/lib/site/server/workers.ts'),
         'utf8'

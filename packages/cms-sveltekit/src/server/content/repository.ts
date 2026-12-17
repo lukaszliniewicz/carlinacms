@@ -264,23 +264,31 @@ export async function getPage(
     return undefined;
   }
   const fallback = getContentFallbackProvider();
+  // As with stored pages, a public read never returns a draft.
+  const visible = (page: PageContent | undefined) => {
+    if (!page || includeDrafts) return page;
+    return page.status === 'published' ? resolvedPublicPage(page) : undefined;
+  };
   if (selector.seedKey) {
-    const page = fallback.pages.find(
-      (item) => item.locale === locale && item.seedKey === selector.seedKey
+    return visible(
+      fallback.pages.find(
+        (item) => item.locale === locale && item.seedKey === selector.seedKey
+      )
     );
-    return page && !includeDrafts ? resolvedPublicPage(page) : page;
   }
   if (selector.pageGroupId) {
-    const page = fallback.pages.find(
-      (item) =>
-        item.locale === locale && item.pageGroupId === selector.pageGroupId
+    return visible(
+      fallback.pages.find(
+        (item) =>
+          item.locale === locale && item.pageGroupId === selector.pageGroupId
+      )
     );
-    return page && !includeDrafts ? resolvedPublicPage(page) : page;
   }
-  const page = selector.kind
-    ? fallback.pageByKind(locale, selector.kind)
-    : fallback.pageBySlug(locale, selector.slug ?? '');
-  return page && !includeDrafts ? resolvedPublicPage(page) : page;
+  return visible(
+    selector.kind
+      ? fallback.pageByKind(locale, selector.kind)
+      : fallback.pageBySlug(locale, selector.slug ?? '')
+  );
 }
 
 export async function getAllPages(locale?: Locale, includeDrafts = false) {

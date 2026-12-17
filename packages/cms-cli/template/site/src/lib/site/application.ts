@@ -1,6 +1,6 @@
 import { configureCmsApplication } from '@carlinacms/core/application-context';
 import { configureContentFallbackProvider } from '@carlinacms/sveltekit/server/content/fallback';
-import { navigation, pageByKind, pageBySlug, pages, settings } from './content';
+import { pageByKind, pageBySlug, siteContent } from './content';
 import { siteDefinition } from './definition';
 import { siteCmsRegistry } from './registry';
 import './server/application-runtime';
@@ -12,9 +12,9 @@ export const cmsApplication = configureCmsApplication({
 });
 
 export const contentFallback = configureContentFallbackProvider({
-  pages,
-  navigation,
-  settings,
+  pages: siteContent.pages,
+  navigation: siteContent.navigation,
+  settings: siteContent.settings,
   pageByKind,
   pageBySlug
 });

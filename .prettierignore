@@ -21,3 +21,6 @@ carlinacms.schema.json
 
 # Documentation formatting/link lint remains a separate staged lane.
 **/*.md
+
+# Generated from the zod schemas; tests/unit/site-content.test.ts keeps them in step.
+packages/cms-sveltekit/schemas/

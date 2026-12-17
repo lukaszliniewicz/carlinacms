@@ -63,6 +63,12 @@ administrator for apply.
 
 ## Editable content rules
 
+- Pages, navigation, settings, redirects and their images live in
+  `content/*.json`; `docs/content.md` describes the files. Edit them, never
+  `src/lib/site/content.ts`, and run `pnpm content:verify` after every edit.
+  On the full tier they seed the database once; after that, editors change
+  content in `/admin`, and the files do not follow.
+
 - Treat editorial copy that a user or agent is expected to change as declared,
   persisted content. Source constants may provide seed or fallback values, but
   they are not the long-term editing interface.
@@ -211,7 +217,9 @@ and persist only the customer-confirmed address through the normal CRM path.
 
 ## Repository responsibilities
 
-- `src/lib/site`: __SITE_NAME__ identity, content, components, extensions, and
+- `content`: the pages, navigation, settings, redirects and images that seed
+  the site (`docs/content.md`).
+- `src/lib/site`: __SITE_NAME__ identity, components, extensions, and
   application composition.
 - `src/routes`: public, media, SEO, and worker mounting points, plus the two
   engine routes for administration and the API and any screen overrides.

@@ -1,4 +1,4 @@
-# **SITE_NAME**
+# __SITE_NAME__
 
 This repository contains site-owned code for a CarlinaCMS installation.
 Engine and reusable module source stay in the CarlinaCMS platform repository
@@ -34,7 +34,10 @@ production database automatically.
 Before the first commit, also run `pnpm carlinacms:doctor`,
 `bash quality/install-tools.sh`, `pnpm quality:static` and `pnpm test`.
 
-The development example intentionally uses code-owned fallback content,
+Pages, navigation, settings, redirects and images live in `content/*.json`
+(see `docs/content.md`); check them with `pnpm content:verify`.
+
+The development example intentionally uses that content as a fallback,
 loopback URLs, and no database until `pnpm run setup` has run. Start production
 configuration from `.env.production.example` instead, write it to the untracked
 `.env`, and replace every placeholder. The `--site-url`, `--country-code`, and
@@ -59,7 +62,7 @@ administrative workflow, persistence, and agent operations.
 
 Before the first deployment:
 
-- replace the generated identity, locales, fallback content, visual system,
+- replace the generated identity, locales, `content/` files, visual system,
   and assets;
 - configure a persistent MariaDB database and commit the reviewed initial
   migration;

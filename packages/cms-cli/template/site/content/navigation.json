@@ -1,0 +1,9 @@
+{
+  "$schema": "../node_modules/@carlinacms/sveltekit/schemas/site-navigation.schema.json",
+  "areas": {
+    "primary": [
+      { "page": "home", "labels": { "en": "Home", "pl": "Start" } },
+      { "page": "about", "labels": { "en": "About", "pl": "O stronie" } }
+    ]
+  }
+}

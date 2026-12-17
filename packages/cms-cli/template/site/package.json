@@ -40,7 +40,8 @@
     "quality:prune": "node quality/run.mjs --prune",
     "docs:check": "node quality/run.mjs docs",
     "test:public": "node scripts/verify-public.mjs",
-    "media:manifest": "tsx scripts/media-manifest.ts"
+    "media:manifest": "tsx scripts/media-manifest.ts",
+    "content:verify": "tsx scripts/content-verify.ts"
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.6.35",
