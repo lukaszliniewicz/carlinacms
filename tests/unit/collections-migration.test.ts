@@ -30,7 +30,7 @@ describe('SvelteKit 0008 collections migration', () => {
     expect(packageJson.carlinacms.schemaVersion).toBe(manifest.schemaVersion);
     expect(migration).toMatchObject({
       id: '@carlinacms/sveltekit:0008',
-      introducedIn: '0.8.2',
+      introducedIn: '0.9.0',
       file: 'migrations/0008-collections.sql',
       dependsOn: ['@carlinacms/sveltekit:0007'],
       safety: {

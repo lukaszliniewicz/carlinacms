@@ -32,7 +32,7 @@ describe('SvelteKit 0009 schedule version and worker heartbeats migration', () =
     expect(manifest.schemaVersion).toBe(10);
     expect(migration).toMatchObject({
       id: migrationId,
-      introducedIn: '0.8.2',
+      introducedIn: '0.9.0',
       file: `migrations/${migrationPrefix}.sql`,
       dependsOn: ['@carlinacms/sveltekit:0008'],
       safety: {
