@@ -66,12 +66,17 @@ function encodeMediaCursor(asset: { id: string; createdAt: Date }) {
   return `${asset.createdAt.toISOString()}|${asset.id}`;
 }
 
+const immutableCacheControl = 'public, max-age=31536000, immutable';
+/** For an address whose representation can change, such as `social.jpg`. */
+const revalidatedCacheControl = 'public, max-age=3600, must-revalidate';
+
 function mediaResponse(
   body: Uint8Array,
   mimeType: string,
   contentDisposition = 'inline',
   options: {
     status?: number;
+    cacheControl?: string;
     etag?: string;
     lastModified?: Date;
     range?: {
@@ -88,7 +93,7 @@ function mediaResponse(
   const headers: Record<string, string> = {
     'content-type': mimeType,
     'content-length': String(body.byteLength),
-    'cache-control': 'public, max-age=31536000, immutable',
+    'cache-control': options.cacheControl ?? immutableCacheControl,
     'content-disposition': contentDisposition,
     'x-content-type-options': 'nosniff'
   };
@@ -113,13 +118,18 @@ function mediaResponse(
   });
 }
 
-function notModifiedMedia(mimeType: string, etag: string, lastModified: Date) {
+function notModifiedMedia(
+  mimeType: string,
+  etag: string,
+  lastModified: Date,
+  cacheControl = immutableCacheControl
+) {
   return new Response(null, {
     status: 304,
     headers: {
       etag,
       'last-modified': lastModified.toUTCString(),
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': cacheControl,
       'x-content-type-options': 'nosniff',
       ...(mimeType === 'application/pdf' || mimeType.startsWith('video/')
         ? { 'accept-ranges': 'bytes' }
@@ -185,10 +195,17 @@ export function parseMediaByteRange(value: string | null, total: number) {
   return { start, end };
 }
 
-export async function serveOriginalMedia(event: {
+export function serveOriginalMedia(event: {
   params: { id: string };
   request: Request;
 }) {
+  return originalMediaResponse(event, immutableCacheControl);
+}
+
+async function originalMediaResponse(
+  event: { params: { id: string }; request: Request },
+  cacheControl: string
+) {
   if (!db) error(404, 'Media not found.');
   const [asset] = await db
     .select()
@@ -198,7 +215,12 @@ export async function serveOriginalMedia(event: {
   if (!asset) error(404, 'Media not found.');
   const etag = `"sha256-${asset.checksum}"`;
   if (mediaEtagMatches(event.request.headers.get('if-none-match'), etag)) {
-    return notModifiedMedia(asset.mimeType, etag, asset.updatedAt);
+    return notModifiedMedia(
+      asset.mimeType,
+      etag,
+      asset.updatedAt,
+      cacheControl
+    );
   }
   const storage = getMediaStorage();
   const rangeEnabled =
@@ -222,7 +244,7 @@ export async function serveOriginalMedia(event: {
         'accept-ranges': 'bytes',
         etag,
         'last-modified': asset.updatedAt.toUTCString(),
-        'cache-control': 'public, max-age=31536000, immutable',
+        'cache-control': cacheControl,
         'x-content-type-options': 'nosniff'
       }
     });
@@ -245,6 +267,7 @@ export async function serveOriginalMedia(event: {
       : 'inline',
     {
       status: range ? 206 : undefined,
+      cacheControl,
       etag,
       lastModified: asset.updatedAt,
       ...(range
@@ -293,7 +316,13 @@ export async function serveMediaVariant(event: {
     return undefined;
   })();
   if (!resolved) error(404, 'Media variant not found.');
-  return variantResponse(resolved.variant, resolved.definition, event.request);
+  const response = await variantResponse(
+    resolved.variant,
+    resolved.definition,
+    event.request
+  );
+  if (!response) error(404, 'Media variant not found.');
+  return response;
 }
 
 /** Width of the JPEG a page's social preview is served as. */
@@ -303,8 +332,10 @@ const socialImageWidth = 1200;
  * `/media/<id>/social.jpg`, the address a page's social image is written
  * under. Serves the responsive JPEG of that width, as the static tier's
  * `social.jpg` is a 1200 px JPEG, and falls back to the original while the
- * worker has not derived it yet, for a source narrower than the width, and for
- * a site whose recipes have no JPEG.
+ * worker has not derived it yet, for a source narrower than the width, for a
+ * site whose recipes have no JPEG, and when the worker has just replaced the
+ * variant's file. The address is not content-addressed, so caches revalidate
+ * it hourly instead of keeping it for a year.
  */
 export async function serveSocialImage(event: {
   params: { id: string };
@@ -328,25 +359,38 @@ export async function serveSocialImage(event: {
         )
       )
       .limit(1);
-    if (variant) return variantResponse(variant, jpeg, event.request);
+    const response =
+      variant &&
+      (await variantResponse(variant, jpeg, event.request, {
+        cacheControl: revalidatedCacheControl
+      }));
+    if (response) return response;
   }
-  return serveOriginalMedia(event);
+  return originalMediaResponse(event, revalidatedCacheControl);
 }
 
+/** The variant's response, or `undefined` when its stored file is missing. */
 async function variantResponse(
   variant: typeof mediaVariants.$inferSelect,
   definition: { mimeType: string },
-  request: Request
+  request: Request,
+  options: { cacheControl?: string } = {}
 ) {
   const etag = `"variant-${variant.id}-${variant.updatedAt.getTime()}-${variant.byteSize}"`;
   if (mediaEtagMatches(request.headers.get('if-none-match'), etag)) {
-    return notModifiedMedia(definition.mimeType, etag, variant.updatedAt);
+    return notModifiedMedia(
+      definition.mimeType,
+      etag,
+      variant.updatedAt,
+      options.cacheControl
+    );
   }
   const body = await getMediaStorage()
     .read(variant.storedFilename)
     .catch(() => null);
-  if (!body) error(404, 'Media variant not found.');
+  if (!body) return undefined;
   return mediaResponse(body, definition.mimeType, 'inline', {
+    cacheControl: options.cacheControl,
     etag,
     lastModified: variant.updatedAt
   });

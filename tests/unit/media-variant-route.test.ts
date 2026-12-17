@@ -124,6 +124,7 @@ import {
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
   serveMediaVariant,
+  serveOriginalMedia,
   serveSocialImage
 } from '../../packages/cms-media/src/server/routes';
 
@@ -429,6 +430,7 @@ describe('social image route', () => {
       headers
     })
   });
+  const revalidated = 'public, max-age=3600, must-revalidate';
   const original = new Uint8Array([7, 7, 7, 7]);
   function addOriginal() {
     fixture.state.assets.set('asset-1', {
@@ -460,6 +462,7 @@ describe('social image route', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/jpeg');
+    expect(response.headers.get('cache-control')).toBe(revalidated);
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(body);
     expect(fixture.state.queries).toEqual([
       { mediaId: 'asset-1', kind: 'responsive', width: 1200, format: 'jpeg' }
@@ -483,6 +486,7 @@ describe('social image route', () => {
     );
 
     expect(response.status).toBe(304);
+    expect(response.headers.get('cache-control')).toBe(revalidated);
     expect(fixture.storage.read).not.toHaveBeenCalled();
   });
 
@@ -494,7 +498,36 @@ describe('social image route', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('cache-control')).toBe(revalidated);
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(original);
+  });
+
+  it('falls back to the original when the variant file is gone', async () => {
+    const row = variant(
+      'responsive',
+      'jpeg',
+      1200,
+      'social-1200',
+      'variants/gone.jpg',
+      3
+    );
+    configure([recipe('responsive', [jpeg], [1200])], [{ row }]);
+    addOriginal();
+
+    const response = await serveSocialImage(socialRequest());
+
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(original);
+  });
+
+  it('keeps the original media address immutable', async () => {
+    addOriginal();
+
+    const response = await serveOriginalMedia(socialRequest());
+
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable'
+    );
   });
 
   it('falls back to the original when the recipes have no JPEG', async () => {
