@@ -6,6 +6,7 @@
     ArrowLeft,
     Badge,
     CalendarDays,
+    Library,
     FileText,
     Images,
     KeyRound,
@@ -155,7 +156,9 @@
                             ? Newspaper
                             : icon === 'calendar'
                               ? CalendarDays
-                              : FileText;
+                              : icon === 'collection'
+                                ? Library
+                                : FileText;
   let open = $state(false);
   let collapsed = $state(false);
   const storageKey = $derived(

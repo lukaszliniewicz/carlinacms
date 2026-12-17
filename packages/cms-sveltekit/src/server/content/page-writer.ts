@@ -15,6 +15,7 @@ import type {
   TranslationBlockState,
   TranslationFieldState
 } from '@carlinacms/core/content-types';
+import { structuredReferenceValues } from '@carlinacms/core/editable-surfaces';
 import { mapDbPage } from './repository';
 import { normalizeTopLevelBlockIds, structuredBlocks } from './block-ids';
 import {
@@ -38,7 +39,13 @@ import {
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
-import { dataBlockMediaReferences, validatePageBlocks } from './page-blocks';
+import {
+  dataBlockMediaReferences,
+  dataBlockReferenceValues,
+  storedPageReferenceValues,
+  validatePageBlocks
+} from './page-blocks';
+import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
 import {
   richTextMediaIds,
   richTextMediaReferences,
@@ -399,6 +406,27 @@ export async function savePageMutation({
             }
           };
         }
+      }
+      const missingReference = await findFirstMissingReference(
+        tx,
+        [
+          ...structuredReferenceValues(structured.payload, structured.surfaces),
+          ...dataBlockReferenceValues(normalizedBody, registry)
+        ],
+        storedPageReferenceValues(current, registry)
+      );
+      if (missingReference) {
+        return {
+          ok: false,
+          status: 400,
+          body: {
+            success: false,
+            code: 'reference_not_found',
+            message: `Reference field ${missingReference.path} points to a missing page or record.`,
+            field: missingReference.path,
+            path: missingReference.path
+          }
+        };
       }
       const nextTarget = {
         ...current,

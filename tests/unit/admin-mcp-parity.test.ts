@@ -108,6 +108,29 @@ const adminParity: Readonly<
   'admin.users#load': { tools: { list_users: 'admin' } },
   'admin.users#invite': { tools: { invite_user: 'admin' } },
   'admin.users#updateAccess': { tools: { update_user_access: 'admin' } },
+  'admin.collection#load': { tools: { list_collection_records: 'editor' } },
+  'admin.collection#move': { tools: { reorder_collection_records: 'editor' } },
+  'admin.collection-record#load': {
+    tools: { get_collection_record: 'editor' }
+  },
+  'admin.collection-record#save': {
+    tools: {
+      create_collection_record: 'editor',
+      update_collection_record: 'editor'
+    }
+  },
+  'admin.collection-record#publish': {
+    tools: { publish_collection_record: 'publisher' }
+  },
+  'admin.collection-record#unpublish': {
+    tools: { unpublish_collection_record: 'publisher' }
+  },
+  'admin.collection-record#remove': {
+    tools: { remove_collection_record: 'admin' }
+  },
+  'admin.collection-record#translate': {
+    tools: { create_collection_translation: 'editor' }
+  },
   'admin.oauth-consent#load': {
     browser:
       'The person approves an OAuth client in their own browser session; an agent cannot consent on their behalf.'
@@ -133,6 +156,9 @@ const adminParity: Readonly<
     tools: { update_page_pair: 'editor', publish_page_pair: 'publisher' }
   },
   'GET admin/link-targets': { tools: { list_pages: 'editor' } },
+  'GET admin/reference-targets': {
+    tools: { list_pages: 'editor', list_collection_records: 'editor' }
+  },
   'GET admin/pages/[id]/revisions': {
     tools: { list_page_revisions: 'editor' }
   },

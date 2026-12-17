@@ -10,6 +10,7 @@ import {
   defineCollection,
   normalizeCollectionTags,
   validateCollectionValues,
+  type CollectionDefinition,
   type CollectionDefinitionInput
 } from '@carlinacms/core/collections';
 import { coreCmsModule } from '@carlinacms/core/core-module';
@@ -170,6 +171,70 @@ describe('defineCollection', () => {
     expect(() => registryWith({ ...base, moduleId: 'other' })).toThrow(
       /must belong to module/
     );
+  });
+
+  it('gives a plain declaration the defineCollection defaults', () => {
+    const registry = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [
+        coreCmsModule,
+        siteModule([base as unknown as CollectionDefinition])
+      ]
+    });
+    expect(registry.getCollection('posts')).toMatchObject({
+      schemaVersion: 1,
+      localized: true,
+      ordering: 'manual'
+    });
+    expect(Object.isFrozen(registry.getCollection('posts'))).toBe(true);
+  });
+
+  it('holds a translation to the source reference of a plain declaration', () => {
+    const plain = {
+      ...base,
+      fields: [
+        ...base.fields,
+        {
+          path: 'related',
+          kind: 'reference',
+          label: 'Related',
+          targets: [{ type: 'page' }],
+          capabilities: {
+            value: true,
+            visibility: false,
+            order: false,
+            count: false
+          },
+          permissions: { read: 'public', write: 'editor' }
+        }
+      ]
+    };
+    const registry = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [
+        coreCmsModule,
+        siteModule([Object.freeze(plain) as unknown as CollectionDefinition])
+      ]
+    });
+    const posts = registry.getCollection('posts')!;
+    expect(
+      posts.fields.find((item) => item.path === 'related')?.localization
+    ).toBe('shared');
+    const values = (id: string) => ({
+      title: 'Post',
+      summary: 'Short.',
+      related: { type: 'page', id }
+    });
+    expect(
+      validateCollectionValues(posts, values('page-2'), {
+        source: values('page-1')
+      }).valid
+    ).toBe(false);
+    expect(
+      validateCollectionValues(posts, values('page-1'), {
+        source: values('page-1')
+      }).valid
+    ).toBe(true);
   });
 
   it('exposes collections by id and route segment', () => {

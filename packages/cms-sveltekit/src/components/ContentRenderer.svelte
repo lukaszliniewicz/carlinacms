@@ -48,6 +48,7 @@
       : [{ type: 'html' as const, html }]
   );
   const blockMedia = $derived(rendering?.media?.() ?? {});
+  const blockReferences = $derived(rendering?.references?.() ?? {});
   let items = $state<MediaLightboxItem[]>([]);
   let activeIndex = $state(-1);
   let trigger = $state<HTMLElement | null>(null);
@@ -357,6 +358,7 @@
           kind={segment.block.kind}
           blockId={segment.block.blockId}
           media={blockMedia}
+          references={blockReferences}
         />
       {/if}
     {/if}

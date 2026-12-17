@@ -2363,6 +2363,7 @@
             kind,
             blockId: node.attrs.blockId ?? undefined,
             media: rendering?.media?.() ?? {},
+            references: rendering?.references?.() ?? {},
             preview: true
           }
         });

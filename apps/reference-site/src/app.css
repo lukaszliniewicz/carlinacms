@@ -677,3 +677,174 @@ h1 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Collections: the posts list and detail, and the home page sections. */
+.collection-heading,
+.post-list,
+.post-pages,
+.post-cover,
+.post .body-copy,
+.home-collection {
+  width: min(48rem, calc(100% - 1rem));
+  margin-inline: auto;
+}
+
+.collection-heading h1 {
+  margin: 0.4rem 0 1rem;
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.collection-heading time,
+.post-list time,
+.home-posts time {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.post-summary {
+  font-size: 1.2rem;
+  line-height: 1.55;
+}
+
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.post-tag {
+  padding: 0.1rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.post-read-next {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-start: 3rem;
+  padding-block-start: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.post-read-next span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.post-read-next a {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.post-list {
+  display: grid;
+  gap: 2.5rem;
+  padding: 0;
+  margin-block: 2.5rem;
+  list-style: none;
+}
+
+.post-list article {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
+}
+
+.post-list h2 {
+  margin: 0.35rem 0 0.5rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.post-list img,
+.post-cover img {
+  width: 100%;
+  height: auto;
+  border-radius: 1rem;
+}
+
+.post-cover {
+  margin-block: 2rem 0;
+}
+
+.post-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.post-pages a[aria-current='page'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-collection {
+  margin-top: clamp(3.5rem, 7vw, 6rem);
+}
+
+.home-collection h2 {
+  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+  letter-spacing: -0.04em;
+}
+
+.home-posts {
+  display: grid;
+  gap: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.home-posts a {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 650;
+}
+
+.home-testimonials {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.home-testimonials figure {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+.home-testimonials blockquote {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+
+.home-testimonials figcaption {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.home-testimonials figcaption img {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.home-faq {
+  border-top: 1px solid var(--line);
+  padding-block: 1rem;
+}
+
+.home-faq summary {
+  cursor: pointer;
+  font-weight: 650;
+}

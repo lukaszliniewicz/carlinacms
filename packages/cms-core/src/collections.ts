@@ -11,14 +11,20 @@
  * This module is browser-safe: it holds declarations and pure validation.
  */
 import {
+  collectionIdPattern,
+  normalizeEditableFieldDefinition,
+  structuredReferenceValues,
   validateEditableSurfaceDefinition,
   validateStructuredContent,
   type EditableFieldDefinition,
   type EditableSurfaceDefinition,
   type EditableWriteRole,
   type StructuredContentPayload,
-  type StructuredContentValidationIssue
+  type StructuredContentValidationIssue,
+  type StructuredReferenceValueAtPath
 } from './editable-surfaces';
+
+export { collectionIdPattern };
 
 /** The content type id every collection surface applies to. */
 export const COLLECTION_CONTENT_TYPE = 'collection';
@@ -91,8 +97,6 @@ export type CollectionDefinitionInput = Omit<
     >
   >;
 
-/** Collection ids: lower-case words joined by hyphens, at most 48 characters. */
-export const collectionIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Record slugs: the page slug rule, at most 180 characters. */
 export const collectionSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const COLLECTION_SLUG_MAX_LENGTH = 180;
@@ -128,22 +132,44 @@ export const reservedCollectionSegments: ReadonlySet<string> = new Set([
   'rss'
 ]);
 
+function freezeField(field: EditableFieldDefinition): EditableFieldDefinition {
+  const normalized = normalizeEditableFieldDefinition(field);
+  if (normalized.kind === 'collection') {
+    return Object.freeze({
+      ...normalized,
+      fields: Object.freeze(
+        normalized.fields.map((item) =>
+          Object.freeze({
+            ...item,
+            ...(item.kind === 'reference'
+              ? {
+                  targets: Object.freeze(
+                    item.targets.map((target) => Object.freeze({ ...target }))
+                  )
+                }
+              : {})
+          })
+        )
+      )
+    });
+  }
+  return Object.freeze({
+    ...normalized,
+    ...(normalized.kind === 'reference'
+      ? {
+          targets: Object.freeze(
+            normalized.targets.map((target) => Object.freeze({ ...target }))
+          )
+        }
+      : {})
+  });
+}
+
 function freezeFields(
   fields: readonly EditableFieldDefinition[]
 ): readonly EditableFieldDefinition[] {
   return Object.freeze(
-    fields.map((field) =>
-      Object.freeze(
-        field.kind === 'collection'
-          ? {
-              ...field,
-              fields: Object.freeze(
-                field.fields.map((item) => Object.freeze({ ...item }))
-              )
-            }
-          : { ...field }
-      )
-    )
+    fields.map(freezeField)
   ) as readonly EditableFieldDefinition[];
 }
 
@@ -393,6 +419,18 @@ export function collectionPayload(
       [collectionSurfaceId(collection.id)]: { schemaVersion, values }
     }
   };
+}
+
+/** The reference values a record's values carry, with their field paths. */
+export function collectionReferenceValues(
+  collection: CollectionDefinition,
+  values: Readonly<Record<string, unknown>>,
+  schemaVersion = collection.schemaVersion
+): readonly StructuredReferenceValueAtPath[] {
+  return structuredReferenceValues(
+    collectionPayload(collection, values, schemaVersion),
+    [collectionSurface(collection)]
+  );
 }
 
 export interface CollectionValuesValidationOptions {

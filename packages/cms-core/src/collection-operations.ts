@@ -141,7 +141,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
       mcp: {
         name: 'list_collection_records',
         title: 'List collection records'
-      }
+      },
+      ui: { actions: ['admin.collection.load'] }
     }
   ),
   query(
@@ -153,7 +154,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         path: `${records}/{id}`,
         operationId: 'getCollectionRecord'
       },
-      mcp: { name: 'get_collection_record', title: 'Read collection record' }
+      mcp: { name: 'get_collection_record', title: 'Read collection record' },
+      ui: { actions: ['admin.collection-record.load'] }
     }
   ),
   command(collectionOperationIds.create, 'Create a collection record draft.', {
@@ -171,7 +173,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
       mcp: {
         name: 'create_collection_record',
         title: 'Create collection record'
-      }
+      },
+      ui: { actions: ['admin.collection-record.save'] }
     }
   }),
   command(
@@ -192,7 +195,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'create_collection_translation',
           title: 'Create collection record translation'
-        }
+        },
+        ui: { actions: ['admin.collection-record.translate'] }
       }
     }
   ),
@@ -214,7 +218,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'update_collection_record',
           title: 'Update collection record draft'
-        }
+        },
+        ui: { actions: ['admin.collection-record.save'] }
       }
     }
   ),
@@ -236,7 +241,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'reorder_collection_records',
           title: 'Reorder collection records'
-        }
+        },
+        ui: { actions: ['admin.collection.move'] }
       }
     }
   ),
@@ -258,7 +264,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'publish_collection_record',
           title: 'Publish collection record'
-        }
+        },
+        ui: { actions: ['admin.collection-record.publish'] }
       }
     }
   ),
@@ -280,7 +287,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'unpublish_collection_record',
           title: 'Unpublish collection record'
-        }
+        },
+        ui: { actions: ['admin.collection-record.unpublish'] }
       }
     }
   ),
@@ -302,7 +310,8 @@ export const collectionOperations: readonly OperationDefinition[] = [
         mcp: {
           name: 'remove_collection_record',
           title: 'Remove collection record'
-        }
+        },
+        ui: { actions: ['admin.collection-record.remove'] }
       }
     }
   )

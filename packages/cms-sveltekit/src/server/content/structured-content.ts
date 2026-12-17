@@ -1,4 +1,6 @@
 import {
+  normalizeReferenceValue,
+  structuredReferenceValues,
   validateStructuredContent,
   type EditableFieldDefinition,
   type EditableSurfaceDefinition,
@@ -6,6 +8,8 @@ import {
   type StructuredContentValidationIssue,
   type StructuredContentValidationOptions
 } from '@carlinacms/core/editable-surfaces';
+
+export { structuredReferenceValues };
 import {
   blockKindsIn,
   classifyTopLevelBlock
@@ -82,6 +86,11 @@ function sanitizeField(
   const value = valueAtPath(values, field.path);
   if (field.kind === 'rich-text' && typeof value === 'string') {
     setAtPath(values, field.path, sanitizeRichText(value));
+    return;
+  }
+  if (field.kind === 'reference') {
+    const normalized = normalizeReferenceValue(value);
+    if (normalized) setAtPath(values, field.path, normalized);
     return;
   }
   if (field.kind !== 'collection' || !Array.isArray(value)) {

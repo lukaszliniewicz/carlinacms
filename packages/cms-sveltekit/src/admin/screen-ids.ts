@@ -3,6 +3,8 @@ export const engineAdminScreenIds = {
   dashboard: 'admin.dashboard',
   pages: 'admin.pages',
   pageEditor: 'admin.page-editor',
+  collection: 'admin.collection',
+  collectionRecord: 'admin.collection-record',
   revisions: 'admin.revisions',
   media: 'admin.media',
   brand: 'admin.brand',

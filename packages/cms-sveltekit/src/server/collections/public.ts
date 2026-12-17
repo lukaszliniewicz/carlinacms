@@ -16,20 +16,29 @@ import type {
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import {
   COLLECTION_LIST_MAX_PAGE_SIZE,
+  collectionReferenceValues,
   collectionSurface,
   type CollectionDefinition
 } from '@carlinacms/core/collections';
 import {
+  isStructuredReferenceValue,
+  normalizeReferenceValue,
   projectStructuredContent,
-  type EditableFieldDefinition
+  referenceKey,
+  type EditableFieldDefinition,
+  type ResolvedReference
 } from '@carlinacms/core/editable-surfaces';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 import { db } from '../db';
 import { fromJsonColumn } from '../db/json';
 import { collectionPublications, collectionRecords } from '../db/schema/core';
-import { getSiteConfiguration, getSiteLocale, getSiteLocales } from '../locale';
+import { getSiteLocale, getSiteLocales } from '../locale';
 import { normalizeStructuredContent } from '../content/structured-content';
 import { resolveResponsiveImageSource } from '../responsive-media';
+import { resolveReferences } from '../references';
+import { collectionRecordPath, storageLocale } from './paths';
+
+export { collectionRecordPath, storageLocale } from './paths';
 
 /** A published collection record as a public page renders it. */
 export interface PublicCollectionRecord {
@@ -46,6 +55,11 @@ export interface PublicCollectionRecord {
    * `source` with its responsive candidates.
    */
   values: Record<string, unknown>;
+  /**
+   * Published targets of the record's reference values in the reading
+   * locale, keyed by `referenceKey`.
+   */
+  references: Readonly<Record<string, ResolvedReference | null>>;
   publishedAt: string;
   firstPublishedAt: string;
 }
@@ -89,27 +103,6 @@ function isoDate(value: unknown): string {
   return typeof value === 'string' ? value : new Date(0).toISOString();
 }
 
-/** The detail path of a record, or null without a route or slug. */
-export function collectionRecordPath(
-  collection: CollectionDefinition,
-  locale: string,
-  slug: string | null | undefined
-): string | null {
-  return collection.route && slug
-    ? `/${locale}/${collection.route.segment}/${slug}`
-    : null;
-}
-
-/** The locale a collection's records are stored in for a reading locale. */
-async function storageLocale(
-  collection: CollectionDefinition,
-  locale: string
-): Promise<string> {
-  return collection.localized
-    ? locale
-    : (await getSiteConfiguration()).primaryLocale;
-}
-
 /** The keys a stored object value of each kind may carry. */
 const objectKeys: Partial<
   Record<EditableFieldDefinition['kind'], readonly string[]>
@@ -145,6 +138,12 @@ function fitting(field: EditableFieldDefinition, value: unknown): unknown {
           objectKeys[field.kind]!.includes(key)
         )
       );
+    }
+    case 'reference': {
+      const reference = normalizeReferenceValue(value);
+      return reference && isStructuredReferenceValue(reference)
+        ? reference
+        : undefined;
     }
     default:
       return undefined;
@@ -226,7 +225,7 @@ async function publicRecord(
   collection: CollectionDefinition,
   readingLocale: string,
   row: PublicationRow
-): Promise<PublicCollectionRecord> {
+): Promise<Omit<PublicCollectionRecord, 'references'>> {
   const surface = collectionSurface(collection);
   const snapshot = objectValue(fromJsonColumn<unknown>(row.snapshot)) ?? {};
   const payload = objectValue(fromJsonColumn<unknown>(snapshot.payload)) ?? {};
@@ -269,6 +268,32 @@ async function publicRecord(
   };
 }
 
+async function attachReferences(
+  collection: CollectionDefinition,
+  locale: string,
+  records: readonly Omit<PublicCollectionRecord, 'references'>[],
+  registry: Pick<CmsRegistry, 'getCollection'>
+): Promise<PublicCollectionRecord[]> {
+  if (!records.length) return [];
+  const located = records.map((record) =>
+    collectionReferenceValues(collection, record.values)
+  );
+  const values = located.flatMap((entries) =>
+    entries.map((entry) => entry.value)
+  );
+  const resolved = values.length
+    ? await resolveReferences(values, locale, registry)
+    : {};
+  return records.map((record, index) => {
+    const references: Record<string, ResolvedReference | null> = {};
+    for (const entry of located[index]) {
+      const key = referenceKey(entry.value);
+      references[key] = resolved[key] ?? null;
+    }
+    return { ...record, references: Object.freeze(references) };
+  });
+}
+
 function registryOf(registry?: Pick<CmsRegistry, 'getCollection'>) {
   return registry ?? getConfiguredCmsRegistry();
 }
@@ -284,7 +309,8 @@ export async function loadCollectionList(
   options: PublicCollectionListOptions = {},
   registry?: Pick<CmsRegistry, 'getCollection'>
 ): Promise<PublicCollectionList | undefined> {
-  const collection = registryOf(registry).getCollection(collectionId);
+  const cmsRegistry = registryOf(registry);
+  const collection = cmsRegistry.getCollection(collectionId);
   const site = collection && (await getSiteLocale(requestedLocale));
   if (!collection || !site) return undefined;
   const locale = site.code;
@@ -293,6 +319,8 @@ export async function loadCollectionList(
     COLLECTION_LIST_MAX_PAGE_SIZE
   );
   const page = Math.max(Math.trunc(options.page ?? 1), 1);
+  // Past this the offset leaves the integers the database accepts.
+  if (!Number.isSafeInteger(page * pageSize)) return undefined;
   if (!db)
     return {
       collection: collection.id,
@@ -334,12 +362,13 @@ export async function loadCollectionList(
       .offset((page - 1) * pageSize),
     db.select({ total: count() }).from(collectionPublications).where(where)
   ]);
+  const records = await Promise.all(
+    rows.map((row) => publicRecord(collection, locale, row.publication))
+  );
   return {
     collection: collection.id,
     locale,
-    items: await Promise.all(
-      rows.map((row) => publicRecord(collection, locale, row.publication))
-    ),
+    items: await attachReferences(collection, locale, records, cmsRegistry),
     total: Number(totals?.total ?? 0),
     page,
     pageSize
@@ -356,7 +385,8 @@ export async function loadCollectionRecord(
   slug: string,
   registry?: Pick<CmsRegistry, 'getCollection'>
 ): Promise<PublicCollectionDetail | undefined> {
-  const collection = registryOf(registry).getCollection(collectionId);
+  const cmsRegistry = registryOf(registry);
+  const collection = cmsRegistry.getCollection(collectionId);
   const site = collection && db && (await getSiteLocale(requestedLocale));
   if (!collection || !db || !site) return undefined;
   const locale = site.code;
@@ -380,7 +410,12 @@ export async function loadCollectionRecord(
     )
     .limit(1);
   if (!found) return undefined;
-  const record = await publicRecord(collection, locale, found.publication);
+  const [record] = await attachReferences(
+    collection,
+    locale,
+    [await publicRecord(collection, locale, found.publication)],
+    cmsRegistry
+  );
   if (!collection.localized) {
     return {
       record,

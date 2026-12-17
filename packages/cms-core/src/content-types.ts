@@ -1,4 +1,7 @@
-import type { StructuredContentPayload } from './editable-surfaces';
+import type {
+  ResolvedReference,
+  StructuredContentPayload
+} from './editable-surfaces';
 import type { ResponsiveImageSource } from './media-derivatives';
 
 export type LocaleCode = string;
@@ -139,6 +142,12 @@ export interface CorePageContent<Kind extends string = string> {
    * in the body reference, keyed by media ID.
    */
   blockMedia?: Readonly<Record<string, ResponsiveImageSource>>;
+  /**
+   * Published targets of the page's reference fields, from its structured
+   * content and data blocks, keyed by `referenceKey`. Present only when the
+   * page stores at least one reference.
+   */
+  references?: Readonly<Record<string, ResolvedReference | null>>;
   heroVariant?: HeroVariant;
   heroAlt?: string;
   heroDecorative?: boolean;

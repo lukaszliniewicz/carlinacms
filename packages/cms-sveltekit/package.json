@@ -58,6 +58,8 @@
     "./server/admin/*": "./src/server/admin/*.ts",
     "./server/content/*": "./src/server/content/*.ts",
     "./server/collections": "./src/server/collections/index.ts",
+    "./server/collections/public": "./src/server/collections/public.ts",
+    "./server/collections/route": "./src/server/collections/route.ts",
     "./server/db": "./src/server/db/index.ts",
     "./server/db/*": "./src/server/db/*.ts",
     "./server/db/schema/*": "./src/server/db/schema/*.ts",
@@ -65,6 +67,7 @@
     "./server/operations": "./src/server/operations/index.ts",
     "./server/operations/context": null,
     "./server/operations/*": "./src/server/operations/*.ts",
+    "./server/references": "./src/server/references.ts",
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {

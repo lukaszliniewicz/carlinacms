@@ -1177,6 +1177,81 @@ test.describe.serial('browser suite', () => {
       });
     });
   });
+
+  test('collections: a post is written, points onward and is published', async ({
+    browser
+  }) => {
+    const title = 'Browser suite post about collections';
+    const summary = 'Written in the collection editor by the browser suite.';
+    const body = 'The body of a post the browser suite published.';
+    await withSignedInPage(browser, async (page) => {
+      await test.step('the posts screen lists the collection', async () => {
+        await page.goto('/admin/collections/posts');
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Posts', exact: true })
+        ).toBeVisible();
+        await expectNoSeriousAxe(page, 'collection-list');
+      });
+
+      let readNext = { value: '', title: '' };
+      await test.step('a new post is created by its first save', async () => {
+        await page.getByRole('link', { name: 'New post', exact: true }).click();
+        await page.getByLabel('Title', { exact: true }).fill(title);
+        await page.getByLabel('Summary', { exact: true }).fill(summary);
+        await page.getByLabel('Text', { exact: true }).click();
+        await page.keyboard.type(body);
+        const picker = page.getByLabel('Read next', { exact: true });
+        await expect(picker).toBeEnabled();
+        // The first published page; drafts carry a note after their title.
+        const option = picker
+          .locator('option[value^="page:"]:not(:has-text("not published"))')
+          .first();
+        readNext = {
+          value: (await option.getAttribute('value')) ?? '',
+          title: ((await option.textContent()) ?? '').trim()
+        };
+        expect(readNext.value, 'a published page is offered').not.toBe('');
+        await picker.selectOption(readNext.value);
+        await page
+          .getByRole('button', { name: 'Save draft', exact: true })
+          .click();
+        await expect(page).toHaveURL(
+          /\/admin\/collections\/posts\/[0-9a-f-]{36}$/u
+        );
+        await expect(
+          page.getByRole('heading', { name: title, exact: true })
+        ).toBeVisible();
+        await expect(page.getByLabel('Read next', { exact: true })).toHaveValue(
+          readNext.value
+        );
+        await expectNoSeriousAxe(page, 'collection-record');
+      });
+
+      await test.step('publishing puts it on the site with its onward link', async () => {
+        await page
+          .getByRole('button', { name: 'Publish', exact: true })
+          .click();
+        await expect(page.getByRole('status')).toHaveText('Published.');
+        await page.goto('/en/posts');
+        await page.getByRole('link', { name: title, exact: true }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: title, exact: true })
+        ).toBeVisible();
+        await expect(page.getByText(body, { exact: true })).toBeVisible();
+        await expect(
+          page
+            .locator('aside.post-read-next')
+            .getByRole('link', { name: readNext.title, exact: true })
+        ).toBeVisible();
+        await expectNoSeriousAxe(page, 'collection-post');
+        await page.goto('/en');
+        await expect(
+          page.getByRole('link', { name: title, exact: true })
+        ).toBeVisible();
+      });
+    });
+  });
+
   test('page kind: a profile-declared kind is chosen when creating a page', async ({
     browser
   }) => {

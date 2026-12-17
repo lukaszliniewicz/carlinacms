@@ -1,18 +1,27 @@
 import { classifyTopLevelBlock } from '@carlinacms/core/block-classification';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
-import type { EditableWriteRole } from '@carlinacms/core/editable-surfaces';
+import {
+  structuredReferenceValues,
+  type EditableWriteRole,
+  type StructuredReferenceValue
+} from '@carlinacms/core/editable-surfaces';
+import { fromJsonColumn } from '../db/json';
 import {
   readTagAttributes,
   topLevelElements
 } from '@carlinacms/core/block-markup';
 import {
   dataBlockMediaReferences as dataBlockValueMediaReferences,
+  dataBlockReferenceValues as dataBlockValueReferenceValues,
   isDataBlock,
   isDataBlockElement,
   readDataBlockAttributes,
   validateDataBlockValues,
-  type DataBlockValues
+  type DataBlockValues,
+  type PageDataBlockReferenceValue
 } from '@carlinacms/core/data-blocks';
+
+export type { PageDataBlockReferenceValue };
 
 export interface PageBlockIssue {
   readonly severity: 'error' | 'warning';
@@ -324,4 +333,40 @@ export function dataBlockMediaReferences(
     }
   }
   return Object.freeze(references);
+}
+
+/**
+ * Structured reference values stored in the values of the body's top-level
+ * data blocks. Paths prefix the block ID, like data block validation issues.
+ */
+export function dataBlockReferenceValues(
+  bodyHtml: string,
+  registry: Pick<CmsRegistry, 'getBlockByKind'>
+): readonly PageDataBlockReferenceValue[] {
+  return dataBlockValueReferenceValues(bodyHtml, registry);
+}
+
+/**
+ * The reference values a stored page already holds, in its sections and its
+ * body's data blocks. A write checks only the references it adds, so a target
+ * removed since never blocks saving the page that names it.
+ */
+export function storedPageReferenceValues(
+  page: {
+    readonly kind: string;
+    readonly bodyHtml: string;
+    readonly structuredContent: unknown;
+  },
+  registry: Pick<CmsRegistry, 'getBlockByKind' | 'getEditableSurfacesFor'>
+): readonly StructuredReferenceValue[] {
+  const payload = fromJsonColumn<unknown>(page.structuredContent);
+  return [
+    ...structuredReferenceValues(
+      payload && typeof payload === 'object'
+        ? (payload as Parameters<typeof structuredReferenceValues>[0])
+        : undefined,
+      registry.getEditableSurfacesFor('page', page.kind)
+    ),
+    ...dataBlockReferenceValues(page.bodyHtml, registry)
+  ].map((entry) => entry.value);
 }
