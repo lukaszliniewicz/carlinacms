@@ -189,6 +189,54 @@ describe('defineCollection', () => {
     expect(Object.isFrozen(registry.getCollection('posts'))).toBe(true);
   });
 
+  it('holds a translation to the source reference of a plain declaration', () => {
+    const plain = {
+      ...base,
+      fields: [
+        ...base.fields,
+        {
+          path: 'related',
+          kind: 'reference',
+          label: 'Related',
+          targets: [{ type: 'page' }],
+          capabilities: {
+            value: true,
+            visibility: false,
+            order: false,
+            count: false
+          },
+          permissions: { read: 'public', write: 'editor' }
+        }
+      ]
+    };
+    const registry = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [
+        coreCmsModule,
+        siteModule([Object.freeze(plain) as unknown as CollectionDefinition])
+      ]
+    });
+    const posts = registry.getCollection('posts')!;
+    expect(
+      posts.fields.find((item) => item.path === 'related')?.localization
+    ).toBe('shared');
+    const values = (id: string) => ({
+      title: 'Post',
+      summary: 'Short.',
+      related: { type: 'page', id }
+    });
+    expect(
+      validateCollectionValues(posts, values('page-2'), {
+        source: values('page-1')
+      }).valid
+    ).toBe(false);
+    expect(
+      validateCollectionValues(posts, values('page-1'), {
+        source: values('page-1')
+      }).valid
+    ).toBe(true);
+  });
+
   it('exposes collections by id and route segment', () => {
     const registry = registryWith({ ...base, route: { segment: 'blog' } });
     expect(registry.getCollection('posts')?.label).toBe('Posts');
