@@ -87,6 +87,17 @@ export async function activeRedirectFrom(
   path: string,
   options: { lock?: boolean } = {}
 ) {
+  // Locking, the read takes the whole table in id order first, as the
+  // redirect writers do, so a redirect being added at the same moment
+  // either commits first and is found below, or waits for this transaction
+  // and then finds the page live. (While the table is empty there is no row
+  // to wait on.)
+  if (options.lock)
+    await executor
+      .select({ id: redirects.id })
+      .from(redirects)
+      .orderBy(asc(redirects.id))
+      .for('update');
   // Compared in SQL, under the column's collation, as routing finds it.
   const exact = executor
     .select({ id: redirects.id, toPath: redirects.toPath })
@@ -136,10 +147,8 @@ export async function redirectHidingPage(
   if (moduleOwnedPageKinds(getConfiguredCmsRegistry()).has(page.kind))
     return undefined;
   const path = pagePath(page.locale, page.slug);
-  // A locking read, as the redirect writers take (MariaDB has no FOR
-  // SHARE): a redirect being added at the same moment either commits first
-  // and is found here, or waits for this publication and then finds the
-  // live page.
+  // A locking read (MariaDB has no FOR SHARE). Callers lock their page rows
+  // first, as every page writer does, and the redirect table after them.
   return (await activeRedirectFrom(executor, path, { lock: true }))
     ? { path }
     : undefined;

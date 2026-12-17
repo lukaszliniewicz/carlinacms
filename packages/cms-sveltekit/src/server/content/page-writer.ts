@@ -530,6 +530,20 @@ export async function savePageMutation({
         });
       }
       // A redirect added while the page was a draft would hide it once live.
+      // Page rows are locked before the redirect table: a source's
+      // translations, which a changed source marks below, come first.
+      if (intent === 'publish' && !current.sourcePageId)
+        await tx
+          .select({ id: pages.id })
+          .from(pages)
+          .where(
+            and(
+              eq(pages.pageGroupId, current.pageGroupId),
+              eq(pages.sourcePageId, current.id)
+            )
+          )
+          .orderBy(asc(pages.id))
+          .for('update');
       const hidden =
         intent === 'publish'
           ? await redirectHidingPage(tx, current)

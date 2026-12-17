@@ -1378,11 +1378,17 @@ export function createDurableWorkWorker(options: DurableWorkWorkerOptions) {
       await handler({ job, renewLease: () => renewLease(job), signal });
       await complete(job);
     } catch (cause) {
-      if (cause instanceof DurableWorkLeaseLostError) return true;
-      if (signal.aborted) {
+      // A handler's own final verdict stands even while stopping; anything
+      // else that ends once the signal has aborted was interrupted, and goes
+      // back even when its lease ran out meanwhile (the hand-back matches
+      // this claim's token, so it cannot touch another worker's claim).
+      const permanent =
+        cause instanceof DurableWorkHandlerError && cause.retryable === false;
+      if (signal.aborted && !permanent) {
         await handBack(job);
         return true;
       }
+      if (cause instanceof DurableWorkLeaseLostError) return true;
       const handled = await fail(job, cause);
       if (handled)
         options.reportFailure?.(durableWorkFailure(cause), {

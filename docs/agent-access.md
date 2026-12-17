@@ -128,8 +128,10 @@ its details.
   (`idempotency_conflict`), or a bare `conflict`. Some modules answer a
   stale version and a refused state alike with `conflict`; read the target
   again and resend only if its version moved.
-- A rate limit (429) and a server or provider failure (5xx) are retryable,
-  including `idempotency_busy` while the same key is still in progress. A
+- A rate limit (429) and a server or provider failure (5xx) are retryable.
+  `idempotency_busy` means the first call with that key is still running:
+  wait and resend with the same key, which returns that call's answer
+  instead of running the operation a second time. A
   workflow the installation has not enabled (`disabled`) is not, nor is a
   `…database_not_configured` code.
 - Validation, permission and not-found answers (400, 403, 404, 422) are not

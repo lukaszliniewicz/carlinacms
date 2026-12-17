@@ -491,7 +491,7 @@ function mapDirectoryResult(
     return failure(
       409,
       'This record changed or is not editable. Reload it before saving.',
-      'crm.record_changed'
+      'crm.record_conflict'
     );
   return failure(503, 'CRM is temporarily unavailable.');
 }

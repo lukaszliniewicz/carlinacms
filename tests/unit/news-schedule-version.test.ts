@@ -4,8 +4,21 @@ type Row = Record<string, unknown>;
 
 const dbState = vi.hoisted(() => ({
   rows: new Map<unknown, Row[]>(),
-  updateResult: { affectedRows: 1 } as unknown
+  updateResult: { affectedRows: 1 } as unknown,
+  // Writes to these tables change their rows, so a later read sees them.
+  stateful: new Set<unknown>()
 }));
+
+/** Apply a write's values; an SQL expression stands for `column + 1`. */
+const applyWrite = vi.hoisted(() => (table: unknown, values: Row) => {
+  if (!dbState.stateful.has(table)) return;
+  for (const row of dbState.rows.get(table) ?? [])
+    for (const [key, value] of Object.entries(values))
+      row[key] =
+        value && typeof value === 'object' && 'queryChunks' in value
+          ? Number(row[key]) + 1
+          : value;
+});
 
 vi.mock('@carlinacms/sveltekit/server/db', () => {
   const chainFor = (rows: unknown[]) => {
@@ -27,11 +40,14 @@ vi.mock('@carlinacms/sveltekit/server/db', () => {
   });
   const tx = {
     select,
-    insert: () => ({
+    insert: (table: unknown) => ({
       values: () => {
         const promise = Promise.resolve();
         const chain: Record<string, unknown> = {
-          onDuplicateKeyUpdate: () => promise,
+          onDuplicateKeyUpdate: ({ set }: { set: Row }) => {
+            applyWrite(table, set);
+            return promise;
+          },
           then: (
             resolve: (value: unknown) => unknown,
             reject: (reason: unknown) => unknown
@@ -40,9 +56,13 @@ vi.mock('@carlinacms/sveltekit/server/db', () => {
         return chain;
       }
     }),
-    update: () => ({
-      set: () => ({
-        where: () => Promise.resolve(dbState.updateResult)
+    update: (table: unknown) => ({
+      set: (values: Row) => ({
+        where: () => {
+          if ((dbState.updateResult as { affectedRows?: number }).affectedRows)
+            applyWrite(table, values);
+          return Promise.resolve(dbState.updateResult);
+        }
       })
     })
   };
@@ -160,6 +180,7 @@ function entryRow(overrides: Row = {}): Row {
 
 beforeEach(() => {
   dbState.rows.clear();
+  dbState.stateful.clear();
   dbState.updateResult = { affectedRows: 1 };
 });
 
@@ -252,12 +273,17 @@ describe('News article schedule versions', () => {
     });
   });
 
-  it('returns the new scheduleVersion after scheduling and cancellation', async () => {
+  it('stores and returns the next scheduleVersion after scheduling and cancellation', async () => {
     dbState.rows.set(pages, [articlePage()]);
     dbState.rows.set(contentEntries, [entryRow()]);
-    dbState.rows.set(pagePublicationSchedules, [
-      { pageId: 'page-1', version: 3, completedAt: null, cancelledAt: null }
-    ]);
+    const schedule: Row = {
+      pageId: 'page-1',
+      version: 3,
+      completedAt: null,
+      cancelledAt: null
+    };
+    dbState.rows.set(pagePublicationSchedules, [schedule]);
+    dbState.stateful.add(pagePublicationSchedules);
 
     const scheduled = await scheduleArticle(
       'page-1',
@@ -269,10 +295,23 @@ describe('News article schedule versions', () => {
       status: 200,
       data: { pageId: 'page-1', scheduleVersion: 4 }
     });
+    expect(schedule.version).toBe(4);
+
+    await expect(
+      cancelArticleSchedule(
+        'page-1',
+        { lockVersion: 4, scheduleVersion: 3 },
+        publisher
+      )
+    ).resolves.toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'page.schedule_changed_elsewhere'
+    });
 
     const cancelled = await cancelArticleSchedule(
       'page-1',
-      { lockVersion: 4, scheduleVersion: 3 },
+      { lockVersion: 4, scheduleVersion: 4 },
       publisher
     );
     expect(cancelled).toMatchObject({
@@ -280,10 +319,11 @@ describe('News article schedule versions', () => {
       status: 200,
       data: {
         pageId: 'page-1',
-        scheduleVersion: 4,
+        scheduleVersion: 5,
         cancelledAt: expect.any(Date)
       }
     });
+    expect(schedule.version).toBe(5);
   });
 
   it('refuses to cancel when nothing is pending, as for pages', async () => {

@@ -11,6 +11,8 @@ vi.mock('../../packages/cms-sveltekit/src/server/db', () => ({
 
 import {
   createDurableWorkWorker,
+  DurableWorkHandlerError,
+  DurableWorkLeaseLostError,
   runDurableWorkLoop
 } from '../../packages/cms-sveltekit/src/server/durable-work';
 
@@ -169,9 +171,8 @@ describe('durable-work worker runner', () => {
     await expect(worker.run()).resolves.toBeUndefined();
   });
 
-  it('passes the stop signal to handlers and hands an abandoned job back without its attempt', async () => {
-    const at = new Date('2026-12-17T12:00:00Z');
-    const job = {
+  function abandonedJob(at: Date) {
+    return {
       id: 'job-1',
       owner: 'example',
       topic: 'deliver',
@@ -197,40 +198,77 @@ describe('durable-work worker runner', () => {
       createdAt: at,
       updatedAt: at
     };
-    // The claim answers with the job; nothing else may open a transaction,
-    // as failing the job would.
-    fakeDatabase.transaction.mockResolvedValueOnce(job);
+  }
+
+  function stoppingWorker(at: Date, failure: () => Error) {
+    // The claim answers with the job; a later transaction would be the
+    // failure path.
+    fakeDatabase.transaction.mockResolvedValueOnce(abandonedJob(at));
     const set = vi.fn(() => ({
       where: vi.fn(async () => [{ affectedRows: 1 }])
     }));
     fakeDatabase.update.mockReturnValue({ set });
     const controller = new AbortController();
-    let received: AbortSignal | undefined;
+    const received: { signal?: AbortSignal } = {};
     const worker = createDurableWorkWorker({
       handlers: {
         'example:deliver': async ({ signal }) => {
-          received = signal;
+          received.signal = signal;
           controller.abort();
-          throw new Error('Stopped by the signal.');
+          throw failure();
         }
       },
       signal: controller.signal,
       workerId: 'runner-test',
       now: () => at
     });
+    return { worker, set, controller, received };
+  }
+
+  const handedBack = (at: Date) =>
+    expect.objectContaining({
+      status: 'queued',
+      attempts: 2,
+      availableAt: at,
+      leaseOwner: null,
+      leaseToken: null,
+      leaseExpiresAt: null
+    });
+
+  it('passes the stop signal to handlers and hands an abandoned job back without its attempt', async () => {
+    const at = new Date('2026-12-17T12:00:00Z');
+    const { worker, set, controller, received } = stoppingWorker(
+      at,
+      () => new Error('Stopped by the signal.')
+    );
 
     await expect(worker.workOnce()).resolves.toBe(true);
-    expect(received).toBe(controller.signal);
+    expect(received.signal).toBe(controller.signal);
     expect(fakeDatabase.transaction).toHaveBeenCalledTimes(1);
-    expect(set).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'queued',
-        attempts: 2,
-        availableAt: at,
-        leaseOwner: null,
-        leaseToken: null,
-        leaseExpiresAt: null
-      })
+    expect(set).toHaveBeenCalledWith(handedBack(at));
+  });
+
+  it('hands back a job whose lease ran out while stopping', async () => {
+    const at = new Date('2026-12-17T12:00:00Z');
+    const { worker, set } = stoppingWorker(
+      at,
+      () => new DurableWorkLeaseLostError()
     );
+
+    await expect(worker.workOnce()).resolves.toBe(true);
+    expect(fakeDatabase.transaction).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith(handedBack(at));
+  });
+
+  it('keeps a permanent failure while stopping instead of handing the job back', async () => {
+    const at = new Date('2026-12-17T12:00:00Z');
+    const { worker, set } = stoppingWorker(
+      at,
+      () => new DurableWorkHandlerError('handler_failed', { retryable: false })
+    );
+
+    await expect(worker.workOnce()).resolves.toBe(true);
+    expect(fakeDatabase.transaction).toHaveBeenCalledTimes(2);
+    expect(set).not.toHaveBeenCalled();
   });
 });
