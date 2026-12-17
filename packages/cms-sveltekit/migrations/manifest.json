@@ -272,7 +272,7 @@
     },
     {
       "id": "@carlinacms/sveltekit:0008",
-      "introducedIn": "0.8.2",
+      "introducedIn": "0.9.0",
       "checksum": "5758fd8ade01f983efb81667e484882b0c348e4cf8447ef4a86beadb33c04f57",
       "file": "migrations/0008-collections.sql",
       "dependsOn": [
@@ -305,7 +305,7 @@
     },
     {
       "id": "@carlinacms/sveltekit:0009",
-      "introducedIn": "0.8.2",
+      "introducedIn": "0.9.0",
       "checksum": "57513308fd8b1bbc829e6e4f830d85a96d8111ec053f3320954a7ae5a6a707dc",
       "file": "migrations/0009-schedule-version-and-worker-heartbeats.sql",
       "dependsOn": [
