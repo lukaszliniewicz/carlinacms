@@ -127,7 +127,7 @@
       case 'gallery':
         return t('galleryLabel');
       default:
-        return element.label;
+        return element.labels?.[format.language] || element.label;
     }
   };
   const elementDescription = (element: PaletteElement) => {

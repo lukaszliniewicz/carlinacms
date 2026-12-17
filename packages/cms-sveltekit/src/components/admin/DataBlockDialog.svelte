@@ -62,7 +62,7 @@
   const idPrefix = createEditorId();
 
   const label = $derived(
-    definition.labels?.[currentInterfaceLanguage()] ?? definition.label
+    definition.labels?.[currentInterfaceLanguage()] || definition.label
   );
   const valueField = (field: EditableFieldDefinition): ValueField | null =>
     field.kind === 'collection' || field.kind === 'rich-text' ? null : field;

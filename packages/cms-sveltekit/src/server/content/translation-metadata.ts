@@ -11,7 +11,14 @@ import type {
   StructuredContentPayload
 } from '@carlinacms/core/editable-surfaces';
 import { structuredTranslationFieldValues } from '@carlinacms/core/editable-field-paths';
-import { setTagAttribute } from '@carlinacms/core/block-markup';
+import {
+  readTagAttributes,
+  setTagAttribute
+} from '@carlinacms/core/block-markup';
+import {
+  isDataBlockElement,
+  readDataBlockAttributes
+} from '@carlinacms/core/data-blocks';
 import { structuredBlocks } from './block-ids';
 import { sanitizeTranslationBlockState } from './sanitize';
 
@@ -67,6 +74,29 @@ export function translationBlockHash(html: string) {
       setTagAttribute(tag, 'data-block-id', undefined)
     )
   );
+}
+
+/** The data block kind a top-level block holds, or '' for any other block. */
+function dataBlockKind(html: string) {
+  const tag = /^\s*(<([a-z][a-z0-9-]*)(?:\s[^<>]*?)?\/?>)/i.exec(html);
+  if (!tag) return '';
+  const attributes = readTagAttributes(tag[1]);
+  return isDataBlockElement(tag[2], attributes)
+    ? readDataBlockAttributes(attributes).kind
+    : '';
+}
+
+/**
+ * Whether a translated block can stand for its linked source block. A data
+ * block translates only a data block of the same kind: its fields, shared
+ * values and renderer come from that kind. Other blocks are not compared,
+ * since a translation may reasonably change a paragraph into a list.
+ */
+export function translationBlockKindsMatch(
+  sourceHtml: string,
+  targetHtml: string
+) {
+  return dataBlockKind(sourceHtml) === dataBlockKind(targetHtml);
 }
 
 function structuredPayload(
@@ -270,7 +300,12 @@ export function reconcileTranslationMetadata(input: MetadataInput) {
           translationBlockHash(targetBlock.html)
           ? 'copied'
           : 'translated';
-    if (!sourceBlock) {
+    // A link to a missing source, or to a block of another kind, stays
+    // outdated whatever the client claims, until the link is corrected.
+    if (
+      !sourceBlock ||
+      !translationBlockKindsMatch(sourceBlock.html, targetBlock.html)
+    ) {
       blocks[targetId] = {
         ...previous,
         sourceBlockId: candidate.sourceBlockId,
@@ -501,12 +536,21 @@ export function markTranslationMetadataOutdated(
       block
     ])
   );
+  const targetBlocks = new Map(
+    structuredBlocks(String(target.bodyHtml ?? '')).blocks.map((block) => [
+      block.id,
+      block
+    ])
+  );
   const blocks = Object.fromEntries(
     Object.entries(baseline.blocks).map(([targetId, state]) => {
       const sourceBlock = sourceBlocks.get(state.sourceBlockId);
+      const targetBlock = targetBlocks.get(targetId);
       const changed =
         !sourceBlock ||
-        state.sourceHash !== translationBlockHash(sourceBlock.html);
+        state.sourceHash !== translationBlockHash(sourceBlock.html) ||
+        (targetBlock !== undefined &&
+          !translationBlockKindsMatch(sourceBlock.html, targetBlock.html));
       return [
         targetId,
         changed ? { ...state, status: 'outdated' as const } : state
@@ -555,16 +599,24 @@ export function translationNeedsAttention(
   const mappedSourceIds = new Set(
     Object.values(blocks ?? {}).map((state) => state.sourceBlockId)
   );
-  const sourceIds = structuredBlocks(String(source.bodyHtml ?? '')).blocks.map(
-    (block) => block.id
+  const sourceBlocks = structuredBlocks(String(source.bodyHtml ?? '')).blocks;
+  if (sourceBlocks.some((block) => !mappedSourceIds.has(block.id))) return true;
+  const sourceById = new Map(sourceBlocks.map((block) => [block.id, block]));
+  const targetById = new Map(
+    structuredBlocks(String(target.bodyHtml ?? '')).blocks.map((block) => [
+      block.id,
+      block
+    ])
   );
-  if (sourceIds.some((id) => !mappedSourceIds.has(id))) return true;
-  const targetIds = new Set(
-    structuredBlocks(String(target.bodyHtml ?? '')).blocks.map(
-      (block) => block.id
-    )
-  );
-  return Object.keys(blocks ?? {}).some((id) => !targetIds.has(id));
+  return Object.entries(blocks ?? {}).some(([id, state]) => {
+    const targetBlock = targetById.get(id);
+    if (!targetBlock) return true;
+    const sourceBlock = sourceById.get(state.sourceBlockId);
+    return Boolean(
+      sourceBlock &&
+      !translationBlockKindsMatch(sourceBlock.html, targetBlock.html)
+    );
+  });
 }
 
 export type TranslationReviewSummary = {
@@ -652,18 +704,31 @@ export function evaluateTranslationReview(
   }
 
   const sourceBlocks = structuredBlocks(String(source.bodyHtml ?? '')).blocks;
-  const targetBlocks = new Set(
-    structuredBlocks(String(target.bodyHtml ?? '')).blocks.map(
-      (block) => block.id
-    )
+  const targetBlocks = new Map(
+    structuredBlocks(String(target.bodyHtml ?? '')).blocks.map((block) => [
+      block.id,
+      block.html
+    ])
   );
-  const stateBySource = new Map(
+  const linkBySource = new Map(
     Object.entries(metadata.blocks)
       .filter(([targetId]) => targetBlocks.has(targetId))
-      .map(([, state]) => [state.sourceBlockId, state])
+      .map(([targetId, state]) => [
+        state.sourceBlockId,
+        { state, targetHtml: targetBlocks.get(targetId)! }
+      ])
   );
   for (const block of sourceBlocks) {
-    counts[stateBySource.get(block.id)?.status ?? 'missing'] += 1;
+    const link = linkBySource.get(block.id);
+    // A block of another kind does not translate this one, whatever its
+    // recorded status.
+    counts[
+      !link
+        ? 'missing'
+        : translationBlockKindsMatch(block.html, link.targetHtml)
+          ? link.state.status
+          : 'outdated'
+    ] += 1;
   }
   for (const [targetId, state] of Object.entries(metadata.blocks)) {
     if (

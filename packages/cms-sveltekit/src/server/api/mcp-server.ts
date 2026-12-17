@@ -1013,7 +1013,12 @@ export function createCmsMcpServer(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    result.code
+                  )
             };
           })
       );
@@ -1045,7 +1050,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      result.code
+                    )
               };
             }
           )
@@ -1078,7 +1088,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      result.code
+                    )
               };
             }
           )
@@ -1103,7 +1118,12 @@ export function createCmsMcpServer(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    result.code
+                  )
             };
           })
       );
@@ -1131,7 +1151,12 @@ export function createCmsMcpServer(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    result.code
+                  )
             };
           })
       );
@@ -1163,7 +1188,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      result.code
+                    )
               };
             }
           )
@@ -1196,7 +1226,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      result.code
+                    )
               };
             }
           )

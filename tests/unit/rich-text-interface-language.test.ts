@@ -74,9 +74,18 @@ describe('the rich text interface in Polish', () => {
             ...standardPaletteElements,
             {
               kind: 'managed:team-directory' as const,
+              blockKind: 'team-directory',
               label: 'Team directory',
               description: 'Managed people',
               category: 'Managed' as const
+            },
+            {
+              kind: 'data:call-to-action' as const,
+              blockKind: 'call-to-action',
+              label: 'Call to action',
+              labels: { pl: 'Wezwanie do działania' },
+              description: 'A short invitation.',
+              category: 'Feature' as const
             }
           ],
           scopes: ['single', 'source', 'target', 'both'],
@@ -95,6 +104,9 @@ describe('the rich text interface in Polish', () => {
     expect(host.textContent).toContain('Zwykły tekst główny.');
     expect(host.textContent).toContain('Zarządzane');
     expect(host.textContent).toContain('Team directory');
+    // A data block shows its label in the interface language.
+    expect(host.textContent).toContain('Wezwanie do działania');
+    expect(host.textContent).not.toContain('Call to action');
     // Placement scopes use the glossary words, never source/target.
     expect(host.textContent).toContain('Oryginał');
     expect(host.textContent).toContain('Tłumaczenie');

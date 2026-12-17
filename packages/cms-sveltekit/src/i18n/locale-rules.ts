@@ -13,19 +13,36 @@ export function validateLocaleStatusChange(input: {
   return null;
 }
 
-export function validatePrimaryLocaleChange(input: {
+type PrimaryLocaleChange = {
   currentPrimaryLocale: string;
   nextPrimaryLocale: string;
   nextStatus: LocaleStatus;
   localizedContentGroupsExist: boolean;
-}) {
+};
+
+/** Why a primary language change is refused, with its `locales.…` code. */
+export function primaryLocaleChangeRefusal(
+  input: PrimaryLocaleChange
+): { code: string; message: string } | null {
   if (input.nextStatus !== 'active')
-    return 'The primary language must be active.';
+    return {
+      code: 'locales.primary_not_active',
+      message: 'The primary language must be active.'
+    };
   if (
     input.localizedContentGroupsExist &&
     input.nextPrimaryLocale !== input.currentPrimaryLocale
   ) {
-    return 'The primary language is locked because localized content groups already exist.';
+    return {
+      code: 'locales.primary_locked',
+      message:
+        'The primary language is locked because localized content groups already exist.'
+    };
   }
   return null;
+}
+
+/** The refusal message alone, or null; kept for existing callers. */
+export function validatePrimaryLocaleChange(input: PrimaryLocaleChange) {
+  return primaryLocaleChangeRefusal(input)?.message ?? null;
 }

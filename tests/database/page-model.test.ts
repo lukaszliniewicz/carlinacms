@@ -13,7 +13,8 @@ import type { ApiActor } from '@carlinacms/sveltekit/server/api/operations';
 // The page model gaps of P3.3 against a real, freshly migrated schema: the
 // page kind chosen at creation, a page address change and the redirects it
 // records, scheduled publication and its worker, and the language service
-// codes the languages screen shows. Engine functions do everything under
+// codes the languages screen shows. Redirects may not hide a live page, and
+// the MCP tools refuse what the other surfaces refuse. Engine functions do everything under
 // test; raw SQL only sets up fixtures and reads rows back.
 
 const repositoryRoot = path.resolve(
@@ -102,7 +103,8 @@ async function loadEngine() {
     updateRedirect: redirects.updateRedirect,
     createLocale: locales.createLocale,
     updateLocale: locales.updateLocale,
-    updateLocaleMessages: locales.updateLocaleMessages
+    updateLocaleMessages: locales.updateLocaleMessages,
+    setPrimaryLocale: locales.setPrimaryLocale
   };
 }
 
@@ -1038,5 +1040,269 @@ describe('language service codes', () => {
         { ...adminActor, isAdmin: false }
       )
     ).toMatchObject({ ok: false, status: 403, code: 'locales.admin_required' });
+  });
+});
+
+describe('a redirect from a live page address', () => {
+  let livePage: string;
+
+  beforeAll(async () => {
+    livePage = await createPage('live-target');
+    await publish(livePage);
+  });
+
+  it('is refused, whatever the letter case of the address', async () => {
+    for (const fromPath of ['/en/live-target', '/EN/Live-Target']) {
+      expect(
+        await engine.createRedirect(
+          { fromPath, toPath: '/en/elsewhere' },
+          adminActor
+        )
+      ).toMatchObject({
+        ok: false,
+        status: 409,
+        code: 'redirects.source_live_page',
+        params: { path: fromPath }
+      });
+    }
+  });
+
+  it('may exist switched off, but neither turns on nor changes while the page is live', async () => {
+    const created = await engine.createRedirect(
+      { fromPath: '/en/live-target', toPath: '/en/elsewhere', active: false },
+      adminActor
+    );
+    expect(created).toMatchObject({ ok: true, data: { active: false } });
+    if (!created.ok) return;
+    const refusal = {
+      ok: false,
+      status: 409,
+      code: 'redirects.source_live_page'
+    };
+    expect(
+      await engine.updateRedirect(
+        created.data.id,
+        { active: true, lockVersion: created.data.lockVersion },
+        adminActor
+      )
+    ).toMatchObject(refusal);
+    // Moving an active redirect onto another live address is refused too.
+    const secondLive = await createPage('live-second');
+    await publish(secondLive);
+    const other = await engine.createRedirect(
+      { fromPath: '/en/live-target-old', toPath: '/en/elsewhere' },
+      adminActor
+    );
+    expect(other).toMatchObject({ ok: true });
+    if (!other.ok) return;
+    expect(
+      await engine.updateRedirect(
+        other.data.id,
+        { fromPath: '/en/live-second', lockVersion: other.data.lockVersion },
+        adminActor
+      )
+    ).toMatchObject({
+      ...refusal,
+      params: { path: '/en/live-second' }
+    });
+
+    // Once the page is no longer live, the redirect may lead elsewhere.
+    expect(
+      await engine.unpublishPage(livePage, await lockOf(livePage), publisher)
+    ).toMatchObject({ ok: true });
+    expect(
+      await engine.updateRedirect(
+        created.data.id,
+        { active: true, lockVersion: created.data.lockVersion },
+        adminActor
+      )
+    ).toMatchObject({ ok: true, data: { active: true } });
+  });
+
+  it('is allowed from the address of a draft', async () => {
+    await createPage('draft-target');
+    expect(
+      await engine.createRedirect(
+        { fromPath: '/en/draft-target', toPath: '/en/elsewhere' },
+        adminActor
+      )
+    ).toMatchObject({ ok: true });
+  });
+});
+
+describe('primary language codes', () => {
+  async function configurationLock(): Promise<number> {
+    const [configuration] = await rows<{ lockVersion: number }>(
+      "SELECT lock_version AS lockVersion FROM site_configuration WHERE id = 'site'"
+    );
+    return Number(configuration?.lockVersion);
+  }
+
+  it('codes each refusal of a primary language change', async () => {
+    const lockVersion = await configurationLock();
+    expect(
+      await engine.setPrimaryLocale('de', lockVersion, {
+        ...adminActor,
+        isAdmin: false
+      })
+    ).toMatchObject({
+      ok: false,
+      status: 403,
+      code: 'locales.primary_admin_required'
+    });
+    expect(
+      await engine.setPrimaryLocale('de', lockVersion - 1, adminActor)
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'locales.configuration_changed'
+    });
+    expect(
+      await engine.setPrimaryLocale('xx', lockVersion, adminActor)
+    ).toMatchObject({
+      ok: false,
+      status: 400,
+      code: 'locales.primary_unknown'
+    });
+    // French was added as a draft above.
+    expect(
+      await engine.setPrimaryLocale('fr', lockVersion, adminActor)
+    ).toMatchObject({
+      ok: false,
+      status: 400,
+      code: 'locales.primary_not_active'
+    });
+    // German is live, but the site already has pages.
+    expect(
+      await engine.setPrimaryLocale('de', lockVersion, adminActor)
+    ).toMatchObject({ ok: false, status: 400, code: 'locales.primary_locked' });
+    expect(await configurationLock()).toBe(lockVersion);
+  });
+});
+
+describe('MCP writes', () => {
+  type ToolError = {
+    code: string;
+    status: number;
+    details?: Record<string, unknown>;
+  };
+  let callTool: (
+    name: string,
+    args: Record<string, unknown>
+  ) => Promise<{ isError?: boolean; error?: ToolError }>;
+  const closers: Array<() => Promise<void>> = [];
+
+  beforeAll(async () => {
+    const [
+      { Client, InMemoryTransport },
+      { createCmsMcpServer },
+      { agentToolName },
+      { filterApiScopesForRole, API_SCOPES },
+      { northstarSiteDefinition },
+      { northstarMcpApplication }
+    ] = await Promise.all([
+      import('@modelcontextprotocol/client'),
+      import('@carlinacms/agent/mcp-server'),
+      import('@carlinacms/core/site-definition'),
+      import('@carlinacms/sveltekit/server/api/scopes'),
+      import('$lib/site/definition'),
+      import('$lib/site/server/mcp')
+    ]);
+    const credential = {
+      id: 'page-model-mcp-key',
+      kind: 'app-password' as const,
+      userId: adminId,
+      clientId: 'page-model-mcp',
+      name: 'Page model MCP',
+      roles: ['admin'],
+      isAdmin: true,
+      canPublish: true,
+      scopes: filterApiScopesForRole([...API_SCOPES], {
+        isAdmin: true,
+        canPublish: true
+      }),
+      ipAddress: '127.0.0.1',
+      token: 'page-model-mcp-token'
+    };
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const server = createCmsMcpServer(
+      credential as never,
+      northstarSiteDefinition,
+      northstarMcpApplication
+    );
+    const client = new Client({ name: 'Page model', version: '1.0.0' });
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    closers.push(async () => {
+      await client.close();
+      await server.close();
+    });
+    let key = 0;
+    callTool = async (name, args) => {
+      key += 1;
+      const result = await client.callTool({
+        name: agentToolName(northstarSiteDefinition.agent, name),
+        arguments: { ...args, idempotencyKey: `page-model-${key}` }
+      });
+      const envelope = result.structuredContent as
+        { error?: ToolError } | undefined;
+      return { isError: result.isError === true, error: envelope?.error };
+    };
+  });
+
+  afterAll(async () => {
+    await Promise.all(closers.map((close) => close()));
+  });
+
+  it('refuses a fourth block kind on a page kind limited to three', async () => {
+    // The feature overview allows paragraphs, second-level headings and the
+    // call to action; a third-level heading is a fourth kind.
+    const pageId = await createPage('mcp-blocks', 'feature-overview');
+    const allowed =
+      '<p data-block-id="mcp-p">Allowed paragraph.</p>' +
+      '<h2 data-block-id="mcp-h2">Allowed heading</h2>' +
+      '<section class="data-content-block content-block-call-to-action" data-content-block="call-to-action" data-block-schema="1" data-block-data="{&quot;heading&quot;:&quot;Join&quot;,&quot;tone&quot;:&quot;accent&quot;}" data-block-id="mcp-cta"></section>';
+    const accepted = await callTool('update_page', {
+      id: pageId,
+      lockVersion: await lockOf(pageId),
+      bodyHtml: allowed
+    });
+    expect(accepted.isError).toBe(false);
+    const lockVersion = await lockOf(pageId);
+    const refused = await callTool('update_page', {
+      id: pageId,
+      lockVersion,
+      bodyHtml: `${allowed}<h3 data-block-id="mcp-h3">Not allowed here</h3>`
+    });
+    expect(refused).toMatchObject({
+      isError: true,
+      error: {
+        status: 400,
+        details: {
+          code: 'page.blocks_invalid',
+          blockIssues: expect.arrayContaining([expect.anything()])
+        }
+      }
+    });
+    expect(await lockOf(pageId)).toBe(lockVersion);
+  });
+
+  it('refuses a redirect from a live page address with its code', async () => {
+    const pageId = await createPage('mcp-live');
+    await publish(pageId);
+    expect(
+      await callTool('add_redirect', {
+        fromPath: '/en/mcp-live',
+        toPath: '/en/elsewhere'
+      })
+    ).toMatchObject({
+      isError: true,
+      error: {
+        code: 'redirects.source_live_page',
+        status: 409,
+        details: { params: { path: '/en/mcp-live' } }
+      }
+    });
   });
 });

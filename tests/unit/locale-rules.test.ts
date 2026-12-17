@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   validateLocaleStatusChange,
+  primaryLocaleChangeRefusal,
   validatePrimaryLocaleChange
 } from '@carlinacms/sveltekit/i18n/locale-rules';
 import {
@@ -51,15 +52,15 @@ describe('locale administration rules', () => {
 
   it('locks primary-language changes after localized groups exist', () => {
     expect(
-      validatePrimaryLocaleChange({
+      primaryLocaleChangeRefusal({
         currentPrimaryLocale: 'en',
         nextPrimaryLocale: 'de',
         nextStatus: 'active',
         localizedContentGroupsExist: true
       })
-    ).toMatch(/locked/i);
+    ).toMatchObject({ code: 'locales.primary_locked' });
     expect(
-      validatePrimaryLocaleChange({
+      primaryLocaleChangeRefusal({
         currentPrimaryLocale: 'en',
         nextPrimaryLocale: 'de',
         nextStatus: 'active',
@@ -67,13 +68,22 @@ describe('locale administration rules', () => {
       })
     ).toBeNull();
     expect(
+      primaryLocaleChangeRefusal({
+        currentPrimaryLocale: 'en',
+        nextPrimaryLocale: 'fr',
+        nextStatus: 'draft',
+        localizedContentGroupsExist: false
+      })
+    ).toMatchObject({ code: 'locales.primary_not_active' });
+    // The string form stays for existing callers.
+    expect(
       validatePrimaryLocaleChange({
         currentPrimaryLocale: 'en',
         nextPrimaryLocale: 'fr',
         nextStatus: 'draft',
         localizedContentGroupsExist: false
       })
-    ).toMatch(/must be active/i);
+    ).toBe('The primary language must be active.');
   });
 
   it('requires every typed interface-message key', () => {

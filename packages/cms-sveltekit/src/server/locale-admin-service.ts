@@ -8,7 +8,7 @@ import { registeredMessageKeys } from '@carlinacms/core/cms-registry';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import {
   validateLocaleStatusChange,
-  validatePrimaryLocaleChange
+  primaryLocaleChangeRefusal
 } from '@carlinacms/sveltekit/i18n/locale-rules';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
@@ -587,6 +587,7 @@ export async function setPrimaryLocale(
     return {
       ok: false,
       status: 403,
+      code: 'locales.primary_admin_required',
       message:
         'Administrator access is required to change the primary language.'
     };
@@ -602,12 +603,14 @@ export async function setPrimaryLocale(
         return {
           ok: false,
           status: 404,
+          code: 'locales.configuration_not_found',
           message: 'Site configuration not found.'
         };
       if (configuration.lockVersion !== lockVersion)
         return {
           ok: false,
           status: 409,
+          code: 'locales.configuration_changed',
           message:
             'Global language settings changed elsewhere. Read them again before saving.',
           details: { currentLockVersion: configuration.lockVersion }
@@ -621,19 +624,20 @@ export async function setPrimaryLocale(
         return {
           ok: false,
           status: 400,
+          code: 'locales.primary_unknown',
           message: 'Choose a configured language.'
         };
       const [group] = await tx
         .select({ id: pageGroups.id })
         .from(pageGroups)
         .limit(1);
-      const validation = validatePrimaryLocaleChange({
+      const refusal = primaryLocaleChangeRefusal({
         currentPrimaryLocale: configuration.primaryLocale,
         nextPrimaryLocale: code,
         nextStatus: locale.status === 'active' ? 'active' : 'draft',
         localizedContentGroupsExist: Boolean(group)
       });
-      if (validation) return { ok: false, status: 400, message: validation };
+      if (refusal) return { ok: false, status: 400, ...refusal };
       const nextVersion = configuration.lockVersion + 1;
       const saved = await tx
         .update(siteConfiguration)
@@ -652,6 +656,7 @@ export async function setPrimaryLocale(
         return {
           ok: false,
           status: 409,
+          code: 'locales.configuration_changed',
           message:
             'Global language settings changed elsewhere. Read them again before saving.'
         };

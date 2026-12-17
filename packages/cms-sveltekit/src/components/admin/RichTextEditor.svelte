@@ -292,7 +292,7 @@
   const dataBlockDefinition = (kind: string) =>
     availableDataBlocks.find((block) => block.kind === kind);
   const dataBlockLabel = (definition: BlockDefinition) =>
-    definition.labels?.[currentInterfaceLanguage()] ?? definition.label;
+    definition.labels?.[currentInterfaceLanguage()] || definition.label;
   let dataDialog = $state<{
     definition: DataBlockDefinition;
     values: Record<string, unknown>;

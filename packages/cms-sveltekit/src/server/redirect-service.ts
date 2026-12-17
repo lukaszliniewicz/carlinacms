@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, notInArray } from 'drizzle-orm';
+import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import {
   auditEvents,
+  pagePublications,
   redirects
 } from '@carlinacms/sveltekit/server/db/schema/core';
+import { moduleOwnedPageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
 import {
   createsRedirectLoop,
   internalRedirectPath
@@ -23,6 +26,47 @@ type RedirectResult<T> =
       params?: Readonly<Record<string, string | number>>;
       details?: Record<string, unknown>;
     };
+
+type Executor = Pick<NonNullable<typeof db>, 'select'>;
+
+/**
+ * Whether a live page answers at this address. The site handle answers
+ * redirects before it routes, so an active redirect from the address would
+ * hide the page. A page lives at `/{locale}` (the home page) or
+ * `/{locale}/{slug}`; kinds a module routes under its own path are not
+ * there. Compared in SQL, under the columns' collation, as routing finds a
+ * redirect.
+ */
+async function livePageAt(executor: Executor, path: string) {
+  const match = /^\/([^/]+)(?:\/([^/]+))?$/u.exec(path);
+  if (!match) return false;
+  const moduleKinds = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
+  const [publication] = await executor
+    .select({ id: pagePublications.id })
+    .from(pagePublications)
+    .where(
+      and(
+        eq(pagePublications.locale, match[1]),
+        eq(pagePublications.slug, match[2] ?? ''),
+        ...(moduleKinds.length
+          ? [notInArray(pagePublications.kind, moduleKinds)]
+          : [])
+      )
+    )
+    .limit(1);
+  return Boolean(publication);
+}
+
+const sourceLivePage = (path: string) =>
+  ({
+    ok: false,
+    status: 409,
+    message:
+      'A live page answers at this source address, and the redirect would hide it. Change the page address instead.',
+    code: 'redirects.source_live_page',
+    params: { path },
+    details: { code: 'redirects.source_live_page', params: { path } }
+  }) as const;
 
 export async function listRedirects(): Promise<
   RedirectResult<Array<typeof redirects.$inferSelect>>
@@ -102,6 +146,8 @@ export async function createRedirect(
             message: 'This redirect would create a loop.',
             code: 'redirects.loop'
           };
+        if (active && (await livePageAt(tx, fromPath)))
+          return sourceLivePage(fromPath);
         const row: typeof redirects.$inferInsert = {
           id,
           fromPath,
@@ -238,6 +284,10 @@ export async function updateRedirect(
           message: 'This redirect would create a loop.',
           code: 'redirects.loop'
         };
+      // Also refused when only the target changes: an active redirect from a
+      // live page is fixed by turning it off or removing it.
+      if (active && (await livePageAt(tx, fromPath)))
+        return sourceLivePage(fromPath);
       const values = {
         fromPath,
         toPath,

@@ -1455,4 +1455,53 @@ test.describe.serial('browser suite', () => {
       ).toHaveValue('Langue');
     });
   });
+
+  test('Polish interface: a live page address refuses a redirect, and data blocks show their own label', async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/admin');
+      await page
+        .getByLabel('Interface language', { exact: true })
+        .selectOption('pl');
+      // The choice is saved before the page changes language.
+      await expect(
+        page.getByRole('heading', { name: 'Pulpit', exact: true })
+      ).toBeVisible();
+
+      await test.step('the redirect screen refuses the address of a live page', async () => {
+        await page.goto('/admin/redirects');
+        const form = page.locator('form.redirect-form');
+        await form.locator('input[name="fromPath"]').fill('/en/features');
+        await form.locator('input[name="toPath"]').fill('/en/privacy');
+        await form.getByRole('button').click();
+        await expect(
+          page.getByText(
+            'Pod adresem /en/features działa opublikowana strona, którą to przekierowanie by zasłoniło.',
+            { exact: false }
+          )
+        ).toBeVisible();
+        const live = await page.request.get('/en/features', {
+          headers: { accept: 'text/html' },
+          maxRedirects: 0
+        });
+        expect(live.status()).toBe(200);
+      });
+
+      await test.step('the palette names the call to action in Polish', async () => {
+        await page.goto('/en/features?edit=1');
+        await page
+          .getByRole('button', { name: 'Dodaj blok', exact: true })
+          .first()
+          .click();
+        const palette = page.getByRole('complementary', { name: 'Dodaj blok' });
+        await expect(
+          palette.getByRole('button', { name: /^Wezwanie do działania/u })
+        ).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: /^Call to action/u })
+        ).toHaveCount(0);
+      });
+    });
+  });
 });
