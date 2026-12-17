@@ -54,9 +54,11 @@ export function blockCatalog(
     readonly allowedBlocks?: readonly string[];
   } = {}
 ) {
-  const localizedBlocks = dynamicBlocks.map((block) => ({
+  // The label is already in the requested language; the map stays out of
+  // the catalogue.
+  const localizedBlocks = dynamicBlocks.map(({ labels, ...block }) => ({
     ...block,
-    label: block.labels?.[locale] ?? block.label
+    label: labels?.[locale] ?? block.label
   }));
   return paletteElements(localizedBlocks).map((block, index) => {
     const registered = localizedBlocks.find((candidate) =>

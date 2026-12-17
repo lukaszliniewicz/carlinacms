@@ -214,6 +214,8 @@ describe('shared element palette catalog', () => {
       kind: 'data:call-to-action',
       blockKind: 'call-to-action',
       label: 'Call to action',
+      // The palette shows the label in the interface language.
+      labels: { de: 'Handlungsaufruf', pl: 'Wezwanie do działania' },
       category: 'Feature',
       contract: {
         schemaVersion: 1,
@@ -278,6 +280,13 @@ describe('shared element palette catalog', () => {
     ) as Record<string, any> | undefined;
     expect(data).toBeDefined();
     expect(data!.blockKind).toBe('call-to-action');
+    // The catalogue is already in the requested language.
+    expect(data!).not.toHaveProperty('labels');
+    expect(
+      blockCatalog('de', (operation) => operation, blocks).find(
+        (entry) => entry.kind === 'data:call-to-action'
+      )?.label
+    ).toBe('Handlungsaufruf');
     expect(data!.fields).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

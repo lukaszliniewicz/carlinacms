@@ -15,6 +15,7 @@ import {
 import { pages } from '../../apps/reference-site/src/lib/site/content';
 import { northstarCmsRegistry } from '../../apps/reference-site/src/lib/site/registry';
 import { translationFieldPathSchema } from '@carlinacms/sveltekit/server/content/validation';
+import { serializeDataBlock } from '@carlinacms/core/data-blocks';
 
 const source = {
   h1: 'Source heading',
@@ -705,4 +706,141 @@ describe('translation review decision', () => {
       });
     }
   );
+});
+
+describe('data block kinds in translation links', () => {
+  const callToAction = (blockId: string, heading: string) =>
+    serializeDataBlock({
+      kind: 'call-to-action',
+      schemaVersion: 1,
+      values: { heading },
+      blockId
+    });
+  const kindSource = {
+    ...source,
+    bodyHtml: `<p data-block-id="s1">Intro</p>${callToAction('s2', 'Join us')}`
+  };
+  const targetWith = (second: string) => ({
+    ...target,
+    bodyHtml: `<p data-block-id="t1">Einleitung</p>${second}`
+  });
+  const matching = targetWith(callToAction('t2', 'Machen Sie mit'));
+  const otherKind = targetWith(
+    serializeDataBlock({
+      kind: 'feature-card',
+      schemaVersion: 1,
+      values: { heading: 'Machen Sie mit' },
+      blockId: 't2'
+    })
+  );
+  const plainBlock = targetWith('<p data-block-id="t2">Machen Sie mit</p>');
+
+  /** Every unit linked and claimed as reviewed, as a client could submit. */
+  function reviewedMetadata(page: typeof matching) {
+    const metadata = buildLegacyTranslationMetadata(kindSource, page);
+    Object.values(metadata.fields).forEach((unit) => {
+      if (unit) unit.status = 'reviewed';
+    });
+    for (const [targetId, sourceBlockId] of [
+      ['t1', 's1'],
+      ['t2', 's2']
+    ] as const) {
+      metadata.blocks[targetId] = {
+        ...metadata.blocks[targetId],
+        sourceBlockId,
+        status: 'reviewed'
+      };
+    }
+    return metadata;
+  }
+
+  it('publishes a reviewed link between data blocks of the same kind', () => {
+    const metadata = reviewedMetadata(matching);
+    expect(
+      evaluateTranslationReview(
+        kindSource,
+        matching,
+        metadata.blocks,
+        metadata.fields,
+        'required'
+      )
+    ).toMatchObject({ canPublish: true, stale: 0 });
+    expect(
+      translationNeedsAttention(
+        kindSource,
+        matching,
+        metadata.blocks,
+        metadata.fields
+      )
+    ).toBe(false);
+  });
+
+  it.each([
+    ['a data block of another kind', otherKind],
+    ['a block that is not a data block', plainBlock]
+  ])('flags a link from %s as outdated, whatever its status', (_, page) => {
+    const metadata = reviewedMetadata(page);
+    expect(
+      evaluateTranslationReview(
+        kindSource,
+        page,
+        metadata.blocks,
+        metadata.fields,
+        'required'
+      )
+    ).toMatchObject({
+      canPublish: false,
+      counts: { outdated: 1 },
+      guidanceCode: 'page.translation_review_required'
+    });
+    expect(
+      translationNeedsAttention(
+        kindSource,
+        page,
+        metadata.blocks,
+        metadata.fields
+      )
+    ).toBe(true);
+
+    // A save cannot store the link as reviewed.
+    const saved = reconcileTranslationMetadata({
+      source: kindSource,
+      currentTarget: page,
+      nextTarget: page,
+      existingBlocks: metadata.blocks,
+      existingFields: metadata.fields,
+      submittedBlocks: metadata.blocks
+    });
+    expect(saved.blocks.t2).toMatchObject({
+      sourceBlockId: 's2',
+      status: 'outdated'
+    });
+    expect(saved.blocks.t1?.status).toBe('reviewed');
+    expect(
+      markTranslationMetadataOutdated(
+        kindSource,
+        page,
+        metadata.blocks,
+        metadata.fields
+      ).blocks.t2?.status
+    ).toBe('outdated');
+  });
+
+  it('does not compare blocks that are not data blocks', () => {
+    const headingSource = {
+      ...source,
+      bodyHtml: '<h2 data-block-id="s1">First</h2>'
+    };
+    const paragraphTarget = {
+      ...target,
+      bodyHtml: '<p data-block-id="t1">Erste</p>'
+    };
+    const saved = reconcileTranslationMetadata({
+      source: headingSource,
+      currentTarget: paragraphTarget,
+      nextTarget: paragraphTarget,
+      submittedBlocks: { t1: { sourceBlockId: 's1', status: 'reviewed' } }
+    });
+    expect(saved.blocks.t1?.status).toBe('reviewed');
+  });
 });

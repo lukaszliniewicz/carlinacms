@@ -42,6 +42,8 @@ export type PaletteElement = {
   /** The persisted kind stored in the page HTML. */
   blockKind: string;
   label: string;
+  /** The label in other interface languages, by code; falls back to `label`. */
+  labels?: Readonly<Record<string, string>>;
   description: string;
   category: 'Text' | 'Feature' | 'Media' | 'Managed';
   managedKind?: string;
@@ -121,6 +123,7 @@ export function paletteElements(
       kind: `data:${block.kind}` as const,
       blockKind: block.kind,
       label: block.label,
+      ...(block.labels ? { labels: block.labels } : {}),
       description: block.description ?? 'Data block',
       category:
         block.palette && block.palette.category !== 'Managed'
@@ -144,6 +147,7 @@ export function paletteElements(
       kind: `managed:${block.kind}` as const,
       blockKind: block.kind,
       label: block.label,
+      ...(block.labels ? { labels: block.labels } : {}),
       description:
         block.description ?? 'Managed content shared with its dedicated editor',
       category: 'Managed' as const,
