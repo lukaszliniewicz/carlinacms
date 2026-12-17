@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createConnection } from 'mysql2/promise';
@@ -49,6 +49,12 @@ const peopleMigrationRoot = path.join(
   'people',
   'migrations'
 );
+const referenceMigrationRoot = path.join(
+  repositoryRoot,
+  'apps',
+  'reference-site',
+  'drizzle'
+);
 const target = parseDisposableDatabaseUrl(
   process.env.MIGRATION_TEST_DATABASE_URL,
   'MIGRATION_TEST_DATABASE_URL'
@@ -68,6 +74,20 @@ const consentMigration = async (file) =>
 
 const peopleMigration = async (file) =>
   readFile(path.join(peopleMigrationRoot, file), 'utf8');
+
+const referenceCollectionsMigration = async () => {
+  const candidates = (await readdir(referenceMigrationRoot)).filter((file) =>
+    /^0009_[^/]+\.sql$/u.test(file)
+  );
+  if (candidates.length !== 1) {
+    throw new Error(
+      `Expected exactly one generated reference-site collections migration, found ${candidates.length}.`
+    );
+  }
+  return (
+    await readFile(path.join(referenceMigrationRoot, candidates[0]), 'utf8')
+  ).replaceAll('--> statement-breakpoint', '');
+};
 
 const files = {
   people: {
@@ -228,6 +248,14 @@ const files = {
     postRollback: await migration(
       '0004-durable-integration-work.post-rollback.sql'
     )
+  },
+  collections: {
+    preflight: await migration('0008-collections.preflight.sql'),
+    apply: await migration('0008-collections.sql'),
+    postflight: await migration('0008-collections.postflight.sql'),
+    rollback: await migration('0008-collections.rollback.sql'),
+    postRollback: await migration('0008-collections.post-rollback.sql'),
+    referenceSite: await referenceCollectionsMigration()
   }
 };
 
@@ -271,6 +299,7 @@ async function check(sql, expected, label) {
 async function clearFixture() {
   await connection.query(`
     SET FOREIGN_KEY_CHECKS = 0;
+    DROP TABLE IF EXISTS site_collection_links;
     DROP TABLE IF EXISTS team_members;
     DROP TABLE IF EXISTS consent_shadow;
     DROP TABLE IF EXISTS consent_legal_hold_states;
@@ -311,7 +340,10 @@ async function clearFixture() {
     DROP TABLE IF EXISTS news_author_localizations;
     DROP TABLE IF EXISTS news_authors;
     DROP TABLE IF EXISTS content_entries;
+    DROP TABLE IF EXISTS collection_publications;
+    DROP TABLE IF EXISTS collection_records;
     DROP TABLE IF EXISTS site_locales;
+    DROP TABLE IF EXISTS media_usages;
     DROP TABLE IF EXISTS media_assets;
     DROP TABLE IF EXISTS durable_outbox_jobs;
     DROP TABLE IF EXISTS durable_inbox_receipts;
@@ -320,6 +352,65 @@ async function clearFixture() {
     DROP TABLE IF EXISTS page_groups;
     SET FOREIGN_KEY_CHECKS = 1;
   `);
+}
+
+async function createCollectionsPrerequisites() {
+  await connection.query(`
+    CREATE TABLE site_locales (
+      code VARCHAR(35) NOT NULL PRIMARY KEY
+    ) ENGINE=InnoDB;
+    INSERT INTO site_locales (code) VALUES ('en');
+    CREATE TABLE media_usages (
+      id VARCHAR(36) NOT NULL PRIMARY KEY,
+      media_id VARCHAR(36) NOT NULL,
+      owner_type VARCHAR(40) NOT NULL,
+      owner_id VARCHAR(36) NOT NULL,
+      field VARCHAR(80) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB;
+  `);
+}
+
+async function expectCollectionsRollbackRefused(label) {
+  try {
+    await connection.query(files.collections.rollback);
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    if (!/sveltekit_0008_rollback_guard/iu.test(message)) {
+      throw new Error(
+        `${label} failed without the guarded rollback check: ${message}`,
+        { cause: error }
+      );
+    }
+    await connection.query(
+      'DROP TEMPORARY TABLE IF EXISTS sveltekit_0008_rollback_guard'
+    );
+    return;
+  }
+  throw new Error(`${label} unexpectedly succeeded.`);
+}
+
+async function assertCollectionsTablesPresent(label, expected) {
+  const [tables] = await connection.query(`
+    SELECT table_name
+      FROM information_schema.tables
+     WHERE table_schema = DATABASE()
+       AND table_name IN ('collection_records', 'collection_publications')
+  `);
+  if (!Array.isArray(tables) || tables.length !== 2) {
+    throw new Error(`${label} did not leave both collection tables present.`);
+  }
+  for (const [tableName, expectedCount] of expected) {
+    const [rows] = await connection.query(
+      `SELECT COUNT(*) AS count FROM ${tableName}`
+    );
+    if (!Array.isArray(rows) || Number(rows[0]?.count) !== expectedCount) {
+      throw new Error(
+        `${label} changed ${tableName}: expected ${expectedCount} rows, found ${JSON.stringify(rows)}.`
+      );
+    }
+  }
 }
 
 const adoptedPresentationShape = `
@@ -2739,6 +2830,184 @@ try {
     );
     await clearFixture();
   }
+
+  // Collections schema version 9: fresh apply, clean rollback, and guarded
+  // rollback refusal while collection records, publications, or protected
+  // media-usage evidence remain. Each refusal must preserve both tables and
+  // their rows.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await check(files.collections.preflight, 1, 'Collections fresh preflight');
+  await connection.query(files.collections.apply);
+  await check(files.collections.postflight, 1, 'Collections fresh postflight');
+  await connection.query(files.collections.rollback);
+  await check(files.collections.postRollback, 1, 'Collections empty rollback');
+  await check(
+    files.collections.postflight,
+    0,
+    'Collections rolled-back postflight'
+  );
+
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await check(files.collections.preflight, 1, 'Collections re-apply preflight');
+  await connection.query(files.collections.apply);
+  await check(
+    files.collections.postflight,
+    1,
+    'Collections re-apply postflight'
+  );
+  await connection.query(`
+    INSERT INTO collection_records (
+      id, collection_id, locale, translation_group_id, title, tags, payload
+    ) VALUES (
+      'collection-record-1', 'posts', 'en', 'collection-group-1',
+      'Collection record', JSON_ARRAY(), JSON_OBJECT()
+    )
+  `);
+  await expectCollectionsRollbackRefused(
+    'Collections rollback with a collection record'
+  );
+  await assertCollectionsTablesPresent('Collections refused record rollback', [
+    ['collection_records', 1],
+    ['collection_publications', 0]
+  ]);
+  await check(
+    files.collections.postflight,
+    1,
+    'Collections postflight after refused record rollback'
+  );
+
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    INSERT INTO collection_records (
+      id, collection_id, locale, translation_group_id, title, tags, payload
+    ) VALUES (
+      'collection-record-1', 'posts', 'en', 'collection-group-1',
+      'Collection record', JSON_ARRAY(), JSON_OBJECT()
+    );
+    INSERT INTO collection_publications (
+      id, record_id, collection_id, locale, title, tags, snapshot
+    ) VALUES (
+      'collection-publication-1', 'collection-record-1', 'posts', 'en',
+      'Collection publication', JSON_ARRAY(), JSON_OBJECT()
+    )
+  `);
+  await expectCollectionsRollbackRefused(
+    'Collections rollback with a collection publication'
+  );
+  await assertCollectionsTablesPresent(
+    'Collections refused publication rollback',
+    [
+      ['collection_records', 1],
+      ['collection_publications', 1]
+    ]
+  );
+  await check(
+    files.collections.postflight,
+    1,
+    'Collections postflight after refused publication rollback'
+  );
+
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    INSERT INTO media_usages (id, media_id, owner_type, owner_id, field)
+    VALUES (
+      'collection-media-usage-1', 'media-1', 'collection_record',
+      'collection-record-1', 'payload.cover'
+    )
+  `);
+  await expectCollectionsRollbackRefused(
+    'Collections rollback with collection media usage'
+  );
+  await assertCollectionsTablesPresent(
+    'Collections refused media-usage rollback',
+    [
+      ['collection_records', 0],
+      ['collection_publications', 0]
+    ]
+  );
+  const [collectionMediaUsageRows] = await connection.query(`
+    SELECT COUNT(*) AS count
+      FROM media_usages
+     WHERE owner_type = 'collection_record'
+  `);
+  if (
+    !Array.isArray(collectionMediaUsageRows) ||
+    Number(collectionMediaUsageRows[0]?.count) !== 1
+  ) {
+    throw new Error(
+      'Collections refused media-usage rollback did not preserve its media usage row.'
+    );
+  }
+  await check(
+    files.collections.postflight,
+    1,
+    'Collections postflight after refused media-usage rollback'
+  );
+
+  // A site table referencing the collection tables refuses the rollback
+  // before either table is dropped.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    CREATE TABLE site_collection_links (
+      id VARCHAR(36) NOT NULL PRIMARY KEY,
+      record_id VARCHAR(36) NOT NULL,
+      CONSTRAINT site_collection_links_record_fk
+        FOREIGN KEY (record_id) REFERENCES collection_records (id)
+    ) ENGINE=InnoDB
+  `);
+  await expectCollectionsRollbackRefused(
+    'Collections rollback with a referencing site table'
+  );
+  await assertCollectionsTablesPresent(
+    'Collections refused referenced rollback',
+    [
+      ['collection_records', 0],
+      ['collection_publications', 0]
+    ]
+  );
+  await connection.query('DROP TABLE site_collection_links');
+
+  // A prefix index cannot stand in for a unique slug index.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.apply);
+  await connection.query(`
+    ALTER TABLE collection_records
+      DROP INDEX collection_records_slug_unique,
+      ADD CONSTRAINT collection_records_slug_unique
+        UNIQUE (collection_id, locale, slug(1))
+  `);
+  await check(
+    files.collections.postflight,
+    0,
+    'Collections postflight with a prefix slug index'
+  );
+
+  // Site-history adoption: the reference site's generated drizzle migration
+  // creates the same collection tables and passes the package postflight
+  // without replaying the package SQL.
+  await clearFixture();
+  await createCollectionsPrerequisites();
+  await connection.query(files.collections.referenceSite);
+  await check(
+    files.collections.preflight,
+    0,
+    'Collections reference-site adoption preflight'
+  );
+  await check(
+    files.collections.postflight,
+    1,
+    'Collections reference-site adoption postflight'
+  );
+  await clearFixture();
 
   completed = true;
   console.log(

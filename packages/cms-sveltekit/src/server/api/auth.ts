@@ -427,7 +427,8 @@ export async function runIdempotentOperation<T>(
   const requestHash = hashApiToken(fingerprint);
   const lockName = `${getConfiguredSiteDefinition().id}:idempotency:${hashApiToken(`${credential.id}:${idempotencyKey}`).slice(0, 32)}`;
 
-  return db.transaction(async (tx) => {
+  const afterCommit: (() => void)[] = [];
+  const outcome = await db.transaction(async (tx) => {
     const lockResult = await tx.execute(
       sql`SELECT GET_LOCK(${lockName}, 30) AS acquired`
     );
@@ -475,7 +476,7 @@ export async function runIdempotentOperation<T>(
       }
       // A service that reads ambientTransaction() joins this transaction, so
       // its writes commit or roll back with the stored result.
-      const result = await withAmbientTransaction(tx, perform);
+      const result = await withAmbientTransaction(tx, perform, afterCommit);
       await tx.insert(apiIdempotencyKeys).values({
         id: randomUUID(),
         apiKeyId: credential.id,
@@ -490,6 +491,9 @@ export async function runIdempotentOperation<T>(
       await tx.execute(sql`SELECT RELEASE_LOCK(${lockName})`);
     }
   });
+  // Committed: now caches may drop what the operation replaced.
+  for (const callback of afterCommit) callback();
+  return outcome;
 }
 
 export async function idempotentJson(

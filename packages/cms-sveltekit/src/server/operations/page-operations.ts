@@ -1,3 +1,4 @@
+import { createCollectionOperationRegistrations } from '../collections/operations';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import {
   getApiPage,
@@ -268,6 +269,7 @@ export function createPageOperationRegistrations(
   return [
     ...createSiteOperationRegistrations(),
     ...createCredentialOperationRegistrations(),
+    ...createCollectionOperationRegistrations(cmsRegistry),
     {
       id: 'page.list',
       handler: ({ input }: { input: PageListInput }) => listApiPages(input)

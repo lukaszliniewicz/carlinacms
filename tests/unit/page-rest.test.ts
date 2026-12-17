@@ -479,9 +479,15 @@ describe('core operation reachability', () => {
       const names = new Set(
         (await client.listTools()).tools.map(({ name }) => name)
       );
+      const declaresCollections =
+        northstarMcpApplication.operationRegistry.cmsRegistry.collections
+          .length > 0;
       for (const operation of coreCmsModule.operations) {
         const mcp = operation.adapters?.mcp;
         if (!mcp) continue;
+        // Collection tools exist only on a site that declares a collection.
+        if (operation.id.startsWith('collection.') && !declaresCollections)
+          continue;
         expect(
           names.has(agentToolName(northstarSiteDefinition.agent, mcp.name)),
           `${operation.id} is declared for MCP but registers no tool`

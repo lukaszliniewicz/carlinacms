@@ -259,7 +259,11 @@ describe('operator attestation at the MCP boundary', () => {
       .filter(
         (operation) =>
           operation.definition.policy.attestation === 'operator' &&
-          operation.definition.adapters?.mcp
+          operation.definition.adapters?.mcp &&
+          // Collection tools exist only on a site that declares a collection.
+          (!operation.definition.id.startsWith('collection.') ||
+            northstarMcpApplication.operationRegistry.cmsRegistry.collections
+              .length > 0)
       )
       .map((operation) =>
         agentToolName(

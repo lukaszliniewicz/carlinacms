@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "owner": "@carlinacms/sveltekit",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "migrations": [
     {
       "id": "@carlinacms/sveltekit:0001",
@@ -267,6 +267,39 @@
         "postflight": {
           "file": "migrations/0007-public-protocol-retryable-claims.adoption-postflight.sql",
           "checksum": "065cefce0256649cb0006565deb950e921870ea85aa25660bccc81b3147ce270"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0008",
+      "introducedIn": "0.8.2",
+      "checksum": "5758fd8ade01f983efb81667e484882b0c348e4cf8447ef4a86beadb33c04f57",
+      "file": "migrations/0008-collections.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0007"
+      ],
+      "description": "Add localized collection draft records and their live publication snapshots.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0008-collections.preflight.sql",
+          "checksum": "60360bd116c21eae02212704b9837cfe98cebe225904f93fc16278a38015a00a"
+        },
+        "postflight": {
+          "file": "migrations/0008-collections.postflight.sql",
+          "checksum": "8002b73cd3c478ea63e87b05305bb4f9b3e25890553c6a943668966a4676f9a2"
+        },
+        "rollback": {
+          "file": "migrations/0008-collections.rollback.sql",
+          "checksum": "d87c80e5c63e17f5f0061297870900f2a25c1f87f88d74ef19529f947b7d26d4"
+        },
+        "postRollback": {
+          "file": "migrations/0008-collections.post-rollback.sql",
+          "checksum": "b4136da200b8dc86605353ef3dd59a70970bb8e82ccf1680bc90de775df9a3a7"
         }
       }
     }

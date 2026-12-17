@@ -1368,7 +1368,7 @@ describe('public protocol migration contract', () => {
     const manifest = JSON.parse(
       await readFile('packages/cms-sveltekit/migrations/manifest.json', 'utf8')
     ) as any;
-    expect(manifest.schemaVersion).toBe(8);
+    expect(manifest.schemaVersion).toBe(9);
     const migrations = manifest.migrations.filter((item: any) =>
       [
         '@carlinacms/sveltekit:0005',

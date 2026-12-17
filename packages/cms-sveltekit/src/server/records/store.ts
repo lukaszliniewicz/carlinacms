@@ -12,7 +12,16 @@
  * definition's `fromRow`.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, getTableColumns, max } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  max,
+  ne
+} from 'drizzle-orm';
 import type {
   MySqlColumn,
   MySqlInsertValue,
@@ -20,6 +29,10 @@ import type {
   MySqlUpdateSetSource
 } from 'drizzle-orm/mysql-core';
 import { db } from '../db';
+import {
+  afterAmbientCommit,
+  ambientTransaction
+} from '../db/ambient-transaction';
 import { isDuplicateKeyError } from '../db/errors';
 import { fromJsonColumn } from '../db/json';
 import { affectedRowCount } from '../db/results';
@@ -63,6 +76,20 @@ import type {
 type Row = Record<string, unknown>;
 type Database = NonNullable<typeof db>;
 type Recording = Database | LocalizedRecordTransaction;
+
+/** Rolls a creation back when its slug is taken. */
+class SlugTaken extends Error {}
+/** Rolls a creation back when its locale holds its most records. */
+class LocaleFull extends Error {}
+
+/**
+ * Where a write runs: inside the API idempotency envelope's transaction when
+ * there is one, as a savepoint, so the record and the stored replay commit
+ * or roll back together; otherwise on the pool. Only called after `db` was
+ * checked, so it is defined.
+ */
+const writer = (): Database =>
+  (ambientTransaction() as Database | undefined) ?? (db as Database);
 
 /** Canonical JSON with sorted object keys, for the default snapshot hash. */
 function canonicalJson(value: unknown): string {
@@ -139,6 +166,20 @@ export function createLocalizedRecordStore<
   const sourceIdColumn = columns.sourceId as MySqlColumn;
   const translationGroupIdColumn = columns.translationGroupId as MySqlColumn;
   const sortOrderColumn = columns.sortOrder as MySqlColumn | undefined;
+  const scope = definition.scope;
+  const scopeColumn = scope?.column as MySqlColumn | undefined;
+  const publicationScopeColumn = scope?.publicationColumn as
+    MySqlColumn | undefined;
+  // `and()` drops an undefined condition, so an unscoped store is unchanged.
+  const inScope =
+    scope && scopeColumn ? eq(scopeColumn, scope.value) : undefined;
+  const inPublicationScope =
+    scope && publicationScopeColumn
+      ? eq(publicationScopeColumn, scope.value)
+      : undefined;
+  const slugColumn = definition.slug?.column as MySqlColumn | undefined;
+  const publicationSlugColumn = definition.slug?.publicationColumn as
+    MySqlColumn | undefined;
 
   const keys = {
     id: columnKey(records, idColumn, 'id'),
@@ -174,6 +215,11 @@ export function createLocalizedRecordStore<
     sortOrder: sortOrderColumn
       ? columnKey(records, sortOrderColumn, 'sortOrder')
       : undefined,
+    scope: scopeColumn ? columnKey(records, scopeColumn, 'scope') : undefined,
+    slug: slugColumn ? columnKey(records, slugColumn, 'slug') : undefined,
+    createdBy: columns.createdBy
+      ? columnKey(records, columns.createdBy as MySqlColumn, 'createdBy')
+      : undefined,
     seedKey: columns.seedKey
       ? columnKey(records, columns.seedKey as MySqlColumn, 'seedKey')
       : undefined,
@@ -202,8 +248,21 @@ export function createLocalizedRecordStore<
       publications,
       publicationColumns.publishedBy,
       'publishedBy'
-    )
+    ),
+    scope: publicationScopeColumn
+      ? columnKey(publications, publicationScopeColumn, 'scope')
+      : undefined
   };
+  const scopeValues = (key: string | undefined): Row =>
+    key && scope ? { [key]: scope.value } : {};
+  /** The store's own publication columns plus the definition's projection. */
+  const publicationValues = (current: TRecord, row: Row): Row => ({
+    ...(definition.publicationProjection?.(
+      current,
+      row as unknown as LocalizedRecordRow<TRecordTable>
+    ) ?? {}),
+    ...scopeValues(publicationKeys.scope)
+  });
   const publicationRecordIdColumn = publicationColumns.recordId as MySqlColumn;
   const publicationLocaleColumn = publicationColumns.locale as MySqlColumn;
   const groupKeys =
@@ -335,11 +394,112 @@ export function createLocalizedRecordStore<
   }
 
   const auditPayload = (actor: LocalizedRecordActor, payload: Row): Row => ({
+    ...(scope ? { [scope.auditKey]: scope.value } : {}),
     ...payload,
     surface: actor.surface,
     apiKeyId: actor.apiKeyId,
     ...(actor.operatorAttested ? { operatorAttested: true } : {})
   });
+
+  /**
+   * Whether another record in the scope and locale holds this slug, as a
+   * draft or as a publication.
+   */
+  /**
+   * Whether a locale already holds its most records. The count is a locking
+   * read, so two writers cannot both take the last place.
+   */
+  async function localeFull(run: Recording, locale: string) {
+    const limit = definition.creation.maxPerLocale;
+    if (limit === undefined) return false;
+    const [{ total }] = await run
+      .select({ total: count() })
+      .from(records)
+      .where(and(eq(localeColumn, locale), inScope))
+      .for('update');
+    return Number(total) >= limit;
+  }
+
+  async function slugTaken(
+    run: Recording,
+    locale: string,
+    slug: unknown,
+    recordId: string | undefined
+  ): Promise<boolean> {
+    if (!slugColumn || !publicationSlugColumn) return false;
+    if (typeof slug !== 'string' || !slug) return false;
+    const [draft] = (await run
+      .select({ id: idColumn })
+      .from(records)
+      .where(
+        and(
+          eq(localeColumn, locale),
+          eq(slugColumn, slug),
+          inScope,
+          recordId === undefined ? undefined : ne(idColumn, recordId)
+        )
+      )
+      .limit(1)) as unknown as Row[];
+    if (draft) return true;
+    const [published] = (await run
+      .select({ id: publicationColumns.id })
+      .from(publications)
+      .where(
+        and(
+          eq(publicationLocaleColumn, locale),
+          eq(publicationSlugColumn, slug),
+          inPublicationScope,
+          recordId === undefined
+            ? undefined
+            : ne(publicationRecordIdColumn, recordId)
+        )
+      )
+      .limit(1)) as unknown as Row[];
+    return Boolean(published);
+  }
+
+  const slugFailure = (slug: unknown) =>
+    failure(409, messages.slugTaken, { field: 'slug', slug });
+
+  /**
+   * Writes the record's publication row. Without a slug the only unique key
+   * besides the id is the record id, so an upsert is exact. With a slug the
+   * publication table carries a second unique key, and an upsert colliding on
+   * it would rewrite another record's publication; the row is then updated by
+   * its record id or inserted, so a slug collision raises a duplicate key.
+   */
+  async function writePublication(
+    run: Recording,
+    recordId: string,
+    insert: Row,
+    update: Row
+  ): Promise<void> {
+    if (!publicationSlugColumn) {
+      await run
+        .insert(publications)
+        .values(insert as unknown as MySqlInsertValue<TPublicationTable>)
+        .onDuplicateKeyUpdate({
+          set: update as unknown as MySqlUpdateSetSource<TPublicationTable>
+        });
+      return;
+    }
+    const [own] = (await run
+      .select({ id: publicationColumns.id })
+      .from(publications)
+      .where(eq(publicationRecordIdColumn, recordId))
+      .limit(1)
+      .for('update')) as unknown as Row[];
+    if (own) {
+      await run
+        .update(publications)
+        .set(update as unknown as MySqlUpdateSetSource<TPublicationTable>)
+        .where(eq(publicationRecordIdColumn, recordId));
+      return;
+    }
+    await run
+      .insert(publications)
+      .values(insert as unknown as MySqlInsertValue<TPublicationTable>);
+  }
 
   const ordered = sortOrderColumn ? asc(sortOrderColumn) : asc(idColumn);
 
@@ -352,14 +512,16 @@ export function createLocalizedRecordStore<
     const rows = (await database
       .select()
       .from(records)
-      .where(eq(localeColumn, locale))
+      .where(and(eq(localeColumn, locale), inScope))
       .orderBy(ordered)) as unknown as Row[];
     const published = new Map<string, Row>();
     if (rows.length && !includeDrafts) {
       const snapshots = (await database
         .select()
         .from(publications)
-        .where(eq(publicationLocaleColumn, locale))) as unknown as Row[];
+        .where(
+          and(eq(publicationLocaleColumn, locale), inPublicationScope)
+        )) as unknown as Row[];
       for (const item of snapshots) {
         published.set(
           String(item[publicationKeys.recordId]),
@@ -415,7 +577,7 @@ export function createLocalizedRecordStore<
   const base: Omit<LocalizedRecordStore<TRecord>, 'reorder'> = {
     async create(input: Record<string, unknown>, actor: LocalizedRecordActor) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       const configuration = await getSiteConfiguration();
       const locale = String(input.locale ?? configuration.primaryLocale);
       const configured = await getSiteLocale(locale, { includeDrafts: true });
@@ -432,7 +594,9 @@ export function createLocalizedRecordStore<
         );
       }
       const validation = await definition.input.create(input, {
-        mediaAsset: (mediaId) => loadMediaAsset(database, mediaId)
+        mediaAsset: (mediaId) => loadMediaAsset(database, mediaId),
+        intent: 'create',
+        actor
       });
       if (!validation.ok) return validation;
       const patch = validation.patch;
@@ -441,7 +605,7 @@ export function createLocalizedRecordStore<
         const [{ highest }] = await database
           .select({ highest: max(sortOrderColumn) })
           .from(records)
-          .where(eq(localeColumn, locale));
+          .where(and(eq(localeColumn, locale), inScope));
         sortOrder = Number(highest ?? 0) + 1;
       }
       const id = randomUUID();
@@ -450,6 +614,8 @@ export function createLocalizedRecordStore<
       const row: Row = {
         ...patch,
         [keys.id]: id,
+        ...scopeValues(keys.scope),
+        ...(keys.createdBy ? { [keys.createdBy]: actor.userId } : {}),
         ...(keys.seedKey ? { [keys.seedKey]: identity.seedKey } : {}),
         [keys.translationGroupId]: identity.translationGroupId,
         [keys.sourceId]: null,
@@ -467,26 +633,45 @@ export function createLocalizedRecordStore<
         [keys.updatedAt]: now
       };
       const created = record(row);
-      await database.transaction(async (tx) => {
-        if (groups && groupKeys) {
-          await tx.insert(groups).values({
-            [groupKeys.id]: identity.translationGroupId,
-            [groupKeys.sourceRecordId]: id
-          } as unknown as MySqlInsertValue<TGroupTable>);
-        }
-        await tx
-          .insert(records)
-          .values(row as unknown as MySqlInsertValue<TRecordTable>);
-        await insertMediaUsages(tx, id, created, 'draft');
-        await insertAudit(
-          tx,
-          actor,
-          definition.audit.create,
-          id,
-          auditPayload(actor, { locale })
-        );
-      });
-      definition.invalidate(locale);
+      try {
+        await database.transaction(async (tx) => {
+          // Checked with the write, so a slug another record took meanwhile,
+          // as a draft or a publication, refuses this one.
+          if (
+            keys.slug &&
+            (await slugTaken(tx, locale, patch[keys.slug], undefined))
+          )
+            throw new SlugTaken();
+          if (await localeFull(tx, locale)) throw new LocaleFull();
+          if (groups && groupKeys) {
+            await tx.insert(groups).values({
+              [groupKeys.id]: identity.translationGroupId,
+              [groupKeys.sourceRecordId]: id
+            } as unknown as MySqlInsertValue<TGroupTable>);
+          }
+          await tx
+            .insert(records)
+            .values(row as unknown as MySqlInsertValue<TRecordTable>);
+          await insertMediaUsages(tx, id, created, 'draft');
+          await insertAudit(
+            tx,
+            actor,
+            definition.audit.create,
+            id,
+            auditPayload(actor, { locale })
+          );
+        });
+      } catch (cause) {
+        if (cause instanceof LocaleFull)
+          return failure(409, messages.localeFull);
+        if (
+          keys.slug &&
+          (cause instanceof SlugTaken || isDuplicateKeyError(cause))
+        )
+          return slugFailure(patch[keys.slug]);
+        throw cause;
+      }
+      afterAmbientCommit(() => definition.invalidate(locale));
       return {
         ok: true,
         status: 201,
@@ -500,7 +685,7 @@ export function createLocalizedRecordStore<
       actor: LocalizedRecordActor
     ) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       const [targetDefinition, configuration] = await Promise.all([
         getSiteLocale(input.locale, { includeDrafts: true }),
         getSiteConfiguration()
@@ -516,7 +701,7 @@ export function createLocalizedRecordStore<
           const [found] = (await tx
             .select()
             .from(records)
-            .where(eq(idColumn, sourceId))
+            .where(and(eq(idColumn, sourceId), inScope))
             .limit(1)
             .for('update')) as unknown as Row[];
           if (!found) return failure(404, messages.sourceNotFound);
@@ -539,11 +724,14 @@ export function createLocalizedRecordStore<
             .where(
               and(
                 eq(translationGroupIdColumn, groupId),
-                eq(localeColumn, input.locale)
+                eq(localeColumn, input.locale),
+                inScope
               )
             )
             .limit(1)) as unknown as Row[];
           if (existing) return failure(409, messages.translationExists);
+          if (await localeFull(tx, input.locale))
+            return failure(409, messages.localeFull);
           if (groups && groupKeys && groupIdColumn) {
             const [group] = (await tx
               .select({ id: groupIdColumn })
@@ -580,9 +768,21 @@ export function createLocalizedRecordStore<
               return failure(409, messages.sourceLockConflict);
           }
           const id = randomUUID();
+          const copied: Row = {
+            ...definition.translation.copyForTranslation(source, sourceRow)
+          };
+          // A copied slug that another record in the target language holds
+          // is cleared; the translator chooses one before publishing.
+          if (
+            keys.slug &&
+            (await slugTaken(tx, input.locale, copied[keys.slug], undefined))
+          )
+            copied[keys.slug] = null;
           const row: Row = {
-            ...definition.translation.copyForTranslation(source, sourceRow),
+            ...copied,
             [keys.id]: id,
+            ...scopeValues(keys.scope),
+            ...(keys.createdBy ? { [keys.createdBy]: actor.userId } : {}),
             ...(keys.seedKey ? { [keys.seedKey]: groupId } : {}),
             [keys.translationGroupId]: groupId,
             [keys.sourceId]: sourceId,
@@ -623,7 +823,7 @@ export function createLocalizedRecordStore<
         throw cause;
       }
       if (!outcome.ok) return outcome;
-      definition.invalidate();
+      afterAmbientCommit(() => definition.invalidate());
       return {
         ok: true as const,
         status: outcome.status,
@@ -641,7 +841,7 @@ export function createLocalizedRecordStore<
       actor: LocalizedRecordActor
     ) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       if (intent === 'publish' && !(actor.canPublish ?? actor.isAdmin))
         return failure(403, messages.publishRequiresAdmin);
       const expectedVersion = Number(input.lockVersion);
@@ -651,7 +851,7 @@ export function createLocalizedRecordStore<
       const [discovered] = (await database
         .select({ id: idColumn, sourceId: sourceIdColumn })
         .from(records)
-        .where(eq(idColumn, id))
+        .where(and(eq(idColumn, id), inScope))
         .limit(1)) as unknown as Row[];
       if (!discovered) return failure(404, messages.notFound);
       const discoveredSourceId = discovered.sourceId;
@@ -663,6 +863,8 @@ export function createLocalizedRecordStore<
       }
 
       let outcome: LocalizedRecordResult<TRecord>;
+      // The slug the write attempts, for a duplicate-key answer.
+      let attemptedSlug: unknown = input.slug;
       try {
         outcome = await database.transaction(
           async (tx): Promise<LocalizedRecordResult<TRecord>> => {
@@ -670,14 +872,14 @@ export function createLocalizedRecordStore<
               ? ((await tx
                   .select()
                   .from(records)
-                  .where(eq(idColumn, String(discoveredSourceId)))
+                  .where(and(eq(idColumn, String(discoveredSourceId)), inScope))
                   .limit(1)
                   .for('update')) as unknown as Row[])
               : [];
             const [found] = (await tx
               .select()
               .from(records)
-              .where(eq(idColumn, id))
+              .where(and(eq(idColumn, id), inScope))
               .limit(1)
               .for('update')) as unknown as Row[];
             if (!found) return failure(404, messages.notFound);
@@ -698,7 +900,9 @@ export function createLocalizedRecordStore<
               : ((await tx
                   .select()
                   .from(records)
-                  .where(eq(sourceIdColumn, String(found[keys.id])))
+                  .where(
+                    and(eq(sourceIdColumn, String(found[keys.id])), inScope)
+                  )
                   .orderBy(asc(idColumn))
                   .for('update')) as unknown as Row[]);
             const [configuration] = await tx
@@ -716,10 +920,30 @@ export function createLocalizedRecordStore<
               input,
               current,
               currentRow,
-              { mediaAsset: (mediaId) => loadMediaAsset(tx, mediaId) }
+              {
+                mediaAsset: (mediaId) => loadMediaAsset(tx, mediaId),
+                intent,
+                actor,
+                ...(sourceRow ? { source: record(sourceRow) } : {})
+              }
             );
             if (!validation.ok) return validation;
             const patch = validation.patch;
+            if (keys.slug) {
+              const slug =
+                keys.slug in patch ? patch[keys.slug] : found[keys.slug];
+              attemptedSlug = slug;
+              if (
+                (slug !== found[keys.slug] || intent === 'publish') &&
+                (await slugTaken(
+                  tx,
+                  String(found[keys.locale]),
+                  slug,
+                  String(found[keys.id])
+                ))
+              )
+                return slugFailure(slug);
+            }
             const next = record({ ...found, ...patch });
             const linguisticContentChanged =
               definition.translation.fieldsChanged(current, next);
@@ -799,9 +1023,10 @@ export function createLocalizedRecordStore<
                 current,
                 'published'
               );
-              await tx
-                .insert(publications)
-                .values({
+              await writePublication(
+                tx,
+                String(found[keys.id]),
+                {
                   [publicationKeys.id]: randomUUID(),
                   [publicationKeys.recordId]: found[keys.id],
                   [publicationKeys.locale]: found[keys.locale],
@@ -809,19 +1034,20 @@ export function createLocalizedRecordStore<
                     current,
                     found
                   ),
+                  [publicationKeys.publishedBy]: actor.userId,
+                  ...publicationValues(current, found)
+                },
+                {
+                  ...publicationValues(current, found),
+                  [publicationKeys.locale]: found[keys.locale],
+                  [publicationKeys.snapshot]: publicationSnapshot(
+                    current,
+                    found
+                  ),
+                  [publicationKeys.publishedAt]: new Date(),
                   [publicationKeys.publishedBy]: actor.userId
-                } as unknown as MySqlInsertValue<TPublicationTable>)
-                .onDuplicateKeyUpdate({
-                  set: {
-                    [publicationKeys.locale]: found[keys.locale],
-                    [publicationKeys.snapshot]: publicationSnapshot(
-                      current,
-                      found
-                    ),
-                    [publicationKeys.publishedAt]: new Date(),
-                    [publicationKeys.publishedBy]: actor.userId
-                  } as unknown as MySqlUpdateSetSource<TPublicationTable>
-                });
+                }
+              );
             }
             if (found[keys.status] === 'published' && !latest) {
               revisionNumber = 1;
@@ -911,9 +1137,10 @@ export function createLocalizedRecordStore<
                 snapshot: publicationSnapshot(updatedRecord, updated),
                 createdBy: actor.userId
               });
-              await tx
-                .insert(publications)
-                .values({
+              await writePublication(
+                tx,
+                String(found[keys.id]),
+                {
                   [publicationKeys.id]: randomUUID(),
                   [publicationKeys.recordId]: found[keys.id],
                   [publicationKeys.locale]: found[keys.locale],
@@ -922,19 +1149,20 @@ export function createLocalizedRecordStore<
                     updated
                   ),
                   [publicationKeys.publishedAt]: now,
+                  [publicationKeys.publishedBy]: actor.userId,
+                  ...publicationValues(updatedRecord, updated)
+                },
+                {
+                  ...publicationValues(updatedRecord, updated),
+                  [publicationKeys.locale]: found[keys.locale],
+                  [publicationKeys.snapshot]: publicationSnapshot(
+                    updatedRecord,
+                    updated
+                  ),
+                  [publicationKeys.publishedAt]: now,
                   [publicationKeys.publishedBy]: actor.userId
-                } as unknown as MySqlInsertValue<TPublicationTable>)
-                .onDuplicateKeyUpdate({
-                  set: {
-                    [publicationKeys.locale]: found[keys.locale],
-                    [publicationKeys.snapshot]: publicationSnapshot(
-                      updatedRecord,
-                      updated
-                    ),
-                    [publicationKeys.publishedAt]: now,
-                    [publicationKeys.publishedBy]: actor.userId
-                  } as unknown as MySqlUpdateSetSource<TPublicationTable>
-                });
+                }
+              );
             }
             await insertAudit(
               tx,
@@ -956,10 +1184,14 @@ export function createLocalizedRecordStore<
       } catch (cause) {
         if (cause instanceof WriteConflict)
           return failure(409, messages.groupSaveConflict, cause.details);
+        // Only the slug keys can collide on a save; a concurrent writer took
+        // the slug between the check and the write.
+        if (keys.slug && isDuplicateKeyError(cause))
+          return slugFailure(attemptedSlug);
         throw cause;
       }
       if (!outcome.ok) return outcome;
-      definition.invalidate();
+      afterAmbientCommit(() => definition.invalidate());
       return {
         ok: true,
         status: outcome.status,
@@ -969,7 +1201,7 @@ export function createLocalizedRecordStore<
 
     async remove(id: string, lockVersion: number, actor: LocalizedRecordActor) {
       if (!db) return failure(503, messages.databaseNotConfigured);
-      const database = db;
+      const database = writer();
       if (!actor.isAdmin) return failure(403, messages.removeRequiresAdmin);
       const outcome = await database.transaction(
         async (
@@ -978,7 +1210,7 @@ export function createLocalizedRecordStore<
           const [found] = (await tx
             .select()
             .from(records)
-            .where(eq(idColumn, id))
+            .where(and(eq(idColumn, id), inScope))
             .limit(1)
             .for('update')) as unknown as Row[];
           if (!found) return failure(404, messages.notFound);
@@ -990,7 +1222,7 @@ export function createLocalizedRecordStore<
           const [dependent] = (await tx
             .select({ id: idColumn })
             .from(records)
-            .where(eq(sourceIdColumn, String(found[keys.id])))
+            .where(and(eq(sourceIdColumn, String(found[keys.id])), inScope))
             .limit(1)) as unknown as Row[];
           if (dependent) return failure(409, messages.removeDependants);
           const removed = await tx
@@ -1057,7 +1289,7 @@ export function createLocalizedRecordStore<
           };
         }
       );
-      if (outcome.ok) definition.invalidate();
+      if (outcome.ok) afterAmbientCommit(() => definition.invalidate());
       return outcome;
     },
 
@@ -1066,7 +1298,7 @@ export function createLocalizedRecordStore<
       const [found] = (await db
         .select()
         .from(records)
-        .where(eq(idColumn, id))
+        .where(and(eq(idColumn, id), inScope))
         .limit(1)) as unknown as Row[];
       if (!found) return failure(404, messages.notFound);
       return {
@@ -1102,7 +1334,9 @@ export function createLocalizedRecordStore<
           })
           .from(publications)
           .innerJoin(records, eq(publicationRecordIdColumn, idColumn))
-          .where(eq(publicationLocaleColumn, locale))) as unknown as {
+          .where(
+            and(eq(publicationLocaleColumn, locale), inPublicationScope)
+          )) as unknown as {
           id: string;
           translationGroupId: string | null;
         }[];
@@ -1127,7 +1361,94 @@ export function createLocalizedRecordStore<
     }
   };
 
-  if (!sortOrderColumn) return base;
+  const unpublishAction = definition.audit.unpublish;
+  const unpublish = async (
+    id: string,
+    lockVersion: number,
+    actor: LocalizedRecordActor
+  ): Promise<LocalizedRecordResult<TRecord>> => {
+    if (!db) return failure(503, messages.databaseNotConfigured);
+    const database = writer();
+    if (!(actor.canPublish ?? actor.isAdmin))
+      return failure(403, messages.publishRequiresAdmin);
+    if (!Number.isInteger(lockVersion) || lockVersion < 1)
+      return failure(400, messages.missingLockVersion);
+    const outcome = await database.transaction(
+      async (tx): Promise<LocalizedRecordResult<TRecord>> => {
+        const [found] = (await tx
+          .select()
+          .from(records)
+          .where(and(eq(idColumn, id), inScope))
+          .limit(1)
+          .for('update')) as unknown as Row[];
+        if (!found) return failure(404, messages.notFound);
+        if (found[keys.lockVersion] !== lockVersion)
+          return failure(409, messages.unpublishConflict, {
+            currentLockVersion: found[keys.lockVersion]
+          });
+        const removed = await tx
+          .delete(publications)
+          .where(eq(publicationRecordIdColumn, String(found[keys.id])));
+        if (
+          affectedRowCount(removed) === 0 &&
+          found[keys.status] !== 'published'
+        )
+          return failure(409, messages.unpublishNotPublished);
+        for (const field of definition.media?.fields.published ?? []) {
+          await tx
+            .delete(mediaUsages)
+            .where(
+              and(
+                eq(mediaUsages.ownerType, definition.entityType),
+                eq(mediaUsages.ownerId, String(found[keys.id])),
+                eq(mediaUsages.field, field)
+              )
+            );
+        }
+        const nextVersion = (found[keys.lockVersion] as number) + 1;
+        const values: Row = {
+          [keys.status]: 'draft',
+          [keys.lockVersion]: nextVersion,
+          [keys.updatedAt]: new Date()
+        };
+        const update = await tx
+          .update(records)
+          .set(values as unknown as MySqlUpdateSetSource<TRecordTable>)
+          .where(
+            and(
+              eq(idColumn, String(found[keys.id])),
+              eq(lockVersionColumn, lockVersion)
+            )
+          );
+        if (affectedRowCount(update) !== 1)
+          return failure(409, messages.unpublishConflict);
+        await insertAudit(
+          tx,
+          actor,
+          unpublishAction ?? definition.audit.publish,
+          String(found[keys.id]),
+          auditPayload(actor, {
+            locale: found[keys.locale],
+            lockVersion: nextVersion
+          })
+        );
+        return { ok: true, status: 200, data: record({ ...found, ...values }) };
+      }
+    );
+    if (!outcome.ok) return outcome;
+    afterAmbientCommit(() => definition.invalidate());
+    return {
+      ok: true,
+      status: 200,
+      data: await presentOne(outcome.data, 'save')
+    };
+  };
+  const withUnpublish: Omit<
+    LocalizedRecordStore<TRecord>,
+    'reorder'
+  > = unpublishAction ? { ...base, unpublish } : base;
+
+  if (!sortOrderColumn) return withUnpublish;
 
   const sortOrderKey = keys.sortOrder as string;
   const reorder = async (
@@ -1136,7 +1457,7 @@ export function createLocalizedRecordStore<
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<LocalizedRecordReorderResult[]>> => {
     if (!db) return failure(503, messages.databaseNotConfigured);
-    const database = db;
+    const database = writer();
     if (!(await getSiteLocale(locale, { includeDrafts: true })))
       return failure(400, messages.unknownLocale);
     if (
@@ -1159,7 +1480,7 @@ export function createLocalizedRecordStore<
         const current = (await tx
           .select()
           .from(records)
-          .where(eq(localeColumn, locale))
+          .where(and(eq(localeColumn, locale), inScope))
           .orderBy(asc(idColumn))
           .for('update')) as unknown as Row[];
         if (
@@ -1224,9 +1545,9 @@ export function createLocalizedRecordStore<
         return failure(409, messages.reorderConflict, cause.details);
       throw cause;
     }
-    if (outcome.ok) definition.invalidate(locale);
+    if (outcome.ok) afterAmbientCommit(() => definition.invalidate(locale));
     return outcome;
   };
 
-  return { ...base, reorder };
+  return { ...withUnpublish, reorder };
 }

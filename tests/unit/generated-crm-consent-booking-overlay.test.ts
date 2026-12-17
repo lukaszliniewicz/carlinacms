@@ -265,14 +265,14 @@ describe('generated CRM, Consent, and Booking creation profile', () => {
         '@carlinacms/module-consent': 8,
         '@carlinacms/module-crm': 6
       });
-      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(8);
+      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(9);
       expect(
         Object.values(adoption.owners).flatMap(
           (owner) =>
             (owner as { readonly adoptedMigrations?: readonly string[] })
               .adoptedMigrations ?? []
         )
-      ).toHaveLength(45);
+      ).toHaveLength(46);
       expect(adoption.owners['@carlinacms/integration-altcha']).toEqual({
         schemaVersion: 1,
         mode: 'site-history',
@@ -288,7 +288,8 @@ describe('generated CRM, Consent, and Booking creation profile', () => {
         '@carlinacms/sveltekit:0004',
         '@carlinacms/sveltekit:0005',
         '@carlinacms/sveltekit:0006',
-        '@carlinacms/sveltekit:0007'
+        '@carlinacms/sveltekit:0007',
+        '@carlinacms/sveltekit:0008'
       ]);
       expect(
         adoption.owners['@carlinacms/module-booking'].adoptedMigrations

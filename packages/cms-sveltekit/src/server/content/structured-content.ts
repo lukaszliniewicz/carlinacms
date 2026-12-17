@@ -220,7 +220,13 @@ function richTextAllowedBlockIssues(
   }));
 }
 
-function richTextSurfaceIssues(
+/**
+ * Rich-text checks the shared validator leaves to the engine: data blocks
+ * that do not belong in a field and blocks a field does not allow. Issue
+ * paths are anchored on the payload, as `validateStructuredContent` anchors
+ * its own.
+ */
+export function richTextSurfaceIssues(
   payload: StructuredContentPayload | undefined,
   surfaces: readonly EditableSurfaceDefinition[],
   blocks: readonly BlockDefinition[]
