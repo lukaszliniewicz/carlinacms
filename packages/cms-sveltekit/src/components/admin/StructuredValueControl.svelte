@@ -120,6 +120,7 @@
     value: StructuredReferenceValue;
     title: string;
     group: string;
+    groupKey: string;
     published: boolean;
   };
   let referenceOptions = $state<ReferenceOption[]>();
@@ -161,14 +162,19 @@
   const referenceValue = $derived(
     isStructuredReferenceValue(value) ? value : undefined
   );
+  // Grouped by a stable key; the translated label is only shown.
   const referenceGroups = $derived.by(() => {
-    // Options arrive sorted by group, so consecutive runs form the groups.
-    const groups: [string, ReferenceOption[]][] = [];
+    const groups: { key: string; label: string; options: ReferenceOption[] }[] =
+      [];
     for (const option of referenceOptions ?? []) {
-      const label = option.group === 'page' ? t('referencePage') : option.group;
-      const last = groups.at(-1);
-      if (last?.[0] === label) last[1].push(option);
-      else groups.push([label, [option]]);
+      const group = groups.find((entry) => entry.key === option.groupKey);
+      if (group) group.options.push(option);
+      else
+        groups.push({
+          key: option.groupKey,
+          label: option.group === 'page' ? t('referencePage') : option.group,
+          options: [option]
+        });
     }
     return groups;
   });
@@ -441,9 +447,9 @@
             {t('referenceUnknown')}
           </option>
         {/if}
-        {#each referenceGroups as [group, options] (group)}
-          <optgroup label={group}>
-            {#each options as option (referenceKey(option.value))}
+        {#each referenceGroups as group (group.key)}
+          <optgroup label={group.label}>
+            {#each group.options as option (referenceKey(option.value))}
               <option value={referenceKey(option.value)}>
                 {option.published
                   ? option.title

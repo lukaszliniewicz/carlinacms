@@ -1,5 +1,9 @@
 import type { MediaDerivativeRecipe } from './media-derivatives';
-import { validateCollections, type CollectionDefinition } from './collections';
+import {
+  defineCollection,
+  validateCollections,
+  type CollectionDefinition
+} from './collections';
 import {
   DATA_BLOCK_EDITOR_ADAPTER,
   defineDataBlock,
@@ -729,7 +733,13 @@ function freezeModule(module: CmsModule): CmsModule {
     messageNamespaces,
     mediaDerivatives,
     contributions,
-    collections: Object.freeze([...(module.collections ?? [])])
+    // A plain declaration gets the same defaults as one made with
+    // defineCollection, which leaves an already defined one as it is.
+    collections: Object.freeze(
+      (module.collections ?? []).map((collection) =>
+        Object.isFrozen(collection) ? collection : defineCollection(collection)
+      )
+    )
   });
 }
 

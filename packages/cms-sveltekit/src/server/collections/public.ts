@@ -319,6 +319,8 @@ export async function loadCollectionList(
     COLLECTION_LIST_MAX_PAGE_SIZE
   );
   const page = Math.max(Math.trunc(options.page ?? 1), 1);
+  // Past this the offset leaves the integers the database accepts.
+  if (!Number.isSafeInteger(page * pageSize)) return undefined;
   if (!db)
     return {
       collection: collection.id,

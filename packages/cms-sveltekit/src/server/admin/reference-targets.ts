@@ -8,6 +8,7 @@ import {
 import type { StructuredReferenceValue } from '@carlinacms/core/editable-surfaces';
 import { db } from '@carlinacms/sveltekit/server/db';
 import {
+  collectionPublications,
   collectionRecords,
   pagePublications,
   pages
@@ -23,6 +24,8 @@ export interface ReferenceTargetOption {
   readonly title: string;
   /** What the option is: `page`, or the collection's item label. */
   readonly group: string;
+  /** A stable key for the option's group: `page` or `record:<collection>`. */
+  readonly groupKey: string;
   /** Whether the target is live; an unpublished one renders nothing yet. */
   readonly published: boolean;
 }
@@ -63,12 +66,15 @@ export async function listReferenceTargets(
   > = getConfiguredCmsRegistry()
 ) {
   requireEditor(event.locals);
-  const locale = event.url.searchParams.get('locale') ?? '';
+  const requestedLocale = event.url.searchParams.get('locale') ?? '';
+  const site = requestedLocale
+    ? await getSiteLocale(requestedLocale, { includeDrafts: true })
+    : undefined;
   const targets = requestedTargets(
     event.url.searchParams.get('targets') ?? '',
     registry
   );
-  if (!locale || !(await getSiteLocale(locale, { includeDrafts: true })))
+  if (!site)
     return Response.json(
       { message: 'Unknown configured locale.' },
       { status: 400 }
@@ -78,6 +84,8 @@ export async function listReferenceTargets(
       { message: 'Name the reference targets as page or record:<collection>.' },
       { status: 400 }
     );
+  // The configured code, so filters and collation use its exact form.
+  const locale = site.code;
   const options: ReferenceTargetOption[] = [];
   if (db) {
     const database = db;
@@ -106,6 +114,7 @@ export async function listReferenceTargets(
           value: { type: 'page', id: row.groupId },
           title: row.h1 || row.slug || row.groupId,
           group: 'page',
+          groupKey: 'page',
           published: live.has(row.groupId)
         });
       }
@@ -116,9 +125,13 @@ export async function listReferenceTargets(
           .select({
             id: collectionRecords.translationGroupId,
             title: collectionRecords.title,
-            status: collectionRecords.status
+            publication: collectionPublications.id
           })
           .from(collectionRecords)
+          .leftJoin(
+            collectionPublications,
+            eq(collectionPublications.recordId, collectionRecords.id)
+          )
           .where(
             and(
               eq(collectionRecords.collectionId, collection.id),
@@ -134,7 +147,9 @@ export async function listReferenceTargets(
           value: { type: 'record', collection: collection.id, id: row.id },
           title: row.title,
           group: collection.itemLabel,
-          published: row.status === 'published'
+          groupKey: `record:${collection.id}`,
+          // Live while a publication exists, drafts with changes included.
+          published: row.publication !== null
         }));
       })
     );
@@ -142,7 +157,7 @@ export async function listReferenceTargets(
   }
   options.sort(
     (left, right) =>
-      left.group.localeCompare(right.group, locale) ||
+      left.groupKey.localeCompare(right.groupKey, locale) ||
       left.title.localeCompare(right.title, locale)
   );
   return Response.json({ options });

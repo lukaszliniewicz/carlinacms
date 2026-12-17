@@ -10,6 +10,7 @@ import {
   defineCollection,
   normalizeCollectionTags,
   validateCollectionValues,
+  type CollectionDefinition,
   type CollectionDefinitionInput
 } from '@carlinacms/core/collections';
 import { coreCmsModule } from '@carlinacms/core/core-module';
@@ -170,6 +171,22 @@ describe('defineCollection', () => {
     expect(() => registryWith({ ...base, moduleId: 'other' })).toThrow(
       /must belong to module/
     );
+  });
+
+  it('gives a plain declaration the defineCollection defaults', () => {
+    const registry = createCmsRegistry({
+      engineVersion: CMS_ENGINE_VERSION,
+      modules: [
+        coreCmsModule,
+        siteModule([base as unknown as CollectionDefinition])
+      ]
+    });
+    expect(registry.getCollection('posts')).toMatchObject({
+      schemaVersion: 1,
+      localized: true,
+      ordering: 'manual'
+    });
+    expect(Object.isFrozen(registry.getCollection('posts'))).toBe(true);
   });
 
   it('exposes collections by id and route segment', () => {

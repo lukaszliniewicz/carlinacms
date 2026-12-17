@@ -163,7 +163,11 @@
             </span>
           {/if}
           {#if manual && data.records.length > 1}
-            <form method="POST" action="?/move" class="collection-move">
+            <form
+              method="POST"
+              action={`?locale=${encodeURIComponent(data.locale)}&/move`}
+              class="collection-move"
+            >
               <input type="hidden" name="locale" value={data.locale} />
               <input type="hidden" name="id" value={record.id} />
               <button

@@ -53,13 +53,30 @@
   let issues = $state<readonly StructuredContentValidationIssue[]>([]);
   let message = $state<{ text: string; ok: boolean } | null>(null);
   let busy = $state(false);
-  let syncedVersion = untrack(() => data.record.lockVersion);
+  // Another record (a translation shares lock versions) or a newer version
+  // of this one replaces the draft and its messages.
+  const revision = (record: any) => `${record.id}:${record.lockVersion}`;
+  let synced = untrack(() => revision(data.record));
   $effect(() => {
-    if (data.record.lockVersion !== syncedVersion) {
-      syncedVersion = data.record.lockVersion;
+    const current = revision(data.record);
+    if (current !== synced) {
+      const sameRecord = current.split(':')[0] === synced.split(':')[0];
+      synced = current;
       draft = copy(data.record);
+      if (!sameRecord) {
+        issues = [];
+        message = null;
+      }
     }
   });
+  // The fields to send: a stored field the draft no longer holds (a removed
+  // image, say) goes as null, which the update reads as a deletion.
+  const valuesToSend = () => {
+    const sent: Record<string, unknown> = { ...draft.values };
+    for (const path of Object.keys(data.record.values ?? {}))
+      if (sent[path] === undefined) sent[path] = null;
+    return sent;
+  };
 
   const payload = $derived<StructuredContentPayload>({
     formatVersion: 1,
@@ -119,7 +136,7 @@
         cancel();
         return;
       }
-      formData.set('values', JSON.stringify(draft.values));
+      formData.set('values', JSON.stringify(valuesToSend()));
       busy = true;
       return async ({ result, update }) => {
         busy = false;

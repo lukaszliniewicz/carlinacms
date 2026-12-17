@@ -774,6 +774,7 @@ h1 {
 
 .post-pages {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
