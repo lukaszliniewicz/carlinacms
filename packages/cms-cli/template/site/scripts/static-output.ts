@@ -79,6 +79,28 @@ for (const [, location] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/gu)) {
   }
 }
 
+// A static host answers only built pages and redirects, so navigation and
+// redirects must lead to one of them.
+const redirectSources = new Set(
+  siteContent.redirects.map((redirect) => redirect.from.toLowerCase())
+);
+const reachable = (address: string) =>
+  pagePaths.has(address) || redirectSources.has(address.toLowerCase());
+for (const item of siteContent.navigation) {
+  if (!item.external && !reachable(item.href)) {
+    problems.push(
+      `The "${item.label}" navigation link leads to ${item.href}, which was not built.`
+    );
+  }
+}
+for (const redirect of siteContent.redirects) {
+  if (!reachable(redirect.to)) {
+    problems.push(
+      `The redirect from ${redirect.from} leads to ${redirect.to}, which was not built.`
+    );
+  }
+}
+
 // The build's one-off authentication secret appears in no file.
 const secret = process.env.BETTER_AUTH_SECRET ?? '';
 if (secret.length >= 32) {
