@@ -49,6 +49,8 @@ installation generates the same columns and table from its Drizzle schema
 `@carlinacms/sveltekit:0009` to `adoptedMigrations` in
 `carlinacms.schema.json` with schema version 10 there and in `package.json`.
 Rollback drops the counters and heartbeats, which earlier packages do not
-read. API and MCP clients that schedule or cancel pages must send
+read. Deploy the web process and every worker from the same release: a process
+from an earlier release that is still running changes schedules without
+raising their version, so the check cannot see its changes. API and MCP clients that schedule or cancel pages must send
 `scheduleVersion`. Scheduling transactions run at `READ COMMITTED`, so a database
 server with binary logging must not force `binlog_format=STATEMENT`.

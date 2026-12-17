@@ -22,10 +22,7 @@ import {
   replacePageMediaUsages
 } from './page-media-usages';
 import { validatePageBlocks } from './page-blocks';
-import {
-  cancelPendingPageSchedule,
-  pendingPageSchedule
-} from './page-schedules';
+import { cancelPendingPageSchedule } from './page-schedules';
 import { validatePageStructuredContent } from './structured-content';
 import { evaluateTranslationReview } from './translation-metadata';
 import { validateForPublish } from './validation';
@@ -490,40 +487,51 @@ async function staleScheduleVersion(
 }
 
 /** The version a schedule or cancellation must name: 0 if never scheduled. */
-export async function readPageScheduleVersion(pageId: string) {
-  if (!db) return 0;
-  const [row] = await db
-    .select({ version: pagePublicationSchedules.version })
-    .from(pagePublicationSchedules)
-    .where(eq(pagePublicationSchedules.pageId, pageId))
-    .limit(1);
-  return row?.version ?? 0;
-}
-
-/** The page's pending scheduled publication, or null. */
-export async function readPendingPageSchedule(pageId: string) {
-  if (!db) return null;
+/**
+ * The page's schedule as one read: its pending publication, or null, and the
+ * version a schedule or cancellation must name. Reading both from one row
+ * keeps them consistent when another publisher reschedules in between.
+ */
+export async function readPageSchedule(pageId: string) {
+  if (!db) return { pending: null, scheduleVersion: 0 };
   const [schedule] = await db
     .select({
       publishAt: pagePublicationSchedules.publishAt,
       scheduledBy: pagePublicationSchedules.scheduledBy,
       snapshot: pagePublicationSchedules.snapshot,
       error: pagePublicationSchedules.error,
-      version: pagePublicationSchedules.version
+      version: pagePublicationSchedules.version,
+      completedAt: pagePublicationSchedules.completedAt,
+      cancelledAt: pagePublicationSchedules.cancelledAt
     })
     .from(pagePublicationSchedules)
-    .where(pendingPageSchedule(pageId))
+    .where(eq(pagePublicationSchedules.pageId, pageId))
     .limit(1);
-  if (!schedule) return null;
+  if (!schedule) return { pending: null, scheduleVersion: 0 };
+  if (schedule.completedAt || schedule.cancelledAt)
+    return { pending: null, scheduleVersion: schedule.version };
   const snapshot = fromJsonColumn<{ lockVersion?: unknown } | null>(
     schedule.snapshot
   );
   return {
-    publishAt: schedule.publishAt.toISOString(),
-    scheduledBy: schedule.scheduledBy,
-    snapshotLockVersion:
-      typeof snapshot?.lockVersion === 'number' ? snapshot.lockVersion : null,
-    scheduleVersion: schedule.version,
-    error: schedule.error
+    pending: {
+      publishAt: schedule.publishAt.toISOString(),
+      scheduledBy: schedule.scheduledBy,
+      snapshotLockVersion:
+        typeof snapshot?.lockVersion === 'number' ? snapshot.lockVersion : null,
+      scheduleVersion: schedule.version,
+      error: schedule.error
+    },
+    scheduleVersion: schedule.version
   };
+}
+
+/** The version a schedule or cancellation of the page must name. */
+export async function readPageScheduleVersion(pageId: string) {
+  return (await readPageSchedule(pageId)).scheduleVersion;
+}
+
+/** The page's pending scheduled publication, or null. */
+export async function readPendingPageSchedule(pageId: string) {
+  return (await readPageSchedule(pageId)).pending;
 }

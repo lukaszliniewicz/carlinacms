@@ -77,10 +77,7 @@ import {
 } from '@carlinacms/sveltekit/server/content/page-blocks';
 import { structuredReferenceValues } from '@carlinacms/core/editable-surfaces';
 import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
-import {
-  readPageScheduleVersion,
-  readPendingPageSchedule
-} from '@carlinacms/sveltekit/server/content/page-schedule-service';
+import { readPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
 
 export type PageListInput = {
   locale?: string;
@@ -871,6 +868,7 @@ export async function getApiPage(pageId: string, decoratePage?: PageDecorator) {
   if (!page)
     return { ok: false as const, status: 404, message: 'Page not found.' };
   const read = decoratePage ? await decoratePage(apiPage(page)) : apiPage(page);
+  const schedule = await readPageSchedule(page.id);
   return {
     ok: true as const,
     status: 200,
@@ -878,8 +876,8 @@ export async function getApiPage(pageId: string, decoratePage?: PageDecorator) {
     // the version scheduling or cancelling must name.
     page: {
       ...read,
-      scheduledPublication: await readPendingPageSchedule(page.id),
-      scheduleVersion: await readPageScheduleVersion(page.id)
+      scheduledPublication: schedule.pending,
+      scheduleVersion: schedule.scheduleVersion
     }
   };
 }

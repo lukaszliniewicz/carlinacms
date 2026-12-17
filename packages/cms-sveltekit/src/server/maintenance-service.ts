@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   lte,
+  notInArray,
   or,
   sql
 } from 'drizzle-orm';
@@ -41,6 +42,7 @@ import {
 } from '@carlinacms/sveltekit/server/site-baseline';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { structuredLinks } from '@carlinacms/sveltekit/server/content/structured-content';
+import { moduleOwnedPageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
 import type { StructuredContentPayload } from '@carlinacms/core/editable-surfaces';
 
 type MaintenanceResult<T> =
@@ -225,6 +227,23 @@ export async function getMaintenanceStatus(
   const overdueSchedules = numberValue(overduePublications[0]?.total);
   const failedSchedules = numberValue(schedules.failed);
   const pendingSchedules = numberValue(schedules.pending);
+  // The core worker publishes the kinds no module owns; a module's worker
+  // (News) reports under its own queue.
+  const moduleKinds = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
+  const [corePending] = pendingSchedules
+    ? await db
+        .select({ total: count() })
+        .from(pagePublicationSchedules)
+        .innerJoin(pages, eq(pages.id, pagePublicationSchedules.pageId))
+        .where(
+          and(
+            isNull(pagePublicationSchedules.completedAt),
+            isNull(pagePublicationSchedules.cancelledAt),
+            ...(moduleKinds.length ? [notInArray(pages.kind, moduleKinds)] : [])
+          )
+        )
+    : [];
+  const pendingCoreSchedules = numberValue(corePending?.total);
   const workerReports = heartbeats.map((heartbeat) => ({
     queue: heartbeat.queue,
     runtime: heartbeat.runtime,
@@ -263,9 +282,9 @@ export async function getMaintenanceStatus(
         ]
       : []),
     // Only a site that schedules pages needs the worker to run.
-    ...(pendingSchedules && !publicationWorkerRunning
+    ...(pendingCoreSchedules && !publicationWorkerRunning
       ? [
-          `No page publication worker has reported in the last ${workerHeartbeatStaleMs / 60_000} minutes, and ${pendingSchedules} scheduled publication${pendingSchedules === 1 ? ' is' : 's are'} waiting. Run pnpm publication:worker, or inline workers in the web process.`
+          `No page publication worker has reported in the last ${workerHeartbeatStaleMs / 60_000} minutes, and ${pendingCoreSchedules} scheduled publication${pendingCoreSchedules === 1 ? ' is' : 's are'} waiting. Run pnpm publication:worker, or inline workers in the web process.`
         ]
       : [])
   ];

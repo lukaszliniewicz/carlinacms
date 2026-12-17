@@ -38,10 +38,7 @@ import {
   creatablePageKinds,
   moduleOwnedPageKinds
 } from '@carlinacms/sveltekit/server/content/page-kinds';
-import {
-  readPageScheduleVersion,
-  readPendingPageSchedule
-} from '@carlinacms/sveltekit/server/content/page-schedule-service';
+import { readPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
 
 type InvokePageOperation = <TId extends keyof PageOperationContract>(
   id: TId,
@@ -378,11 +375,14 @@ async function pagePublicationState(page: {
   const moduleOwned = moduleOwnedPageKinds(getConfiguredCmsRegistry()).has(
     page.kind
   );
+  const { pending, scheduleVersion } = moduleOwned
+    ? { pending: null, scheduleVersion: 0 }
+    : await readPageSchedule(page.id);
   return {
     addressEditable: !moduleOwned && page.kind !== 'home' && page.slug !== '',
     schedulable: !moduleOwned,
-    schedule: moduleOwned ? null : await readPendingPageSchedule(page.id),
-    scheduleVersion: moduleOwned ? 0 : await readPageScheduleVersion(page.id)
+    schedule: pending,
+    scheduleVersion
   };
 }
 

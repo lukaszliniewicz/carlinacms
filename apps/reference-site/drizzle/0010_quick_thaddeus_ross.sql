@@ -4,7 +4,7 @@ CREATE TABLE `worker_heartbeats` (
 	`runtime` varchar(16) NOT NULL,
 	`seen_at` datetime NOT NULL,
 	CONSTRAINT `worker_heartbeats_queue` PRIMARY KEY(`queue`)
-);
+) ENGINE=InnoDB;
 --> statement-breakpoint
 ALTER TABLE `page_publication_schedules` ADD `version` int DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE `page_publication_schedules` ADD `review_acknowledged` boolean DEFAULT true NOT NULL;

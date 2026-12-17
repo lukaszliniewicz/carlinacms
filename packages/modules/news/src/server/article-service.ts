@@ -287,13 +287,25 @@ export async function archiveArticle(
     async (tx): Promise<ArticleResult<Record<string, unknown>>> => {
       // Pages before the entry and its schedules, and the source before its
       // translations, in the order the publication worker and every page
-      // writer lock them.
-      await tx
-        .select({ id: pages.id })
+      // writer lock them. InnoDB locks rows in the order it scans them, and
+      // a scan of the group would lock translations too, so the pages are
+      // found first and then locked by primary key, sources first.
+      const groupPages = await tx
+        .select({ id: pages.id, sourcePageId: pages.sourcePageId })
         .from(pages)
-        .where(eq(pages.pageGroupId, pageGroupId))
-        .orderBy(sql`${pages.sourcePageId} is not null`, asc(pages.id))
-        .for('update');
+        .where(eq(pages.pageGroupId, pageGroupId));
+      for (const sources of [true, false]) {
+        const ids = groupPages
+          .filter((page) => (page.sourcePageId === null) === sources)
+          .map((page) => page.id);
+        if (ids.length)
+          await tx
+            .select({ id: pages.id })
+            .from(pages)
+            .where(inArray(pages.id, ids))
+            .orderBy(asc(pages.id))
+            .for('update');
+      }
       const [current] = await tx
         .select()
         .from(contentEntries)
