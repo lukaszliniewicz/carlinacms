@@ -16,7 +16,12 @@ async news(signal) {
   const { runNewsPublicationWorker } = await import(
     '@carlinacms/module-news/server/publication-worker'
   );
-  await runNewsPublicationWorker({ signal, closePool: false, once: false });
+  await runNewsPublicationWorker({
+    signal,
+    closePool: false,
+    once: false,
+    runtime: 'inline'
+  });
 }
 ```
 

@@ -123,7 +123,7 @@ describe('generated CRM creation overlay', () => {
       ).toBe(6);
       expect(
         adoptionManifest.owners['@carlinacms/sveltekit'].schemaVersion
-      ).toBe(9);
+      ).toBe(10);
       expect(adoptionManifest.owners['@carlinacms/module-crm']).toEqual({
         schemaVersion: 6,
         mode: 'site-history',

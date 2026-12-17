@@ -26,8 +26,8 @@ describe('SvelteKit 0008 collections migration', () => {
       (item) => item.id === '@carlinacms/sveltekit:0008'
     );
 
-    expect(packageJson.carlinacms.schemaVersion).toBe(9);
-    expect(manifest.schemaVersion).toBe(9);
+    expect(manifest.schemaVersion).toBeGreaterThanOrEqual(9);
+    expect(packageJson.carlinacms.schemaVersion).toBe(manifest.schemaVersion);
     expect(migration).toMatchObject({
       id: '@carlinacms/sveltekit:0008',
       introducedIn: '0.8.2',
@@ -85,7 +85,9 @@ describe('SvelteKit 0008 collections migration', () => {
     }));
 
     expect(
-      planPackageMigrations([manifest], applied).map((item) => item.id)
+      planPackageMigrations([manifest], applied)
+        .map((item) => item.id)
+        .slice(0, 1)
     ).toEqual(['@carlinacms/sveltekit:0008']);
   });
 
@@ -96,13 +98,18 @@ describe('SvelteKit 0008 collections migration', () => {
     ]) {
       const schema = JSON.parse(await readFile(file, 'utf8'));
       const owner = schema.owners['@carlinacms/sveltekit'];
-      expect(owner.schemaVersion, file).toBe(9);
+      expect(owner.schemaVersion, file).toBeGreaterThanOrEqual(9);
       expect(owner.adoptedMigrations, file).toEqual(
-        Array.from(
-          { length: 8 },
-          (_, index) =>
-            `@carlinacms/sveltekit:${String(index + 1).padStart(4, '0')}`
+        expect.arrayContaining(
+          Array.from(
+            { length: 8 },
+            (_, index) =>
+              `@carlinacms/sveltekit:${String(index + 1).padStart(4, '0')}`
+          )
         )
+      );
+      expect(owner.adoptedMigrations, file).toContain(
+        '@carlinacms/sveltekit:0008'
       );
     }
   });

@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "owner": "@carlinacms/sveltekit",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "migrations": [
     {
       "id": "@carlinacms/sveltekit:0001",
@@ -300,6 +300,39 @@
         "postRollback": {
           "file": "migrations/0008-collections.post-rollback.sql",
           "checksum": "b4136da200b8dc86605353ef3dd59a70970bb8e82ccf1680bc90de775df9a3a7"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0009",
+      "introducedIn": "0.8.2",
+      "checksum": "57513308fd8b1bbc829e6e4f830d85a96d8111ec053f3320954a7ae5a6a707dc",
+      "file": "migrations/0009-schedule-version-and-worker-heartbeats.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0008"
+      ],
+      "description": "Add optimistic schedule versions, review acknowledgement, and per-queue worker heartbeats.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0009-schedule-version-and-worker-heartbeats.preflight.sql",
+          "checksum": "a3784192b82c0646855fdf99407cfeed815b0832ddfaf2d7d4ea3ee7e7898265"
+        },
+        "postflight": {
+          "file": "migrations/0009-schedule-version-and-worker-heartbeats.postflight.sql",
+          "checksum": "8eb3d8746f26dc46ec7418528053d5a89850460231c2dcb6f19113c48a88f4d4"
+        },
+        "rollback": {
+          "file": "migrations/0009-schedule-version-and-worker-heartbeats.rollback.sql",
+          "checksum": "7b71f96751e652d57f0de925f9db298ed216dfc8380d7fda25a03bd545fa2432"
+        },
+        "postRollback": {
+          "file": "migrations/0009-schedule-version-and-worker-heartbeats.post-rollback.sql",
+          "checksum": "ed9085b0ff4fd03d04abe0960394af7f45e48fa3bd33180728a923f159da9a48"
         }
       }
     }

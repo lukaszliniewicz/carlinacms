@@ -205,6 +205,18 @@ export const pagePublicationSchedules = mysqlTable(
     completedAt: datetime('completed_at', { mode: 'date' }),
     cancelledAt: datetime('cancelled_at', { mode: 'date' }),
     error: text('error'),
+    /**
+     * Raised by every scheduling, replacement, cancellation and completion,
+     * so a publisher acting on a stale read is refused instead of undoing
+     * another publisher's schedule.
+     */
+    version: int('version').notNull().default(0),
+    /**
+     * The publisher scheduled despite translation review warnings. Every
+     * schedule writes it; rows from before it existed passed review when they
+     * were scheduled, hence the default.
+     */
+    reviewAcknowledged: boolean('review_acknowledged').notNull().default(true),
     ...timestamps
   },
   (table) => [
@@ -216,6 +228,18 @@ export const pagePublicationSchedules = mysqlTable(
     )
   ]
 );
+
+/**
+ * The last time a worker of each queue polled, so health can tell a stopped
+ * worker from an idle one. One row per queue, rewritten on every poll.
+ */
+export const workerHeartbeats = mysqlTable('worker_heartbeats', {
+  queue: varchar('queue', { length: 40 }).primaryKey(),
+  workerId: varchar('worker_id', { length: 80 }).notNull(),
+  /** `inline` inside the web process, or `process` for a worker script. */
+  runtime: varchar('runtime', { length: 16 }).notNull(),
+  seenAt: datetime('seen_at', { mode: 'date' }).notNull()
+});
 
 export const apiKeys = mysqlTable(
   'api_keys',

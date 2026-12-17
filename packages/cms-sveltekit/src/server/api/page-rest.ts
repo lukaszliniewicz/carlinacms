@@ -14,6 +14,7 @@ import {
   publishPagePairBodySchema,
   restorePageRevisionBodySchema,
   schedulePageBodySchema,
+  cancelPageScheduleBodySchema,
   translationStatusInputSchema,
   updatePagePairBodySchema,
   updatePageRestBodySchema,
@@ -573,6 +574,7 @@ export function handleSchedulePageRest(
       pageId: routeEvent.params.id ?? '',
       publishAt: body.publishAt,
       lockVersion: body.lockVersion,
+      scheduleVersion: body.scheduleVersion,
       ...(body.reviewDecision ? { reviewDecision: body.reviewDecision } : {})
     }),
     (result) =>
@@ -591,10 +593,11 @@ export function handleCancelPageScheduleRest(
     event,
     registry,
     'page.cancel-schedule',
-    pageLockBodySchema,
+    cancelPageScheduleBodySchema,
     (body, routeEvent) => ({
       pageId: routeEvent.params.id ?? '',
-      lockVersion: body.lockVersion
+      lockVersion: body.lockVersion,
+      scheduleVersion: body.scheduleVersion
     }),
     (result) =>
       result.ok

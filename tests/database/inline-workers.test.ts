@@ -196,7 +196,8 @@ describe('inline workers in one process', () => {
         pageId,
         {
           publishAt: new Date(Date.now() + 10 * 60_000).toISOString(),
-          lockVersion: page!.lockVersion
+          lockVersion: page!.lockVersion,
+          scheduleVersion: 0
         },
         publisher
       )

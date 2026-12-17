@@ -168,6 +168,9 @@ scripts, and standalone request handlers.
 Fallback content keeps local development and deliberate static deployments
 usable without a database. Persistent production deployments should configure
 `DATABASE_URL`, migrate the core schema, and seed or create their own content.
+Scheduling runs some transactions at `READ COMMITTED`, which a server with
+binary logging refuses under `binlog_format=STATEMENT`; keep the defaults
+(`ROW` on MySQL 8.4, `MIXED` on MariaDB).
 
 A database-backed site needs its baseline before the first page: the site
 configuration, the declared languages and their interface messages.
@@ -475,7 +478,10 @@ they fall due. Run it as a supervised process wherever pages are scheduled.
 Several copies may run: each claims a due schedule under a lease. It skips
 the kinds of a module's own content types; a site that selects News runs
 `runNewsPublicationWorker` from `@carlinacms/module-news/server/publication-worker`
-for articles.
+for articles. Each publication worker records a heartbeat on every poll, and
+the maintenance status (`get_maintenance_status`, the admin
+dashboard) reports `workers.publication.running`: false, with an issue, when
+schedules are pending and no publication worker has polled for two minutes.
 
 A site lists these queues in `src/lib/site/server/workers.ts` and chooses
 where they run. In `separate` mode, the default, each runs as its own

@@ -5,13 +5,19 @@ import {
   asc,
   desc,
   eq,
+  inArray,
   isNull,
   lt,
   lte,
   notInArray,
-  or
+  or,
+  sql
 } from 'drizzle-orm';
-import type { CorePageContent } from '@carlinacms/core/content-types';
+import type {
+  CorePageContent,
+  TranslationBlockState,
+  TranslationFieldState
+} from '@carlinacms/core/content-types';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
 import { inlineWorkersActive } from '@carlinacms/sveltekit/server/site-workers';
@@ -22,8 +28,11 @@ import {
   pagePublicationSchedules,
   pagePublications,
   pages,
-  revisions
+  revisions,
+  siteConfiguration,
+  workerHeartbeats
 } from '@carlinacms/sveltekit/server/db/schema/core';
+import { normalizeTranslationReviewPolicy } from '@carlinacms/sveltekit/server/locale';
 import type { ContentTypeLifecycle } from './content/content-type-lifecycle';
 import { moduleOwnedPageKinds } from './content/page-kinds';
 import {
@@ -31,20 +40,42 @@ import {
   publicationSnapshotMediaReferences,
   replacePageMediaUsages
 } from './content/page-media-usages';
+import {
+  evaluateTranslationReview,
+  markTranslationMetadataOutdated
+} from './content/translation-metadata';
 
 /** A claim older than this is taken over by another worker. */
 const leaseMs = 15 * 60_000;
 
-export interface PagePublicationWorkerOptions {
+/**
+ * Which schedules a worker publishes. The core worker takes every page kind
+ * that no module content type owns; a module's worker names its own kinds.
+ */
+export interface PagePublicationScope {
+  /** The page kinds to publish. Omitted: every kind not owned by a module. */
+  readonly kinds?: readonly string[];
+  /** The heartbeat queue name. Default `publication`. */
+  readonly queue?: string;
+  /** Audit naming for a published schedule. Default `page.scheduled-publish` on `page`. */
+  readonly audit?: { readonly action: string; readonly entityType: string };
+  /** Hooks a module content type runs when a page of its kind publishes. */
+  readonly contentTypeLifecycle?: ContentTypeLifecycle;
+}
+
+export interface PagePublicationWorkerOptions extends PagePublicationScope {
   workerId?: string;
   once?: boolean;
   pollMs?: number;
   signal?: AbortSignal;
-  /** Hooks a module content type runs when a page of its kind publishes. */
-  contentTypeLifecycle?: ContentTypeLifecycle;
   /** Close the database pool when the worker stops. Defaults to true. */
   closePool?: boolean;
+  /** Where the worker runs, as its heartbeat reports it. Default `process`. */
+  runtime?: 'inline' | 'process';
 }
+
+/** How often a worker polls by default. */
+export const defaultPublicationPollMs = 15_000;
 
 function requireDatabase() {
   if (!db)
@@ -65,24 +96,21 @@ const due = (now: Date) =>
     )
   );
 
-/**
- * Claims the next due schedule of a core page kind. Module content types
- * (a News article) are left to the module's own worker.
- */
-async function claimNext(workerId: string) {
+function kindFilter(scope: PagePublicationScope) {
+  if (scope.kinds) return inArray(pages.kind, [...scope.kinds]);
+  const excluded = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
+  return excluded.length ? notInArray(pages.kind, excluded) : undefined;
+}
+
+/** Claims the next due schedule in the worker's scope. */
+async function claimNext(workerId: string, scope: PagePublicationScope) {
   const database = requireDatabase();
   const now = new Date();
-  const excluded = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
   const [candidate] = await database
     .select({ id: pagePublicationSchedules.id })
     .from(pagePublicationSchedules)
     .innerJoin(pages, eq(pages.id, pagePublicationSchedules.pageId))
-    .where(
-      and(
-        due(now),
-        excluded.length ? notInArray(pages.kind, excluded) : undefined
-      )
-    )
+    .where(and(due(now), kindFilter(scope)))
     .orderBy(
       asc(pagePublicationSchedules.publishAt),
       asc(pagePublicationSchedules.id)
@@ -98,10 +126,16 @@ async function claimNext(workerId: string) {
 
 class ScheduledPublicationError extends Error {}
 
+/**
+ * Each read sees what committed before it, so the source a translation is
+ * checked against and its latest revision are current once the lock is held.
+ */
+const readCommitted = { isolationLevel: 'read committed' } as const;
+
 async function publishClaimed(
   scheduleId: string,
   workerId: string,
-  contentTypeLifecycle?: ContentTypeLifecycle
+  scope: PagePublicationScope
 ) {
   const database = requireDatabase();
   const now = new Date();
@@ -112,7 +146,21 @@ async function publishClaimed(
       .where(eq(pagePublicationSchedules.id, scheduleId))
       .limit(1);
     if (!discovered) return;
-    // Lock the page before the schedule, as manual publish and unpublish do.
+    const [target] = await tx
+      .select({ sourcePageId: pages.sourcePageId })
+      .from(pages)
+      .where(eq(pages.id, discovered.pageId))
+      .limit(1);
+    // Lock order matches every page writer: a translation's source, then the
+    // page, then its schedule.
+    const [source] = target?.sourcePageId
+      ? await tx
+          .select()
+          .from(pages)
+          .where(eq(pages.id, target.sourcePageId))
+          .limit(1)
+          .for('update')
+      : [];
     const [page] = await tx
       .select()
       .from(pages)
@@ -138,7 +186,71 @@ async function publishClaimed(
       .for('update');
     // Cancelled, replaced or taken over since the claim: nothing to do.
     if (!owned) return;
+    if (scope.kinds && !scope.kinds.includes(page.kind))
+      throw new ScheduledPublicationError(
+        'The scheduled page changed kind and belongs to another worker.'
+      );
+    const registry = getConfiguredCmsRegistry();
+    const surfaces = registry.getEditableSurfacesFor('page', page.kind);
     const rawSnapshot = fromJsonColumn<CorePageContent<string>>(owned.snapshot);
+
+    // A translation is held to the review policy when it publishes, not only
+    // when it was scheduled: its source may have changed in between.
+    let latestSourceRevision: number | undefined;
+    if (page.sourcePageId) {
+      if (!source || source.id !== page.sourcePageId)
+        throw new ScheduledPublicationError(
+          'The source of this translation no longer exists.'
+        );
+      const [configuration] = await tx
+        .select({
+          translationReviewPolicy: siteConfiguration.translationReviewPolicy
+        })
+        .from(siteConfiguration)
+        .where(eq(siteConfiguration.id, 'site'))
+        .limit(1);
+      // The scheduled units are compared with the source as it is now: a
+      // unit reviewed when it was scheduled is outdated if its source changed.
+      const current = markTranslationMetadataOutdated(
+        source,
+        rawSnapshot,
+        fromJsonColumn<TranslationBlockState | null>(
+          rawSnapshot.translationBlockState ?? null
+        ),
+        fromJsonColumn<TranslationFieldState | null>(
+          rawSnapshot.translationFieldState ?? null
+        ),
+        surfaces
+      );
+      const review = evaluateTranslationReview(
+        source,
+        rawSnapshot,
+        current.blocks,
+        current.fields,
+        normalizeTranslationReviewPolicy(
+          configuration?.translationReviewPolicy
+        ),
+        owned.reviewAcknowledged,
+        surfaces
+      );
+      if (!review.canPublish)
+        throw new ScheduledPublicationError(
+          `Translation review blocks this publication: ${review.guidance}`
+        );
+      const [sourceRevision] = await tx
+        .select({ revisionNumber: revisions.revisionNumber })
+        .from(revisions)
+        .where(
+          and(
+            eq(revisions.entityType, 'page'),
+            eq(revisions.entityId, source.id)
+          )
+        )
+        .orderBy(desc(revisions.revisionNumber))
+        .limit(1);
+      latestSourceRevision = sourceRevision?.revisionNumber;
+    }
+
     // The address is the page's current one: a slug change after scheduling
     // must not publish the page at the address it left.
     const snapshot: CorePageContent<string> = {
@@ -147,7 +259,10 @@ async function publishClaimed(
       kind: page.kind,
       locale: page.locale,
       status: 'published',
-      publishedAt: now.toISOString()
+      publishedAt: now.toISOString(),
+      ...(latestSourceRevision !== undefined
+        ? { sourceRevisionNumber: latestSourceRevision }
+        : {})
     };
     const newerDraftPreserved = page.lockVersion !== rawSnapshot.lockVersion;
     const [latest] = await tx
@@ -208,7 +323,12 @@ async function publishClaimed(
           publishedAt: now,
           publishedBy: owned.scheduledBy,
           updatedAt: now,
-          lockVersion: page.lockVersion + 1
+          lockVersion: page.lockVersion + 1,
+          // As a manual publish does, the translation now follows the
+          // source revision it was published against.
+          ...(latestSourceRevision !== undefined
+            ? { sourceRevisionNumber: latestSourceRevision }
+            : {})
         })
         .where(
           and(eq(pages.id, page.id), eq(pages.lockVersion, page.lockVersion))
@@ -225,16 +345,15 @@ async function publishClaimed(
         claimedAt: null,
         claimedBy: null,
         error: null,
+        version: sql`${pagePublicationSchedules.version} + 1`,
         updatedAt: now
       })
       .where(eq(pagePublicationSchedules.id, owned.id));
-    const registry = getConfiguredCmsRegistry();
-    const surfaces = registry.getEditableSurfacesFor('page', page.kind);
     await replacePageMediaUsages(tx, page.id, [
       draftPageMediaReferences(page, surfaces, registry.blocks),
       publicationSnapshotMediaReferences(snapshot, surfaces, registry.blocks)
     ]);
-    await contentTypeLifecycle?.published({
+    await scope.contentTypeLifecycle?.published({
       transaction: tx,
       page,
       occurredAt: now
@@ -242,8 +361,8 @@ async function publishClaimed(
     await tx.insert(auditEvents).values({
       id: randomUUID(),
       actorId: owned.scheduledBy,
-      action: 'page.scheduled-publish',
-      entityType: 'page',
+      action: scope.audit?.action ?? 'page.scheduled-publish',
+      entityType: scope.audit?.entityType ?? 'page',
       entityId: page.id,
       payload: {
         scheduleId: owned.id,
@@ -254,25 +373,22 @@ async function publishClaimed(
       },
       ipAddress: 'worker'
     });
-  });
+  }, readCommitted);
 }
 
-/** Publishes every due schedule once and returns how many it published. */
+/** Publishes every due schedule in scope once and returns how many it published. */
 export async function runPagePublicationCycle(
   workerId: string,
-  options: Pick<
-    PagePublicationWorkerOptions,
-    'signal' | 'contentTypeLifecycle'
-  > = {}
+  options: PagePublicationScope & { readonly signal?: AbortSignal } = {}
 ) {
   const database = requireDatabase();
   let processed = 0;
   for (;;) {
     if (options.signal?.aborted) break;
-    const scheduleId = await claimNext(workerId);
+    const scheduleId = await claimNext(workerId, options);
     if (!scheduleId) break;
     try {
-      await publishClaimed(scheduleId, workerId, options.contentTypeLifecycle);
+      await publishClaimed(scheduleId, workerId, options);
       processed += 1;
     } catch (cause) {
       const message =
@@ -283,7 +399,7 @@ export async function runPagePublicationCycle(
       // when it is tried again.
       await database
         .update(pagePublicationSchedules)
-        .set({ claimedBy: null, error: message })
+        .set({ claimedBy: null, error: message.slice(0, 2_000) })
         .where(
           and(
             eq(pagePublicationSchedules.id, scheduleId),
@@ -294,6 +410,21 @@ export async function runPagePublicationCycle(
     }
   }
   return processed;
+}
+
+/** Records that a worker of `queue` polled just now. */
+export async function recordWorkerHeartbeat(
+  queue: string,
+  workerId: string,
+  runtime: 'inline' | 'process',
+  at = new Date()
+) {
+  const database = requireDatabase();
+  const id = workerId.slice(0, 80);
+  await database
+    .insert(workerHeartbeats)
+    .values({ queue, workerId: id, runtime, seenAt: at })
+    .onDuplicateKeyUpdate({ set: { workerId: id, runtime, seenAt: at } });
 }
 
 function waitForPoll(pollMs: number, signal?: AbortSignal): Promise<void> {
@@ -310,6 +441,18 @@ function waitForPoll(pollMs: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** The poll interval in force: an option, `PUBLICATION_POLL_MS`, or 15 s. */
+export function publicationPollMs(configured?: number) {
+  const value =
+    configured ??
+    Number(process.env.PUBLICATION_POLL_MS ?? defaultPublicationPollMs);
+  // Node fires a timer longer than its 32-bit limit after 1 ms, which would
+  // turn an idle worker into a busy loop.
+  return Number.isFinite(value) && value <= 2_147_483_647
+    ? Math.max(value, 1_000)
+    : defaultPublicationPollMs;
+}
+
 /** Polls for due schedules until stopped, or runs one cycle with `once`. */
 export async function runPagePublicationWorker(
   options: PagePublicationWorkerOptions = {}
@@ -317,17 +460,16 @@ export async function runPagePublicationWorker(
   const workerId =
     options.workerId ??
     `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
-  const configuredPollMs =
-    options.pollMs ?? Number(process.env.PUBLICATION_POLL_MS ?? 15_000);
-  // Node fires a timer longer than its 32-bit limit after 1 ms, which would
-  // turn an idle worker into a busy loop.
-  const pollMs =
-    Number.isFinite(configuredPollMs) && configuredPollMs <= 2_147_483_647
-      ? Math.max(configuredPollMs, 1_000)
-      : 15_000;
+  const pollMs = publicationPollMs(options.pollMs);
   const once = options.once ?? process.env.WORKER_ONCE === 'true';
+  const queue = options.queue ?? 'publication';
   try {
     while (!options.signal?.aborted) {
+      await recordWorkerHeartbeat(
+        queue,
+        workerId,
+        options.runtime ?? 'process'
+      );
       const processed = await runPagePublicationCycle(workerId, options);
       if (processed) console.log(`Published ${processed} scheduled page(s).`);
       if (once || options.signal?.aborted) break;

@@ -61,6 +61,8 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_kind_unsupported':
       'This kind of content is scheduled from its own screen.',
     'page.not_scheduled': 'This page has no scheduled publication.',
+    'page.schedule_changed_elsewhere':
+      'The scheduled publication changed elsewhere. Read the page again before scheduling or cancelling.',
     'page.scheduled': 'The saved draft is scheduled for publication.',
     'page.schedule_cancelled': 'The scheduled publication was cancelled.',
     'page.lock_version_required': 'Reload the page and try again.',
@@ -243,6 +245,8 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_kind_unsupported':
       'Publikację tego rodzaju treści planuje się na jej własnym ekranie.',
     'page.not_scheduled': 'Ta strona nie ma zaplanowanej publikacji.',
+    'page.schedule_changed_elsewhere':
+      'Zaplanowana publikacja została zmieniona w innym miejscu. Wczytaj stronę ponownie, zanim zaplanujesz lub anulujesz publikację.',
     'page.scheduled':
       'Zapisana wersja robocza została zaplanowana do publikacji.',
     'page.schedule_cancelled': 'Zaplanowana publikacja została anulowana.',
@@ -440,6 +444,8 @@ export const pageServerText = defineInterfaceText({
     'page.schedule_kind_unsupported':
       'Die Veröffentlichung dieser Inhaltsart wird in ihrer eigenen Ansicht geplant.',
     'page.not_scheduled': 'Für diese Seite ist keine Veröffentlichung geplant.',
+    'page.schedule_changed_elsewhere':
+      'Die geplante Veröffentlichung wurde an anderer Stelle geändert. Laden Sie die Seite neu, bevor Sie planen oder abbrechen.',
     'page.scheduled':
       'Der gespeicherte Entwurf ist zur Veröffentlichung geplant.',
     'page.schedule_cancelled':
