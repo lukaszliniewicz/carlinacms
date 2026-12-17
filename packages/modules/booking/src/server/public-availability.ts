@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { AvailabilityPublicationSourceContract } from '@carlinacms/core/calendar-channel-capabilities';
+import type { AvailabilityPublicationSourceContract } from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 import {
   BOOKING_PUBLIC_AVAILABILITY_MAX_HORIZON_DAYS,

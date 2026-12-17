@@ -8,7 +8,7 @@ import {
   paymentObligationProvisioningCapability,
   paymentProviderAdapterCollection,
   paymentSettlementConsumerCapability
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   defineContribution,
   entry,

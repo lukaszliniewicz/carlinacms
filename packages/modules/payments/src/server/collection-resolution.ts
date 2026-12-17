@@ -12,7 +12,7 @@ import {
   type PaymentCollectionStopContract,
   type PaymentCollectionStopRequest,
   type PaymentSettlementConsumerContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from './database';
 import {
   paymentsCollectionAttempts,

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, isNull, lte, or } from 'drizzle-orm';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import {
   consentDocumentLocalizations,
   consentDocumentReceipts,

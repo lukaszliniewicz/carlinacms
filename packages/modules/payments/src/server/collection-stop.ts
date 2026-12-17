@@ -7,7 +7,7 @@ import {
   type PaymentCollectionStopContract,
   type PaymentCollectionStopRequest,
   type PaymentCollectionStopResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import type { PaymentsDatabase } from './database';
 import { paymentsObligations, paymentsTransitionAudits } from './db-schema';

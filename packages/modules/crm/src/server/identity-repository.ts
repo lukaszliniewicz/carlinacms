@@ -1,5 +1,5 @@
 import { asc, inArray } from 'drizzle-orm';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import {
   type DataSubjectIdentityCanonicalState,
   type DataSubjectIdentityErrorCode,

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   privateDomainBounds,
   type LegalReceiptSnapshot
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 /** Closed snapshot versions. Changing one of these is a storage/rehydration change. */
 export const BOOKING_GUEST_SNAPSHOT_VERSION =

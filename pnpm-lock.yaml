@@ -429,6 +429,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../domain-contracts
       '@carlinacms/module-calendar':
         specifier: workspace:0.10.0
         version: link:../modules/calendar
@@ -444,6 +447,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../domain-contracts
       '@carlinacms/module-payments':
         specifier: workspace:0.10.0
         version: link:../modules/payments
@@ -474,6 +480,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../../domain-contracts
       '@carlinacms/sveltekit':
         specifier: workspace:0.10.0
         version: link:../../cms-sveltekit
@@ -498,6 +507,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../../domain-contracts
       '@carlinacms/sveltekit':
         specifier: workspace:0.10.0
         version: link:../../cms-sveltekit
@@ -522,6 +534,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../../domain-contracts
       '@carlinacms/sveltekit':
         specifier: workspace:0.10.0
         version: link:../../cms-sveltekit
@@ -573,6 +588,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../../domain-contracts
       '@carlinacms/sveltekit':
         specifier: workspace:0.10.0
         version: link:../../cms-sveltekit
@@ -657,6 +675,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:../../domain-contracts
       '@carlinacms/sveltekit':
         specifier: workspace:0.10.0
         version: link:../../cms-sveltekit

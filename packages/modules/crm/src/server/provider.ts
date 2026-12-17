@@ -10,7 +10,7 @@ import {
   type OutboundCommunicationTimelineContract,
   type OutboundCommunicationTimelineResult,
   type PartyDirectoryContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { randomUUID } from 'node:crypto';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import type { CrmOutboundCommunicationTimelineProviderOptions } from './communication-timeline-contracts';

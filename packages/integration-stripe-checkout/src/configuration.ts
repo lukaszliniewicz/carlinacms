@@ -1,4 +1,4 @@
-import type { HostedPaymentCollectionPolicy } from '@carlinacms/core/private-domain-capabilities';
+import type { HostedPaymentCollectionPolicy } from '@carlinacms/domain-contracts';
 import {
   STRIPE_API_VERSION,
   STRIPE_CHECKOUT_MAXIMUM_PAYMENT_HOLD_DURATION_SECONDS,

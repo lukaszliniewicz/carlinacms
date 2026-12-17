@@ -5,7 +5,7 @@ import {
 import {
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   defineContribution,
   entry,

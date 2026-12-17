@@ -6,7 +6,7 @@ import {
   type PaymentCollectionStopContract,
   type PaymentCancellationCompletionContract,
   type PaymentCollectionResolutionContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { enqueueDurableWorkInTransaction } from '@carlinacms/sveltekit/server/durable-work';
 import type { BookingDatabase } from './database';

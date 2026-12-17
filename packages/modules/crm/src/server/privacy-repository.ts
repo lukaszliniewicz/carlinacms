@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, or, notInArray } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import {
   type DataSubjectActionEvidenceV2,
   type DataSubjectRectificationActionEvidenceV2,

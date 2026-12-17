@@ -89,7 +89,7 @@ import {
   type PaymentObligationProvisioningContract,
   type PaymentObligationProvisioningRequest,
   type PaymentSettlementEvidence
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   BOOKING_PAYMENT_PROVISIONING_DURABLE_OWNER,
   BOOKING_PAYMENT_PROVISIONING_TOPIC,

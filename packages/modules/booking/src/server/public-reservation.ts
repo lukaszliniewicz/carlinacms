@@ -2,7 +2,7 @@ import type { PublicProtocolFormEntry } from '@carlinacms/sveltekit/server/opera
 import {
   privateDomainBounds,
   type LegalReceiptSnapshot
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   BOOKING_PUBLIC_RESERVATION_BOUNDS,
   BOOKING_PUBLIC_RESERVATION_CONFIRM_FORM_FIELDS,

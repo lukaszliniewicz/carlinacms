@@ -7,7 +7,7 @@ import {
   type PaymentSettlementConsumerContract,
   type PaymentSettlementConsumerResult,
   type PaymentSettlementEvidence
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   isBookingPaymentScheduleSnapshot,
   serializeBookingPaymentScheduleSnapshot,

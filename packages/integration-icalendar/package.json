@@ -41,6 +41,7 @@
   },
   "dependencies": {
     "@carlinacms/core": "workspace:0.10.0",
+    "@carlinacms/domain-contracts": "workspace:0.10.0",
     "@carlinacms/module-calendar": "workspace:0.10.0",
     "@carlinacms/sveltekit": "workspace:0.10.0",
     "ical.js": "2.2.1"

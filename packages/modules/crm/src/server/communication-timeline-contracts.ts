@@ -1,4 +1,4 @@
-import type { OutboundCommunicationTimelineRequest } from '@carlinacms/core/private-domain-capabilities';
+import type { OutboundCommunicationTimelineRequest } from '@carlinacms/domain-contracts';
 import type {
   CrmAuditCorrelationIdFactory,
   CrmClock,

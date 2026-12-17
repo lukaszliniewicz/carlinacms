@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   normalizeAvailabilityPublicationResult,
   type AvailabilityPublicationSnapshotV1
-} from '@carlinacms/core/calendar-channel-capabilities';
+} from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 import {
   ICalendarIntegrationError,

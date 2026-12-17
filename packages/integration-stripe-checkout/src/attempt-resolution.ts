@@ -4,7 +4,7 @@ import {
   type PaymentAttemptResolutionContract,
   type PaymentAttemptResolutionRequest,
   type PaymentAttemptResolutionResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import type { StripeSessionClosureResult } from './session-closure';
 

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   normalizeAvailabilityPublicationResult,
   type AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import type {
   CalendarCommandContext,

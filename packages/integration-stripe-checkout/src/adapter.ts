@@ -16,7 +16,7 @@ import {
   type PaymentCollectionRequestV2,
   type PaymentCollectionResultV2,
   type PaymentAttemptResolutionContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import Stripe from 'stripe';
 

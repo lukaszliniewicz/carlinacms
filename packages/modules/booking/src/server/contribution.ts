@@ -13,7 +13,7 @@ import {
   paymentCollectionStopCapability,
   paymentObligationProvisioningCapability,
   paymentSettlementConsumerCapability
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import type { AdminContributedScreen } from '@carlinacms/sveltekit/server/admin/router';
 import {

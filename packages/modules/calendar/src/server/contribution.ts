@@ -5,7 +5,7 @@ import {
   availabilityConstraintConsumerCapability,
   availabilityPublicationSourceCapability,
   type AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { AdminContributedScreen } from '@carlinacms/sveltekit/server/admin/router';
 import {

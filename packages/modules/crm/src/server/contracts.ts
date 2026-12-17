@@ -7,7 +7,7 @@ import type {
   ReadPartySnapshotRequest,
   ResolvePartyRequest,
   UpsertPartyBySourceKeyResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CountryCode } from 'libphonenumber-js';
 import type { CrmDatabase } from './database';
 

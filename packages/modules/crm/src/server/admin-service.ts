@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   PartyDirectoryResult,
   UpsertPartyBySourceKeyResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   CRM_MANUAL_SOURCE,
   type CrmAdminActor,

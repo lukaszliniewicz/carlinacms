@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
-import { normalizePaymentCancellationInspectionRequest } from '@carlinacms/core/private-domain-capabilities';
+import { normalizePaymentCancellationInspectionRequest } from '@carlinacms/domain-contracts';
 import type { BookingDatabase } from '../database';
 import {
   bookingPaymentSchedules,

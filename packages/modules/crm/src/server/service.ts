@@ -11,7 +11,7 @@ import {
   type ResolvePartyRequest,
   type UpsertPartyBySourceKeyRequest,
   type UpsertPartyBySourceKeyResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type {
   CrmIdFactory,
   CrmPartyDirectoryServiceOptions,

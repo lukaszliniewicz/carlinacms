@@ -6,7 +6,7 @@ import {
   type LegalReceiptRequest,
   type LegalReceiptResult,
   type LegalReceiptSnapshot
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import type {
   ConsentDocumentLocalizationRecord,
