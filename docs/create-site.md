@@ -475,7 +475,10 @@ they fall due. Run it as a supervised process wherever pages are scheduled.
 Several copies may run: each claims a due schedule under a lease. It skips
 the kinds of a module's own content types; a site that selects News runs
 `runNewsPublicationWorker` from `@carlinacms/module-news/server/publication-worker`
-for articles.
+for articles. Each publication worker records a heartbeat on every poll, and
+the maintenance status (`get_maintenance_status`, the admin
+dashboard) reports `workers.publication.running`: false, with an issue, when
+schedules are pending and no publication worker has polled for two minutes.
 
 A site lists these queues in `src/lib/site/server/workers.ts` and chooses
 where they run. In `separate` mode, the default, each runs as its own

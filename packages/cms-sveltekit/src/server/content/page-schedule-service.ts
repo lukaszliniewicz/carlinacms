@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type {
   TranslationBlockState,
   TranslationFieldState
@@ -107,11 +107,19 @@ export function parsePublishAt(
  * snapshot is validated now as a publish would be; later draft saves are not
  * part of it until the page is scheduled again.
  */
+/**
+ * Without gap locks, two publishers scheduling pages that have never been
+ * scheduled do not deadlock on the gap their new rows share.
+ */
+const scheduleTransaction = { isolationLevel: 'read committed' } as const;
+
 export async function schedulePage(
   pageId: string,
   input: {
     publishAt: unknown;
     lockVersion: number;
+    /** The schedule version the publisher last read; 0 for a page never scheduled. */
+    scheduleVersion: number;
     reviewDecision?: 'publish_anyway';
   },
   actor: PageScheduleActor
@@ -173,6 +181,12 @@ export async function schedulePage(
           'page.schedule_kind_unsupported',
           'This kind of content is scheduled from its own screen.'
         );
+      const scheduleConflict = await staleScheduleVersion(
+        tx,
+        page.id,
+        input.scheduleVersion
+      );
+      if (scheduleConflict) return scheduleConflict;
       if (page.sourcePageId && !source)
         return failure(
           409,
@@ -282,6 +296,7 @@ export async function schedulePage(
         );
       const snapshot = mapDbPage(page);
       const now = new Date();
+      const reviewAcknowledged = input.reviewDecision === 'publish_anyway';
       await tx
         .insert(pagePublicationSchedules)
         .values({
@@ -290,7 +305,9 @@ export async function schedulePage(
           pageGroupId: page.pageGroupId,
           snapshot,
           publishAt,
-          scheduledBy: actor.userId
+          scheduledBy: actor.userId,
+          version: 1,
+          reviewAcknowledged
         })
         .onDuplicateKeyUpdate({
           set: {
@@ -302,6 +319,8 @@ export async function schedulePage(
             completedAt: null,
             cancelledAt: null,
             error: null,
+            version: sql`${pagePublicationSchedules.version} + 1`,
+            reviewAcknowledged,
             updatedAt: now
           }
         });
@@ -338,16 +357,18 @@ export async function schedulePage(
           pageId: page.id,
           publishAt: publishAt.toISOString(),
           snapshotLockVersion: page.lockVersion,
+          scheduleVersion: input.scheduleVersion + 1,
           ...(translationReview ? { translationReview } : {})
         }
       };
-    }
+    },
+    scheduleTransaction
   );
 }
 
 export async function cancelPageSchedule(
   pageId: string,
-  lockVersion: number,
+  input: { lockVersion: number; scheduleVersion: number },
   actor: PageScheduleActor
 ): Promise<PageScheduleResult<Record<string, unknown>>> {
   if (!db)
@@ -372,7 +393,7 @@ export async function cancelPageSchedule(
         .limit(1)
         .for('update');
       if (!page) return failure(404, 'page.not_found', 'Page not found.');
-      if (page.lockVersion !== lockVersion)
+      if (page.lockVersion !== input.lockVersion)
         return failure(
           409,
           'page.changed_elsewhere',
@@ -385,6 +406,12 @@ export async function cancelPageSchedule(
           'page.schedule_kind_unsupported',
           'This kind of content is scheduled from its own screen.'
         );
+      const scheduleConflict = await staleScheduleVersion(
+        tx,
+        page.id,
+        input.scheduleVersion
+      );
+      if (scheduleConflict) return scheduleConflict;
       const now = new Date();
       const [cancelled] = await cancelPendingPageSchedule(tx, page.id, now);
       if (!cancelled)
@@ -420,10 +447,57 @@ export async function cancelPageSchedule(
       return {
         ok: true,
         status: 200,
-        data: { pageId: page.id, cancelledAt: now.toISOString() }
+        data: {
+          pageId: page.id,
+          cancelledAt: now.toISOString(),
+          scheduleVersion: input.scheduleVersion + 1
+        }
       };
-    }
+    },
+    scheduleTransaction
   );
+}
+
+type ScheduleTransaction = Parameters<
+  Parameters<NonNullable<typeof db>['transaction']>[0]
+>[0];
+
+/**
+ * Refuses a schedule or cancellation made from a stale read: every
+ * scheduling, cancellation and publication raises the version, so a
+ * publisher holding an older one would undo someone else's decision.
+ * Callers hold the page lock; the schedule row is locked here.
+ */
+async function staleScheduleVersion(
+  tx: ScheduleTransaction,
+  pageId: string,
+  expected: number
+): Promise<PageScheduleResult<never> | undefined> {
+  const [row] = await tx
+    .select({ version: pagePublicationSchedules.version })
+    .from(pagePublicationSchedules)
+    .where(eq(pagePublicationSchedules.pageId, pageId))
+    .limit(1)
+    .for('update');
+  const current = row?.version ?? 0;
+  if (current === expected) return undefined;
+  return failure(
+    409,
+    'page.schedule_changed_elsewhere',
+    'The scheduled publication changed elsewhere. Read the page again before scheduling or cancelling.',
+    { currentScheduleVersion: current }
+  );
+}
+
+/** The version a schedule or cancellation must name: 0 if never scheduled. */
+export async function readPageScheduleVersion(pageId: string) {
+  if (!db) return 0;
+  const [row] = await db
+    .select({ version: pagePublicationSchedules.version })
+    .from(pagePublicationSchedules)
+    .where(eq(pagePublicationSchedules.pageId, pageId))
+    .limit(1);
+  return row?.version ?? 0;
 }
 
 /** The page's pending scheduled publication, or null. */
@@ -434,7 +508,8 @@ export async function readPendingPageSchedule(pageId: string) {
       publishAt: pagePublicationSchedules.publishAt,
       scheduledBy: pagePublicationSchedules.scheduledBy,
       snapshot: pagePublicationSchedules.snapshot,
-      error: pagePublicationSchedules.error
+      error: pagePublicationSchedules.error,
+      version: pagePublicationSchedules.version
     })
     .from(pagePublicationSchedules)
     .where(pendingPageSchedule(pageId))
@@ -448,6 +523,7 @@ export async function readPendingPageSchedule(pageId: string) {
     scheduledBy: schedule.scheduledBy,
     snapshotLockVersion:
       typeof snapshot?.lockVersion === 'number' ? snapshot.lockVersion : null,
+    scheduleVersion: schedule.version,
     error: schedule.error
   };
 }

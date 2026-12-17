@@ -28,6 +28,7 @@ export const newsContentTypeLifecycle = createContentTypeLifecycle([
           cancelledAt: occurredAt,
           claimedAt: null,
           claimedBy: null,
+          version: sql`${pagePublicationSchedules.version} + 1`,
           updatedAt: occurredAt
         })
         .where(pendingSchedule(page.id));
@@ -39,6 +40,7 @@ export const newsContentTypeLifecycle = createContentTypeLifecycle([
           cancelledAt: occurredAt,
           claimedAt: null,
           claimedBy: null,
+          version: sql`${pagePublicationSchedules.version} + 1`,
           updatedAt: occurredAt
         })
         .where(pendingSchedule(page.id));

@@ -38,7 +38,10 @@ import {
   creatablePageKinds,
   moduleOwnedPageKinds
 } from '@carlinacms/sveltekit/server/content/page-kinds';
-import { readPendingPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
+import {
+  readPageScheduleVersion,
+  readPendingPageSchedule
+} from '@carlinacms/sveltekit/server/content/page-schedule-service';
 
 type InvokePageOperation = <TId extends keyof PageOperationContract>(
   id: TId,
@@ -378,7 +381,8 @@ async function pagePublicationState(page: {
   return {
     addressEditable: !moduleOwned && page.kind !== 'home' && page.slug !== '',
     schedulable: !moduleOwned,
-    schedule: moduleOwned ? null : await readPendingPageSchedule(page.id)
+    schedule: moduleOwned ? null : await readPendingPageSchedule(page.id),
+    scheduleVersion: moduleOwned ? 0 : await readPageScheduleVersion(page.id)
   };
 }
 
@@ -576,6 +580,7 @@ export function createAdminPageEditorActions(
           pageId: posted.current.id,
           publishAt,
           lockVersion: posted.lockVersion,
+          scheduleVersion: Number(form.get('scheduleVersion')),
           ...(form.get('reviewDecision') === 'publish_anyway'
             ? { reviewDecision: 'publish_anyway' as const }
             : {})
@@ -597,7 +602,11 @@ export function createAdminPageEditorActions(
       if ('refused' in posted) return posted.refused;
       const result = await invoke(
         'page.cancel-schedule',
-        { pageId: posted.current.id, lockVersion: posted.lockVersion },
+        {
+          pageId: posted.current.id,
+          lockVersion: posted.lockVersion,
+          scheduleVersion: Number(form.get('scheduleVersion'))
+        },
         operationContextFromEditor(access, event.getClientAddress())
       );
       if (!result.ok) return publishingFailure('cancelSchedule', result);

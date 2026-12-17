@@ -168,6 +168,7 @@
         snapshotLockVersion: number | null;
         error: string | null;
       } | null;
+      scheduleVersion: number;
     };
     /** The result of an address or schedule form. */
     publicationForm?: any;

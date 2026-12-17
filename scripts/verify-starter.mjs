@@ -610,6 +610,8 @@ async function verifyInlineWorkers(origin, cookie, pageId) {
     body: new URLSearchParams({
       pageId,
       lockVersion: String(page?.lockVersion ?? ''),
+      // The home page of a new site has never been scheduled.
+      scheduleVersion: '0',
       publishAtIso: new Date(Date.now() + 10 * 60_000).toISOString()
     })
   });

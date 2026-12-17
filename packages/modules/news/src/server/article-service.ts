@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
@@ -285,6 +285,14 @@ export async function archiveArticle(
   const archived = input.archived === true;
   return db.transaction(
     async (tx): Promise<ArticleResult<Record<string, unknown>>> => {
+      // Pages before the entry and its schedules, in the order the
+      // publication worker and every page writer lock them.
+      await tx
+        .select({ id: pages.id })
+        .from(pages)
+        .where(eq(pages.pageGroupId, pageGroupId))
+        .orderBy(asc(pages.id))
+        .for('update');
       const [current] = await tx
         .select()
         .from(contentEntries)
@@ -330,9 +338,16 @@ export async function archiveArticle(
             cancelledAt: now,
             claimedAt: null,
             claimedBy: null,
+            version: sql`${pagePublicationSchedules.version} + 1`,
             updatedAt: now
           })
-          .where(eq(pagePublicationSchedules.pageGroupId, pageGroupId));
+          .where(
+            and(
+              eq(pagePublicationSchedules.pageGroupId, pageGroupId),
+              isNull(pagePublicationSchedules.completedAt),
+              isNull(pagePublicationSchedules.cancelledAt)
+            )
+          );
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,
@@ -417,6 +432,7 @@ export async function unpublishArticle(
           cancelledAt: new Date(),
           claimedAt: null,
           claimedBy: null,
+          version: sql`${pagePublicationSchedules.version} + 1`,
           updatedAt: new Date()
         })
         .where(eq(pagePublicationSchedules.pageId, pageId));
@@ -585,7 +601,9 @@ export async function scheduleArticle(
           pageGroupId: page.pageGroupId,
           snapshot,
           publishAt,
-          scheduledBy: actor.userId
+          scheduledBy: actor.userId,
+          version: 1,
+          reviewAcknowledged: input.reviewDecision === 'publish_anyway'
         })
         .onDuplicateKeyUpdate({
           set: {
@@ -597,6 +615,8 @@ export async function scheduleArticle(
             completedAt: null,
             cancelledAt: null,
             error: null,
+            version: sql`${pagePublicationSchedules.version} + 1`,
+            reviewAcknowledged: input.reviewDecision === 'publish_anyway',
             updatedAt: new Date()
           }
         });
@@ -625,7 +645,9 @@ export async function scheduleArticle(
           translationReview
         }
       };
-    }
+    },
+    // No gap locks: articles scheduled at the same moment do not deadlock.
+    { isolationLevel: 'read committed' }
   );
 }
 
@@ -671,9 +693,16 @@ export async function cancelArticleSchedule(
           cancelledAt: now,
           claimedAt: null,
           claimedBy: null,
+          version: sql`${pagePublicationSchedules.version} + 1`,
           updatedAt: now
         })
-        .where(eq(pagePublicationSchedules.pageId, pageId));
+        .where(
+          and(
+            eq(pagePublicationSchedules.pageId, pageId),
+            isNull(pagePublicationSchedules.completedAt),
+            isNull(pagePublicationSchedules.cancelledAt)
+          )
+        );
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,
