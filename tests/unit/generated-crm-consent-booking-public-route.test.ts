@@ -88,7 +88,16 @@ describe('generated public Booking route', () => {
         '@carlinacms/module-booking/server/public-reservation-coordinator'
       ])
         expect(page).toContain(`from '${specifier}';`);
-      expect(compactCode(page)).toContain(
+      // The load and the three actions each resolve the runtime of the route's
+      // own locale, so the guest flow runs on that locale's policy.
+      expect(
+        compactCode(page).split(
+          compactCode(
+            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
+          )
+        )
+      ).toHaveLength(5);
+      expect(compactCode(page)).not.toContain(
         compactCode(
           'bookingPublicReservationRuntime( siteComposition.services(booking) )'
         )

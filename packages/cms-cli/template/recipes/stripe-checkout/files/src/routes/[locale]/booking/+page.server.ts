@@ -607,7 +607,8 @@ export const load = (async ({ params, cookies, request, setHeaders, url }) => {
 
   try {
     const runtime = bookingPublicReservationRuntime(
-      siteComposition.services(booking)
+      siteComposition.services(booking),
+      locale
     );
     const abuse = bookingAbuseProtection(siteComposition.services(booking));
     const legal = await publishedBookingLegalDocuments(locale, runtime);
@@ -728,7 +729,8 @@ export const actions = {
     let guarded;
     try {
       runtime = bookingPublicReservationRuntime(
-        siteComposition.services(booking)
+        siteComposition.services(booking),
+        locale
       );
       if (!(await configuredBookingActionLocale(locale, runtime))) {
         return genericActionFailure(400);
@@ -896,7 +898,8 @@ export const actions = {
     let guarded;
     try {
       runtime = bookingPublicReservationRuntime(
-        siteComposition.services(booking)
+        siteComposition.services(booking),
+        locale
       );
       if (!(await configuredBookingActionLocale(locale, runtime)))
         return genericActionFailure(400);
@@ -1076,7 +1079,8 @@ export const actions = {
     let guarded;
     try {
       runtime = bookingPublicReservationRuntime(
-        siteComposition.services(booking)
+        siteComposition.services(booking),
+        locale
       );
       if (!(await configuredBookingActionLocale(locale, runtime))) {
         return genericActionFailure(400);
