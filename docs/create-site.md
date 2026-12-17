@@ -78,8 +78,8 @@ contract-driven custom surface, including deliberately code-owned boundaries.
 Each private-domain module is one recipe: its dependencies, registry entry,
 schema export, migration adoption, environment example and routes. Use
 `--with <profile-or-recipe>[,...]` or `--with=<...>` at creation to choose a
-set, or `--preset card|content` for a named set (both are empty until the
-collections and card work they wait for lands). To add a module to a site that
+set, or `--preset card|content` for a named set (neither selects a module
+yet; `card` runs the site's queues inline, as section 7 describes). To add a module to a site that
 already exists, run `carlinacms add <recipe>...` from its root (`--dry-run`
 previews, `carlinacms add --list` names the recipes). The command only writes
 files and never migrates a database; `carlinacms doctor` verifies the result,
@@ -476,6 +476,22 @@ Several copies may run: each claims a due schedule under a lease. It skips
 the kinds of a module's own content types; a site that selects News runs
 `runNewsPublicationWorker` from `@carlinacms/module-news/server/publication-worker`
 for articles.
+
+A site lists these queues in `src/lib/site/server/workers.ts` and chooses
+where they run. In `separate` mode, the default, each runs as its own
+supervised process as above. In `inline` mode, which `create --preset card`
+writes, `createSiteHandle` starts them all inside the web process, so a
+single-instance site runs as one process and a database; the worker scripts
+remain for switching back. `CARLINACMS_WORKERS=inline|separate` overrides the
+file at deploy time. A queue there must leave the database pool open
+(`closePool: false`): on `sveltekit:shutdown` the engine stops claiming, waits
+up to `shutdownTimeoutMs` (25 seconds) for the jobs in hand and only then
+closes the pool. The generated site's
+[`docs/workers.md`](../packages/cms-cli/template/site/docs/workers.md) states
+the limits: one instance, shutdown and leases, derivative memory and CPU, and
+restarts. Custom servers that do not emit `sveltekit:shutdown` call
+`stopInlineWorkers()` from `@carlinacms/sveltekit/server/site-workers`
+themselves.
 
 The application may expose the same operations through REST or a custom admin
 interface. Those are adapters over the shared operation registry, not separate

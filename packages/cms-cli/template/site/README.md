@@ -77,10 +77,12 @@ Before the first deployment:
   [`docs/authentication-operations.md`](docs/authentication-operations.md)
   rather than replacing a live secret in place;
 - configure durable media storage and SMTP delivery;
-- run `pnpm media:worker` as a supervised process alongside the web process
-  so uploaded images receive their registered responsive derivatives;
-- run `pnpm publication:worker` as a supervised process too, so pages that
-  publishers schedule are published when they fall due;
+- decide where the queues run, as [`docs/workers.md`](docs/workers.md)
+  explains: in `separate` mode, run `pnpm media:worker` (responsive image
+  derivatives), `pnpm publication:worker` (scheduled pages) and
+  `pnpm durable-work:worker` as supervised processes beside the web process;
+  in `inline` mode, set in `src/lib/site/server/workers.ts`, the web process
+  runs them and the site must run as one instance;
 - set `MCP_ALLOWED_ORIGINS` only when an additional trusted web origin must
   call the MCP endpoint;
 - bootstrap the first administrator through `pnpm db:bootstrap-admin`, then

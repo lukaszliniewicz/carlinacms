@@ -477,7 +477,9 @@ export async function loadRecipeCatalogue(packageDirectory, platformVersion) {
       !isPlainObject(preset) ||
       !Array.isArray(preset.recipes) ||
       preset.recipes.some((id) => !recipes.has(id)) ||
-      typeof preset.summary !== 'string'
+      typeof preset.summary !== 'string' ||
+      (preset.workers !== undefined &&
+        !['inline', 'separate'].includes(preset.workers))
     ) {
       fail(`preset "${name}" is invalid.`);
     }

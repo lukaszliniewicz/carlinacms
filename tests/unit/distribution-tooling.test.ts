@@ -1046,6 +1046,36 @@ describe('CarlinaCMS distribution tooling', () => {
         'utf8'
       );
       expect(content).toMatch(/site-[a-f0-9]{12}-group-about/);
+      const workers = await readFile(
+        path.join(target, 'src/lib/site/server/workers.ts'),
+        'utf8'
+      );
+      expect(workers).toContain(`mode: 'separate'`);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  }, 90_000);
+
+  it('runs the card preset with inline workers', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-cli-test-')
+    );
+    const target = path.join(temporaryRoot, 'card');
+    try {
+      const output = await execute(
+        process.execPath,
+        ['packages/cms-cli/src/cli.mjs', 'create', target, '--preset', 'card'],
+        { cwd: process.cwd(), env: process.env }
+      );
+      const workers = await readFile(
+        path.join(target, 'src/lib/site/server/workers.ts'),
+        'utf8'
+      );
+      expect(workers).toContain(`mode: 'inline'`);
+      expect(workers).not.toContain(`mode: 'separate'`);
+      expect(output.stdout).toContain(
+        'Workers: inline, inside the web process'
+      );
     } finally {
       await rm(temporaryRoot, { recursive: true, force: true });
     }

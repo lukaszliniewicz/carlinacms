@@ -228,6 +228,28 @@ function resetFixture() {
 describe('media worker lease-fenced variant publication', () => {
   beforeEach(resetFixture);
 
+  it('returns a job it was stopped during to the queue without counting the attempt', async () => {
+    const controller = new AbortController();
+    const reportError = vi.fn();
+    const worker = createMediaWorker({
+      registry,
+      reportError,
+      signal: controller.signal
+    });
+    controller.abort();
+    await expect(worker.workOnce()).resolves.toBe(true);
+
+    expect(fixture.storage.write).not.toHaveBeenCalled();
+    expect(reportError).not.toHaveBeenCalled();
+    expect(fixture.state.job).toMatchObject({
+      status: 'queued',
+      attempts: 0,
+      error: null,
+      lockedAt: null,
+      lockedBy: null
+    });
+  });
+
   it('discards only its own staged file when ownership changes after the storage write', async () => {
     let releaseWrite!: () => void;
     let stored!: () => void;

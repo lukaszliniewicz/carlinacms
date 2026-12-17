@@ -21,6 +21,11 @@ export interface NewsPublicationWorkerOptions {
   once?: boolean;
   pollMs?: number;
   signal?: AbortSignal;
+  /**
+   * Close the database pool when the worker stops. Defaults to true; pass
+   * false where the pool outlives the worker, as inline workers do.
+   */
+  closePool?: boolean;
 }
 
 function requireDatabase() {
@@ -286,6 +291,6 @@ export async function runNewsPublicationWorker(
       await waitForPoll(pollMs, options.signal);
     }
   } finally {
-    await pool?.end();
+    if (options.closePool ?? true) await pool?.end();
   }
 }
