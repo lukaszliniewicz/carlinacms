@@ -19,7 +19,8 @@
   <title>{title}</title>
 </svelte:head>
 
-{#key data.page.id}
+<!-- A new address is a new editor: its form posts to the new route. -->
+{#key `${data.page.id}:${data.page.slug}`}
   <PageEditor
     page={data.page}
     source={data.source}
@@ -33,7 +34,10 @@
     editableSurfaces={data.editableSurfaces}
     editorProfile={data.editorProfile}
     dataBlocks={data.dataBlocks}
-    {form}
+    form={form?.publishing ? undefined : form}
+    publication={data.publication}
+    publicationForm={form?.publishing ? form : undefined}
+    moved={data.moved}
     isAdmin={data.isAdmin}
     canPublish={data.canPublish}
     dynamicBlock={data.dynamicBlock}

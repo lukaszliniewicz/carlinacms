@@ -1,5 +1,6 @@
 import type { CmsModule } from '@carlinacms/core/cms-registry';
 import { northstarCallToActionBlock } from './blocks';
+import { featureStructuredContent } from './features';
 
 export const northstarSiteModule = {
   id: 'northstar',
@@ -20,6 +21,13 @@ export const northstarSiteModule = {
       },
       fields: {
         hero: false
+      },
+      creation: {
+        label: 'Feature overview',
+        description:
+          'A feature layout with numbered cards below the page copy, and no hero image.',
+        // The three cards are fixed, so a new page starts with them to edit.
+        initialStructuredContent: featureStructuredContent('en')
       },
       // The feature layout keeps its body to running text, section headings
       // and calls to action; the cards carry the rest.

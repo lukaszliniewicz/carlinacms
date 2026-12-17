@@ -10,6 +10,7 @@ import { authServerText } from './server/auth.text';
 import { brandServerText } from './server/brand.text';
 import { contentServerText } from './server/content.text';
 import { labelServerText } from './server/labels.text';
+import { localesServerText } from './server/locales.text';
 import { mediaServerText } from './server/media.text';
 import { menusServerText } from './server/menus.text';
 import { pageServerText } from './server/page.text';
@@ -44,6 +45,7 @@ const catalogues = [
   labelServerText,
   usersServerText,
   menusServerText,
+  localesServerText,
   redirectsServerText,
   mediaServerText,
   agentServerText

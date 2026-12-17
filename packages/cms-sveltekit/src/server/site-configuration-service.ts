@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq } from 'drizzle-orm';
-import { getConfiguredSiteDefinition } from '@carlinacms/core/application-context';
+import {
+  getConfiguredCmsRegistry,
+  getConfiguredSiteDefinition
+} from '@carlinacms/core/application-context';
 import { siteNavigationAreas } from '@carlinacms/core/site-definition';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 import { db } from '@carlinacms/sveltekit/server/db';
@@ -16,6 +19,7 @@ import {
   normalizeTranslationReviewPolicy
 } from '@carlinacms/sveltekit/server/locale';
 import { invalidateServerCache } from '@carlinacms/sveltekit/server/server-cache';
+import { creatablePageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
 
 type SiteConfigurationResult<T> =
   | { ok: true; status: 200; data: T }
@@ -48,6 +52,8 @@ export async function getCoreSiteOverview(): Promise<
       configuration,
       locales,
       navigationAreas: siteNavigationAreas(getConfiguredSiteDefinition()),
+      // The kinds page.create accepts; the standard page has no label here.
+      creatablePageKinds: creatablePageKinds(getConfiguredCmsRegistry()),
       settings: records.map((record) => ({
         locale: record.locale,
         lockVersion: record.lockVersion,

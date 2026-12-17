@@ -9,6 +9,7 @@
     FileText,
     Images,
     KeyRound,
+    Languages,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -140,19 +141,21 @@
               ? Search
               : icon === 'navigation'
                 ? Waypoints
-                : icon === 'redirects'
-                  ? Route
-                  : icon === 'users'
-                    ? Users
-                    : icon === 'agent-access'
-                      ? KeyRound
-                      : icon === 'security'
-                        ? ShieldCheck
-                        : icon === 'newspaper'
-                          ? Newspaper
-                          : icon === 'calendar'
-                            ? CalendarDays
-                            : FileText;
+                : icon === 'languages'
+                  ? Languages
+                  : icon === 'redirects'
+                    ? Route
+                    : icon === 'users'
+                      ? Users
+                      : icon === 'agent-access'
+                        ? KeyRound
+                        : icon === 'security'
+                          ? ShieldCheck
+                          : icon === 'newspaper'
+                            ? Newspaper
+                            : icon === 'calendar'
+                              ? CalendarDays
+                              : FileText;
   let open = $state(false);
   let collapsed = $state(false);
   const storageKey = $derived(

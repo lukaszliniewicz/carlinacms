@@ -44,6 +44,26 @@ export const pageServerText = defineInterfaceText({
       'This page content is not in the expected form.',
     'page.blocks_invalid':
       'Page blocks are not allowed here or do not match their data block fields.',
+    'page.kind_not_creatable':
+      'Choose a kind of page this site offers for new pages.',
+    'page.slug_redirected':
+      'A redirect already leaves from {path}, so a page there could not be reached. Remove the redirect first or choose another address.',
+    'page.change_slug_not_allowed':
+      'Publisher access is required to change a page address.',
+    'page.home_slug_fixed': 'The home page address cannot change.',
+    'page.change_slug_kind_unsupported':
+      'This kind of content changes its address from its own screen.',
+    'page.slug_unchanged': 'The page already uses this address.',
+    'page.schedule_not_allowed':
+      'Publisher access is required to schedule publication.',
+    'page.schedule_time_invalid':
+      'Choose a publication time at least one minute and at most two years ahead. Scheduling in the editor needs JavaScript to read your time zone.',
+    'page.schedule_kind_unsupported':
+      'This kind of content is scheduled from its own screen.',
+    'page.not_scheduled': 'This page has no scheduled publication.',
+    'page.scheduled': 'The saved draft is scheduled for publication.',
+    'page.schedule_cancelled': 'The scheduled publication was cancelled.',
+    'page.lock_version_required': 'Reload the page and try again.',
     'page.publish_blocked':
       'Publishing is blocked until the listed issues are resolved.',
     'page.publish_source_first':
@@ -206,6 +226,28 @@ export const pageServerText = defineInterfaceText({
       'Treść tej strony nie ma oczekiwanej formy.',
     'page.blocks_invalid':
       'Bloki strony nie są tu dozwolone lub nie pasują do pól swoich bloków danych.',
+    'page.kind_not_creatable':
+      'Wybierz rodzaj strony, który ta witryna oferuje dla nowych stron.',
+    'page.slug_redirected':
+      'Z adresu {path} prowadzi już przekierowanie, więc strona pod nim byłaby nieosiągalna. Najpierw usuń przekierowanie albo wybierz inny adres.',
+    'page.change_slug_not_allowed':
+      'Zmiana adresu strony wymaga uprawnień do publikowania.',
+    'page.home_slug_fixed': 'Adresu strony głównej nie można zmienić.',
+    'page.change_slug_kind_unsupported':
+      'Adres tego rodzaju treści zmienia się na jej własnym ekranie.',
+    'page.slug_unchanged': 'Strona już używa tego adresu.',
+    'page.schedule_not_allowed':
+      'Planowanie publikacji wymaga uprawnień do publikowania.',
+    'page.schedule_time_invalid':
+      'Wybierz termin co najmniej minutę i najwyżej dwa lata od teraz. Planowanie w edytorze wymaga JavaScriptu, aby odczytać Twoją strefę czasową.',
+    'page.schedule_kind_unsupported':
+      'Publikację tego rodzaju treści planuje się na jej własnym ekranie.',
+    'page.not_scheduled': 'Ta strona nie ma zaplanowanej publikacji.',
+    'page.scheduled':
+      'Zapisana wersja robocza została zaplanowana do publikacji.',
+    'page.schedule_cancelled': 'Zaplanowana publikacja została anulowana.',
+    'page.lock_version_required':
+      'Wczytaj stronę ponownie i spróbuj jeszcze raz.',
     'page.publish_blocked':
       'Publikacja jest zablokowana do czasu rozwiązania wymienionych problemów.',
     'page.publish_source_first':
@@ -380,6 +422,30 @@ export const pageServerText = defineInterfaceText({
       'Der Inhalt dieser Seite hat nicht die erwartete Form.',
     'page.blocks_invalid':
       'Seitenblöcke sind hier nicht erlaubt oder passen nicht zu den Feldern ihrer Datenblöcke.',
+    'page.kind_not_creatable':
+      'Wählen Sie eine Seitenart, die diese Website für neue Seiten anbietet.',
+    'page.slug_redirected':
+      'Von {path} führt bereits eine Weiterleitung weg, daher wäre eine Seite dort nicht erreichbar. Entfernen Sie zuerst die Weiterleitung oder wählen Sie eine andere Adresse.',
+    'page.change_slug_not_allowed':
+      'Zum Ändern einer Seitenadresse ist das Veröffentlichungsrecht nötig.',
+    'page.home_slug_fixed':
+      'Die Adresse der Startseite kann nicht geändert werden.',
+    'page.change_slug_kind_unsupported':
+      'Die Adresse dieser Inhaltsart wird in ihrer eigenen Ansicht geändert.',
+    'page.slug_unchanged': 'Die Seite verwendet diese Adresse bereits.',
+    'page.schedule_not_allowed':
+      'Zum Planen einer Veröffentlichung ist das Veröffentlichungsrecht nötig.',
+    'page.schedule_time_invalid':
+      'Wählen Sie einen Zeitpunkt mindestens eine Minute und höchstens zwei Jahre in der Zukunft. Die Planung im Editor braucht JavaScript, um Ihre Zeitzone zu lesen.',
+    'page.schedule_kind_unsupported':
+      'Die Veröffentlichung dieser Inhaltsart wird in ihrer eigenen Ansicht geplant.',
+    'page.not_scheduled': 'Für diese Seite ist keine Veröffentlichung geplant.',
+    'page.scheduled':
+      'Der gespeicherte Entwurf ist zur Veröffentlichung geplant.',
+    'page.schedule_cancelled':
+      'Die geplante Veröffentlichung wurde aufgehoben.',
+    'page.lock_version_required':
+      'Laden Sie die Seite neu und versuchen Sie es noch einmal.',
     'page.publish_blocked':
       'Die Veröffentlichung ist blockiert, bis die aufgeführten Probleme behoben sind.',
     'page.publish_source_first':

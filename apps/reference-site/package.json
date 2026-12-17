@@ -28,6 +28,7 @@
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "users": "node --import tsx scripts/users.ts",
     "media:worker": "tsx scripts/media-worker.ts",
+    "publication:worker": "tsx scripts/publication-worker.ts",
     "test:public": "node scripts/verify-public.mjs",
     "media:manifest": "tsx scripts/media-manifest.ts"
   },

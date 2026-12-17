@@ -287,7 +287,8 @@ through two rest routes that the engine serves:
   `+page.ts` resolves the screen's component with `createAdminScreenLoad` and
   its `+page.svelte` renders it. This serves the capability-driven dashboard,
   pages, full page editor with its translation view, revisions, media,
-  brand, theme, SEO, navigation, redirects, users, agent access, security and
+  brand, theme, SEO, navigation, languages, redirects, users, agent access,
+  security and
   the authentication screens. Each screen's code is a separate chunk fetched
   when an editor opens it.
 - `src/routes/api/[...path]/+server.ts` composes `createApiRouter` from
@@ -467,6 +468,14 @@ by running more copies of this one worker, never by splitting handlers across
 workers: a worker claims any queued topic and fails a job it has no handler
 for. The Calendar profile adds `pnpm calendar:scheduler`, a second supervised
 process that queues channel publication and sync work.
+
+Every generated site also provides `scripts/publication-worker.ts` and
+`pnpm publication:worker`, which publish pages a publisher scheduled once
+they fall due. Run it as a supervised process wherever pages are scheduled.
+Several copies may run: each claims a due schedule under a lease. It skips
+the kinds of a module's own content types; a site that selects News runs
+`runNewsPublicationWorker` from `@carlinacms/module-news/server/publication-worker`
+for articles.
 
 The application may expose the same operations through REST or a custom admin
 interface. Those are adapters over the shared operation registry, not separate

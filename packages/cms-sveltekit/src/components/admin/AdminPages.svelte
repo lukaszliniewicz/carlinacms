@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
@@ -27,6 +28,18 @@
     form?: any;
   } = $props();
   let dirty = $state(false);
+  type CreatableKind = { kind: string; label?: string; description?: string };
+  const creatableKinds = $derived(
+    (data.creatablePageKinds ?? []) as CreatableKind[]
+  );
+  // A refused form keeps the kind it asked for.
+  let chosenKind = $state(untrack(() => form?.values?.kind ?? 'standard'));
+  const chosenKindDescription = $derived(
+    chosenKind === 'standard'
+      ? t('standardPageKindHelp')
+      : (creatableKinds.find((item) => item.kind === chosenKind)?.description ??
+          '')
+  );
   const translationStatusText: Record<
     string,
     InterfaceTextKey<typeof pageEditorText>
@@ -139,6 +152,26 @@
         required
       />
     </div>
+    {#if creatableKinds.length > 1}
+      <div class="field">
+        <label for="new-kind">{t('pageKind')}</label>
+        <select
+          id="new-kind"
+          name="kind"
+          bind:value={chosenKind}
+          aria-describedby={chosenKindDescription ? 'new-kind-help' : undefined}
+        >
+          {#each creatableKinds as item (item.kind)}
+            <option value={item.kind}>
+              {item.kind === 'standard' ? t('standardPageKind') : item.label}
+            </option>
+          {/each}
+        </select>
+        {#if chosenKindDescription}
+          <p class="field-help" id="new-kind-help">{chosenKindDescription}</p>
+        {/if}
+      </div>
+    {/if}
     <div class="field source-introduction">
       <label for="new-introduction">{translation('introduction')}</label>
       <textarea id="new-introduction" name="introduction" rows="3" required

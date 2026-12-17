@@ -84,9 +84,10 @@ const schedule = {
 };
 
 function readyPublication() {
+  // The worker locks the article before its schedule.
   fixture.state.txRows = [
-    [schedule],
     [{ id: 'page-1', pageGroupId: 'group-1', lockVersion: 3 }],
+    [schedule],
     [{ revisionNumber: 2 }]
   ];
 }
