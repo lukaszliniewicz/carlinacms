@@ -135,13 +135,17 @@ async function selectedCreationRecipes(flags, flagOccurrences) {
       names.push(...recipesForName(catalogue, name));
     }
   }
+  const selectedPreset =
+    typeof preset === 'string'
+      ? catalogue.presets.get(preset.trim())
+      : undefined;
   return {
     ids: [...new Set(names)],
     preset: typeof preset === 'string' ? preset.trim() : undefined,
-    presetSummary:
-      typeof preset === 'string'
-        ? catalogue.presets.get(preset.trim()).summary
-        : undefined
+    presetSummary: selectedPreset?.summary,
+    // Where the queues run: a preset may choose inline workers; otherwise
+    // each queue is its own supervised process, as before.
+    workers: selectedPreset?.workers ?? 'separate'
   };
 }
 
@@ -924,6 +928,26 @@ async function replaceTemplateTokens(directory, replacements) {
   }
 }
 
+/**
+ * The starter declares separate worker processes; a preset that chooses
+ * inline workers switches the one declaration line.
+ */
+async function useInlineWorkers(target) {
+  const file = path.join(target, 'src', 'lib', 'site', 'server', 'workers.ts');
+  const source = await readFile(file, 'utf8');
+  const declaration = "\n  mode: 'separate',\n";
+  if (source.split(declaration).length !== 2) {
+    throw new Error(
+      'The packaged starter does not declare its worker mode in the expected form.'
+    );
+  }
+  await writeFile(
+    file,
+    source.replace(declaration, "\n  mode: 'inline',\n"),
+    'utf8'
+  );
+}
+
 async function createSite(positionals, flags, flagOccurrences) {
   const requestedTarget = positionals[0];
   if (!requestedTarget) {
@@ -980,6 +1004,7 @@ async function createSite(positionals, flags, flagOccurrences) {
     __SITE_COUNTRY_CODE__: organizationCountryCode,
     __SITE_MAIL_FROM__: defaultMailFrom
   });
+  if (selection.workers === 'inline') await useInlineWorkers(target);
   await materializeTemplateEntry(target, 'gitignore.template', '.gitignore');
   await materializeTemplateEntry(target, 'github.template', '.github');
   await adoptProfile({
@@ -996,6 +1021,11 @@ async function createSite(positionals, flags, flagOccurrences) {
   if (applied) {
     console.log(`Recipes: ${applied.recipes.join(', ')}.`);
   }
+  console.log(
+    selection.workers === 'inline'
+      ? 'Workers: inline, inside the web process (docs/workers.md).'
+      : 'Workers: separate processes; see docs/workers.md for inline mode.'
+  );
   console.log('Next:');
   console.log(`  cd ${path.relative(process.cwd(), target) || '.'}`);
   console.log('  pnpm install');
@@ -1145,7 +1175,9 @@ Usage:
     crm-consent-booking-payments-stripe-checkout and
     crm-consent-booking-payments-stripe-checkout-calendar. A recipe's
     requirements come with it. Ordinary create remains CRM-, Consent-, and
-    Booking-free. The generated site's next steps are pnpm install,
+    Booking-free. The card preset runs the site's queues inside the web
+    process (inline workers); other sites run each queue as its own
+    process. The generated site's next steps are pnpm install,
     pnpm run setup --email <address> and pnpm dev.
   carlinacms add <recipe>... [--cwd <directory>] [--dry-run] [--force]
   carlinacms add --list

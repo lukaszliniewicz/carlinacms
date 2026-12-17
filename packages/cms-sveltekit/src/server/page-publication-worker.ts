@@ -14,6 +14,7 @@ import {
 import type { CorePageContent } from '@carlinacms/core/content-types';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
+import { inlineWorkersActive } from '@carlinacms/sveltekit/server/site-workers';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
@@ -333,6 +334,8 @@ export async function runPagePublicationWorker(
       await waitForPoll(pollMs, options.signal);
     }
   } finally {
-    if (options.closePool ?? true) await pool?.end();
+    // Inline workers share the web process's pool, which outlives them.
+    if ((options.closePool ?? true) && !inlineWorkersActive())
+      await pool?.end();
   }
 }

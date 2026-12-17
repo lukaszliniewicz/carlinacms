@@ -4,6 +4,7 @@ import { navigation, pageByKind, pageBySlug, pages, settings } from './content';
 import { northstarSiteDefinition } from './definition';
 import { northstarCmsRegistry } from './registry';
 import './server/application-runtime';
+import './server/workers';
 
 export const northstarCmsApplication = configureCmsApplication({
   site: northstarSiteDefinition,

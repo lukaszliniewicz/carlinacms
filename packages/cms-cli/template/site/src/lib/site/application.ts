@@ -4,6 +4,7 @@ import { navigation, pageByKind, pageBySlug, pages, settings } from './content';
 import { siteDefinition } from './definition';
 import { siteCmsRegistry } from './registry';
 import './server/application-runtime';
+import './server/workers';
 
 export const cmsApplication = configureCmsApplication({
   site: siteDefinition,

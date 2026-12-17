@@ -58,7 +58,9 @@ fixed recipe set, separated by commas. A profile is only a name for a set.
 
 `--preset card` and `--preset content` select recipe sets too. Both are empty
 today: a business card needs no optional module, and the content preset waits
-for collections.
+for collections. A preset may also set `workers`: `card` writes `inline` into
+`src/lib/site/server/workers.ts`, so its queues run in the web process; every
+other creation writes `separate`.
 
 ## Recording and checking
 

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { verifyPublicSite } from '../packages/cms-cli/src/public-acceptance.mjs';
 import { createConnection } from 'mysql2/promise';
+import sharp from 'sharp';
 import { parseDisposableDatabaseUrl } from './verification/disposable-database.mjs';
 import { verifyWorkerStarts } from './verification/worker-start.mjs';
 import {
@@ -190,6 +191,13 @@ async function withProductionServer(directory, environment, callback) {
   });
   const pause = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const cancellablePause = (milliseconds) => {
+    let handle;
+    const promise = new Promise((resolve) => {
+      handle = setTimeout(resolve, milliseconds);
+    });
+    return { promise, cancel: () => clearTimeout(handle) };
+  };
 
   try {
     let ready = false;
@@ -225,9 +233,24 @@ async function withProductionServer(directory, environment, callback) {
       );
     }
     await callback(origin);
+    // The server stops by itself on SIGTERM: inline workers finish their
+    // jobs and the pool closes. One that lingers would hang a deploy.
+    child.kill('SIGTERM');
+    const stopLimit = cancellablePause(60_000);
+    const stopped = await Promise.race([exited, stopLimit.promise]).finally(
+      stopLimit.cancel
+    );
+    if (!stopped || stopped.code !== 0) {
+      throw new Error(
+        `The production server did not stop cleanly after SIGTERM (${
+          stopped ? `exit code ${stopped.code}` : 'still running after 60 s'
+        }).\n${output}`
+      );
+    }
   } finally {
     if (child.exitCode === null) child.kill('SIGTERM');
-    await Promise.race([exited, pause(3_000)]);
+    const exitGrace = cancellablePause(3_000);
+    await Promise.race([exited, exitGrace.promise]).finally(exitGrace.cancel);
     if (child.exitCode === null) child.kill('SIGKILL');
   }
 }
@@ -484,7 +507,135 @@ async function verifyFirstRunEditor(directory, environment, pageId) {
         'The published edit is not visible to an anonymous visitor.'
       );
     }
+    await verifyInlineWorkers(origin, cookie, pageId);
   });
+}
+
+/** Polls `read` until it returns a value, for up to a minute. */
+async function eventually(read, what) {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const value = await read();
+    if (value !== undefined) return value;
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${what}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+async function queryStarterDatabase(sql, values = []) {
+  const connection = await createConnection({
+    host: starterDatabaseTarget.host,
+    port: starterDatabaseTarget.port,
+    user: starterDatabaseTarget.username,
+    password: starterDatabaseTarget.password,
+    database: starterDatabaseTarget.databaseName,
+    timezone: 'Z'
+  });
+  try {
+    const [rows] = await connection.query(sql, values);
+    return rows;
+  } finally {
+    await connection.end();
+  }
+}
+
+/**
+ * The card preset runs its queues inside the web process. With no worker
+ * process running, an uploaded image gets its derivatives and a scheduled
+ * page is published. Making the schedule due in the database stands in for
+ * the minute a publisher must wait.
+ */
+async function verifyInlineWorkers(origin, cookie, pageId) {
+  const image = await sharp({
+    create: {
+      width: 800,
+      height: 500,
+      channels: 3,
+      background: { r: 49, g: 95, b: 83 }
+    }
+  })
+    .png()
+    .toBuffer();
+  const upload = new FormData();
+  upload.set(
+    'file',
+    new File([image], 'inline-workers.png', { type: 'image/png' })
+  );
+  const uploaded = await fetch(`${origin}/api/admin/media`, {
+    method: 'POST',
+    headers: { cookie, origin },
+    body: upload
+  });
+  const uploadBody = await uploaded.json().catch(() => ({}));
+  const mediaId = uploadBody?.asset?.id ?? uploadBody?.data?.id;
+  if (uploaded.status !== 200 || typeof mediaId !== 'string') {
+    throw new Error(
+      `Uploading an image returned ${uploaded.status}: ${JSON.stringify(uploadBody)}`
+    );
+  }
+  const variants = await eventually(async () => {
+    const [job] = await queryStarterDatabase(
+      'SELECT status FROM media_jobs WHERE media_id = ?',
+      [mediaId]
+    );
+    if (job?.status === 'failed') {
+      throw new Error('The inline media worker failed the derivative job.');
+    }
+    if (job?.status !== 'completed') return undefined;
+    const [row] = await queryStarterDatabase(
+      'SELECT COUNT(*) AS total FROM media_variants WHERE media_id = ?',
+      [mediaId]
+    );
+    return Number(row?.total ?? 0);
+  }, 'the inline media worker to make derivatives');
+  if (variants < 1) {
+    throw new Error('The inline media worker completed without derivatives.');
+  }
+
+  const [page] = await queryStarterDatabase(
+    'SELECT lock_version AS lockVersion FROM pages WHERE id = ?',
+    [pageId]
+  );
+  const schedule = await fetch(`${origin}/admin/edit/en/_home?/schedule`, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/x-www-form-urlencoded',
+      'x-sveltekit-action': 'true',
+      cookie,
+      origin
+    },
+    body: new URLSearchParams({
+      pageId,
+      lockVersion: String(page?.lockVersion ?? ''),
+      publishAtIso: new Date(Date.now() + 10 * 60_000).toISOString()
+    })
+  });
+  const scheduleBody = await schedule.text();
+  if (schedule.status !== 200 || !scheduleBody.includes('page.scheduled')) {
+    throw new Error(
+      `Scheduling the home page returned ${schedule.status}: ${scheduleBody}`
+    );
+  }
+  await queryStarterDatabase(
+    'UPDATE page_publication_schedules SET publish_at = ? WHERE page_id = ? AND completed_at IS NULL AND cancelled_at IS NULL',
+    [new Date(Date.now() - 1_000), pageId]
+  );
+  await eventually(async () => {
+    const [row] = await queryStarterDatabase(
+      'SELECT completed_at AS completedAt, error FROM page_publication_schedules WHERE page_id = ?',
+      [pageId]
+    );
+    if (row?.error) {
+      throw new Error(`The scheduled publication failed: ${row.error}`);
+    }
+    return row?.completedAt ? true : undefined;
+  }, 'the inline publication worker to publish the scheduled page');
+  console.log(
+    `Inline workers made ${variants} derivatives and published a scheduled page in the web process.`
+  );
 }
 
 const creationArguments = [
@@ -746,7 +897,10 @@ try {
       path.join(cliExtractDirectory, 'package', 'src', 'cli.mjs'),
       'create',
       siteDirectory,
-      ...creationArguments
+      ...creationArguments,
+      // The business-card preset: one process, with the queues inline.
+      '--preset',
+      'card'
     ],
     verificationDirectory
   );
@@ -1002,7 +1156,11 @@ try {
     // up for visitors if it was stored and published there.
     await verifyFirstRunEditor(
       siteDirectory,
-      { ...persistentEnvironment, ALLOW_CONTENT_FALLBACK: 'true' },
+      {
+        ...persistentEnvironment,
+        ALLOW_CONTENT_FALLBACK: 'true',
+        PUBLICATION_POLL_MS: '1000'
+      },
       `${seedPrefix}-home-en`
     );
   }
@@ -1035,6 +1193,7 @@ try {
                 'persistent-database-seed',
                 'first-run-setup',
                 'first-run-editor-published-edit',
+                'inline-workers-derivatives-and-scheduled-publication',
                 'worker-start'
               ]
             : []),

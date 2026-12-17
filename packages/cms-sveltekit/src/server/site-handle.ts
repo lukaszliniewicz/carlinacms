@@ -22,6 +22,11 @@ import {
   memoizeServer
 } from '@carlinacms/sveltekit/server/server-cache';
 import { mustChangeTemporaryPassword } from '@carlinacms/sveltekit/server/user-provisioning';
+import {
+  inlineWorkersSettled,
+  startInlineWorkers,
+  stopInlineWorkers
+} from '@carlinacms/sveltekit/server/site-workers';
 
 type SiteHandleAuthHandler = Parameters<typeof svelteKitHandler>[0]['auth'];
 
@@ -116,10 +121,27 @@ function registerShutdownHook() {
   if (shutdownRegistered || !pool) return;
   shutdownRegistered = true;
   const databasePool = pool;
-  process.once('sveltekit:shutdown', () => {
+  const closePool = () => {
     void databasePool.end().catch((cause) => {
       console.error('Unable to close the database pool.', cause);
     });
+  };
+  process.once('sveltekit:shutdown', () => {
+    // Inline workers finish the job in hand before the pool they use closes.
+    const stopping = stopInlineWorkers();
+    if (!stopping) return closePool();
+    void stopping
+      .then(async ({ unfinished }) => {
+        if (unfinished.length) {
+          // Closing the pool under a job would fail its last write and run
+          // it again; the process manager's stop timeout is the backstop.
+          console.error(
+            `Inline workers still finishing their jobs at shutdown: ${unfinished.join(', ')}. The database pool closes when they finish.`
+          );
+          await inlineWorkersSettled();
+        }
+      })
+      .finally(closePool);
   });
 }
 
@@ -162,7 +184,12 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
     contentSecurityPolicy?.connectSources
   );
 
-  if (!building) registerShutdownHook();
+  if (!building) {
+    registerShutdownHook();
+    // Only the web process creates the handle, so worker scripts that import
+    // the site's registration never start inline workers.
+    startInlineWorkers();
+  }
 
   const handleRequest: Handle = async ({ event, resolve }) => {
     if (event.url.pathname !== '/healthz') {

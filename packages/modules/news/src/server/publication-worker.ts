@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CorePageContent } from '@carlinacms/core/content-types';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
+import { inlineWorkersActive } from '@carlinacms/sveltekit/server/site-workers';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
@@ -21,6 +22,11 @@ export interface NewsPublicationWorkerOptions {
   once?: boolean;
   pollMs?: number;
   signal?: AbortSignal;
+  /**
+   * Close the database pool when the worker stops. Defaults to true; pass
+   * false where the pool outlives the worker, as inline workers do.
+   */
+  closePool?: boolean;
 }
 
 function requireDatabase() {
@@ -286,6 +292,8 @@ export async function runNewsPublicationWorker(
       await waitForPoll(pollMs, options.signal);
     }
   } finally {
-    await pool?.end();
+    // Inline workers share the web process's pool, which outlives them.
+    if ((options.closePool ?? true) && !inlineWorkersActive())
+      await pool?.end();
   }
 }
