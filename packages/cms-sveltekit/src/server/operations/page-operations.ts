@@ -71,8 +71,10 @@ type PageLockInput = PageIdInput & { lockVersion: number };
 type PageSlugInput = PageLockInput & { slug: string };
 type PageScheduleInput = PageLockInput & {
   publishAt: string;
+  scheduleVersion: number;
   reviewDecision?: 'publish_anyway';
 };
+type PageCancelScheduleInput = PageLockInput & { scheduleVersion: number };
 type PageRevisionInput = PageIdInput & { revisionId: string };
 type PageRevisionRestoreInput = PageRevisionInput & { lockVersion: number };
 type PagePairBaseInput = {
@@ -207,7 +209,7 @@ export interface PageOperationContract {
     result: Awaited<ReturnType<typeof schedulePage>>;
   };
   'page.cancel-schedule': {
-    input: PageLockInput;
+    input: PageCancelScheduleInput;
     result: Awaited<ReturnType<typeof cancelPageSchedule>>;
   };
   'page.delete-draft': {
@@ -415,7 +417,13 @@ export function createPageOperationRegistrations(
     {
       id: 'page.schedule',
       handler: (
-        { pageId, publishAt, lockVersion, reviewDecision }: PageScheduleInput,
+        {
+          pageId,
+          publishAt,
+          lockVersion,
+          scheduleVersion,
+          reviewDecision
+        }: PageScheduleInput,
         context: OperationContext
       ) =>
         schedulePage(
@@ -423,6 +431,7 @@ export function createPageOperationRegistrations(
           {
             publishAt,
             lockVersion,
+            scheduleVersion,
             ...(reviewDecision ? { reviewDecision } : {})
           },
           lifecycleActor(context)
@@ -431,9 +440,14 @@ export function createPageOperationRegistrations(
     {
       id: 'page.cancel-schedule',
       handler: (
-        { pageId, lockVersion }: PageLockInput,
+        { pageId, lockVersion, scheduleVersion }: PageCancelScheduleInput,
         context: OperationContext
-      ) => cancelPageSchedule(pageId, lockVersion, lifecycleActor(context))
+      ) =>
+        cancelPageSchedule(
+          pageId,
+          { lockVersion, scheduleVersion },
+          lifecycleActor(context)
+        )
     },
     {
       id: 'page.delete-draft',

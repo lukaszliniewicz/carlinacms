@@ -204,14 +204,14 @@ describe('generated CRM and Booking creation profile', () => {
         '@carlinacms/module-booking': 23,
         '@carlinacms/module-crm': 6
       });
-      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(9);
+      expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(10);
       expect(
         Object.values(adoption.owners).flatMap(
           (owner) =>
             (owner as { readonly adoptedMigrations?: readonly string[] })
               .adoptedMigrations ?? []
         )
-      ).toHaveLength(37);
+      ).toHaveLength(38);
       expect(
         adoption.owners['@carlinacms/sveltekit'].adoptedMigrations
       ).toEqual([
@@ -222,7 +222,8 @@ describe('generated CRM and Booking creation profile', () => {
         '@carlinacms/sveltekit:0005',
         '@carlinacms/sveltekit:0006',
         '@carlinacms/sveltekit:0007',
-        '@carlinacms/sveltekit:0008'
+        '@carlinacms/sveltekit:0008',
+        '@carlinacms/sveltekit:0009'
       ]);
       expect(adoption.owners['@carlinacms/module-booking']).toEqual({
         schemaVersion: 23,

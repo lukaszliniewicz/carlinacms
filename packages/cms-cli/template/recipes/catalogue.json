@@ -26,7 +26,8 @@
   },
   "presets": {
     "card": {
-      "summary": "A business card: a few pages, edited in place, one service and a database. No optional modules.",
+      "summary": "A business card: a few pages, edited in place, one service and a database. Its queues run inside the web process (inline workers). No optional modules.",
+      "workers": "inline",
       "recipes": []
     },
     "content": {

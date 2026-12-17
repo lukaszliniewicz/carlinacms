@@ -61,6 +61,9 @@ function encode(pipeline: Sharp, definition: MediaDerivativeFormatDefinition) {
   });
 }
 
+/** A stop arrived between two derivatives of a job. */
+class MediaWorkerStopped extends Error {}
+
 function waitForWork(delayMs: number, signal?: AbortSignal) {
   if (signal?.aborted) return Promise.resolve();
   return new Promise<void>((resolve) => {
@@ -227,6 +230,9 @@ export function createMediaWorker(options: MediaWorkerOptions = {}) {
       }
       const input = await storage.read(asset.storedFilename);
       for (const plan of planMediaDerivatives(recipes, asset.width)) {
+        // A stop does not wait for every derivative of a large image: the
+        // job goes back to the queue and the next start redoes it.
+        if (options.signal?.aborted) throw new MediaWorkerStopped();
         await renewLease(job.id);
         const filename = `${asset.id}-${plan.width}-${randomUUID()}.${plan.format.extension}`;
         const storedFilename = `variants/${filename}`;
@@ -398,6 +404,26 @@ export function createMediaWorker(options: MediaWorkerOptions = {}) {
         );
       }
     } catch (cause) {
+      if (cause instanceof MediaWorkerStopped) {
+        // Returned unharmed: the interrupted attempt does not count.
+        await database
+          .update(mediaJobs)
+          .set({
+            status: 'queued',
+            attempts: Math.max(job.attempts - 1, 0),
+            error: null,
+            lockedAt: null,
+            lockedBy: null
+          })
+          .where(
+            and(
+              eq(mediaJobs.id, job.id),
+              eq(mediaJobs.status, 'processing'),
+              eq(mediaJobs.lockedBy, workerId)
+            )
+          );
+        return true;
+      }
       const error = cause instanceof Error ? cause : new Error(String(cause));
       await database
         .update(mediaJobs)

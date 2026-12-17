@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   lte,
+  notInArray,
   or,
   sql
 } from 'drizzle-orm';
@@ -26,7 +27,8 @@ import {
   pagePublications,
   pages,
   redirects,
-  siteSettings
+  siteSettings,
+  workerHeartbeats
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
   getLocaleActivationReadiness,
@@ -40,6 +42,7 @@ import {
 } from '@carlinacms/sveltekit/server/site-baseline';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { structuredLinks } from '@carlinacms/sveltekit/server/content/structured-content';
+import { moduleOwnedPageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
 import type { StructuredContentPayload } from '@carlinacms/core/editable-surfaces';
 
 type MaintenanceResult<T> =
@@ -80,6 +83,12 @@ const decodeCursor = (value?: string): AuditCursor | null => {
 };
 
 const numberValue = (value: unknown) => Number(value ?? 0);
+
+/**
+ * A publication worker polls every 15 seconds by default and records a
+ * heartbeat each time; one silent for longer than this is taken as stopped.
+ */
+export const workerHeartbeatStaleMs = 2 * 60_000;
 
 export async function getMaintenanceStatus(
   options: { includeReadiness?: boolean } = {}
@@ -127,7 +136,8 @@ export async function getMaintenanceStatus(
     pendingCredit,
     recentAudits,
     locales,
-    configuration
+    configuration,
+    heartbeats
   ] = await Promise.all([
     db
       .select({ status: mediaJobs.status, total: count() })
@@ -183,7 +193,8 @@ export async function getMaintenanceStatus(
         gte(auditEvents.createdAt, new Date(now.getTime() - 24 * 60 * 60_000))
       ),
     getSiteLocales({ includeDrafts: true }),
-    getSiteConfiguration()
+    getSiteConfiguration(),
+    db.select().from(workerHeartbeats).orderBy(asc(workerHeartbeats.queue))
   ]);
 
   const readiness =
@@ -215,6 +226,35 @@ export async function getMaintenanceStatus(
   const staleMedia = numberValue(staleMediaJobs[0]?.total);
   const overdueSchedules = numberValue(overduePublications[0]?.total);
   const failedSchedules = numberValue(schedules.failed);
+  const pendingSchedules = numberValue(schedules.pending);
+  // The core worker publishes the kinds no module owns; a module's worker
+  // (News) reports under its own queue.
+  const moduleKinds = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
+  const [corePending] = pendingSchedules
+    ? await db
+        .select({ total: count() })
+        .from(pagePublicationSchedules)
+        .innerJoin(pages, eq(pages.id, pagePublicationSchedules.pageId))
+        .where(
+          and(
+            isNull(pagePublicationSchedules.completedAt),
+            isNull(pagePublicationSchedules.cancelledAt),
+            ...(moduleKinds.length ? [notInArray(pages.kind, moduleKinds)] : [])
+          )
+        )
+    : [];
+  const pendingCoreSchedules = numberValue(corePending?.total);
+  const workerReports = heartbeats.map((heartbeat) => ({
+    queue: heartbeat.queue,
+    runtime: heartbeat.runtime,
+    workerId: heartbeat.workerId,
+    lastSeenAt: heartbeat.seenAt.toISOString(),
+    running:
+      now.getTime() - heartbeat.seenAt.getTime() <= workerHeartbeatStaleMs
+  }));
+  const publicationWorkerRunning = workerReports.some(
+    (report) => report.queue === 'publication' && report.running
+  );
   const issues = [
     ...(baseline && baselineGaps.length
       ? [
@@ -239,6 +279,12 @@ export async function getMaintenanceStatus(
     ...(overdueSchedules
       ? [
           `${overdueSchedules} scheduled publication${overdueSchedules === 1 ? '' : 's'} is overdue and available to a worker.`
+        ]
+      : []),
+    // Only a site that schedules pages needs the worker to run.
+    ...(pendingCoreSchedules && !publicationWorkerRunning
+      ? [
+          `No page publication worker has reported in the last ${workerHeartbeatStaleMs / 60_000} minutes, and ${pendingCoreSchedules} scheduled publication${pendingCoreSchedules === 1 ? ' is' : 's are'} waiting. Run pnpm publication:worker, or inline workers in the web process.`
         ]
       : [])
   ];
@@ -269,13 +315,15 @@ export async function getMaintenanceStatus(
       workers: {
         media: { ...media, staleProcessing: staleMedia },
         publication: {
-          pending: numberValue(schedules.pending),
+          pending: pendingSchedules,
           failed: failedSchedules,
           completed: numberValue(schedules.completed),
           cancelled: numberValue(schedules.cancelled),
-          overdue: overdueSchedules
+          overdue: overdueSchedules,
+          running: publicationWorkerRunning
         },
-        note: 'Worker health is inferred from queue state because workers do not yet emit heartbeats.'
+        heartbeats: workerReports,
+        note: 'Publication workers record a heartbeat on every poll; one silent for two minutes is reported as not running. Media and durable work health is inferred from queue state.'
       },
       audit: { eventsLast24Hours: numberValue(recentAudits[0]?.total) },
       ...(readiness ? { locales: readiness } : {})

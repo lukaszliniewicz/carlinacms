@@ -89,6 +89,20 @@ const referenceCollectionsMigration = async () => {
   ).replaceAll('--> statement-breakpoint', '');
 };
 
+const referenceScheduleMigration = async () => {
+  const candidates = (await readdir(referenceMigrationRoot)).filter((file) =>
+    /^0010_[^/]+\.sql$/u.test(file)
+  );
+  if (candidates.length !== 1) {
+    throw new Error(
+      `Expected exactly one generated reference-site schedule and heartbeat migration, found ${candidates.length}.`
+    );
+  }
+  return (
+    await readFile(path.join(referenceMigrationRoot, candidates[0]), 'utf8')
+  ).replaceAll('--> statement-breakpoint', '');
+};
+
 const files = {
   people: {
     preflight: await peopleMigration(
@@ -256,6 +270,22 @@ const files = {
     rollback: await migration('0008-collections.rollback.sql'),
     postRollback: await migration('0008-collections.post-rollback.sql'),
     referenceSite: await referenceCollectionsMigration()
+  },
+  schedule: {
+    preflight: await migration(
+      '0009-schedule-version-and-worker-heartbeats.preflight.sql'
+    ),
+    apply: await migration('0009-schedule-version-and-worker-heartbeats.sql'),
+    postflight: await migration(
+      '0009-schedule-version-and-worker-heartbeats.postflight.sql'
+    ),
+    rollback: await migration(
+      '0009-schedule-version-and-worker-heartbeats.rollback.sql'
+    ),
+    postRollback: await migration(
+      '0009-schedule-version-and-worker-heartbeats.post-rollback.sql'
+    ),
+    referenceSite: await referenceScheduleMigration()
   }
 };
 
@@ -342,6 +372,8 @@ async function clearFixture() {
     DROP TABLE IF EXISTS content_entries;
     DROP TABLE IF EXISTS collection_publications;
     DROP TABLE IF EXISTS collection_records;
+    DROP TABLE IF EXISTS worker_heartbeats;
+    DROP TABLE IF EXISTS page_publication_schedules;
     DROP TABLE IF EXISTS site_locales;
     DROP TABLE IF EXISTS media_usages;
     DROP TABLE IF EXISTS media_assets;
@@ -351,6 +383,26 @@ async function clearFixture() {
     DROP TABLE IF EXISTS pages;
     DROP TABLE IF EXISTS page_groups;
     SET FOREIGN_KEY_CHECKS = 1;
+  `);
+}
+
+async function createSchedulePrerequisites() {
+  await connection.query(`
+    CREATE TABLE page_publication_schedules (
+      id VARCHAR(36) NOT NULL PRIMARY KEY,
+      page_id VARCHAR(36) NULL,
+      page_group_id VARCHAR(36) NULL,
+      snapshot JSON NULL,
+      publish_at DATETIME NULL,
+      scheduled_by VARCHAR(36) NULL,
+      claimed_at DATETIME NULL,
+      claimed_by VARCHAR(80) NULL,
+      completed_at DATETIME NULL,
+      cancelled_at DATETIME NULL,
+      error TEXT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB
   `);
 }
 
@@ -3006,6 +3058,72 @@ try {
     files.collections.postflight,
     1,
     'Collections reference-site adoption postflight'
+  );
+  await clearFixture();
+
+  // Schedule and worker-heartbeat schema version 10: fresh apply, exact
+  // defaults, clean rollback without a preservation guard, malformed-shape
+  // refusal, and site-history adoption from the generated migration.
+  await clearFixture();
+  await createSchedulePrerequisites();
+  await check(files.schedule.preflight, 1, 'Schedule fresh preflight');
+  // A schedule from before the upgrade passed translation review when it was
+  // scheduled, so it reads as acknowledged.
+  await connection.query(`
+    INSERT INTO page_publication_schedules (id) VALUES ('schedule-1')
+  `);
+  await connection.query(files.schedule.apply);
+  await check(files.schedule.postflight, 1, 'Schedule fresh postflight');
+  const [scheduleDefaults] = await connection.query(`
+    SELECT version, review_acknowledged
+      FROM page_publication_schedules
+     WHERE id = 'schedule-1'
+  `);
+  if (
+    !Array.isArray(scheduleDefaults) ||
+    Number(scheduleDefaults[0]?.version) !== 0 ||
+    Number(scheduleDefaults[0]?.review_acknowledged) !== 1
+  ) {
+    throw new Error(
+      'An existing schedule did not take version 0 and an acknowledged review.'
+    );
+  }
+  await connection.query(`
+    INSERT INTO worker_heartbeats (queue, worker_id, runtime, seen_at)
+    VALUES ('publication', 'worker-1', 'process', CURRENT_TIMESTAMP)
+  `);
+  await connection.query(files.schedule.rollback);
+  await check(files.schedule.postRollback, 1, 'Schedule rollback');
+  await check(files.schedule.postflight, 0, 'Schedule rolled-back postflight');
+
+  await clearFixture();
+  await createSchedulePrerequisites();
+  await check(files.schedule.preflight, 1, 'Schedule re-apply preflight');
+  await connection.query(files.schedule.apply);
+  await check(files.schedule.postflight, 1, 'Schedule re-apply postflight');
+  await connection.query(`
+    ALTER TABLE page_publication_schedules
+      MODIFY COLUMN version INT NOT NULL DEFAULT 5
+  `);
+  await check(
+    files.schedule.postflight,
+    0,
+    'Schedule postflight with wrong version default'
+  );
+  await clearFixture();
+
+  await clearFixture();
+  await createSchedulePrerequisites();
+  await connection.query(files.schedule.referenceSite);
+  await check(
+    files.schedule.preflight,
+    0,
+    'Schedule reference-site adoption preflight'
+  );
+  await check(
+    files.schedule.postflight,
+    1,
+    'Schedule reference-site adoption postflight'
   );
   await clearFixture();
 

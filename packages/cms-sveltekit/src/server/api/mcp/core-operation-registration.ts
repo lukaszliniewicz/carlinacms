@@ -32,6 +32,7 @@ import {
   restoreThemeRevisionInputSchema,
   revokeAppPasswordInputSchema,
   schedulePageInputSchema,
+  cancelPageScheduleInputSchema,
   revokeOAuthGrantInputSchema,
   toolEnvelopeSchema,
   translationStatusInputSchema,
@@ -1518,7 +1519,7 @@ export function registerCoreMcpOperations(
     'page.schedule',
     {
       description:
-        'After explicit approval, schedule the saved draft of one localized page for publication at publishAt (ISO 8601 with offset, at least one minute and at most two years ahead). The draft is validated now and published as it is now; later edits are not included unless it is scheduled again. Publishing or unpublishing the page by hand cancels the schedule.',
+        'After explicit approval, schedule the saved draft of one localized page for publication at publishAt (ISO 8601 with offset, at least one minute and at most two years ahead). The draft is validated now and published as it is now; later edits are not included unless it is scheduled again. Pass scheduleVersion as get_page reports it; a schedule changed since is refused with page.schedule_changed_elsewhere. Publishing or unpublishing the page by hand cancels the schedule.',
       inputSchema: schedulePageInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: publishAnnotations
@@ -1535,6 +1536,7 @@ export function registerCoreMcpOperations(
               pageId: args.pageId,
               publishAt: args.publishAt,
               lockVersion: args.lockVersion,
+              scheduleVersion: args.scheduleVersion,
               ...(args.reviewDecision
                 ? { reviewDecision: args.reviewDecision }
                 : {})
@@ -1568,8 +1570,8 @@ export function registerCoreMcpOperations(
     'page.cancel-schedule',
     {
       description:
-        'Cancel the pending scheduled publication of one localized page after explicit approval. The draft and any live publication stay as they are.',
-      inputSchema: pageLockInputSchema,
+        'Cancel the pending scheduled publication of one localized page after explicit approval. Pass scheduleVersion as get_page reports it; a schedule changed since is refused with page.schedule_changed_elsewhere. The draft and any live publication stay as they are.',
+      inputSchema: cancelPageScheduleInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: publishAnnotations
     },
@@ -1583,7 +1585,8 @@ export function registerCoreMcpOperations(
             'page.cancel-schedule',
             {
               pageId: args.pageId,
-              lockVersion: args.lockVersion
+              lockVersion: args.lockVersion,
+              scheduleVersion: args.scheduleVersion
             },
             operationContextFromCredential(
               credential,

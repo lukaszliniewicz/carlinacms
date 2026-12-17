@@ -132,6 +132,12 @@ every durable work handler the contributions add. Scale it by running more
 copies of that worker, never by splitting handlers across different workers:
 a worker claims any queued topic, including one it cannot handle.
 
+`src/lib/site/server/workers.ts` lists the site's queues (media, scheduled
+publication, durable work, and any a module adds) and whether they run as
+separate processes or `inline` in the web process, which is only for a site
+served by one instance. `docs/workers.md` has the limits and how to switch.
+A queue added there must leave the database pool open (`closePool: false`).
+
 ## Creation-feature overlays
 
 `carlinacms create --with crm`, `--with crm-consent`, `--with crm-booking`,

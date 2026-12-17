@@ -836,14 +836,31 @@ export const changePageSlugInputSchema = changePageSlugBodySchema
   })
   .strict();
 
+/** The schedule version get_page reports: 0 for a page never scheduled. */
+const scheduleVersionSchema = z.number().int().min(0);
+
 export const schedulePageBodySchema = z
   .object({
     lockVersion: z.number().int().min(1),
+    scheduleVersion: scheduleVersionSchema,
     publishAt: z.string().datetime({ offset: true }),
     reviewDecision: z.literal('publish_anyway').optional()
   })
   .strict();
 export const schedulePageInputSchema = schedulePageBodySchema
+  .extend({
+    pageId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const cancelPageScheduleBodySchema = z
+  .object({
+    lockVersion: z.number().int().min(1),
+    scheduleVersion: scheduleVersionSchema
+  })
+  .strict();
+export const cancelPageScheduleInputSchema = cancelPageScheduleBodySchema
   .extend({
     pageId: idSchema,
     idempotencyKey: idempotencyKeySchema

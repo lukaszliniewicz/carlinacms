@@ -70,9 +70,14 @@ migration plan.
 Scheduled articles are published by `runNewsPublicationWorker` from
 `@carlinacms/module-news/server/publication-worker`, run as a supervised
 process beside the site's `pnpm publication:worker`, which publishes core
-pages. The two share the schedule table: each claims only its own kinds, and
-both lock the page before its schedule, as manual publishing does, so
-publishing or unpublishing an article by hand cancels its pending schedule.
+pages. It is the core publication worker scoped to the `article` kind, with
+News audit naming, lifecycle hooks and its own `news-publication` heartbeat,
+so both claim, re-check translation review and refresh media usages the same
+way. Each claims only its own kinds, and both lock the page before its
+schedule, as manual publishing does, so publishing or unpublishing an article
+by hand cancels its pending schedule.
+A site with inline workers adds the News worker to the queues in
+`src/lib/site/server/workers.ts` instead, with `closePool: false`.
 
 ## Authorship
 

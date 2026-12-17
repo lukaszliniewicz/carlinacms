@@ -70,7 +70,8 @@ async function loadEngine() {
     worker,
     redirects,
     locales,
-    database
+    database,
+    maintenance
   ] = await Promise.all([
     import('@carlinacms/sveltekit/server/site-baseline'),
     import('@carlinacms/sveltekit/server/api/operations'),
@@ -80,7 +81,8 @@ async function loadEngine() {
     import('@carlinacms/sveltekit/server/page-publication-worker'),
     import('@carlinacms/sveltekit/server/redirect-service'),
     import('@carlinacms/sveltekit/server/locale-admin-service'),
-    import('@carlinacms/sveltekit/server/db')
+    import('@carlinacms/sveltekit/server/db'),
+    import('@carlinacms/sveltekit/server/maintenance-service')
   ]);
   return {
     pool: database.pool,
@@ -93,7 +95,10 @@ async function loadEngine() {
     changePageSlug: slugs.changePageSlug,
     schedulePage: schedules.schedulePage,
     cancelPageSchedule: schedules.cancelPageSchedule,
+    readPageScheduleVersion: schedules.readPageScheduleVersion,
     runPagePublicationCycle: worker.runPagePublicationCycle,
+    runPagePublicationWorker: worker.runPagePublicationWorker,
+    getMaintenanceStatus: maintenance.getMaintenanceStatus,
     createRedirect: redirects.createRedirect,
     updateRedirect: redirects.updateRedirect,
     createLocale: locales.createLocale,
@@ -214,6 +219,21 @@ async function scheduleOf(pageId: string) {
     [pageId]
   );
   return row;
+}
+
+async function scheduleInput(pageId: string, publishAt: string) {
+  return {
+    publishAt,
+    lockVersion: await lockOf(pageId),
+    scheduleVersion: await engine.readPageScheduleVersion(pageId)
+  };
+}
+
+async function cancelInput(pageId: string) {
+  return {
+    lockVersion: await lockOf(pageId),
+    scheduleVersion: await engine.readPageScheduleVersion(pageId)
+  };
 }
 
 /** Makes the page's pending schedule due now, as time passing would. */
@@ -528,7 +548,7 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion },
+        { publishAt: inMinutes(10), lockVersion, scheduleVersion: 0 },
         editor
       )
     ).toMatchObject({
@@ -538,7 +558,11 @@ describe('scheduled publication', () => {
     });
     for (const publishAt of [inMinutes(0), inMinutes(60 * 24 * 365 * 3)]) {
       expect(
-        await engine.schedulePage(pageId, { publishAt, lockVersion }, publisher)
+        await engine.schedulePage(
+          pageId,
+          { publishAt, lockVersion, scheduleVersion: 0 },
+          publisher
+        )
       ).toMatchObject({
         ok: false,
         status: 400,
@@ -552,7 +576,7 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion: await lockOf(pageId) },
+        await scheduleInput(pageId, inMinutes(10)),
         publisher
       )
     ).toMatchObject({ ok: true });
@@ -599,7 +623,7 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion: await lockOf(pageId) },
+        await scheduleInput(pageId, inMinutes(10)),
         publisher
       )
     ).toMatchObject({ ok: true });
@@ -620,7 +644,7 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion: await lockOf(pageId) },
+        await scheduleInput(pageId, inMinutes(10)),
         publisher
       )
     ).toMatchObject({ ok: true });
@@ -628,7 +652,11 @@ describe('scheduled publication', () => {
       await engine.unpublishPage(pageId, await lockOf(pageId), publisher)
     ).toMatchObject({ ok: true, data: { scheduleCancelled: true } });
     expect(
-      await engine.cancelPageSchedule(pageId, await lockOf(pageId), publisher)
+      await engine.cancelPageSchedule(
+        pageId,
+        await cancelInput(pageId),
+        publisher
+      )
     ).toMatchObject({ ok: false, status: 409, code: 'page.not_scheduled' });
   });
 
@@ -636,7 +664,7 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion: await lockOf(pageId) },
+        await scheduleInput(pageId, inMinutes(10)),
         publisher
       )
     ).toMatchObject({ ok: true });
@@ -665,15 +693,285 @@ describe('scheduled publication', () => {
     expect(
       await engine.schedulePage(
         pageId,
-        { publishAt: inMinutes(10), lockVersion: await lockOf(pageId) },
+        await scheduleInput(pageId, inMinutes(10)),
         publisher
       )
     ).toMatchObject({ ok: true });
     expect(
-      await engine.cancelPageSchedule(pageId, await lockOf(pageId), publisher)
+      await engine.cancelPageSchedule(
+        pageId,
+        await cancelInput(pageId),
+        publisher
+      )
     ).toMatchObject({ ok: true });
     expect(await scheduleOf(pageId)).toMatchObject({
       cancelledAt: expect.any(Date)
+    });
+  });
+});
+
+describe('schedule versions', () => {
+  let pageId: string;
+
+  beforeAll(async () => {
+    pageId = await createPage('schedule-version');
+  });
+
+  it('refuses a schedule or cancellation made on a stale read', async () => {
+    const stale = await scheduleInput(pageId, inMinutes(10));
+    expect(await engine.schedulePage(pageId, stale, publisher)).toMatchObject({
+      ok: true,
+      data: { scheduleVersion: stale.scheduleVersion + 1 }
+    });
+    // A second publisher read the page before the first scheduled it.
+    expect(
+      await engine.schedulePage(
+        pageId,
+        {
+          ...stale,
+          publishAt: inMinutes(20),
+          lockVersion: await lockOf(pageId)
+        },
+        publisher
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'page.schedule_changed_elsewhere',
+      details: { currentScheduleVersion: stale.scheduleVersion + 1 }
+    });
+    expect(
+      await engine.cancelPageSchedule(
+        pageId,
+        {
+          lockVersion: await lockOf(pageId),
+          scheduleVersion: stale.scheduleVersion
+        },
+        publisher
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'page.schedule_changed_elsewhere'
+    });
+    expect(await scheduleOf(pageId)).toMatchObject({ cancelledAt: null });
+  });
+
+  it('moves on when the worker publishes or a publisher publishes by hand', async () => {
+    const before = await engine.readPageScheduleVersion(pageId);
+    await makeDue(pageId);
+    expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(1);
+    expect(await engine.readPageScheduleVersion(pageId)).toBe(before + 1);
+
+    expect(
+      await engine.schedulePage(
+        pageId,
+        await scheduleInput(pageId, inMinutes(10)),
+        publisher
+      )
+    ).toMatchObject({ ok: true });
+    const scheduled = await engine.readPageScheduleVersion(pageId);
+    await publish(pageId);
+    expect(await engine.readPageScheduleVersion(pageId)).toBe(scheduled + 1);
+  });
+});
+
+describe('scheduled translations', () => {
+  let sourceId: string;
+  let translationId: string;
+
+  async function setPolicy(policy: 'advisory' | 'required') {
+    await run('UPDATE site_configuration SET translation_review_policy = ?', [
+      policy
+    ]);
+  }
+
+  beforeAll(async () => {
+    sourceId = await createPage('scheduled-translation');
+    await publish(sourceId);
+    expect(
+      await engine.createPageTranslation(
+        sourceId,
+        { locale: 'de', slug: 'geplante-uebersetzung' },
+        adminApiActor
+      )
+    ).toMatchObject({ ok: true });
+    const [translation] = await rows<{ id: string }>(
+      "SELECT id FROM pages WHERE locale = 'de' AND slug = 'geplante-uebersetzung'"
+    );
+    if (!translation) throw new Error('The test translation is missing.');
+    translationId = translation.id;
+  });
+
+  afterAll(() => setPolicy('advisory'));
+
+  it('checks translation review again when the schedule comes due', async () => {
+    await setPolicy('advisory');
+    expect(
+      await engine.schedulePage(
+        translationId,
+        await scheduleInput(translationId, inMinutes(10)),
+        publisher
+      )
+    ).toMatchObject({ ok: false, status: 422 });
+    expect(
+      await engine.schedulePage(
+        translationId,
+        {
+          ...(await scheduleInput(translationId, inMinutes(10))),
+          reviewDecision: 'publish_anyway'
+        },
+        publisher
+      )
+    ).toMatchObject({ ok: true });
+
+    // The site tightened its policy after the publisher acknowledged the
+    // warnings: the worker refuses instead of publishing unreviewed text.
+    await setPolicy('required');
+    await makeDue(translationId);
+    expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(0);
+    expect(await scheduleOf(translationId)).toMatchObject({
+      completedAt: null,
+      error: expect.stringMatching(
+        /^Translation review blocks this publication/u
+      )
+    });
+
+    // Back to advisory, the acknowledgement stands and the retry publishes.
+    await setPolicy('advisory');
+    await run(
+      'UPDATE page_publication_schedules SET claimed_at = NULL WHERE page_id = ?',
+      [translationId]
+    );
+    expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(1);
+    const [source] = await rows<{ revisionNumber: number }>(
+      "SELECT MAX(revision_number) AS revisionNumber FROM revisions WHERE entity_type = 'page' AND entity_id = ?",
+      [sourceId]
+    );
+    const [publication] = await rows<{ snapshot: unknown }>(
+      'SELECT snapshot FROM page_publications WHERE page_id = ?',
+      [translationId]
+    );
+    expect(jsonColumn(publication?.snapshot).sourceRevisionNumber).toBe(
+      Number(source?.revisionNumber)
+    );
+  });
+});
+
+describe('scheduled translations under required review', () => {
+  afterAll(() =>
+    run("UPDATE site_configuration SET translation_review_policy = 'advisory'")
+  );
+
+  it('refuses a reviewed translation whose source changed after scheduling', async () => {
+    const sourceId = await createPage('reviewed-source');
+    await publish(sourceId);
+    expect(
+      await engine.createPageTranslation(
+        sourceId,
+        { locale: 'de', slug: 'gepruefte-quelle' },
+        adminApiActor
+      )
+    ).toMatchObject({ ok: true });
+    const [translation] = await rows<{
+      id: string;
+      fields: unknown;
+      blocks: unknown;
+    }>(
+      "SELECT id, translation_field_state AS fields, translation_block_state AS blocks FROM pages WHERE locale = 'de' AND slug = 'gepruefte-quelle'"
+    );
+    if (!translation) throw new Error('The test translation is missing.');
+    // Mark every unit reviewed, as a reviewer finishing the work would.
+    const reviewed = (value: unknown) =>
+      Object.fromEntries(
+        Object.entries(value ? jsonColumn(value) : {}).map(([key, state]) => [
+          key,
+          { ...(state as Record<string, unknown>), status: 'reviewed' }
+        ])
+      );
+    await run(
+      'UPDATE pages SET translation_field_state = ?, translation_block_state = ? WHERE id = ?',
+      [
+        JSON.stringify(reviewed(translation.fields)),
+        JSON.stringify(reviewed(translation.blocks)),
+        translation.id
+      ]
+    );
+    await run(
+      "UPDATE site_configuration SET translation_review_policy = 'required'"
+    );
+    expect(
+      await engine.schedulePage(
+        translation.id,
+        await scheduleInput(translation.id, inMinutes(10)),
+        publisher
+      )
+    ).toMatchObject({ ok: true });
+
+    await save(sourceId, { h1: 'A changed source heading' });
+    await makeDue(translation.id);
+    expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(0);
+    expect(await scheduleOf(translation.id)).toMatchObject({
+      completedAt: null,
+      error: expect.stringMatching(
+        /^Translation review blocks this publication/u
+      )
+    });
+  });
+});
+
+describe('scheduling at the same moment', () => {
+  it('schedules pages never scheduled before without deadlocking', async () => {
+    const ids = await Promise.all(
+      ['first', 'second', 'third', 'fourth'].map((name) =>
+        createPage(`concurrent-${name}`)
+      )
+    );
+    const inputs = await Promise.all(
+      ids.map((id) => scheduleInput(id, inMinutes(10)))
+    );
+    const results = await Promise.all(
+      ids.map((id, index) => engine.schedulePage(id, inputs[index]!, publisher))
+    );
+    expect(results).toEqual(
+      ids.map(() => expect.objectContaining({ ok: true }))
+    );
+  });
+});
+
+describe('publication worker heartbeat', () => {
+  it('reports whether the publication worker is running', async () => {
+    const pending = await createPage('heartbeat-pending');
+    expect(
+      await engine.schedulePage(
+        pending,
+        await scheduleInput(pending, inMinutes(30)),
+        publisher
+      )
+    ).toMatchObject({ ok: true });
+    await run('DELETE FROM worker_heartbeats');
+    const silent = await engine.getMaintenanceStatus();
+    expect(silent).toMatchObject({
+      ok: true,
+      data: { workers: { publication: { running: false } } }
+    });
+
+    await engine.runPagePublicationWorker({
+      once: true,
+      closePool: false,
+      workerId: 'page-model-heartbeat',
+      runtime: 'inline'
+    });
+    const [heartbeat] = await rows<{ workerId: string; runtime: string }>(
+      "SELECT worker_id AS workerId, runtime FROM worker_heartbeats WHERE queue = 'publication'"
+    );
+    expect(heartbeat).toEqual({
+      workerId: 'page-model-heartbeat',
+      runtime: 'inline'
+    });
+    expect(await engine.getMaintenanceStatus()).toMatchObject({
+      ok: true,
+      data: { workers: { publication: { running: true } } }
     });
   });
 });

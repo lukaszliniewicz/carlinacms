@@ -42,7 +42,7 @@ describe('CRM starter expectation profiles', () => {
       expect(profile.adoptedBookingSchemaVersion).toBe(23);
     }
 
-    expect(crm.expectedAdoptionMigrationCount).toBe(14);
+    expect(crm.expectedAdoptionMigrationCount).toBe(15);
     expect(crm.includesBooking).toBe(false);
     // Every profile composes through contributions and keeps no wiring files.
     for (const profile of [
@@ -65,13 +65,13 @@ describe('CRM starter expectation profiles', () => {
         )
       ).toEqual([]);
     }
-    expect(booking.expectedAdoptionMigrationCount).toBe(37);
+    expect(booking.expectedAdoptionMigrationCount).toBe(38);
     expect(booking.includesBooking).toBe(true);
     expect(booking.includesPayments).toBe(false);
-    expect(payments.expectedAdoptionMigrationCount).toBe(49);
+    expect(payments.expectedAdoptionMigrationCount).toBe(50);
     expect(payments.includesPayments).toBe(true);
     expect(payments.isStripeCheckout).toBe(false);
-    expect(calendar.expectedAdoptionMigrationCount).toBe(51);
+    expect(calendar.expectedAdoptionMigrationCount).toBe(52);
     expect(calendar.includesCalendar).toBe(true);
     expect(calendar.isStripeCheckout).toBe(true);
     expect(calendar.expectedCrmSourceFiles).toContain(

@@ -29,6 +29,8 @@
       addressEditable: boolean;
       schedulable: boolean;
       schedule: Schedule | null;
+      /** The schedule's version, which a schedule or cancel must name. */
+      scheduleVersion: number;
     };
     /** The draft version the editor holds, which a request must match. */
     lockVersion: number;
@@ -191,6 +193,11 @@
           >
             <input type="hidden" name="pageId" value={page.id} />
             <input type="hidden" name="lockVersion" value={lockVersion} />
+            <input
+              type="hidden"
+              name="scheduleVersion"
+              value={publication.scheduleVersion}
+            />
             <button class="text-button" type="submit" disabled={unsaved}
               >{t('cancelSchedule')}</button
             >
@@ -208,6 +215,11 @@
         >
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />
+          <input
+            type="hidden"
+            name="scheduleVersion"
+            value={publication.scheduleVersion}
+          />
           <input type="hidden" name="publishAtIso" />
           <div class="field">
             <label for="page-publish-at">{t('publishAtLocalTime')}</label>

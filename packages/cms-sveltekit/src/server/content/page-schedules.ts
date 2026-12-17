@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { db } from '@carlinacms/sveltekit/server/db';
 import { pagePublicationSchedules } from '@carlinacms/sveltekit/server/db/schema/core';
 
@@ -41,6 +41,7 @@ export async function cancelPendingPageSchedule(
       cancelledAt: occurredAt,
       claimedAt: null,
       claimedBy: null,
+      version: sql`${pagePublicationSchedules.version} + 1`,
       updatedAt: occurredAt
     })
     .where(pendingPageSchedule(pageId));
