@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
+import { recipeOverlayResolver } from './tests/support/recipe-routes/overlay-resolver';
 
 export default defineConfig({
-  plugins: [svelte()],
+  // The resolver only touches imports made from recipe files under
+  // packages/cms-cli/template/recipes, so route tests can run them in place.
+  plugins: [svelte(), recipeOverlayResolver()],
   // Root unit tests transpile package and reference-site sources without
   // owning an application tsconfig. Type checking is covered separately by
   // the reference consumer, so keep Oxc from depending on generated
