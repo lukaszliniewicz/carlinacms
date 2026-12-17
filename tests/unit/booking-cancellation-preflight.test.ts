@@ -9,7 +9,7 @@ import {
 import { bookingCancellationResolutionPolicyHash } from '../../packages/modules/booking/src/server/cancellation-request-model';
 import { createBookingCancellationPreflight } from '@carlinacms/module-booking/server/cancellation-preflight';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
-import type { PaymentCancellationInspectionContract } from '@carlinacms/core/private-domain-capabilities';
+import type { PaymentCancellationInspectionContract } from '@carlinacms/domain-contracts';
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock(
   '../../packages/modules/booking/src/server/repository-internals/cancellation-evidence',

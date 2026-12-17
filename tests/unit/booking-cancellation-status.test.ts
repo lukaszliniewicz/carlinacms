@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BookingDatabase } from '../../packages/modules/booking/src/server/database';
 import { bookingCancellationRequests } from '../../packages/modules/booking/src/server/db-schema';
 import { durableOutboxJobs } from '@carlinacms/sveltekit/server/db/schema/core';
-import { normalizePaymentCancellationCompletionProof } from '@carlinacms/core/private-domain-capabilities';
+import { normalizePaymentCancellationCompletionProof } from '@carlinacms/domain-contracts';
 import {
   hash,
   type RequestRow

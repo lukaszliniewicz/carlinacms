@@ -10,7 +10,7 @@ import {
 import type {
   AvailabilityPublicationEntry,
   AvailabilityPublicationSnapshotV1
-} from '@carlinacms/core/calendar-channel-capabilities';
+} from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 const generatedAt = '2026-08-30T08:00:00.000Z';
 

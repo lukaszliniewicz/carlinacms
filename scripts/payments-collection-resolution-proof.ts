@@ -9,7 +9,7 @@ import type {
   PaymentSettlementConsumerContract,
   PaymentSettlementConsumerResult,
   PaymentSettlementEvidence
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import { bookingReservations } from '@carlinacms/module-booking/server/db-schema';
 import type { PaymentsDatabase } from '@carlinacms/module-payments/server/database';

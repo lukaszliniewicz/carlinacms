@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   AvailabilityConstraintConsumerContract,
   AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CalendarChannelAdapter } from '@carlinacms/module-calendar/server/channel-sync';
 import type { CalendarChannelPublicationAdapter } from '@carlinacms/module-calendar/server/channel-publication';
 import type { CalendarChannelProvider } from '@carlinacms/module-calendar/server/channel-providers';

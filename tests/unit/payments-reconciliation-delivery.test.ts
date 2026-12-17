@@ -25,7 +25,7 @@ import {
   type DurableOutboxJob
 } from '@carlinacms/sveltekit/server/durable-work';
 import { createPaymentsReconciliationFingerprint } from '@carlinacms/module-payments/server/reconciliation-evidence';
-import type { PaymentSettlementConsumerContract } from '@carlinacms/core/private-domain-capabilities';
+import type { PaymentSettlementConsumerContract } from '@carlinacms/domain-contracts';
 
 type PaymentsService = ReturnType<
   typeof import('@carlinacms/module-payments/server/service').createPaymentsService

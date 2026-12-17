@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
-import type { AvailabilityPublicationEntry } from '@carlinacms/core/calendar-channel-capabilities';
+import type { AvailabilityPublicationEntry } from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 import {
   createCalendarChannelPublicationCoordinator,

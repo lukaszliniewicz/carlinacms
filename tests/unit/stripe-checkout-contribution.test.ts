@@ -8,7 +8,7 @@ import {
   type PaymentCollectionRequestV2,
   type PaymentProviderAdapter,
   type PaymentSettlementConsumerContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import {
   composeSite,

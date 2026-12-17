@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   PaymentCollectionResolutionContract,
   PaymentRefundExecutionContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from '../../packages/modules/payments/src/server/database';
 import { createPaymentsCancellationCompletionProvider } from '../../packages/modules/payments/src/server/cancellation-completion';
 

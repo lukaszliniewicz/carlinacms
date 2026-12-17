@@ -9,7 +9,7 @@ import {
 import {
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';

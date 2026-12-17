@@ -57,7 +57,7 @@ import {
 } from '../../packages/modules/booking/src/server/payment-schedule';
 import { issueBookingPaymentCollectionSelection } from '../../packages/modules/booking/src/server/payment-collection';
 import { evaluateBookingPricing } from '../../packages/modules/booking/src/pricing';
-import type { PaymentSettlementEvidence } from '../../packages/cms-core/src/private-domain-capabilities';
+import type { PaymentSettlementEvidence } from '@carlinacms/domain-contracts';
 import {
   BOOKING_PUBLIC_RESERVATION_PAYMENT_HANDOFF_PROOF_KIND,
   BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID

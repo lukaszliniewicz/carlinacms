@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   normalizePaymentCollectionStopProof as normalizeProof,
   normalizePaymentCollectionStopRequest as normalizeRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const cancellationId = '30000000-0000-4000-8000-000000000001';
 const firstBinding = {

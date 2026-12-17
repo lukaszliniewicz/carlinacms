@@ -19,7 +19,7 @@ import {
   paymentObligationProvisioningCapability,
   paymentSettlementConsumerCapability,
   type PaymentCollectionPolicySource
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';

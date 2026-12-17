@@ -1,4 +1,7 @@
-import { defineCapability, type CapabilityContract } from '../capabilities';
+import {
+  defineCapability,
+  type CapabilityContract
+} from '@carlinacms/core/capabilities';
 import type { PrivateDomainCorrelationId, PrivateDomainId } from './shared';
 
 export type PartyKind = 'person' | 'organization';

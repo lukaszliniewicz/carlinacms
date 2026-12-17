@@ -7,7 +7,7 @@ import {
   normalizePaymentCollectionStopRequest,
   type PaymentAttemptResolutionRequest,
   type PaymentCollectionStopRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const attemptRequest: PaymentAttemptResolutionRequest = {
   attemptId: '541f448e-e096-4338-8b3f-7c05a183b902',

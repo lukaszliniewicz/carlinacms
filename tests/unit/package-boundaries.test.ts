@@ -185,6 +185,37 @@ describe('workspace package boundaries', () => {
     expect(violations).toEqual([]);
   });
 
+  it('keeps CRM, Booking, Payments and Calendar vocabulary out of core', async () => {
+    // Identifiers only: comments and strings are stripped first, so the
+    // data-subject retention data classes ('party', 'booking', 'payment',
+    // 'invoice'), which the engine's coordinator validates, stay allowed.
+    const domainIdentifier =
+      /\b[A-Za-z_$]*(?:Party|LegalReceipt|OutboundCommunication|AddressAssistance|Payment|Calendar|Booking|Reservation|Obligation|Settlement|Refund|Invoice|Crm|PrivateDomain)[\w$]*|\b(?:party|legalReceipt|outboundCommunication|addressAssistance|payment|calendar|booking|reservation|obligation|settlement|refund|invoice|crm|privateDomain)[A-Z][\w$]*/g;
+    const corePackage = packages.find((pkg) => pkg.name === '@carlinacms/core');
+    const violations: string[] = [];
+    for (const file of await sourceFiles(
+      path.posix.join(corePackage!.root, 'src')
+    )) {
+      const source = await readFile(file, 'utf8');
+      const code = source
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '')
+        .replace(
+          /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g,
+          "''"
+        );
+      for (const match of code.matchAll(domainIdentifier)) {
+        violations.push(`${path.relative(process.cwd(), file)}: ${match[0]}`);
+      }
+      if (source.includes('@carlinacms/domain-contracts')) {
+        violations.push(
+          `${path.relative(process.cwd(), file)}: imports the domain contracts`
+        );
+      }
+    }
+    expect([...new Set(violations)]).toEqual([]);
+  });
+
   it('keeps the domain contracts framework-independent and on core alone', async () => {
     const contracts = packages.find(
       (pkg) => pkg.name === '@carlinacms/domain-contracts'

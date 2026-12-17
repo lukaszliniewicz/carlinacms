@@ -15,7 +15,7 @@ import {
   type PaymentProviderAdapter,
   type PaymentRefundExecutionContract,
   type PaymentSettlementConsumerContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import {
   composeSite,

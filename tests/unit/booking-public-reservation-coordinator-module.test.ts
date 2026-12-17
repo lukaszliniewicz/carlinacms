@@ -4,7 +4,7 @@ import type {
   LegalReceiptRequest,
   PartyDirectoryContract,
   UpsertPartyBySourceKeyRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   BOOKING_PUBLIC_RESERVATION_CONFIRM_OPERATION_ID,
   BOOKING_PUBLIC_RESERVATION_HANDOFF_PROOF_KIND,

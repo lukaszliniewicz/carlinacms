@@ -1,4 +1,7 @@
-import { defineCapability, type CapabilityContract } from '../capabilities';
+import {
+  defineCapability,
+  type CapabilityContract
+} from '@carlinacms/core/capabilities';
 import { privateDomainBounds } from './shared';
 import type { PrivateDomainCorrelationId } from './shared';
 import {

@@ -11,7 +11,7 @@ import type { BookingDatabase } from '@carlinacms/module-booking/server/database
 import type { PaymentsDatabase } from '@carlinacms/module-payments/server/database';
 import type { DurableOutboxJob } from '@carlinacms/sveltekit/server/durable-work';
 import type { TransactionalMailDeliveryAdapter } from '@carlinacms/core/mail-delivery';
-import type { OutboundCommunicationTimelineContract } from '@carlinacms/core/private-domain-capabilities';
+import type { OutboundCommunicationTimelineContract } from '@carlinacms/domain-contracts';
 import {
   hash,
   uuid,
@@ -69,7 +69,7 @@ const { createBookingCommunicationDeliveryHandlerRegistry } =
 const { createBookingPaymentProvisioningHandlerRegistry } =
   await import('@carlinacms/module-booking/server/payment-provisioning-delivery');
 const { freezePaymentSettlementEvidence } =
-  await import('@carlinacms/core/private-domain-capabilities');
+  await import('@carlinacms/domain-contracts');
 
 if (!durablePool) throw new Error('Durable pool was not configured.');
 const pool = createPool({

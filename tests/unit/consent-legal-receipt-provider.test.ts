@@ -9,7 +9,7 @@ import { createConsentLegalReceiptProvider } from '../../packages/modules/consen
 import {
   privateDomainBounds,
   type LegalReceiptRequest
-} from '../../packages/cms-core/src/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const occurredAt = new Date('2026-08-24T12:00:00.123Z');
 const createdAt = new Date('2026-08-24T12:00:01.456Z');

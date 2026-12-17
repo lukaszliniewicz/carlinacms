@@ -137,7 +137,7 @@ describe('carlinacms upgrade import rewrites', () => {
   it('moves the calendar subpath', () => {
     expect(
       rewrite(
-        `import { availabilityPublicationSourceCapability } from '@carlinacms/core/calendar-channel-capabilities';\n`
+        `import { availabilityPublicationSourceCapability } from '@carlinacms/domain-contracts/calendar-channel-capabilities';\n`
       ).payload
     ).toBe(
       `import { availabilityPublicationSourceCapability } from '${contracts}/calendar-channel-capabilities';\n`
@@ -184,7 +184,7 @@ describe('carlinacms upgrade import rewrites', () => {
       [
         `type A = import('${oldDomain}').PaymentCollectionContractV2;`,
         `type B = import('${oldDomain}').DataSubjectRetentionCoordinatorV2;`,
-        `type C = typeof import('@carlinacms/core/calendar-channel-capabilities');`,
+        `type C = typeof import('@carlinacms/domain-contracts/calendar-channel-capabilities');`,
         `type D = import('@carlinacms/core').PartySnapshot;`,
         `export type * from '${oldDomain}';`,
         ''

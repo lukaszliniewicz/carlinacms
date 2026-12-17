@@ -1,4 +1,4 @@
-import { defineCapability } from './capabilities';
+import { defineCapability } from '@carlinacms/core/capabilities';
 import {
   normalizePaymentCollectionStopRequest,
   type PaymentCollectionStopRequest

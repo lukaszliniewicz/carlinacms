@@ -1,4 +1,4 @@
-import { dataSubjectRetentionBounds } from '../data-subject-retention';
+import { dataSubjectRetentionBounds } from '@carlinacms/core/data-subject-retention';
 
 export type PrivateDomainId = string;
 export type PrivateDomainCorrelationId = string;
