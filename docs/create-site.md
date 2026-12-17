@@ -168,6 +168,9 @@ scripts, and standalone request handlers.
 Fallback content keeps local development and deliberate static deployments
 usable without a database. Persistent production deployments should configure
 `DATABASE_URL`, migrate the core schema, and seed or create their own content.
+Scheduling runs some transactions at `READ COMMITTED`, which a server with
+binary logging refuses under `binlog_format=STATEMENT`; keep the defaults
+(`ROW` on MySQL 8.4, `MIXED` on MariaDB).
 
 A database-backed site needs its baseline before the first page: the site
 configuration, the declared languages and their interface messages.

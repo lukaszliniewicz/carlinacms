@@ -50,4 +50,5 @@ installation generates the same columns and table from its Drizzle schema
 `carlinacms.schema.json` with schema version 10 there and in `package.json`.
 Rollback drops the counters and heartbeats, which earlier packages do not
 read. API and MCP clients that schedule or cancel pages must send
-`scheduleVersion`.
+`scheduleVersion`. Scheduling transactions run at `READ COMMITTED`, so a database
+server with binary logging must not force `binlog_format=STATEMENT`.

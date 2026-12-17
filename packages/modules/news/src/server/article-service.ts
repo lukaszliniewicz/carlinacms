@@ -285,13 +285,14 @@ export async function archiveArticle(
   const archived = input.archived === true;
   return db.transaction(
     async (tx): Promise<ArticleResult<Record<string, unknown>>> => {
-      // Pages before the entry and its schedules, in the order the
-      // publication worker and every page writer lock them.
+      // Pages before the entry and its schedules, and the source before its
+      // translations, in the order the publication worker and every page
+      // writer lock them.
       await tx
         .select({ id: pages.id })
         .from(pages)
         .where(eq(pages.pageGroupId, pageGroupId))
-        .orderBy(asc(pages.id))
+        .orderBy(sql`${pages.sourcePageId} is not null`, asc(pages.id))
         .for('update');
       const [current] = await tx
         .select()
