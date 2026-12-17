@@ -9,11 +9,19 @@ const configuration = JSON.parse(
     'utf8'
   )
 );
+const manifest = JSON.parse(
+  await readFile(new URL('../package.json', import.meta.url), 'utf8')
+);
+const staticTier = manifest.carlinacms?.tier === 'static';
 const externalOrigin = process.env.PUBLIC_ACCEPTANCE_ORIGIN;
 const origin = externalOrigin ?? 'http://127.0.0.1:4180';
+// The static tier's build is served as its hosts serve it, headers included.
+const serverEntry = staticTier
+  ? ['scripts/static-server.mjs', '4180']
+  : ['build/index.js'];
 const child = externalOrigin
   ? undefined
-  : spawn(process.execPath, ['build/index.js'], {
+  : spawn(process.execPath, serverEntry, {
       env: {
         ...process.env,
         HOST: '127.0.0.1',

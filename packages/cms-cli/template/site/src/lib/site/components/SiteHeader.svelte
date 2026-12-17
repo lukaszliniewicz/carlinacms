@@ -6,6 +6,7 @@
   } from '@carlinacms/core/content-types';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import ThemeToggle from '@carlinacms/sveltekit/components/ThemeToggle.svelte';
+  import { rememberLocale } from '$lib/site/locale-cookie';
 
   const {
     locale,
@@ -81,7 +82,9 @@
       class="language-link"
       href={resolve(alternatePath as `/${string}`)}
       hreflang={alternateLocale}
-      lang={alternateLocale}>{alternateLocale.toUpperCase()}</a
+      lang={alternateLocale}
+      onclick={() => rememberLocale(alternateLocale)}
+      >{alternateLocale.toUpperCase()}</a
     >
   </div>
 </header>

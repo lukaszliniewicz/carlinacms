@@ -948,12 +948,32 @@ async function useInlineWorkers(target) {
   );
 }
 
+/**
+ * The static tier is one field of the site's package.json: the build, the
+ * routes and doctor read it. Removing it moves the site to the full tier.
+ */
+async function useStaticTier(target) {
+  const file = path.join(target, 'package.json');
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  manifest.carlinacms = { ...manifest.carlinacms, tier: 'static' };
+  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
+
 async function createSite(positionals, flags, flagOccurrences) {
   const requestedTarget = positionals[0];
   if (!requestedTarget) {
     throw new Error('create requires a target directory.');
   }
   const target = normalizeDirectory(requestedTarget);
+  const tier = flagString(flags, 'tier', 'full');
+  if (!['full', 'static'].includes(tier)) {
+    throw new Error('create --tier must be full or static.');
+  }
+  if (tier === 'static' && (flags.has('with') || flags.has('preset'))) {
+    throw new Error(
+      'create --tier static makes a site of core pages only and takes no --with or --preset. Modules need the full tier (docs/static-hosting.md says how a site moves).'
+    );
+  }
   await ensureEmptyTarget(target);
   const selection = await selectedCreationRecipes(flags, flagOccurrences);
 
@@ -1005,6 +1025,7 @@ async function createSite(positionals, flags, flagOccurrences) {
     __SITE_MAIL_FROM__: defaultMailFrom
   });
   if (selection.workers === 'inline') await useInlineWorkers(target);
+  if (tier === 'static') await useStaticTier(target);
   await materializeTemplateEntry(target, 'gitignore.template', '.gitignore');
   await materializeTemplateEntry(target, 'github.template', '.github');
   await adoptProfile({
@@ -1021,16 +1042,27 @@ async function createSite(positionals, flags, flagOccurrences) {
   if (applied) {
     console.log(`Recipes: ${applied.recipes.join(', ')}.`);
   }
-  console.log(
-    selection.workers === 'inline'
-      ? 'Workers: inline, inside the web process (docs/workers.md).'
-      : 'Workers: separate processes; see docs/workers.md for inline mode.'
-  );
+  if (tier === 'static') {
+    console.log(
+      'Tier: static. pnpm build writes plain files for Cloudflare Pages or Netlify (docs/static-hosting.md).'
+    );
+  } else {
+    console.log(
+      selection.workers === 'inline'
+        ? 'Workers: inline, inside the web process (docs/workers.md).'
+        : 'Workers: separate processes; see docs/workers.md for inline mode.'
+    );
+  }
   console.log('Next:');
   console.log(`  cd ${path.relative(process.cwd(), target) || '.'}`);
   console.log('  pnpm install');
-  console.log('  pnpm run setup --email you@example.com');
-  console.log('  pnpm dev');
+  if (tier === 'static') {
+    console.log('  pnpm dev');
+    console.log('  pnpm content:verify && pnpm build');
+  } else {
+    console.log('  pnpm run setup --email you@example.com');
+    console.log('  pnpm dev');
+  }
   console.log(
     'Before the first commit: pnpm carlinacms:doctor, bash quality/install-tools.sh,'
   );
@@ -1168,7 +1200,7 @@ Usage:
   carlinacms create <directory> [--name <display-name>] [--site-id <id>]
     [--package-name <name>] [--site-url <origin>]
     [--country-code <code>] [--mail-from <address>]
-    [--preset card|content] [--with <name>[,<name>...]]
+    [--preset card|content] [--with <name>[,<name>...]] [--tier full|static]
     A creation selects recipes, one per module, from a preset and from --with
     names, which are recipe ids or the profile names crm, crm-consent,
     crm-booking, crm-consent-booking, crm-consent-booking-payments,
@@ -1178,7 +1210,9 @@ Usage:
     Booking-free. The card preset runs the site's queues inside the web
     process (inline workers); other sites run each queue as its own
     process. The generated site's next steps are pnpm install,
-    pnpm run setup --email <address> and pnpm dev.
+    pnpm run setup --email <address> and pnpm dev. --tier static makes a
+    site of core pages with no database or server, built into plain files
+    for Cloudflare Pages or Netlify; it takes no --with or --preset.
   carlinacms add <recipe>... [--cwd <directory>] [--dry-run] [--force]
   carlinacms add --list
     Adds a module's recipe to an existing site: its dependency, registry

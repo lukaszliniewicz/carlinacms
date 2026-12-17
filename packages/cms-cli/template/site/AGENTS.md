@@ -67,7 +67,10 @@ administrator for apply.
   `content/*.json`; `docs/content.md` describes the files. Edit them, never
   `src/lib/site/content.ts`, and run `pnpm content:verify` after every edit.
   On the full tier they seed the database once; after that, editors change
-  content in `/admin`, and the files do not follow.
+  content in `/admin`, and the files do not follow. On the static tier
+  (`"tier": "static"` in `package.json`) they are the site:
+  `docs/static-hosting.md` describes the build, the hosts and the move to the
+  full tier.
 
 - Treat editorial copy that a user or agent is expected to change as declared,
   persisted content. Source constants may provide seed or fallback values, but

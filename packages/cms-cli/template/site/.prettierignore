@@ -21,3 +21,4 @@ carlinacms.schema.json
 
 # Documentation formatting/link lint remains a separate staged lane.
 **/*.md
+static/media/

@@ -14,6 +14,11 @@ import {
 } from '@carlinacms/sveltekit/server/edit-mode';
 import { resolveInterfaceLanguage } from '@carlinacms/sveltekit/server/interface-language';
 import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
+import {
+  contentSecurityPolicySources,
+  siteContentSecurityPolicy,
+  sitePermissionsPolicy
+} from '@carlinacms/sveltekit/server/security-headers';
 import { applyResponsePrivacyPolicy } from '@carlinacms/sveltekit/server/response-policy';
 import { withRequestCache } from '@carlinacms/sveltekit/server/request-cache';
 import { validateRuntimeConfiguration } from '@carlinacms/sveltekit/server/runtime-config';
@@ -69,50 +74,6 @@ export interface SiteHandleOptions {
    * with `/admin`, `/api/` or `/media/`.
    */
   readonly redirectLookup?: (event: RequestEvent) => boolean;
-}
-
-/** Characters a CSP source can never contain, whatever a URL parser accepts. */
-const cspSourceForbidden = /[\s'";]/u;
-
-/**
- * One CSP directive's extra sources, built once when the handle is created.
- * Each value is an exact `https` origin: the parsed origin must equal the
- * value, so a path, query, fragment, credentials, trailing slash, wildcard
- * or different case is refused.
- */
-function contentSecurityPolicySources(
-  option: string,
-  values: readonly string[] | undefined
-): string {
-  if (!values?.length) return '';
-  const seen = new Set<string>();
-  let sources = '';
-  for (const value of values) {
-    let origin: URL | undefined;
-    try {
-      origin = new URL(value);
-    } catch {
-      origin = undefined;
-    }
-    if (
-      !origin ||
-      origin.protocol !== 'https:' ||
-      origin.origin !== value ||
-      cspSourceForbidden.test(value)
-    ) {
-      throw new Error(
-        `createSiteHandle option "${option}" must list exact https origins without a path, query, fragment, credentials, trailing slash or wildcard; received "${value}".`
-      );
-    }
-    if (seen.has(value)) {
-      throw new Error(
-        `createSiteHandle option "${option}" lists "${value}" more than once.`
-      );
-    }
-    seen.add(value);
-    sources += ` ${value}`;
-  }
-  return sources;
 }
 
 let shutdownRegistered = false;
@@ -176,11 +137,11 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
   // Built and validated once, so a malformed option fails at composition
   // rather than on the first request.
   const imageSources = contentSecurityPolicySources(
-    'contentSecurityPolicy.imageSources',
+    'createSiteHandle option "contentSecurityPolicy.imageSources"',
     contentSecurityPolicy?.imageSources
   );
   const connectSources = contentSecurityPolicySources(
-    'contentSecurityPolicy.connectSources',
+    'createSiteHandle option "contentSecurityPolicy.connectSources"',
     contentSecurityPolicy?.connectSources
   );
 
@@ -339,17 +300,18 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
       response,
       process.env.STAGING_NOINDEX === 'true'
     );
-    response.headers.set(
-      'Permissions-Policy',
-      'camera=(), microphone=(), geolocation=()'
-    );
+    response.headers.set('Permissions-Policy', sitePermissionsPolicy);
     response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
     // A route that set its own policy keeps it: the media route sandboxes
     // SVG files, and the site policy would let their scripts run.
     if (!response.headers.has('Content-Security-Policy')) {
       response.headers.set(
         'Content-Security-Policy',
-        `default-src 'self'; img-src 'self' data:${imageSources}; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'${connectSources}; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action ${formActionSources(event.url.pathname)}; frame-ancestors 'self'`
+        siteContentSecurityPolicy({
+          imageSources,
+          connectSources,
+          formAction: formActionSources(event.url.pathname)
+        })
       );
     }
     if (event.url.pathname.startsWith('/admin')) {

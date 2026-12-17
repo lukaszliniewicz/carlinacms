@@ -151,6 +151,18 @@ h1 {
   line-height: 1.55;
 }
 
+.hero-image {
+  width: min(72rem, calc(100% - 2rem));
+  margin: clamp(-4rem, -6vw, -2rem) auto 0;
+}
+
+.hero-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.35rem;
+}
+
 .body-copy {
   width: min(48rem, calc(100% - 2rem));
   margin: 0 auto;

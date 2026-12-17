@@ -2,10 +2,13 @@
   import { resolve } from '$app/paths';
   const {
     locale,
-    settings
+    settings,
+    editorLink = true
   }: {
     locale: string;
     settings: Record<string, unknown>;
+    /** A static site has no editor to sign in to. */
+    editorLink?: boolean;
   } = $props();
 </script>
 
@@ -17,5 +20,7 @@
     </a>
     <p>{String(settings.footerText ?? '')}</p>
   </div>
-  <a href={resolve('/admin/login')}>Editor</a>
+  {#if editorLink}
+    <a href={resolve('/admin/login')}>Editor</a>
+  {/if}
 </footer>
