@@ -3,7 +3,7 @@
 // holds exactly the public site: every published page, no server code, no
 // administration or API route, and not the build's authentication secret.
 import { existsSync } from 'node:fs';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   staticHostHeaders,
@@ -44,13 +44,16 @@ for (const file of emitted) {
   }
 }
 
+// The not-found route becomes the host's 404 page.
+const notFoundPage = 'not-found.html';
+
 // Every published page is a file, and every page file is a published page.
 const expected = new Set([
   '/',
   ...staticPageEntries().map((entry) => sitePagePath(entry))
 ]);
 const pageFiles = emitted.filter(
-  (file) => file.endsWith('.html') && file !== '404.html'
+  (file) => file.endsWith('.html') && file !== notFoundPage
 );
 const pagePaths = new Set(
   pageFiles.map((file) =>
@@ -65,7 +68,9 @@ for (const pagePath of pagePaths) {
     problems.push(`${pagePath} was built but is not a published page.`);
   }
 }
-if (!emitted.includes('404.html')) problems.push('build/404.html is missing.');
+if (!emitted.includes(notFoundPage)) {
+  problems.push(`build/${notFoundPage} (the 404 page) is missing.`);
+}
 
 // The sitemap lists only built pages.
 const sitemap = existsSync(path.join(root, 'sitemap.xml'))
@@ -119,6 +124,8 @@ if (problems.length) {
   process.exit(1);
 }
 
+await rename(path.join(root, notFoundPage), path.join(root, '404.html'));
+await rm(path.join(root, 'not-found'), { recursive: true, force: true });
 // The derivative manifest is for the page loader, not for visitors.
 await rm(path.join(root, 'media', 'derived.json'), { force: true });
 await writeFile(

@@ -4,6 +4,7 @@ import { preferredLocale } from '@carlinacms/sveltekit/server/locale';
 import '$lib/site/application';
 import { siteDefinition } from '$lib/site/definition';
 import { localeCookieName } from '$lib/site/locale-cookie';
+import { localeChoices } from '$lib/site/server/locale-choices';
 import { staticTier } from '$lib/site/server/tier';
 
 // The static tier writes `/` as a page that chooses the language in the
@@ -16,14 +17,7 @@ export const load: PageServerLoad = async ({ request, cookies }) => {
     return {
       siteName: siteDefinition.name,
       primaryLocale: siteDefinition.localization.primaryLocale,
-      locales: [...siteDefinition.localization.locales]
-        .filter((locale) => locale.status === 'active')
-        .sort((left, right) => left.sortOrder - right.sortOrder)
-        .map(({ code, nativeName, englishName }) => ({
-          code,
-          nativeName,
-          englishName
-        })),
+      locales: localeChoices(),
       cookieName: localeCookieName
     };
   }

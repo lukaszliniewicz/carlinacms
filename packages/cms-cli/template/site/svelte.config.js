@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import adapterNode from '@sveltejs/adapter-node';
 import adapterStatic from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
@@ -10,6 +10,19 @@ const manifest = JSON.parse(
 );
 const staticTier = manifest.carlinacms?.tier === 'static';
 
+// Prerendering follows links from page to page. A static host answers a
+// redirect from content/redirects.json, which the build has no server to
+// answer, so a link to one is not a broken link. Any other error fails the
+// build.
+const redirectsFile = new URL('./content/redirects.json', import.meta.url);
+const redirectSources = new Set(
+  staticTier && existsSync(redirectsFile)
+    ? JSON.parse(readFileSync(redirectsFile, 'utf8')).redirects.map(
+        (redirect) => redirect.from.toLowerCase()
+      )
+    : []
+);
+
 export default {
   preprocess: vitePreprocess(),
   kit: {
@@ -17,11 +30,25 @@ export default {
       ? adapterStatic({
           pages: 'build',
           assets: 'build',
-          fallback: '404.html',
           // Administration and API routes exist but are never prerendered;
           // scripts/static-output.ts checks that every public page was.
           strict: false
         })
-      : adapterNode({ out: 'build' })
+      : adapterNode({ out: 'build' }),
+    ...(staticTier
+      ? {
+          // Absolute asset addresses, so a page reached at /en/about/ still
+          // finds its styles and scripts.
+          paths: { relative: false },
+          prerender: {
+            handleHttpError: ({ status, path, message }) => {
+              if (status === 404 && redirectSources.has(path.toLowerCase())) {
+                return;
+              }
+              throw new Error(message);
+            }
+          }
+        }
+      : {})
   }
 };

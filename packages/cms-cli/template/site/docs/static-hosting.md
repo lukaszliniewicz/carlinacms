@@ -49,7 +49,8 @@ every response then carries `X-Robots-Tag: noindex, nofollow` and
 
 Cloudflare Pages and Netlify are supported. Both read the same `_headers`
 and `_redirects` files, serve `/en` from `en.html`, and answer unknown paths
-with `404.html` and a 404 status.
+with `404.html` and a 404 status. The build writes `404.html` from
+`src/routes/not-found`: it offers the home page of each language.
 
 | Setting | Value |
 | --- | --- |
@@ -71,7 +72,19 @@ Both hosts accept 301 and 302; write the status, because their defaults
 differ.
 
 Links and canonical URLs have no trailing slash (`/en/about`), which is the
-form both hosts serve without a redirect.
+form both hosts serve without a redirect. Leave Netlify's legacy "Pretty URLs"
+asset optimisation off: it would add the slash. Pages load their scripts and
+styles from absolute addresses, so a page reached at another form of its
+address still works.
+
+Cloudflare Pages adds `Access-Control-Allow-Origin: *` to every response. The
+site holds only public pages, so this exposes nothing, but the full tier does
+not send it.
+
+A link in a page to an address `redirects.json` redirects is fine. Any other
+link to an address the build cannot render, such as a module's page that a
+static site does not have, stops `pnpm build` with the address and the page
+that links to it.
 
 ### GitHub Pages is not supported
 
@@ -114,8 +127,16 @@ server {
         try_files $uri =404;
     }
 
+    # One address per page, as the supported hosts keep it.
+    rewrite ^/(.+)/$ /$1 permanent;
+    rewrite ^/(.+)\.html$ /$1 permanent;
+
+    location = / {
+        try_files /index.html =404;
+    }
+
     location / {
-        try_files $uri $uri.html $uri/index.html =404;
+        try_files $uri $uri.html =404;
     }
 }
 ```

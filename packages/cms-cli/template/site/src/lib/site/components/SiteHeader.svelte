@@ -2,7 +2,8 @@
   import { resolve } from '$app/paths';
   import type {
     CorePageContent,
-    NavItem
+    NavItem,
+    SiteLocale
   } from '@carlinacms/core/content-types';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import ThemeToggle from '@carlinacms/sveltekit/components/ThemeToggle.svelte';
@@ -12,6 +13,7 @@
     locale,
     navigation,
     variants = [],
+    locales = [],
     currentPath,
     brand,
     themeStorageKey
@@ -19,6 +21,7 @@
     locale: string;
     navigation: NavItem[];
     variants?: CorePageContent<string>[];
+    locales?: Pick<SiteLocale, 'code' | 'status'>[];
     currentPath: string;
     themeStorageKey?: string;
     brand?: {
@@ -39,7 +42,15 @@
   const alternate = $derived(
     variants.find((variant) => variant.locale !== locale)
   );
-  const alternateLocale = $derived(locale === 'en' ? 'pl' : 'en');
+  // The translation of this page, else the home page of another active
+  // language; a site with one language has no switcher.
+  const alternateLocale = $derived(
+    alternate?.locale ??
+      locales.find(
+        (candidate) =>
+          candidate.code !== locale && candidate.status === 'active'
+      )?.code
+  );
   const alternatePath = $derived(
     alternate ? localizedPath(alternate) : `/${alternateLocale}`
   );
@@ -78,13 +89,15 @@
     {#if themeStorageKey}
       <ThemeToggle storageKey={themeStorageKey} />
     {/if}
-    <a
-      class="language-link"
-      href={resolve(alternatePath as `/${string}`)}
-      hreflang={alternateLocale}
-      lang={alternateLocale}
-      onclick={() => rememberLocale(alternateLocale)}
-      >{alternateLocale.toUpperCase()}</a
-    >
+    {#if alternateLocale}
+      <a
+        class="language-link"
+        href={resolve(alternatePath as `/${string}`)}
+        hreflang={alternateLocale}
+        lang={alternateLocale}
+        onclick={() => alternateLocale && rememberLocale(alternateLocale)}
+        >{alternateLocale.toUpperCase()}</a
+      >
+    {/if}
   </div>
 </header>

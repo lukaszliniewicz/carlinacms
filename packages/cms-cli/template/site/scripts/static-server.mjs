@@ -1,6 +1,6 @@
 // Serves a static build the way Cloudflare Pages and Netlify do: `/en`
-// from en.html, the `_headers` and `_redirects` files, and 404.html with a
-// 404 status. For local checks and `pnpm test:public` only, never for
+// from en.html (with `/en/` and `/en.html` sent on to `/en`), the `_headers`
+// and `_redirects` files, and 404.html with a 404 status. For local checks and `pnpm test:public` only, never for
 // production. Usage: node scripts/static-server.mjs [port]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -86,6 +86,19 @@ createServer(async (request, response) => {
   }
   if (redirect) {
     response.writeHead(redirect.status, { location: redirect.to }).end();
+    return;
+  }
+  // One address per page: the hosts send the slashed and .html forms on.
+  const canonical =
+    url.pathname.length > 1 && url.pathname.endsWith('/')
+      ? url.pathname.replace(/\/+$/u, '')
+      : url.pathname.endsWith('.html') && url.pathname !== '/404.html'
+        ? url.pathname.slice(0, -'.html'.length).replace(/\/index$/u, '') || '/'
+        : undefined;
+  if (canonical !== undefined && canonical !== url.pathname) {
+    response
+      .writeHead(308, { location: `${canonical || '/'}${url.search}` })
+      .end();
     return;
   }
   const hidden = /^\/_(?:headers|redirects)$/u.test(url.pathname);

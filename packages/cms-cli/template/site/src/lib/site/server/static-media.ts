@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { error } from '@sveltejs/kit';
 import type { CorePageContent } from '@carlinacms/core/content-types';
@@ -35,8 +35,18 @@ export const derivedMediaManifestPath = path.join(
 );
 
 let manifest: DerivedMediaManifest | undefined;
+let manifestTime = -1;
 
 function derivedAsset(key: string): DerivedMediaAsset {
+  // Read again when pnpm media:derive rewrites it, so a running development
+  // server needs no restart.
+  const time = existsSync(derivedMediaManifestPath)
+    ? statSync(derivedMediaManifestPath).mtimeMs
+    : 0;
+  if (time !== manifestTime) {
+    manifest = undefined;
+    manifestTime = time;
+  }
   manifest ??= existsSync(derivedMediaManifestPath)
     ? (JSON.parse(
         readFileSync(derivedMediaManifestPath, 'utf8')

@@ -862,7 +862,11 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
   content.pages.push({
     key: 'contact',
     translations: {
-      en: contactPage('contact', 'Contact us', 'How to reach the team.'),
+      en: {
+        ...contactPage('contact', 'Contact us', 'How to reach the team.'),
+        // A link to a redirected address must not stop the prerender.
+        body: '<p>How to reach the team, also at <a href="/en/reach-us">the old address</a>.</p>'
+      },
       pl: contactPage('kontakt', 'Kontakt', 'Jak skontaktować się z zespołem.')
     }
   });
@@ -1009,8 +1013,20 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
       throw new Error('The static site sends no Content-Security-Policy.');
     }
     const missing = await fetch(`${origin}/en/no-such-page`);
-    if (missing.status !== 404) {
-      throw new Error(`An unknown static path returned ${missing.status}.`);
+    if (
+      missing.status !== 404 ||
+      !(await missing.text()).includes('Page not found.')
+    ) {
+      throw new Error(
+        `An unknown static path returned ${missing.status} without the 404 page.`
+      );
+    }
+    const slashed = await fetch(`${origin}/en/about/`, { redirect: 'manual' });
+    if (
+      slashed.status !== 308 ||
+      slashed.headers.get('location') !== '/en/about'
+    ) {
+      throw new Error('The static server kept a trailing-slash address.');
     }
     const moved = await fetch(`${origin}/en/reach-us`, { redirect: 'manual' });
     if (
