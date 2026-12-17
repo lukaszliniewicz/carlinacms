@@ -234,6 +234,7 @@ describe('carlinacms upgrade import rewrites', () => {
       importMoves.length
     );
     expect(importMovesForTarget('0.9.0')).toEqual([]);
+    expect(importMovesForTarget('0.10.0')).toEqual([]);
   });
 
   it('rewrites a side-effect import and is idempotent', () => {

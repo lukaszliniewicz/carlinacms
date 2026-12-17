@@ -7,7 +7,7 @@ import {
 
 const coreDomainCapabilities = '@carlinacms/core/private-domain-capabilities';
 /** The first release in which the domain contracts left core. */
-const domainContractsRelease = '0.10.0';
+const domainContractsRelease = '0.11.0';
 
 /**
  * Module moves that `carlinacms upgrade` applies to a site's source.
