@@ -191,6 +191,13 @@ async function withProductionServer(directory, environment, callback) {
   });
   const pause = (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const cancellablePause = (milliseconds) => {
+    let handle;
+    const promise = new Promise((resolve) => {
+      handle = setTimeout(resolve, milliseconds);
+    });
+    return { promise, cancel: () => clearTimeout(handle) };
+  };
 
   try {
     let ready = false;
@@ -229,7 +236,10 @@ async function withProductionServer(directory, environment, callback) {
     // The server stops by itself on SIGTERM: inline workers finish their
     // jobs and the pool closes. One that lingers would hang a deploy.
     child.kill('SIGTERM');
-    const stopped = await Promise.race([exited, pause(60_000)]);
+    const stopLimit = cancellablePause(60_000);
+    const stopped = await Promise.race([exited, stopLimit.promise]).finally(
+      stopLimit.cancel
+    );
     if (!stopped || stopped.code !== 0) {
       throw new Error(
         `The production server did not stop cleanly after SIGTERM (${
@@ -239,7 +249,8 @@ async function withProductionServer(directory, environment, callback) {
     }
   } finally {
     if (child.exitCode === null) child.kill('SIGTERM');
-    await Promise.race([exited, pause(3_000)]);
+    const exitGrace = cancellablePause(3_000);
+    await Promise.race([exited, exitGrace.promise]).finally(exitGrace.cancel);
     if (child.exitCode === null) child.kill('SIGKILL');
   }
 }

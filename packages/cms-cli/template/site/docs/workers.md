@@ -49,7 +49,8 @@ site. Two processes in inline mode, or an inline site whose old worker
 processes still run, do not corrupt anything: every queue claims a job under
 a lease before it works on it, so a page is published once and a derivative
 is made once. Durable work is retried after a lost lease, so its handlers must
-tolerate running twice, as they must with separate workers. Several processes
+tolerate running twice, as they must with separate workers (a job lost on its
+last permitted attempt is dead-lettered instead, as below). Several processes
 do repeat the polling and spread derivative work across each other. Before
 running a second instance, switch to `separate` and run the worker scripts
 once.
@@ -65,8 +66,10 @@ closes once they have finished. A job still running after 25 seconds
 for it, so the process manager's stop timeout is the limit: give it room for
 both waits, for example `TimeoutStopSec=90` in systemd or
 `stop_grace_period: 90s` in Compose. A process killed before then loses
-nothing either: its job stays claimed until the lease expires and is then
-retried. The publication and media leases are 15 minutes and the durable
+no queued work either: its job stays claimed until the lease expires and is
+then retried, except a durable or media job that was on its last permitted
+attempt, which is dead-lettered or marked failed instead and needs an
+operator to requeue it. The publication and media leases are 15 minutes and the durable
 work lease is one minute, so a crash can delay a scheduled publication by up
 to 15 minutes.
 
@@ -91,8 +94,11 @@ default of 10 or more.
 ## Switching
 
 To inline mode: set `mode: 'inline'` in `workers.ts` (or
-`CARLINACMS_WORKERS=inline`), deploy, and stop and disable the worker units.
-Stop them after the new release is up, so no queue is left without a worker.
+`CARLINACMS_WORKERS=inline`), and clear any `CARLINACMS_WORKERS=separate`
+left in the environment, which would keep the queues out of the web process.
+Deploy, check that the web process logs `Inline workers running in this
+process`, and only then
+stop and disable the worker units, so no queue is left without a worker.
 
 To separate mode: set `mode: 'separate'` (or `CARLINACMS_WORKERS=separate`),
 start the worker units, then deploy the web process.

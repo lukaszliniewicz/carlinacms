@@ -490,9 +490,11 @@ hand and only then closes the pool, logging any still running after
 `shutdownTimeoutMs` (25 seconds). The generated site's
 [`docs/workers.md`](../packages/cms-cli/template/site/docs/workers.md) states
 the limits: one instance, shutdown and leases, derivative memory and CPU, and
-restarts. Custom servers that do not emit `sveltekit:shutdown` call
-`stopInlineWorkers()` from `@carlinacms/sveltekit/server/site-workers`
-themselves.
+restarts. Custom servers that do not emit `sveltekit:shutdown` follow the
+same order themselves with `@carlinacms/sveltekit/server/site-workers`: call
+`stopInlineWorkers()`, then await `inlineWorkersSettled()`, since the stop
+returns after its timeout even while jobs are still running, and only then
+close the database pool.
 
 The application may expose the same operations through REST or a custom admin
 interface. Those are adapters over the shared operation registry, not separate
