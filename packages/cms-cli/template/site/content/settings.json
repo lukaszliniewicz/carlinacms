@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/@carlinacms/sveltekit/schemas/site-settings.schema.json",
+  "locales": {
+    "en": {
+      "siteName": "__SITE_NAME__",
+      "footerText": "A custom site built on CarlinaCMS."
+    },
+    "pl": {
+      "siteName": "__SITE_NAME__",
+      "footerText": "Własna witryna zbudowana na CarlinaCMS."
+    }
+  }
+}

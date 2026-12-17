@@ -1,0 +1,4 @@
+{
+  "$schema": "../node_modules/@carlinacms/sveltekit/schemas/site-redirects.schema.json",
+  "redirects": []
+}

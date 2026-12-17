@@ -10,7 +10,8 @@
   },
   "files": [
     "src",
-    "migrations"
+    "migrations",
+    "schemas"
   ],
   "repository": {
     "type": "git",

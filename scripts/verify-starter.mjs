@@ -423,9 +423,22 @@ const firstRunAdministrator = {
  * its database, the administrator it created signs in, replaces the temporary
  * password, edits the home page and publishes, and an anonymous visitor sees it.
  */
-async function verifyFirstRunEditor(directory, environment, pageId) {
+async function verifyFirstRunEditor(
+  directory,
+  environment,
+  pageId,
+  contentMediaId
+) {
   const admin = firstRunAdministrator;
   await withProductionServer(directory, environment, async (origin) => {
+    const about = await fetch(`${origin}/en/about`).then((response) =>
+      response.text()
+    );
+    if (!about.includes(`/media/${contentMediaId}/social.jpg`)) {
+      throw new Error(
+        'The about page does not share the social image its content file names.'
+      );
+    }
     const readHome = async () => {
       const response = await fetch(`${origin}/en`);
       return { status: response.status, html: await response.text() };
@@ -638,6 +651,119 @@ async function verifyInlineWorkers(origin, cookie, pageId) {
   console.log(
     `Inline workers made ${variants} derivatives and published a scheduled page in the web process.`
   );
+}
+
+const contentFixtureKey = 'fixture-harbour';
+
+/**
+ * Scenario A edits content files, not code: an image joins
+ * content/media.json, the home page uses it as its hero and the about page
+ * as its social image. The full tier's setup must import and link it.
+ */
+async function addContentFixture(directory) {
+  const file = `${contentFixtureKey}.jpg`;
+  const image = await sharp({
+    create: {
+      width: 1600,
+      height: 900,
+      channels: 3,
+      background: { r: 168, g: 198, b: 168 }
+    }
+  })
+    .jpeg({ quality: 80 })
+    .toBuffer();
+  await writeFile(path.join(directory, 'content', 'media', file), image);
+  const mediaPath = path.join(directory, 'content', 'media.json');
+  const media = JSON.parse(await readFile(mediaPath, 'utf8'));
+  media.assets.push({
+    key: contentFixtureKey,
+    file,
+    sha256: createHash('sha256').update(image).digest('hex'),
+    mimeType: 'image/jpeg',
+    alt: { en: 'A pale green field', pl: 'Bladozielone pole' }
+  });
+  await writeFile(mediaPath, `${JSON.stringify(media, null, 2)}\n`, 'utf8');
+  const pagesPath = path.join(directory, 'content', 'pages.json');
+  const content = JSON.parse(await readFile(pagesPath, 'utf8'));
+  const home = content.pages.find((page) => page.key === 'home');
+  const about = content.pages.find((page) => page.key === 'about');
+  home.hero = { media: contentFixtureKey };
+  about.translations.en.seo.socialImage = contentFixtureKey;
+  await writeFile(pagesPath, `${JSON.stringify(content, null, 2)}\n`, 'utf8');
+}
+
+/** The seed linked the fixture image to both pages and protected it. */
+/**
+ * After an editor has published a change, running the seed again (as a
+ * repeated `pnpm run setup` does) must leave every page and publication as
+ * it was.
+ */
+async function verifySeedLeavesEditsAlone(directory, environment) {
+  const state = () =>
+    queryStarterDatabase(
+      `SELECT p.id, p.status, p.lock_version AS lockVersion, p.h1,
+         p.translation_status AS translationStatus,
+         CAST(pp.snapshot AS CHAR) AS snapshot
+       FROM pages p LEFT JOIN page_publications pp ON pp.page_id = p.id
+       ORDER BY p.id`
+    ).then((rows) => JSON.stringify(rows));
+  const before = await state();
+  await run('pnpm', ['db:seed'], directory, { env: environment });
+  if ((await state()) !== before) {
+    throw new Error('Running the seed again changed pages after an edit.');
+  }
+}
+
+async function verifyContentMediaLinks(seedPrefix) {
+  const [home] = await queryStarterDatabase(
+    'SELECT hero_media_id AS heroMediaId FROM pages WHERE id = ?',
+    [`${seedPrefix}-home-en`]
+  );
+  const [about] = await queryStarterDatabase(
+    'SELECT social_media_id AS socialMediaId FROM pages WHERE id = ?',
+    [`${seedPrefix}-about-en`]
+  );
+  const [asset] = await queryStarterDatabase(
+    'SELECT id FROM media_assets WHERE original_filename = ?',
+    [`${contentFixtureKey}.jpg`]
+  );
+  if (
+    !asset?.id ||
+    home?.heroMediaId !== asset.id ||
+    about?.socialMediaId !== asset.id
+  ) {
+    throw new Error(
+      'Setup did not link the content image to the pages that use it.'
+    );
+  }
+  const usages = await queryStarterDatabase(
+    "SELECT owner_id AS ownerId, field FROM media_usages WHERE media_id = ? AND owner_type = 'page' ORDER BY owner_id",
+    [asset.id]
+  );
+  const fields = usages.map((usage) => `${usage.ownerId}:${usage.field}`);
+  for (const expected of [
+    `${seedPrefix}-about-en:social`,
+    `${seedPrefix}-home-en:hero`,
+    `${seedPrefix}-home-pl:hero`
+  ]) {
+    if (!fields.includes(expected)) {
+      throw new Error(
+        `The content image has no ${expected} usage: ${fields.join(', ')}.`
+      );
+    }
+  }
+  const [publication] = await queryStarterDatabase(
+    'SELECT snapshot FROM page_publications WHERE page_id = ?',
+    [`${seedPrefix}-home-en`]
+  );
+  const snapshot =
+    typeof publication?.snapshot === 'string'
+      ? JSON.parse(publication.snapshot)
+      : publication?.snapshot;
+  if (snapshot?.hero !== `/media/${asset.id}`) {
+    throw new Error('The home page publication does not carry its hero.');
+  }
+  return asset.id;
 }
 
 const creationArguments = [
@@ -1000,7 +1126,9 @@ try {
     );
   }
 
+  await addContentFixture(siteDirectory);
   await run('pnpm', ['install'], siteDirectory);
+  await run('pnpm', ['content:verify'], siteDirectory);
 
   const installedCarlinaPackages = new Set(
     [
@@ -1031,6 +1159,7 @@ try {
     .digest('hex')
     .slice(0, 12)}`;
   let persistentEnvironment;
+  let contentMediaId;
   if (starterDatabaseUrl) {
     // Scenario A: `pnpm run setup` alone prepares the environment, the initial
     // migration, the schema, the baseline and seed, and the administrator.
@@ -1060,6 +1189,7 @@ try {
       'Migrations',
       'Site baseline and seed content',
       'Created administrator',
+      'Content media',
       'pnpm dev'
     ]) {
       if (!firstSetup.stdout.includes(expected)) {
@@ -1079,6 +1209,7 @@ try {
     ) {
       throw new Error('Setup wrote an unexpected .env.');
     }
+    contentMediaId = await verifyContentMediaLinks(seedPrefix);
     const afterSetup = await snapshotMigrations();
     await run('pnpm', ['db:generate'], siteDirectory);
     if (
@@ -1163,8 +1294,10 @@ try {
         ALLOW_CONTENT_FALLBACK: 'true',
         PUBLICATION_POLL_MS: '1000'
       },
-      `${seedPrefix}-home-en`
+      `${seedPrefix}-home-en`,
+      contentMediaId
     );
+    await verifySeedLeavesEditsAlone(siteDirectory, persistentEnvironment);
   }
 
   await writeFile(
@@ -1190,9 +1323,12 @@ try {
           'health-endpoint',
           'media-worker-mount',
           'persistent-site-seed',
+          'content-files-verify',
           ...(starterDatabaseUrl
             ? [
                 'persistent-database-seed',
+                'content-media-import-and-links',
+                'seed-rerun-leaves-edits-alone',
                 'first-run-setup',
                 'first-run-editor-published-edit',
                 'inline-workers-derivatives-and-scheduled-publication',

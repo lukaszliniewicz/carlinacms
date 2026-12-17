@@ -57,6 +57,9 @@ jobs:
       - name: Diagnose the release train
         run: pnpm carlinacms:doctor
 
+      - name: Check the content files
+        run: pnpm content:verify
+
       - name: Detect migration drift
         run: |
           pnpm db:generate

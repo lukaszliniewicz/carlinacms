@@ -1,0 +1,55 @@
+{
+  "$schema": "../node_modules/@carlinacms/sveltekit/schemas/site-pages.schema.json",
+  "pages": [
+    {
+      "key": "home",
+      "translations": {
+        "en": {
+          "slug": "",
+          "updatedAt": "2026-07-25",
+          "title": "A clear place to begin.",
+          "introduction": "This multilingual starter keeps presentation site-owned while CarlinaCMS supplies the durable content foundation.",
+          "body": "<h2 data-block-id=\"home-start\">Shape this site in code</h2><p>Replace this composition, visual system, and copy with the implementation you need. Keep reusable behavior in packages and brand-specific decisions here.</p>",
+          "seo": {
+            "description": "A multilingual CarlinaCMS starter ready for a custom site implementation."
+          }
+        },
+        "pl": {
+          "slug": "",
+          "updatedAt": "2026-07-25",
+          "title": "Dobre miejsce na początek.",
+          "introduction": "Ten wielojęzyczny starter pozostawia prezentację po stronie witryny, a CarlinaCMS zapewnia trwałą podstawę treści.",
+          "body": "<h2 data-block-id=\"home-start\">Kształtuj witrynę w kodzie</h2><p>Zastąp tę kompozycję, styl i tekst właściwą implementacją. Zachowaj funkcje wielokrotnego użytku w pakietach, a decyzje marki tutaj.</p>",
+          "seo": {
+            "description": "Wielojęzyczny starter CarlinaCMS gotowy do stworzenia własnej witryny."
+          }
+        }
+      }
+    },
+    {
+      "key": "about",
+      "translations": {
+        "en": {
+          "slug": "about",
+          "updatedAt": "2026-07-25",
+          "title": "About this implementation",
+          "introduction": "The site repository is deliberately small and explicit.",
+          "body": "<p data-block-id=\"about-boundary\">Routes, layout, styles, assets, configuration, and deployment belong here. Engine and reusable module source do not.</p>",
+          "seo": {
+            "description": "How this CarlinaCMS implementation separates site and platform ownership."
+          }
+        },
+        "pl": {
+          "slug": "o-stronie",
+          "updatedAt": "2026-07-25",
+          "title": "O tej implementacji",
+          "introduction": "Repozytorium witryny jest celowo małe i czytelne.",
+          "body": "<p data-block-id=\"about-boundary\">Trasy, układ, style, zasoby, konfiguracja i wdrożenie należą tutaj. Kod silnika i modułów wielokrotnego użytku już nie.</p>",
+          "seo": {
+            "description": "Jak ta implementacja CarlinaCMS rozdziela odpowiedzialność witryny i platformy."
+          }
+        }
+      }
+    }
+  ]
+}

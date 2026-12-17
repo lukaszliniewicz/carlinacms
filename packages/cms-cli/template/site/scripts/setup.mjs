@@ -26,7 +26,9 @@ Prepares a local installation:
   4. creates the site baseline and the seed content (pnpm db:seed);
   5. creates the first administrator unless one exists. The email is never
      invented: pass --email, BOOTSTRAP_ADMIN_EMAIL, or answer the prompt.
-     A one-time password is printed and must be changed at first sign-in.
+     A one-time password is printed and must be changed at first sign-in;
+  6. imports the images content/media.json lists into the media library and
+     seeds again, which links them to the pages that use them.
 
 Every step can be repeated safely. A database that is not on this machine is
 refused; run the individual commands from the README for those.`);
@@ -163,13 +165,23 @@ function assertLocalDatabase(url) {
   }
 }
 
-async function administratorExists(env) {
+async function administrators(env) {
   const output = await run('pnpm', ['run', 'users', 'list', '--json'], {
     env,
     capture: true
   });
   const rows = JSON.parse(output.slice(output.indexOf('[')));
-  return rows.some((row) => row.role === 'admin');
+  return rows.filter((row) =>
+    String(row.role ?? '')
+      .split(',')
+      .map((role) => role.trim())
+      .includes('admin')
+  );
+}
+
+async function contentMediaCount() {
+  const manifest = JSON.parse(await readFile('content/media.json', 'utf8'));
+  return Array.isArray(manifest.assets) ? manifest.assets.length : 0;
 }
 
 async function administratorDetails(flags, env) {
@@ -242,7 +254,7 @@ try {
     await run('pnpm', ['db:seed'], { env: childEnvironment });
 
     step('Administrator');
-    if (await administratorExists(childEnvironment)) {
+    if ((await administrators(childEnvironment)).length > 0) {
       console.log('An administrator already exists; nothing to create.');
     } else {
       const { email, name } = await administratorDetails(flags, env);
@@ -253,6 +265,36 @@ try {
           BOOTSTRAP_ADMIN_NAME: name
         }
       });
+    }
+
+    // The images content/media.json lists join the media library, and a
+    // second seed links them to the pages that use them.
+    if ((await contentMediaCount()) > 0) {
+      step('Content media (pnpm media:manifest, then pnpm db:seed)');
+      // The import records who added the images; a suspended account may not.
+      const administrator = (await administrators(childEnvironment)).find(
+        (row) => !row.banned
+      );
+      if (!administrator) {
+        throw new Error(
+          'Importing content/media.json needs an administrator who is not suspended.'
+        );
+      }
+      await run(
+        'pnpm',
+        [
+          'media:manifest',
+          '--manifest',
+          'content/media.json',
+          '--root',
+          'content/media',
+          '--apply',
+          '--actor-id',
+          administrator.id
+        ],
+        { env: childEnvironment }
+      );
+      await run('pnpm', ['db:seed'], { env: childEnvironment });
     }
 
     console.log(`
