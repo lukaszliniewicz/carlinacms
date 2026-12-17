@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-people",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "Reusable multilingual people directory and publication module for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -39,9 +39,9 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.8.2",
-    "@carlinacms/core": "workspace:0.8.2",
-    "@carlinacms/sveltekit": "workspace:0.8.2",
+    "@carlinacms/agent": "workspace:0.9.0",
+    "@carlinacms/core": "workspace:0.9.0",
+    "@carlinacms/sveltekit": "workspace:0.9.0",
     "@lucide/svelte": "1.24.0",
     "@modelcontextprotocol/server": "2.0.0-beta.4",
     "drizzle-orm": "0.45.4",

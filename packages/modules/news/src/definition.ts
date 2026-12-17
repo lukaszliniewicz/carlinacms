@@ -95,7 +95,7 @@ export const newsCmsModule = {
   id: 'news',
   label: 'News',
   version: '1.1.0',
-  engineVersion: '^0.8.2',
+  engineVersion: '^0.9.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   contentTypes: [
     {
