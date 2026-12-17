@@ -174,6 +174,14 @@ usage, and `pnpm run setup` imports the images and seeds again. The generated
 `docs/content.md` describes the files for editors and agents; the package
 ships their JSON Schemas in `@carlinacms/sveltekit/schemas/`.
 
+The engine writes a page's social image as `/media/<id>/social.jpg`. The full
+tier's starter mounts that address in
+`src/routes/media/[id]/social.jpg/+server.ts`, next to the original
+(`/media/<id>`) and variant (`/media/<id>/<width>.<ext>`) routes. It serves the
+1200 px responsive JPEG, or the original while the worker has not derived one,
+and the static tier writes the same `social.jpg` into its build. A site without
+the mount answers 404 there, so previews on social networks have no image.
+
 ### The static tier
 
 `carlinacms create --tier static` makes a site with no database or server:

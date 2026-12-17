@@ -48,6 +48,12 @@ recorded framework baseline. Customized or deleted mounts remain untouched.
 Commit `.carlinacms-profile.json` with the implementation so later upgrades
 can distinguish framework drift from intentional site behavior.
 
+A site created before the social image route (`src/routes/media/[id]/social.jpg/+server.ts`)
+shows it as `new`, and `--apply` copies it. A site that added its own copy
+meanwhile, usually one that exports `serveOriginalMedia`, shows it as
+`untracked`: delete the file and sync to take the template's, which serves the
+1200 px JPEG.
+
 ## Migration review
 
 For a release with package migrations:

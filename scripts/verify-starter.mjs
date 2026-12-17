@@ -439,6 +439,15 @@ async function verifyFirstRunEditor(
         'The about page does not share the social image its content file names.'
       );
     }
+    const social = await fetch(`${origin}/media/${contentMediaId}/social.jpg`);
+    if (
+      social.status !== 200 ||
+      !social.headers.get('content-type')?.startsWith('image/')
+    ) {
+      throw new Error(
+        `The social image the about page shares is served as ${social.status} ${social.headers.get('content-type')}.`
+      );
+    }
     const readHome = async () => {
       const response = await fetch(`${origin}/en`);
       return { status: response.status, html: await response.text() };

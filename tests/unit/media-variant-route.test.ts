@@ -16,6 +16,7 @@ const fixture = vi.hoisted(() => {
   const state = {
     registry: { mediaDerivatives: [] as unknown[] },
     rows: new Map<string, Variant[]>(),
+    assets: new Map<string, Record<string, unknown>>(),
     files: new Map<string, Uint8Array>(),
     columns: {} as Record<string, unknown>,
     queries: [] as Array<{
@@ -34,14 +35,20 @@ const fixture = vi.hoisted(() => {
   };
   const db = {
     select: vi.fn(() => {
-      let selectedRows: Variant[] = [];
+      let selectedRows: unknown[] = [];
       const query = {
         from: vi.fn(() => query),
         where: vi.fn((condition: unknown) => {
-          const conditions = (condition as { conditions: Condition[] })
-            .conditions;
+          const conditions = (condition as { conditions?: Condition[] })
+            .conditions ?? [condition as Condition];
           const valueFor = (column: unknown) =>
             conditions.find((entry) => entry.column === column)?.value;
+          const assetId = valueFor(state.columns.assetId);
+          if (assetId !== undefined) {
+            const asset = state.assets.get(String(assetId));
+            selectedRows = asset ? [asset] : [];
+            return query;
+          }
           const mediaId = valueFor(state.columns.mediaId);
           const kind = valueFor(state.columns.kind);
           const width = valueFor(state.columns.width);
@@ -111,16 +118,30 @@ vi.mock('@carlinacms/sveltekit/server/permissions', () => ({
   requireEditor: vi.fn()
 }));
 
-import { mediaVariants } from '@carlinacms/sveltekit/server/db/schema/core';
-import { serveMediaVariant } from '../../packages/cms-media/src/server/routes';
+import {
+  mediaAssets,
+  mediaVariants
+} from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  serveMediaVariant,
+  serveOriginalMedia,
+  serveSocialImage
+} from '../../packages/cms-media/src/server/routes';
 
 fixture.state.columns = {
+  assetId: mediaAssets.id,
   mediaId: mediaVariants.mediaId,
   kind: mediaVariants.kind,
   width: mediaVariants.width,
   format: mediaVariants.format
 };
 
+const jpeg = {
+  format: 'jpeg',
+  extension: 'jpg',
+  mimeType: 'image/jpeg',
+  quality: 82
+} as const;
 const webp = {
   format: 'webp',
   extension: 'webp',
@@ -175,6 +196,7 @@ function rowKey(kind: string, format: string, width: number) {
 function resetFixture() {
   fixture.state.registry = { mediaDerivatives: [] };
   fixture.state.rows.clear();
+  fixture.state.assets.clear();
   fixture.state.files.clear();
   fixture.state.queries.length = 0;
   vi.clearAllMocks();
@@ -396,5 +418,133 @@ describe('media variant route', () => {
     expect(fixture.storage.read).toHaveBeenCalledWith(
       responsive.storedFilename
     );
+  });
+});
+
+describe('social image route', () => {
+  beforeEach(resetFixture);
+
+  const socialRequest = (headers?: HeadersInit) => ({
+    params: { id: 'asset-1' },
+    request: new Request('https://cms.test/media/asset-1/social.jpg', {
+      headers
+    })
+  });
+  const revalidated = 'public, max-age=3600, must-revalidate';
+  const original = new Uint8Array([7, 7, 7, 7]);
+  function addOriginal() {
+    fixture.state.assets.set('asset-1', {
+      id: 'asset-1',
+      checksum: 'abc123',
+      mimeType: 'image/png',
+      byteSize: original.byteLength,
+      storedFilename: 'originals/asset-1.png',
+      originalFilename: 'asset.png',
+      updatedAt: new Date('2026-10-18T09:00:00.000Z')
+    });
+    fixture.state.files.set('originals/asset-1.png', original);
+  }
+
+  it('serves the 1200 px responsive JPEG', async () => {
+    const body = new Uint8Array([1, 2, 3]);
+    const row = variant(
+      'responsive',
+      'jpeg',
+      1200,
+      'social-1200',
+      'variants/social.jpg',
+      body.byteLength
+    );
+    configure([recipe('responsive', [webp, jpeg], [1200])], [{ row, body }]);
+    addOriginal();
+
+    const response = await serveSocialImage(socialRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/jpeg');
+    expect(response.headers.get('cache-control')).toBe(revalidated);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(body);
+    expect(fixture.state.queries).toEqual([
+      { mediaId: 'asset-1', kind: 'responsive', width: 1200, format: 'jpeg' }
+    ]);
+  });
+
+  it('answers 304 when the variant ETag matches', async () => {
+    const row = variant(
+      'responsive',
+      'jpeg',
+      1200,
+      'social-1200',
+      'variants/social.jpg',
+      3
+    );
+    const etag = `"variant-${row.id}-${row.updatedAt.getTime()}-${row.byteSize}"`;
+    configure([recipe('responsive', [jpeg], [1200])], [{ row }]);
+
+    const response = await serveSocialImage(
+      socialRequest({ 'if-none-match': etag })
+    );
+
+    expect(response.status).toBe(304);
+    expect(response.headers.get('cache-control')).toBe(revalidated);
+    expect(fixture.storage.read).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the original while the JPEG is not derived', async () => {
+    configure([recipe('responsive', [jpeg], [1200])], []);
+    addOriginal();
+
+    const response = await serveSocialImage(socialRequest());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(response.headers.get('cache-control')).toBe(revalidated);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(original);
+  });
+
+  it('falls back to the original when the variant file is gone', async () => {
+    const row = variant(
+      'responsive',
+      'jpeg',
+      1200,
+      'social-1200',
+      'variants/gone.jpg',
+      3
+    );
+    configure([recipe('responsive', [jpeg], [1200])], [{ row }]);
+    addOriginal();
+
+    const response = await serveSocialImage(socialRequest());
+
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(original);
+  });
+
+  it('keeps the original media address immutable', async () => {
+    addOriginal();
+
+    const response = await serveOriginalMedia(socialRequest());
+
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable'
+    );
+  });
+
+  it('falls back to the original when the recipes have no JPEG', async () => {
+    configure([recipe('responsive', [webp], [1200])], []);
+    addOriginal();
+
+    const response = await serveSocialImage(socialRequest());
+
+    expect(response.headers.get('content-type')).toBe('image/png');
+    expect(fixture.state.queries).toEqual([]);
+  });
+
+  it('answers 404 for an unknown asset', async () => {
+    configure([recipe('responsive', [jpeg], [1200])], []);
+
+    await expect(serveSocialImage(socialRequest())).rejects.toMatchObject({
+      status: 404
+    });
   });
 });
