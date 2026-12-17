@@ -3,6 +3,7 @@
   import EditableText from '@carlinacms/sveltekit/components/editable/EditableText.svelte';
   import SiteHeader from './SiteHeader.svelte';
   import SiteFooter from './SiteFooter.svelte';
+  import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   const {
     data,
     brand,
@@ -14,6 +15,7 @@
   locale={data.locale}
   navigation={data.navigation}
   variants={data.variants}
+  locales={data.locales}
   {currentPath}
   {brand}
   themeStorageKey={data.presentation?.theme?.preference?.storageKey}
@@ -32,9 +34,28 @@
     </p>
   </section>
 
+  {#if data.page.heroMedia}
+    <figure class="hero-image">
+      <ResponsiveImage
+        src={data.page.hero ?? data.page.heroMedia.original.src}
+        source={data.page.heroMedia}
+        alt={data.page.heroDecorative ? '' : (data.page.heroAlt ?? '')}
+        sizes="(min-width: 74rem) 72rem, calc(100vw - 2rem)"
+        loading="eager"
+        fetchpriority="high"
+        focalX={data.page.heroFocalX ?? 50}
+        focalY={data.page.heroFocalY ?? 50}
+      />
+    </figure>
+  {/if}
+
   <article class="body-copy">
     <EditableRichText field="body" value={data.page.bodyHtml} />
   </article>
 </main>
 
-<SiteFooter locale={data.locale} settings={data.settings} />
+<SiteFooter
+  locale={data.locale}
+  settings={data.settings}
+  editorLink={!data.staticTier}
+/>

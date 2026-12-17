@@ -35,7 +35,10 @@ Before the first commit, also run `pnpm carlinacms:doctor`,
 `bash quality/install-tools.sh`, `pnpm quality:static` and `pnpm test`.
 
 Pages, navigation, settings, redirects and images live in `content/*.json`
-(see `docs/content.md`); check them with `pnpm content:verify`.
+(see `docs/content.md`); check them with `pnpm content:verify`. A site created
+with `--tier static` builds them into plain files for a static host, with no
+database or server (see `docs/static-hosting.md`); `pnpm run setup` is for the
+full tier.
 
 The development example intentionally uses that content as a fallback,
 loopback URLs, and no database until `pnpm run setup` has run. Start production

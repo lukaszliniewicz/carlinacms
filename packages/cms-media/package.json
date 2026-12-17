@@ -34,6 +34,7 @@
     "./server/library": "./src/server/library.ts",
     "./server/storage": "./src/server/storage.ts",
     "./server/worker": "./src/server/worker.ts",
+    "./server/derivative-rendering": "./src/server/derivative-rendering.ts",
     "./server/openverse": "./src/server/openverse.ts",
     "./server/openverse-import": "./src/server/openverse-import.ts",
     "./server/mount": "./src/server/mount.ts",

@@ -1062,6 +1062,49 @@ describe('CarlinaCMS distribution tooling', () => {
     }
   }, 90_000);
 
+  it('creates a static-tier site of core pages only', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-cli-test-')
+    );
+    const target = path.join(temporaryRoot, 'static');
+    try {
+      const output = await execute(
+        process.execPath,
+        ['packages/cms-cli/src/cli.mjs', 'create', target, '--tier', 'static'],
+        { cwd: process.cwd(), env: process.env }
+      );
+      const manifest = JSON.parse(
+        await readFile(path.join(target, 'package.json'), 'utf8')
+      );
+      expect(manifest.carlinacms).toMatchObject({
+        role: 'site',
+        tier: 'static'
+      });
+      expect(manifest.devDependencies).toHaveProperty(
+        '@sveltejs/adapter-static'
+      );
+      expect(output.stdout).toContain('Tier: static');
+      expect(output.stdout).not.toContain('pnpm run setup');
+      await expect(
+        execute(
+          process.execPath,
+          [
+            'packages/cms-cli/src/cli.mjs',
+            'create',
+            path.join(temporaryRoot, 'refused'),
+            '--tier',
+            'static',
+            '--preset',
+            'card'
+          ],
+          { cwd: process.cwd(), env: process.env }
+        )
+      ).rejects.toThrow(/core pages only/u);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  }, 90_000);
+
   it('runs the card preset with inline workers', async () => {
     const temporaryRoot = await mkdtemp(
       path.join(tmpdir(), 'carlinacms-cli-test-')

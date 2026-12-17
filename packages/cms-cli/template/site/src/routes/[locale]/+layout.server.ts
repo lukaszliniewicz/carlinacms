@@ -15,6 +15,9 @@ import {
 } from '@carlinacms/sveltekit/server/presentation-service';
 import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
 import '$lib/site/application';
+import { staticTier } from '$lib/site/server/tier';
+
+export const prerender = staticTier;
 
 export const load: LayoutServerLoad = async ({ params, locals }) => {
   const [locales, configuration] = await Promise.all([
@@ -44,6 +47,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
     settings,
     messages,
     presentation,
+    // A static site has no editor to sign in to.
+    staticTier,
     user: locals.user
   };
   return locals.user ? data : projectAnonymousPublicData(data);

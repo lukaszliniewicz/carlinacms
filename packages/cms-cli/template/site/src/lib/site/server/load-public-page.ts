@@ -1,3 +1,4 @@
+import { building } from '$app/environment';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
 import {
   getPage,
@@ -11,6 +12,8 @@ import { isDataBlock } from '@carlinacms/core/data-blocks';
 import '$lib/site/application';
 import { siteCmsRegistry } from '../registry';
 import { applicationRuntime } from './application-runtime';
+import { withStaticMedia } from './static-media';
+import { staticTier } from './tier';
 
 export async function loadPublicPage(
   locale: string,
@@ -21,14 +24,14 @@ export async function loadPublicPage(
     cookies: Cookies;
   }
 ) {
-  const editMode = resolveEditMode(
-    request.locals.user,
-    request.url,
-    request.cookies
-  );
+  // A prerendered page has no visitor: no session, no query string.
+  const editMode = building
+    ? false
+    : resolveEditMode(request.locals.user, request.url, request.cookies);
   const loaded = await getPage(locale, { slug }, editMode);
   if (!loaded) error(404, 'Page not found.');
-  const page = await applicationRuntime.decoratePage(loaded);
+  const decorated = await applicationRuntime.decoratePage(loaded);
+  const page = staticTier ? withStaticMedia(decorated) : decorated;
   if (page.href && page.href !== request.url.pathname) {
     redirect(308, `${localizedPath(page)}${editMode ? '?edit=1' : ''}`);
   }
@@ -36,7 +39,9 @@ export async function loadPublicPage(
     (items) => applicationRuntime.decoratePages(items)
   );
   const alternates = variants.filter((variant) => variant.id !== page.id);
-  const requestedTarget = request.url.searchParams.get('target');
+  const requestedTarget = building
+    ? null
+    : request.url.searchParams.get('target');
   const alternate =
     alternates.find((variant) => variant.locale === requestedTarget) ??
     variants.find((variant) => variant.id === page.sourcePageId) ??

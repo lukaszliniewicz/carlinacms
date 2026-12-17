@@ -747,9 +747,44 @@ export function createProjectInspector({ packageDirectory }) {
       }
     }
 
+    const staticTier = manifest.carlinacms?.tier === 'static';
+    if (
+      manifest.carlinacms?.tier !== undefined &&
+      !['static', 'full'].includes(manifest.carlinacms.tier)
+    ) {
+      addResult(
+        report,
+        'error',
+        'site-tier',
+        'package.json carlinacms.tier must be "static" or "full".'
+      );
+    } else if (staticTier) {
+      const adapterInstalled = Boolean(
+        manifest.devDependencies?.['@sveltejs/adapter-static'] ??
+        manifest.dependencies?.['@sveltejs/adapter-static']
+      );
+      addResult(
+        report,
+        adapterInstalled ? 'ok' : 'error',
+        'site-tier',
+        adapterInstalled
+          ? 'Static tier: pnpm build writes plain files; no database or server.'
+          : 'The static tier needs @sveltejs/adapter-static.'
+      );
+    }
+
     if (schema?.journal) {
       const journalPath = path.resolve(projectDirectory, schema.journal);
-      if (!(await pathExists(journalPath))) {
+      if (!(await pathExists(journalPath)) && staticTier) {
+        // A static site has no database. The journal appears when the site
+        // moves to the full tier and `pnpm run setup` generates it.
+        addResult(
+          report,
+          'ok',
+          'schema-journal',
+          `Static tier: no migration journal until the site moves to the full tier.`
+        );
+      } else if (!(await pathExists(journalPath))) {
         addResult(
           report,
           'error',

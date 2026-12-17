@@ -60,15 +60,23 @@ jobs:
       - name: Check the content files
         run: pnpm content:verify
 
+      # A static-tier site has no database: docs/static-hosting.md.
+      - name: Read the site tier
+        id: tier
+        run: echo "tier=$(node -p 'require("./package.json").carlinacms?.tier ?? "full"')" >> "$GITHUB_OUTPUT"
+
       - name: Detect migration drift
+        if: steps.tier.outputs.tier != 'static'
         run: |
           pnpm db:generate
           git diff --exit-code -- drizzle carlinacms.schema.json
 
       - name: Apply migrations to the disposable database
+        if: steps.tier.outputs.tier != 'static'
         run: pnpm db:migrate
 
       - name: Seed the disposable database
+        if: steps.tier.outputs.tier != 'static'
         run: |
           pnpm db:seed
           pnpm db:seed

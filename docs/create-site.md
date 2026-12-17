@@ -174,6 +174,19 @@ usage, and `pnpm run setup` imports the images and seeds again. The generated
 `docs/content.md` describes the files for editors and agents; the package
 ships their JSON Schemas in `@carlinacms/sveltekit/schemas/`.
 
+### The static tier
+
+`carlinacms create --tier static` makes a site with no database or server:
+`"carlinacms": { "tier": "static" }` in `package.json` switches the adapter
+to `@sveltejs/adapter-static`, prerenders the public routes from the content
+files and makes `pnpm build` write the hosts' `_headers` (from
+`staticHostHeaders()` in `@carlinacms/sveltekit/server/security-headers`,
+the same headers `createSiteHandle` sends) and `_redirects`. Cloudflare Pages
+and Netlify are supported; GitHub Pages is not, because it cannot send the
+security headers. The tier serves core pages only. Removing the field and
+running `pnpm run setup` moves the site to the full tier, seeded from the same
+files. The generated `docs/static-hosting.md` has the details.
+
 Every server entry point must import this bootstrap before it calls services
 that read the active application. Import it from hooks, workers, tests, CLI
 scripts, and standalone request handlers.

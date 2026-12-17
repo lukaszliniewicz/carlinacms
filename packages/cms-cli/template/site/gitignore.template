@@ -14,3 +14,6 @@ coverage/
 .quality-reports/
 
 .temp/
+
+# Image derivatives pnpm media:derive makes for the static tier
+static/media/

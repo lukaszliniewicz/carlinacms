@@ -653,6 +653,27 @@ async function verifyInlineWorkers(origin, cookie, pageId) {
   );
 }
 
+/** Installs a generated site from the packed tarballs, never the registry. */
+async function writeArtifactWorkspace(directory) {
+  const overrideLines = artifactManifest.packages
+    .map((artifact) => {
+      const relativeArchive = path
+        .relative(directory, path.join(packageArtifactDirectory, artifact.file))
+        .replaceAll('\\', '/');
+      return `  '${artifact.name}': 'file:${relativeArchive}'`;
+    })
+    .join('\n');
+  await writeFile(
+    path.join(directory, 'pnpm-workspace.yaml'),
+    `packages: []\n\n` +
+      `overrides:\n${overrideLines}\n\n` +
+      `allowBuilds:\n` +
+      `  esbuild: true\n` +
+      `  sharp: true\n`,
+    'utf8'
+  );
+}
+
 const contentFixtureKey = 'fixture-harbour';
 
 /**
@@ -764,6 +785,336 @@ async function verifyContentMediaLinks(seedPrefix) {
     throw new Error('The home page publication does not carry its hero.');
   }
   return asset.id;
+}
+
+const staticSiteId = 'carlina-static';
+
+/** Drops every table the previous leg left, so a second setup starts empty. */
+async function emptyStarterSchema() {
+  const connection = await createConnection({
+    host: starterDatabaseTarget.host,
+    port: starterDatabaseTarget.port,
+    user: starterDatabaseTarget.username,
+    password: starterDatabaseTarget.password,
+    database: starterDatabaseTarget.databaseName
+  });
+  try {
+    const [tables] = await connection.query(
+      'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE()'
+    );
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0');
+    for (const table of tables) {
+      await connection.query(`DROP TABLE \`${table.name}\``);
+    }
+    await connection.query('SET FOREIGN_KEY_CHECKS = 1');
+  } finally {
+    await connection.end();
+  }
+  await assertEmptyStarterSchema();
+}
+
+const htmlTitle = (html) => /<title>([^<]*)<\/title>/u.exec(html)?.[1];
+
+/**
+ * Scenario A on the static tier: create, install from the tarballs, edit the
+ * content files (a new page, a navigation entry, a redirect and an image),
+ * check and build with no database, and serve the result as the supported
+ * hosts do. With a database, the same site then moves to the full tier:
+ * one setup seeds it from the same files, images linked, and its server
+ * serves the same pages.
+ */
+async function verifyStaticTier(cliPackageRoot, workDirectory) {
+  const directory = path.join(workDirectory, 'static-site');
+  await run(
+    'node',
+    [
+      path.join(cliPackageRoot, 'src', 'cli.mjs'),
+      'create',
+      directory,
+      ...creationArguments.map((value) =>
+        value === 'carlina-starter' ? staticSiteId : value
+      ),
+      '--tier',
+      'static'
+    ],
+    workDirectory
+  );
+  const manifestPath = path.join(directory, 'package.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  if (manifest.carlinacms?.tier !== 'static') {
+    throw new Error('create --tier static did not mark the site static.');
+  }
+  await writeArtifactWorkspace(directory);
+
+  // An agent's content edit: a page with a navigation entry, a redirect
+  // from its old address, and an image.
+  await addContentFixture(directory);
+  const pagesPath = path.join(directory, 'content', 'pages.json');
+  const content = JSON.parse(await readFile(pagesPath, 'utf8'));
+  const contactPage = (slug, title, description) => ({
+    slug,
+    updatedAt: '2026-12-17',
+    title,
+    introduction: description,
+    body: `<p>${description}</p>`,
+    seo: { description }
+  });
+  content.pages.push({
+    key: 'contact',
+    translations: {
+      en: {
+        ...contactPage('contact', 'Contact us', 'How to reach the team.'),
+        // A link to a redirected address must not stop the prerender.
+        body: '<p>How to reach the team, also at <a href="/en/reach-us">the old address</a>.</p>'
+      },
+      pl: contactPage('kontakt', 'Kontakt', 'Jak skontaktować się z zespołem.')
+    }
+  });
+  await writeFile(pagesPath, `${JSON.stringify(content, null, 2)}\n`, 'utf8');
+  const navigationPath = path.join(directory, 'content', 'navigation.json');
+  const navigation = JSON.parse(await readFile(navigationPath, 'utf8'));
+  navigation.areas.primary.push({
+    page: 'contact',
+    labels: { en: 'Contact', pl: 'Kontakt' }
+  });
+  await writeFile(
+    navigationPath,
+    `${JSON.stringify(navigation, null, 2)}\n`,
+    'utf8'
+  );
+  const redirectsPath = path.join(directory, 'content', 'redirects.json');
+  const redirects = JSON.parse(await readFile(redirectsPath, 'utf8'));
+  redirects.redirects.push({
+    from: '/en/reach-us',
+    to: '/en/contact',
+    status: 301
+  });
+  await writeFile(
+    redirectsPath,
+    `${JSON.stringify(redirects, null, 2)}\n`,
+    'utf8'
+  );
+
+  await run('pnpm', ['install'], directory);
+  await run('pnpm', ['content:verify'], directory);
+  const doctor = await run(
+    'pnpm',
+    ['exec', 'carlinacms', 'doctor', '--json'],
+    directory,
+    { capture: true }
+  );
+  if (!doctor.stdout.includes('Static tier')) {
+    throw new Error('doctor did not recognise the static tier.');
+  }
+  await run('pnpm', ['quality:static'], directory);
+  await run('pnpm', ['test'], directory, { env: { DATABASE_URL: '' } });
+  await run('pnpm', ['build'], directory, { env: { DATABASE_URL: '' } });
+
+  const build = path.join(directory, 'build');
+  const read = (relative) => readFile(path.join(build, relative), 'utf8');
+  for (const relative of [
+    'index.html',
+    '404.html',
+    'en.html',
+    'pl.html',
+    'en/about.html',
+    'pl/o-stronie.html',
+    'en/contact.html',
+    'pl/kontakt.html',
+    'sitemap.xml',
+    'robots.txt',
+    '_headers',
+    '_redirects',
+    `media/${contentFixtureKey}/social.jpg`
+  ]) {
+    if (!(await pathExists(path.join(build, relative)))) {
+      throw new Error(`The static build has no ${relative}.`);
+    }
+  }
+  for (const relative of [
+    'index.js',
+    'handler.js',
+    'admin',
+    'api',
+    'healthz'
+  ]) {
+    if (await pathExists(path.join(build, relative))) {
+      throw new Error(`The static build contains ${relative}.`);
+    }
+  }
+  const home = await read('en.html');
+  const pictureSources = [...home.matchAll(/srcset="([^"]+)"/gu)].flatMap(
+    (match) => match[1].split(',').map((entry) => entry.trim().split(' ')[0])
+  );
+  if (!home.includes('<picture') || pictureSources.length === 0) {
+    throw new Error('The static home page does not render its hero picture.');
+  }
+  for (const source of pictureSources) {
+    if (!(await pathExists(path.join(build, source)))) {
+      throw new Error(`The hero picture names ${source}, which was not built.`);
+    }
+  }
+  if (
+    !(await read('en/about.html')).includes(
+      `/media/${contentFixtureKey}/social.jpg`
+    )
+  ) {
+    throw new Error('The static about page does not share its social image.');
+  }
+  if (!/href="[./]*en\/contact"/u.test(await read('en.html'))) {
+    throw new Error('The new navigation entry is not in the static header.');
+  }
+  if ((await read('en.html')).includes('/admin/login')) {
+    throw new Error(
+      'The static footer links to an editor that does not exist.'
+    );
+  }
+  const chooser = await read('index.html');
+  if (
+    !chooser.includes('/choose-language.js') ||
+    !chooser.includes('url=/en') ||
+    !chooser.includes('hreflang="pl"')
+  ) {
+    throw new Error('The static / does not choose a language.');
+  }
+  if ((await read('_redirects')).trim() !== '/en/reach-us /en/contact 301') {
+    throw new Error('The static _redirects file does not hold the redirect.');
+  }
+
+  // Served as Cloudflare Pages and Netlify serve it.
+  await run('pnpm', ['test:public'], directory);
+  const server = spawn(
+    process.execPath,
+    ['scripts/static-server.mjs', '4181'],
+    { cwd: directory, stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  const titles = new Map();
+  try {
+    await new Promise((resolve, reject) => {
+      server.stdout.once('data', resolve);
+      server.once('exit', () => reject(new Error('The static server exited.')));
+    });
+    const origin = 'http://127.0.0.1:4181';
+    const page = await fetch(`${origin}/en/about`);
+    for (const [name, expected] of [
+      ['x-content-type-options', 'nosniff'],
+      ['referrer-policy', 'strict-origin-when-cross-origin'],
+      ['cross-origin-opener-policy', 'same-origin']
+    ]) {
+      if (page.headers.get(name) !== expected) {
+        throw new Error(`The static site does not send ${name}: ${expected}.`);
+      }
+    }
+    if (
+      !page.headers
+        .get('content-security-policy')
+        ?.startsWith("default-src 'self';")
+    ) {
+      throw new Error('The static site sends no Content-Security-Policy.');
+    }
+    const missing = await fetch(`${origin}/en/no-such-page`);
+    if (
+      missing.status !== 404 ||
+      !(await missing.text()).includes('Page not found.')
+    ) {
+      throw new Error(
+        `An unknown static path returned ${missing.status} without the 404 page.`
+      );
+    }
+    const slashed = await fetch(`${origin}/en/about/`, { redirect: 'manual' });
+    if (
+      slashed.status !== 308 ||
+      slashed.headers.get('location') !== '/en/about'
+    ) {
+      throw new Error('The static server kept a trailing-slash address.');
+    }
+    const moved = await fetch(`${origin}/en/reach-us`, { redirect: 'manual' });
+    if (
+      moved.status !== 301 ||
+      moved.headers.get('location') !== '/en/contact'
+    ) {
+      throw new Error('The static redirect did not answer 301 to /en/contact.');
+    }
+    for (const pagePath of ['/en', '/pl', '/en/about', '/pl/kontakt']) {
+      titles.set(
+        pagePath,
+        htmlTitle(await (await fetch(`${origin}${pagePath}`)).text())
+      );
+    }
+  } finally {
+    server.kill();
+  }
+  if (!starterDatabaseUrl) return [];
+
+  // The same site moves to the full tier: one field and one setup.
+  delete manifest.carlinacms.tier;
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  );
+  await emptyStarterSchema();
+  const environment = {
+    DATABASE_URL: starterDatabaseUrl,
+    MEDIA_ROOT: path.join(workDirectory, 'static-site-media'),
+    ALLOW_CONTENT_FALLBACK: 'false'
+  };
+  await run(
+    'pnpm',
+    [
+      'run',
+      'setup',
+      '--email',
+      'static-admin@starter.example',
+      '--name',
+      'Static Admin'
+    ],
+    directory,
+    {
+      env: {
+        ...environment,
+        BOOTSTRAP_ADMIN_PASSWORD: firstRunAdministrator.password
+      }
+    }
+  );
+  await rm(path.join(directory, '.env'));
+  const seedPrefix = `site-${createHash('sha256')
+    .update(staticSiteId)
+    .digest('hex')
+    .slice(0, 12)}`;
+  const mediaId = await verifyContentMediaLinks(seedPrefix);
+  await run('pnpm', ['build'], directory);
+  await withProductionServer(
+    directory,
+    { ...environment, ALLOW_CONTENT_FALLBACK: 'true' },
+    async (origin) => {
+      for (const [pagePath, title] of titles) {
+        const response = await fetch(`${origin}${pagePath}`);
+        const html = await response.text();
+        if (response.status !== 200 || htmlTitle(html) !== title) {
+          throw new Error(
+            `The full tier serves ${pagePath} as "${htmlTitle(html)}" (${response.status}); the static build had "${title}".`
+          );
+        }
+      }
+      const about = await (await fetch(`${origin}/en/about`)).text();
+      if (!about.includes(`/media/${mediaId}/social.jpg`)) {
+        throw new Error('The full tier lost the about page’s social image.');
+      }
+      const moved = await fetch(`${origin}/en/reach-us`, {
+        redirect: 'manual',
+        headers: { accept: 'text/html' }
+      });
+      if (
+        !new URL(moved.headers.get('location') ?? '', origin).pathname.endsWith(
+          '/en/contact'
+        )
+      ) {
+        throw new Error('The full tier did not seed the content redirect.');
+      }
+    }
+  );
+  return ['static-to-full-tier-seed'];
 }
 
 const creationArguments = [
@@ -1040,33 +1391,7 @@ try {
 
   const manifestPath = path.join(siteDirectory, 'package.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const overrides = {};
-  for (const artifact of artifactManifest.packages) {
-    const relativeArchive = path
-      .relative(
-        siteDirectory,
-        path.join(packageArtifactDirectory, artifact.file)
-      )
-      .replaceAll('\\', '/');
-    overrides[artifact.name] = `file:${relativeArchive}`;
-  }
-  await writeFile(
-    manifestPath,
-    `${JSON.stringify(manifest, null, 2)}\n`,
-    'utf8'
-  );
-  const overrideLines = Object.entries(overrides)
-    .map(([name, value]) => `  '${name}': '${value}'`)
-    .join('\n');
-  await writeFile(
-    path.join(siteDirectory, 'pnpm-workspace.yaml'),
-    `packages: []\n\n` +
-      `overrides:\n${overrideLines}\n\n` +
-      `allowBuilds:\n` +
-      `  esbuild: true\n` +
-      `  sharp: true\n`,
-    'utf8'
-  );
+  await writeArtifactWorkspace(siteDirectory);
 
   const generatedSource = await directorySnapshot(
     path.join(siteDirectory, 'src')
@@ -1300,6 +1625,11 @@ try {
     await verifySeedLeavesEditsAlone(siteDirectory, persistentEnvironment);
   }
 
+  const staticChecks = await verifyStaticTier(
+    path.join(cliExtractDirectory, 'package'),
+    verificationDirectory
+  );
+
   await writeFile(
     path.join(artifactRoot, 'starter-verification.json'),
     `${JSON.stringify(
@@ -1345,7 +1675,11 @@ try {
           'anonymous-public-bundle-excludes-editor',
           'built-public-seo-payload-and-asset-budgets',
           'production-start',
-          'media-and-mcp-module-load'
+          'media-and-mcp-module-load',
+          'static-tier-create-content-edit-build',
+          'static-tier-headers-redirects-and-404',
+          'static-tier-hero-picture-and-derivatives',
+          ...staticChecks
         ]
       },
       null,

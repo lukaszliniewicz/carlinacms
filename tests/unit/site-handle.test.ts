@@ -442,6 +442,56 @@ describe('createSiteHandle', () => {
     expect(response.headers.has('Cache-Control')).toBe(false);
   });
 
+  it('sends a page response the headers a static site writes to _headers', async () => {
+    const { staticHostHeaders } =
+      await import('@carlinacms/sveltekit/server/security-headers');
+    const parse = (file: string) => {
+      const blocks = new Map<string, Map<string, string>>();
+      let current: Map<string, string> | undefined;
+      for (const line of file.split('\n')) {
+        if (!line.trim()) continue;
+        if (!line.startsWith(' ')) {
+          current = new Map();
+          blocks.set(line, current);
+          continue;
+        }
+        const separator = line.indexOf(':');
+        current?.set(
+          line.slice(0, separator).trim(),
+          line.slice(separator + 1).trim()
+        );
+      }
+      return blocks;
+    };
+    for (const staging of [false, true]) {
+      if (staging) process.env.STAGING_NOINDEX = 'true';
+      const { response } = await run({ path: '/en/about' });
+      const site = parse(staticHostHeaders({ stagingNoindex: staging }));
+      const all = site.get('/*');
+      expect(all?.size).toBe(staging ? 6 : 5);
+      for (const [name, value] of all ?? []) {
+        expect(response.headers.get(name)).toBe(value);
+      }
+      expect([...(site.get('/_app/immutable/*') ?? [])]).toEqual([
+        ['Cache-Control', 'public, max-age=31536000, immutable']
+      ]);
+    }
+    const sources = {
+      imageSources: ['https://tile.openstreetmap.org'],
+      connectSources: ['https://api.example']
+    };
+    delete process.env.STAGING_NOINDEX;
+    const { response } = await run(
+      { path: '/en' },
+      { contentSecurityPolicy: sources }
+    );
+    expect(
+      parse(staticHostHeaders(sources))
+        .get('/*')
+        ?.get('Content-Security-Policy')
+    ).toBe(response.headers.get('Content-Security-Policy'));
+  });
+
   it('adds staging noindex to the response privacy policy', async () => {
     process.env.STAGING_NOINDEX = 'true';
     const { response } = await run({ path: '/page' });

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { and, eq, gte, isNull, lt, or } from 'drizzle-orm';
-import sharp, { type Sharp } from 'sharp';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
@@ -11,10 +10,8 @@ import {
   mediaJobs,
   mediaVariants
 } from '@carlinacms/sveltekit/server/db/schema/core';
-import {
-  planMediaDerivatives,
-  type MediaDerivativeFormatDefinition
-} from '../derivatives';
+import { planMediaDerivatives } from '../derivatives';
+import { renderMediaDerivative } from './derivative-rendering';
 import { getMediaStorage } from './storage';
 
 export interface MediaWorkerOptions {
@@ -39,26 +36,6 @@ function positiveInteger(
     throw new Error(`${label} must be a positive integer.`);
   }
   return resolved;
-}
-
-function encode(pipeline: Sharp, definition: MediaDerivativeFormatDefinition) {
-  if (definition.format === 'avif') {
-    return pipeline.avif({
-      quality: definition.quality,
-      effort: definition.effort
-    });
-  }
-  if (definition.format === 'webp') {
-    return pipeline.webp({
-      quality: definition.quality,
-      effort: definition.effort
-    });
-  }
-  return pipeline.jpeg({
-    quality: definition.quality,
-    progressive: definition.progressive,
-    mozjpeg: definition.mozjpeg
-  });
 }
 
 /** A stop arrived between two derivatives of a job. */
@@ -236,17 +213,7 @@ export function createMediaWorker(options: MediaWorkerOptions = {}) {
         await renewLease(job.id);
         const filename = `${asset.id}-${plan.width}-${randomUUID()}.${plan.format.extension}`;
         const storedFilename = `variants/${filename}`;
-        let pipeline = sharp(input)
-          .rotate()
-          .resize({
-            width: plan.width,
-            withoutEnlargement: true
-          })
-          .toColorspace('srgb');
-        pipeline = encode(pipeline, plan.format);
-        const { data, info } = await pipeline.toBuffer({
-          resolveWithObject: true
-        });
+        const { data, ...info } = await renderMediaDerivative(input, plan);
         await renewLease(job.id);
         let published = false;
         let writeAttempted = false;
