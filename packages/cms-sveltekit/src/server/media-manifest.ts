@@ -116,6 +116,22 @@ class ManifestFailure extends Error {
   }
 }
 
+/**
+ * The failure code `importMediaManifest` would give a manifest's format
+ * (`invalid_asset`, `unsafe_file_path`, …), or undefined when the format is
+ * acceptable. It reads neither the files nor the database, so a site can
+ * check its manifest before setup imports it.
+ */
+export function mediaManifestFormatProblem(input: unknown): string | undefined {
+  try {
+    parseManifest(input);
+    return undefined;
+  } catch (cause) {
+    if (cause instanceof ManifestFailure) return cause.code;
+    throw cause;
+  }
+}
+
 function failureReceipt(
   code: string,
   key?: string,

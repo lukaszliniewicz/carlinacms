@@ -31,7 +31,14 @@ const contentKey = z
   .string()
   .max(40)
   .regex(keyPattern, 'Use lower-case letters, digits and single hyphens.');
-const mediaKey = z.string().min(1).max(100);
+// One safe name: the static build writes each image under static/media/<key>.
+const mediaKey = z
+  .string()
+  .max(100)
+  .regex(
+    /^[A-Za-z0-9](?:[A-Za-z0-9_-]|\.(?!\.))*$/u,
+    'Use letters, digits, hyphens, underscores and single dots.'
+  );
 const text = (max: number) => z.string().max(max);
 const requiredText = (max: number) => z.string().trim().min(1).max(max);
 const isoDate = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
@@ -85,7 +92,11 @@ export const sitePagesFileSchema = z.strictObject({
 const sitePath = z
   .string()
   .max(500)
-  .regex(/^\/(?!\/)[^\s?#\\]*$/, 'Use a site path that starts with one "/".');
+  .regex(
+    // Hosts read `*` and `/:name` in _redirects as patterns.
+    /^\/(?!\/)(?!.*\/:)[^\s?#\\*]*$/u,
+    'Use a site path that starts with one "/", without "*" or "/:".'
+  );
 
 /** The rules `pnpm media:manifest` applies to a file path, checked earlier. */
 const mediaFilePath = z

@@ -331,7 +331,7 @@ describe('site content files', () => {
       locales: ['en', 'pl', 'ar', 'es-ar']
     }).map((problem) => `${problem.path}: ${problem.message}`);
     expect(messages).toEqual([
-      'redirects.json: redirects[0].to: Use a site path that starts with one "/".',
+      'redirects.json: redirects[0].to: Use a site path that starts with one "/", without "*" or "/:".',
       'media.json: assets[0].file: Use a relative path inside content/media, with "/" between folders.'
     ]);
     (
@@ -346,6 +346,24 @@ describe('site content files', () => {
     ).toContain(
       'the "ar" page "a-es" and the "es-ar" page "a" derive the same id "site-0123456789ab-a-es-ar"; rename one key.'
     );
+  });
+
+  it('refuses host pattern syntax in redirects and media keys that name a path', () => {
+    const input = files({
+      redirects: {
+        redirects: [
+          { from: '/en/*', to: '/en/about' },
+          { from: '/en/:slug', to: '/en' }
+        ]
+      }
+    });
+    (input.media as { assets: Array<Record<string, unknown>> }).assets[0]!.key =
+      '../../content';
+    expect(problemsOf(input).map((problem) => problem.path)).toEqual([
+      'redirects.json: redirects[0].from',
+      'redirects.json: redirects[1].from',
+      'media.json: assets[0].key'
+    ]);
   });
 
   it('keeps a default SEO title within its column', () => {

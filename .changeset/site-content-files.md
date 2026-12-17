@@ -20,12 +20,16 @@ at live page addresses or lead in a circle. Navigation items in several areas
 get ids per area, and an item may link to a path of the site that is not a
 page, such as a module's listing. It
 throws one `SiteContentError` that lists every problem with its file and JSON
-path. The package ships JSON Schemas for the files in `schemas/`.
+path. Media keys are single safe names, and redirect paths may not use the
+hosts' pattern syntax (`*`, `/:name`). The package ships JSON Schemas for the
+files in `schemas/`. `mediaManifestFormatProblem` from
+`@carlinacms/sveltekit/server/media-manifest` reports, without reading files
+or the database, why `importMediaManifest` would refuse a manifest's format.
 
 New sites keep their content in `content/`, with `docs/content.md` for
 editors and agents. `src/lib/site/content.ts` parses the files for the
-fallback provider, and `pnpm content:verify` checks them, and each image
-against its SHA-256, without a build or a database; the generated CI runs it.
+fallback provider, and `pnpm content:verify` checks them, each image
+against its SHA-256 and `media.json` against the media import's rules, without a build or a database; the generated CI runs it.
 The seed reads the same files. It links a page's hero and social image to the
 asset the media import stored with the same checksum, writes the page's media
 usage rows, and seeds `redirects.json` into the redirect table without

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SiteContentError } from '@carlinacms/sveltekit/server/content/site-content';
+import { mediaManifestFormatProblem } from '@carlinacms/sveltekit/server/media-manifest';
 
 const mediaRoot = path.resolve('content/media');
 
@@ -22,6 +23,16 @@ async function verify(): Promise<string[]> {
     throw cause;
   }
   const problems: string[] = [];
+  // The full tier's import is stricter than the pages need (media types,
+  // usages); check it here rather than halfway through setup.
+  const importProblem = mediaManifestFormatProblem(
+    JSON.parse(await readFile('content/media.json', 'utf8'))
+  );
+  if (importProblem) {
+    problems.push(
+      `media.json: pnpm media:manifest would refuse it (${importProblem}).`
+    );
+  }
   for (const asset of content.media) {
     const file = path.resolve(mediaRoot, ...asset.file.split('/'));
     if (!file.startsWith(mediaRoot + path.sep)) {

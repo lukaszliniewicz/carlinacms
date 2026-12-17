@@ -64,6 +64,9 @@ editor that understands JSON Schema completes and checks fields as you type.
 - `seo.title` defaults to `<title> | <site name>`, or to the title alone when
   that would pass 255 characters.
 - `kind` defaults to `standard`; other kinds must be declared by the site.
+- Every active language needs a published `home` translation: `/` and the
+  language switcher send visitors to it. List a language in the home page's
+  `untranslated` only while that language is a draft.
 
 Ids, page groups, translation sources and navigation addresses are derived
 from the keys; do not write them.
@@ -122,8 +125,10 @@ Put the file in `content/media/` and describe it in `media.json`:
 }
 ```
 
-Pages refer to an image by its `key`. Each file is listed once, under one
-key. Heroes and social images are raster
+Pages refer to an image by its `key`: letters, digits, hyphens, underscores
+and single dots. Each file is listed once, under one key. `pnpm
+content:verify` also checks the file against the rules of the full tier's
+media import (accepted types, usages). Heroes and social images are raster
 (JPEG, PNG, WebP or AVIF). A hero that is not `"decorative": true` needs alt
 text, from the translation's `heroAlt` or from `media.json`.
 

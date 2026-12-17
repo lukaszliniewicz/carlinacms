@@ -273,7 +273,7 @@ try {
       step('Content media (pnpm media:manifest, then pnpm db:seed)');
       // The import records who added the images; a suspended account may not.
       const administrator = (await administrators(childEnvironment)).find(
-        (row) => !row.banned
+        (row) => row.status === 'active'
       );
       if (!administrator) {
         throw new Error(
