@@ -6,6 +6,7 @@ import {
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
+  changePageSlugInputSchema,
   createAppPasswordInputSchema,
   createSourcePageInputSchema,
   createTranslationInputSchema,
@@ -30,6 +31,7 @@ import {
   restorePageRevisionInputSchema,
   restoreThemeRevisionInputSchema,
   revokeAppPasswordInputSchema,
+  schedulePageInputSchema,
   revokeOAuthGrantInputSchema,
   toolEnvelopeSchema,
   translationStatusInputSchema,
@@ -1078,8 +1080,13 @@ export function registerCoreMcpOperations(
               : failure(
                   result.status,
                   result.message,
-                  undefined,
-                  'code' in result ? result.code : undefined
+                  'details' in result ? result.details : undefined,
+                  'code' in result
+                    ? result.code
+                    : 'details' in result &&
+                        typeof result.details?.code === 'string'
+                      ? result.details.code
+                      : undefined
                 )
           };
         }
@@ -1461,10 +1468,153 @@ export function registerCoreMcpOperations(
     credential,
     siteDefinition,
     registry,
+    'page.change-slug',
+    {
+      description:
+        'Move one localized page to a new address after explicit approval. A live page keeps working at the old address through a permanent redirect; redirects and navigation links to the old address follow it. Other languages keep their addresses. The home page cannot move.',
+      inputSchema: changePageSlugInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: publishAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('page.change-slug'),
+        args,
+        async () => {
+          const result = await invoke(
+            'page.change-slug',
+            {
+              pageId: args.pageId,
+              slug: args.slug,
+              lockVersion: args.lockVersion
+            },
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.data)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
+          };
+        }
+      )
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'page.schedule',
+    {
+      description:
+        'After explicit approval, schedule the saved draft of one localized page for publication at publishAt (ISO 8601 with offset, at least one minute and at most two years ahead). The draft is validated now and published as it is now; later edits are not included unless it is scheduled again. Publishing or unpublishing the page by hand cancels the schedule.',
+      inputSchema: schedulePageInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: publishAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('page.schedule'),
+        args,
+        async () => {
+          const result = await invoke(
+            'page.schedule',
+            {
+              pageId: args.pageId,
+              publishAt: args.publishAt,
+              lockVersion: args.lockVersion,
+              ...(args.reviewDecision
+                ? { reviewDecision: args.reviewDecision }
+                : {})
+            },
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.data)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
+          };
+        }
+      )
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'page.cancel-schedule',
+    {
+      description:
+        'Cancel the pending scheduled publication of one localized page after explicit approval. The draft and any live publication stay as they are.',
+      inputSchema: pageLockInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: publishAnnotations
+    },
+    async (args) =>
+      idempotentTool(
+        credential,
+        operationToolName('page.cancel-schedule'),
+        args,
+        async () => {
+          const result = await invoke(
+            'page.cancel-schedule',
+            {
+              pageId: args.pageId,
+              lockVersion: args.lockVersion
+            },
+            operationContextFromCredential(
+              credential,
+              'mcp',
+              args.idempotencyKey
+            )
+          );
+          return {
+            status: result.status,
+            body: result.ok
+              ? success(result.data)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  'code' in result ? result.code : undefined
+                )
+          };
+        }
+      )
+  );
+
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
     'page.delete-draft',
     {
       description:
-        'Permanently delete an unpublished custom standard-page draft after explicit confirmation. Managed pages and sources with translations are protected.',
+        'Permanently delete an unpublished custom page draft after explicit confirmation. Seeded pages, kinds editors cannot create and sources with translations are protected.',
       inputSchema: deletePageDraftInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: publishAnnotations

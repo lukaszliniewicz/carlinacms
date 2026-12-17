@@ -79,6 +79,8 @@ Before the first deployment:
 - configure durable media storage and SMTP delivery;
 - run `pnpm media:worker` as a supervised process alongside the web process
   so uploaded images receive their registered responsive derivatives;
+- run `pnpm publication:worker` as a supervised process too, so pages that
+  publishers schedule are published when they fall due;
 - set `MCP_ALLOWED_ORIGINS` only when an additional trusted web origin must
   call the MCP endpoint;
 - bootstrap the first administrator through `pnpm db:bootstrap-admin`, then

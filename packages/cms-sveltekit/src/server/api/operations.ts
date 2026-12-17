@@ -75,11 +75,28 @@ import {
   replacePageMediaUsages
 } from '@carlinacms/sveltekit/server/content/page-media-usages';
 import {
+  initialStructuredContentFor,
+  isCreatablePageKind,
+  standardPageKind
+} from '@carlinacms/sveltekit/server/content/page-kinds';
+import {
+  activeRedirectFrom,
+  pagePath
+} from '@carlinacms/sveltekit/server/content/page-slug-service';
+import {
   missingSiteLocaleConflict,
   siteBaselineConflict
 } from '@carlinacms/sveltekit/server/site-baseline';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const slugRedirected = (path: string) => ({
+  ok: false as const,
+  status: 409,
+  message:
+    'A redirect already leaves from this address, so the page could not be reached there. Remove the redirect first or choose another address.',
+  details: { code: 'page.slug_redirected', params: { path } }
+});
 export type ApiActor = {
   userId: string;
   apiKeyId: string;
@@ -147,6 +164,19 @@ export async function createSourcePage(
         'h1, introduction, and a lowercase hyphenated slug are required.',
       details: { code: 'page.create_fields_required' }
     };
+  const registry = getConfiguredCmsRegistry();
+  const kind =
+    input.kind === undefined || input.kind === null || input.kind === ''
+      ? standardPageKind
+      : String(input.kind);
+  if (!isCreatablePageKind(registry, kind))
+    return {
+      ok: false as const,
+      status: 400,
+      message:
+        'Choose a page kind this site offers for new pages; the site overview lists them.',
+      details: { code: 'page.kind_not_creatable' }
+    };
   const defaultHeroVariant =
     (await getSettings(locale)).defaultHeroVariant === 'overlay'
       ? 'overlay'
@@ -170,7 +200,9 @@ export async function createSourcePage(
       input.socialImageAlt ?? `${h1} — ${siteDefinition.name}`
     ),
     excludeFromSearch: Boolean(input.excludeFromSearch),
-    structuredContent: input.structuredContent,
+    structuredContent:
+      input.structuredContent ??
+      structuredClone(initialStructuredContentFor(registry, kind)),
     lockVersion: 1
   });
   if (!content.success)
@@ -215,6 +247,8 @@ export async function createSourcePage(
       message: 'That localized slug is already in use.',
       details: { code: 'page.slug_taken' }
     };
+  if (await activeRedirectFrom(db, pagePath(locale, slug)))
+    return slugRedirected(pagePath(locale, slug));
   const groupId = randomUUID();
   const pageId = randomUUID();
   const bodyHtml = normalizeTopLevelBlockIds(content.data.bodyHtml).html;
@@ -237,11 +271,10 @@ export async function createSourcePage(
         details: { code: 'page.body_media_invalid' }
       };
   }
-  const registry = getConfiguredCmsRegistry();
   const structured = validatePageStructuredContent({
     raw: content.data.structuredContent,
     registry,
-    pageKind: 'standard',
+    pageKind: kind,
     mode: 'draft',
     actorRole: actor.isAdmin ? 'admin' : 'editor'
   });
@@ -258,7 +291,7 @@ export async function createSourcePage(
   const blocks = validatePageBlocks({
     bodyHtml,
     registry,
-    pageKind: 'standard',
+    pageKind: kind,
     mode: 'draft',
     actorRole: actor.isAdmin ? 'admin' : 'editor'
   });
@@ -329,7 +362,7 @@ export async function createSourcePage(
       pageGroupId: groupId,
       locale,
       slug,
-      kind: 'standard',
+      kind,
       status: 'draft',
       translationStatus: 'current',
       h1: content.data.h1,
@@ -374,6 +407,7 @@ export async function createSourcePage(
         apiKeyId: actor.apiKeyId,
         pageGroupId: groupId,
         locale,
+        kind,
         surface: actor.surface ?? 'rest'
       },
       ipAddress: actor.ipAddress
@@ -496,6 +530,8 @@ export async function createPageTranslation(
           message: 'That localized slug is already in use.',
           details: { code: 'page.slug_taken' }
         };
+      if (await activeRedirectFrom(tx, pagePath(targetLocale, slug)))
+        return slugRedirected(pagePath(targetLocale, slug));
 
       const cloned = cloneBlocksForTranslation(source.bodyHtml);
       const registry = getConfiguredCmsRegistry();

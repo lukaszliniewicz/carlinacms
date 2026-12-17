@@ -11,6 +11,7 @@ export const engineAdminScreenIds = {
   theme: 'admin.theme',
   seo: 'admin.seo',
   navigation: 'admin.navigation',
+  languages: 'admin.languages',
   redirects: 'admin.redirects',
   users: 'admin.users',
   agentAccess: 'admin.agent-access',

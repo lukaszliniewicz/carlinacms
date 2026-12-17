@@ -15,6 +15,10 @@ export const pagesText = defineInterfaceText({
     addressAfter: 'Address after /{code}/',
     newPagePlaceholder: 'new-page',
     translatedPagePlaceholder: 'translated-page',
+    pageKind: 'Kind of page',
+    standardPageKind: 'Standard page',
+    standardPageKindHelp:
+      'Heading, introduction, body, hero image and search settings.',
     createOriginalDraft: 'Create original draft',
     pagesHeading: 'Pages',
     pageCount: {
@@ -41,6 +45,10 @@ export const pagesText = defineInterfaceText({
     addressAfter: 'Adres po /{code}/',
     newPagePlaceholder: 'nowa-strona',
     translatedPagePlaceholder: 'nowy-adres',
+    pageKind: 'Rodzaj strony',
+    standardPageKind: 'Strona standardowa',
+    standardPageKindHelp:
+      'Nagłówek, wstęp, treść, obraz główny i ustawienia wyszukiwarek.',
     createOriginalDraft: 'Utwórz wersję roboczą oryginału',
     pagesHeading: 'Strony',
     pageCount: {
@@ -69,6 +77,10 @@ export const pagesText = defineInterfaceText({
     addressAfter: 'Adresse nach /{code}/',
     newPagePlaceholder: 'neue-seite',
     translatedPagePlaceholder: 'neue-adresse',
+    pageKind: 'Seitenart',
+    standardPageKind: 'Standardseite',
+    standardPageKindHelp:
+      'Überschrift, Einleitung, Inhalt, Titelbild und Sucheinstellungen.',
     createOriginalDraft: 'Originalentwurf erstellen',
     pagesHeading: 'Seiten',
     pageCount: {

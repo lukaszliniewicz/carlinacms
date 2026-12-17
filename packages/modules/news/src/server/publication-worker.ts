@@ -43,6 +43,8 @@ async function claimNext(workerId: string) {
         isNull(pagePublicationSchedules.completedAt),
         isNull(pagePublicationSchedules.cancelledAt),
         lte(pagePublicationSchedules.publishAt, now),
+        // Core pages share the schedule table and have their own worker.
+        sql`exists (select 1 from ${pages} where ${pages.id} = ${pagePublicationSchedules.pageId} and ${pages.kind} = ${'article'})`,
         or(
           isNull(pagePublicationSchedules.claimedAt),
           lt(pagePublicationSchedules.claimedAt, staleAt)
@@ -85,6 +87,15 @@ async function publish(
   const database = requireDatabase();
   const now = new Date();
   await database.transaction(async (tx) => {
+    // The page is locked before its schedule, in the order every page
+    // writer uses, so a manual publish that cancels the schedule cannot
+    // deadlock with this one.
+    const [page] = await tx
+      .select()
+      .from(pages)
+      .where(and(eq(pages.id, schedule.pageId), eq(pages.kind, 'article')))
+      .limit(1)
+      .for('update');
     const [owned] = await tx
       .select()
       .from(pagePublicationSchedules)
@@ -99,12 +110,6 @@ async function publish(
       .limit(1)
       .for('update');
     if (!owned) return;
-    const [page] = await tx
-      .select()
-      .from(pages)
-      .where(and(eq(pages.id, owned.pageId), eq(pages.kind, 'article')))
-      .limit(1)
-      .for('update');
     if (!page) throw new Error('The scheduled article no longer exists.');
     const rawSnapshot = fromJsonColumn<CorePageContent<'article'>>(
       owned.snapshot

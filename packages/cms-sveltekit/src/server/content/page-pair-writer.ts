@@ -54,6 +54,7 @@ import {
   publishedPageMediaReferences,
   replacePageMediaUsages
 } from './page-media-usages';
+import { cancelPendingPageSchedule } from './page-schedules';
 
 type EditorAccess = {
   user: { id: string };
@@ -957,6 +958,10 @@ export async function savePagePairMutation(
             ]
           : [])
       ]) {
+        // Publishing now supersedes a scheduled publication of an older
+        // snapshot; both page rows are locked, so the worker cannot race it.
+        if (item.publishes)
+          await cancelPendingPageSchedule(tx, item.page.id, now);
         // A page published in this request gets this draft as its publication;
         // otherwise its live publication keeps protecting the media it shows.
         await replacePageMediaUsages(tx, item.page.id, [

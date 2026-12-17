@@ -24,6 +24,8 @@ import { createMcpEndpoint, type McpRequestHandler } from './mcp-endpoint';
 import { createCollectionApiRoutes } from '../collections/rest';
 import {
   handleCreatePageRest,
+  handleCancelPageScheduleRest,
+  handleChangePageSlugRest,
   handleCreateTranslationRest,
   handleDeletePageDraftRest,
   handleListPageRevisionsRest,
@@ -36,6 +38,7 @@ import {
   handleReadPageRevisionRest,
   handleRestorePageRevisionRest,
   handleRevertPageRest,
+  handleSchedulePageRest,
   handleUnpublishPageRest,
   handleUpdatePagePairRest,
   handleUpdatePageRest,
@@ -432,6 +435,17 @@ export function createEngineApiRoutes(
     {
       path: 'v1/pages/[id]/revert',
       methods: { POST: rest(handleRevertPageRest) }
+    },
+    {
+      path: 'v1/pages/[id]/slug',
+      methods: { PUT: rest(handleChangePageSlugRest) }
+    },
+    {
+      path: 'v1/pages/[id]/publication-schedule',
+      methods: {
+        PUT: rest(handleSchedulePageRest),
+        DELETE: rest(handleCancelPageScheduleRest)
+      }
     },
     {
       path: 'v1/page-groups/[pageGroupId]',

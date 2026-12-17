@@ -56,6 +56,7 @@ import {
   publishedPageMediaReferences,
   replacePageMediaUsages
 } from './page-media-usages';
+import { cancelPendingPageSchedule } from './page-schedules';
 
 type EditorAccess = {
   user: { id: string };
@@ -705,6 +706,13 @@ export async function savePageMutation({
         }
       }
 
+      // Publishing now supersedes a scheduled publication of an older
+      // snapshot. The page row is locked, so the publication worker, which
+      // locks the page before the schedule, cannot publish it in between.
+      const cancelledSchedules =
+        intent === 'publish'
+          ? await cancelPendingPageSchedule(tx, current.id, now)
+          : [];
       // A publish replaces the publication with this draft below; a draft save
       // leaves the live publication in place, so its media stays protected.
       await replacePageMediaUsages(tx, current.id, [
@@ -789,6 +797,7 @@ export async function savePageMutation({
           locale: current.locale,
           surface,
           apiKeyId,
+          ...(cancelledSchedules.length ? { scheduleCancelled: true } : {}),
           ...(auditContext ?? {})
         },
         ipAddress
@@ -815,6 +824,7 @@ export async function savePageMutation({
           translationFieldState: nextFieldState,
           translationReview,
           message: intent === 'publish' ? 'Page published.' : 'Draft saved.',
+          ...(cancelledSchedules.length ? { scheduleCancelled: true } : {}),
           validation
         }
       };

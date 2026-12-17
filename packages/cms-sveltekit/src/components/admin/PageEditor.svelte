@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { beforeNavigate } from '$app/navigation';
+  import { beforeNavigate, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -57,6 +57,7 @@
     SharingPanelValue
   } from '../page-panels/types';
   import DraftConflictNotice from './DraftConflictNotice.svelte';
+  import PagePublicationPanel from './PagePublicationPanel.svelte';
   import EditorIssueSummary from './EditorIssueSummary.svelte';
   import {
     Check,
@@ -124,7 +125,10 @@
     canPublish,
     dynamicBlock,
     dataBlocks,
-    moduleNotice
+    moduleNotice,
+    publication,
+    publicationForm,
+    moved
   }: {
     page: PageContent;
     source?: PageContent;
@@ -155,6 +159,20 @@
       href: string;
       label: string;
     };
+    /** The address and schedule panels; omitted where a module owns them. */
+    publication?: {
+      addressEditable: boolean;
+      schedulable: boolean;
+      schedule: {
+        publishAt: string;
+        snapshotLockVersion: number | null;
+        error: string | null;
+      } | null;
+    };
+    /** The result of an address or schedule form. */
+    publicationForm?: any;
+    /** Set after the address changed: whether a redirect was recorded. */
+    moved?: string | null;
   } = $props();
   const enabled = (field: PageEditorFieldId) =>
     pageEditorFieldEnabled(editorProfile, field, 'admin');
@@ -511,6 +529,8 @@
     info: { current: boolean; published: boolean; pair: boolean }
   ) => {
     savedKind = info.published ? 'published' : 'draft';
+    // Publishing by hand cancelled the schedule the panel still shows.
+    if (info.published && publication?.schedule) void invalidateAll();
     if (!info.pair) {
       if (info.current) adoptSavedPage(body);
       return;
@@ -545,6 +565,7 @@
   };
   const applyUnpublished = (body: Record<string, unknown>) => {
     savedKind = 'draft';
+    if (publication?.schedule) void invalidateAll();
     notice = serverMessage(body) || t('unpublishedFallback');
   };
 
@@ -1186,3 +1207,19 @@
     />
   {/if}
 </form>
+
+{#if publication}
+  <PagePublicationPanel
+    {page}
+    {publication}
+    lockVersion={session.lockVersion}
+    unsaved={session.unsavedChanges || session.busy}
+    isLive={session.isLive}
+    canPublish={mayPublish}
+    translationReview={source
+      ? { pending: translationReviewPending, policy: translationReviewPolicy }
+      : undefined}
+    form={publicationForm}
+    {moved}
+  />
+{/if}

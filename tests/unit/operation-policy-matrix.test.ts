@@ -71,6 +71,10 @@ const minimumRoleByOperation: Readonly<Record<string, OperationRole>> = {
   'page.publish': 'publisher',
   'page.publish-pair': 'publisher',
   'page.unpublish': 'publisher',
+  // Moving a live page and timing its publication are publisher work too.
+  'page.change-slug': 'publisher',
+  'page.schedule': 'publisher',
+  'page.cancel-schedule': 'publisher',
   // Deleting a draft and restoring a revision stay admin work.
   'page.delete-draft': 'admin',
   'page.restore-revision': 'admin',

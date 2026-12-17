@@ -67,6 +67,15 @@ const adminParity: Readonly<
     tools: { update_page: 'editor', publish_page: 'publisher' }
   },
   'admin.page-editor#unpublish': { tools: { unpublish_page: 'publisher' } },
+  'admin.page-editor#changeSlug': {
+    tools: { change_page_slug: 'publisher' }
+  },
+  'admin.page-editor#schedule': {
+    tools: { schedule_page_publication: 'publisher' }
+  },
+  'admin.page-editor#cancelSchedule': {
+    tools: { cancel_page_publication_schedule: 'publisher' }
+  },
   'admin.revisions#load': {
     tools: { list_page_revisions: 'admin', get_page_revision: 'admin' }
   },
@@ -85,6 +94,12 @@ const adminParity: Readonly<
   'admin.navigation#add': { tools: { add_navigation_item: 'admin' } },
   'admin.navigation#move': { tools: { reorder_navigation: 'admin' } },
   'admin.navigation#remove': { tools: { remove_navigation_item: 'admin' } },
+  'admin.languages#load': {
+    tools: { list_locales: 'admin', get_locale_messages: 'admin' }
+  },
+  'admin.languages#create': { tools: { add_locale: 'admin' } },
+  'admin.languages#update': { tools: { update_locale: 'admin' } },
+  'admin.languages#messages': { tools: { update_locale_messages: 'admin' } },
   'admin.redirects#load': { tools: { list_redirects: 'admin' } },
   'admin.redirects#save': {
     tools: { add_redirect: 'admin', update_redirect: 'admin' }
