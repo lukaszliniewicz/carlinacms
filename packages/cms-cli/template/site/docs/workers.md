@@ -16,7 +16,7 @@ async news(signal) {
   const { runNewsPublicationWorker } = await import(
     '@carlinacms/module-news/server/publication-worker'
   );
-  await runNewsPublicationWorker({ signal, closePool: false });
+  await runNewsPublicationWorker({ signal, closePool: false, once: false });
 }
 ```
 
@@ -41,12 +41,18 @@ worker scripts work in both modes.
 
 ## Limits of inline mode
 
-**One instance.** Inline mode suits a site that one web process serves. Two
-processes in inline mode, or an inline site whose old worker processes still
-run, do not publish twice or corrupt anything: every queue claims a job under
-a lease before it works on it, so each job runs once. They do repeat the
-polling and spread derivative work across every process. Before running a
-second instance, switch to `separate` and run the worker scripts once.
+**One instance, always on.** Inline mode suits a site that one web process
+serves, and a process that keeps running: on a host that stops an idle
+process (scale to zero, or the Node adapter's `IDLE_TIMEOUT`), the queues
+stop with it, and a scheduled page waits for the next visitor to wake the
+site. Two processes in inline mode, or an inline site whose old worker
+processes still run, do not corrupt anything: every queue claims a job under
+a lease before it works on it, so a page is published once and a derivative
+is made once. Durable work is retried after a lost lease, so its handlers must
+tolerate running twice, as they must with separate workers. Several processes
+do repeat the polling and spread derivative work across each other. Before
+running a second instance, switch to `separate` and run the worker scripts
+once.
 
 **Shutdown and jobs in hand.** On `SIGTERM` or `SIGINT` the Node adapter first
 waits for open requests, up to `SHUTDOWN_TIMEOUT` (30 seconds by default).
@@ -54,13 +60,15 @@ Then the workers stop claiming and finish the job in hand: a scheduled
 publication is one short transaction; a media job is handed back to the queue
 between two derivatives, without counting the attempt, and starts again on
 the next start; durable work finishes its current handler. The database pool
-closes after that, or after 25 seconds at most (`shutdownTimeoutMs` in
-`workers.ts`). Give the process manager's stop timeout room for both, for
-example `TimeoutStopSec=90` in systemd or `stop_grace_period: 90s` in Compose.
-A process killed before that loses nothing either: its job stays claimed until
-the lease expires and is then retried. The publication and media leases are
-15 minutes and the durable work lease is one minute, so a crash can delay a
-scheduled publication by up to 15 minutes.
+closes once they have finished. A job still running after 25 seconds
+(`shutdownTimeoutMs` in `workers.ts`) is named in the log, and the pool waits
+for it, so the process manager's stop timeout is the limit: give it room for
+both waits, for example `TimeoutStopSec=90` in systemd or
+`stop_grace_period: 90s` in Compose. A process killed before then loses
+nothing either: its job stays claimed until the lease expires and is then
+retried. The publication and media leases are 15 minutes and the durable
+work lease is one minute, so a crash can delay a scheduled publication by up
+to 15 minutes.
 
 **Restarts.** Queues live in the database, so a restart or deploy loses no
 queued job. A queue that fails, for example while the database is unreachable,
@@ -91,3 +99,7 @@ start the worker units, then deploy the web process.
 
 Neither direction needs a migration: the queues and their tables are the
 same.
+
+Under `pnpm dev` the workers keep running across reloads of the server
+hooks, so an edit to `workers.ts`, or a changed `.env`, takes effect after
+the dev server restarts.

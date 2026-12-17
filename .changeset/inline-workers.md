@@ -13,14 +13,16 @@ durable work, and any a module adds, such as News's article worker) in
 `@carlinacms/sveltekit/server/site-workers`, and sets `mode: 'inline'` or
 `mode: 'separate'`. In inline mode `createSiteHandle` starts every queue in
 the web process, restarts one that fails with a growing delay, and on
-`sveltekit:shutdown` stops claiming, waits up to `shutdownTimeoutMs` (25
-seconds) for the jobs in hand and then closes the database pool. Worker
+`sveltekit:shutdown` stops claiming, waits for the jobs in hand (naming any
+still running after `shutdownTimeoutMs`, 25 seconds) and then closes the
+database pool. While inline workers run, the publication workers leave the
+pool open even without `closePool: false`. Worker
 scripts that import the site's application never start them.
 `CARLINACMS_WORKERS=inline|separate` overrides the declared mode at deploy
 time. `carlinacms create --preset card` writes inline mode; every other
 creation writes separate mode, so the worker processes run as before. The
 generated `docs/workers.md` states the limits: one instance, shutdown and
-leases, derivative memory and CPU, and restarts.
+leases, always-on hosts, derivative memory and CPU, and restarts.
 
 The media worker now hands a job back to the queue when it is stopped
 between two derivatives, without counting the attempt, instead of leaving it

@@ -23,6 +23,7 @@ import {
 } from '@carlinacms/sveltekit/server/server-cache';
 import { mustChangeTemporaryPassword } from '@carlinacms/sveltekit/server/user-provisioning';
 import {
+  inlineWorkersSettled,
   startInlineWorkers,
   stopInlineWorkers
 } from '@carlinacms/sveltekit/server/site-workers';
@@ -129,13 +130,18 @@ function registerShutdownHook() {
     // Inline workers finish the job in hand before the pool they use closes.
     const stopping = stopInlineWorkers();
     if (!stopping) return closePool();
-    void stopping.then(({ unfinished }) => {
-      if (unfinished.length)
-        console.error(
-          `Inline workers still busy at shutdown: ${unfinished.join(', ')}. Their jobs are retried when their leases expire.`
-        );
-      closePool();
-    }, closePool);
+    void stopping
+      .then(async ({ unfinished }) => {
+        if (unfinished.length) {
+          // Closing the pool under a job would fail its last write and run
+          // it again; the process manager's stop timeout is the backstop.
+          console.error(
+            `Inline workers still finishing their jobs at shutdown: ${unfinished.join(', ')}. The database pool closes when they finish.`
+          );
+          await inlineWorkersSettled();
+        }
+      })
+      .finally(closePool);
   });
 }
 

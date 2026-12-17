@@ -4,7 +4,7 @@ import { databaseConfigured } from '@carlinacms/sveltekit/server/db';
  * Where a site's queues run. `separate`: each queue is its own supervised
  * process (`pnpm media:worker`, `pnpm publication:worker` and so on).
  * `inline`: the web process runs them all, which suits a site served by one
- * instance. `docs/inline-workers.md` lists the limits.
+ * instance. A generated site's `docs/workers.md` lists the limits.
  */
 export type SiteWorkerMode = 'inline' | 'separate';
 
@@ -22,8 +22,9 @@ export interface SiteWorkersDeclaration {
   /** Every queue the site runs, by a short name used in log lines. */
   readonly queues: Readonly<Record<string, SiteWorkerQueue>>;
   /**
-   * How long a stop waits for the jobs in hand before the database pool
-   * closes anyway. Default 25 seconds.
+   * After this long a stop logs the queues still finishing their jobs. The
+   * database pool stays open until they finish; the process manager's stop
+   * timeout is the backstop. Default 25 seconds.
    */
   readonly shutdownTimeoutMs?: number;
 }
@@ -47,7 +48,12 @@ export interface InlineWorkerStopResult {
 
 export interface InlineWorkerSupervisor {
   readonly queues: readonly string[];
-  /** Stops claiming work and waits for the jobs in hand, up to `timeoutMs`. */
+  /** Resolves once every queue has stopped. */
+  readonly settled: Promise<void>;
+  /**
+   * Stops claiming work and waits for the jobs in hand, up to `timeoutMs`;
+   * the result names the queues still busy then, which keep running.
+   */
   stop(timeoutMs?: number): Promise<InlineWorkerStopResult>;
 }
 
@@ -183,6 +189,7 @@ export function superviseInlineWorkers(
 
   return Object.freeze({
     queues: Object.freeze(Object.keys(queues)),
+    settled,
     async stop(timeoutMs = defaultShutdownTimeoutMs) {
       controller.abort();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -288,11 +295,26 @@ export function stopInlineWorkers(
     timeoutMs ??
     current.declaration?.shutdownTimeoutMs ??
     defaultShutdownTimeoutMs;
-  const stopping = supervisor.stop(limit).then((result) => {
+  const stopping = supervisor.stop(limit);
+  current.stopping = stopping;
+  // The registration stays until the last job finishes, so a queue still
+  // running keeps the pool open (see inlineWorkersActive).
+  void supervisor.settled.then(() => {
     if (current.supervisor === supervisor) current.supervisor = undefined;
     if (current.stopping === stopping) current.stopping = undefined;
-    return result;
   });
-  current.stopping = stopping;
   return stopping;
+}
+
+/** Resolves when the inline workers this process started have all stopped. */
+export function inlineWorkersSettled(): Promise<void> {
+  return state().supervisor?.settled ?? Promise.resolve();
+}
+
+/**
+ * Whether this process runs inline workers. A worker that would close the
+ * database pool when it stops leaves it open then: the web process owns it.
+ */
+export function inlineWorkersActive(): boolean {
+  return Boolean(state().supervisor);
 }

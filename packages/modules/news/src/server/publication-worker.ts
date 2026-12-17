@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { CorePageContent } from '@carlinacms/core/content-types';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
+import { inlineWorkersActive } from '@carlinacms/sveltekit/server/site-workers';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
@@ -291,6 +292,8 @@ export async function runNewsPublicationWorker(
       await waitForPoll(pollMs, options.signal);
     }
   } finally {
-    if (options.closePool ?? true) await pool?.end();
+    // Inline workers share the web process's pool, which outlives them.
+    if ((options.closePool ?? true) && !inlineWorkersActive())
+      await pool?.end();
   }
 }

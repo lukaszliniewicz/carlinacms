@@ -24,7 +24,8 @@ configureSiteWorkers({
     async publication(signal) {
       const { runPagePublicationWorker } =
         await import('@carlinacms/sveltekit/server/page-publication-worker');
-      await runPagePublicationWorker({ signal, closePool: false });
+      // An inline queue runs until it is stopped, whatever WORKER_ONCE says.
+      await runPagePublicationWorker({ signal, closePool: false, once: false });
     }
   }
 });

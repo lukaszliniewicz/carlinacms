@@ -23,6 +23,8 @@ const {
   configureSiteWorkers,
   configuredSiteWorkers,
   defineSiteWorkers,
+  inlineWorkersActive,
+  inlineWorkersSettled,
   resolveSiteWorkerMode,
   startInlineWorkers,
   stopInlineWorkers,
@@ -214,5 +216,28 @@ describe('starting inline workers in the web process', () => {
     release();
     await vi.waitFor(() => expect(fixture.pool.end).toHaveBeenCalledTimes(1));
     expect(media.runs.finished).toBe(1);
+  });
+
+  it('keeps a job that outlasts the stop timeout running, and reports it', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const media = pollingQueue(() => held);
+    configureSiteWorkers({ mode: 'inline', queues: { media: media.queue } });
+    expect(startInlineWorkers({ log: quiet })).toEqual(['media']);
+    expect(inlineWorkersActive()).toBe(true);
+
+    await expect(stopInlineWorkers(10)).resolves.toEqual({
+      unfinished: ['media']
+    });
+    // Still running: a worker must not close the pool under it.
+    expect(inlineWorkersActive()).toBe(true);
+    expect(startInlineWorkers({ log: quiet })).toEqual([]);
+
+    release();
+    await inlineWorkersSettled();
+    expect(media.runs.finished).toBe(1);
+    await vi.waitFor(() => expect(inlineWorkersActive()).toBe(false));
   });
 });

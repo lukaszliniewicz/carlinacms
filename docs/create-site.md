@@ -484,9 +484,10 @@ writes, `createSiteHandle` starts them all inside the web process, so a
 single-instance site runs as one process and a database; the worker scripts
 remain for switching back. `CARLINACMS_WORKERS=inline|separate` overrides the
 file at deploy time. A queue there must leave the database pool open
-(`closePool: false`): on `sveltekit:shutdown` the engine stops claiming, waits
-up to `shutdownTimeoutMs` (25 seconds) for the jobs in hand and only then
-closes the pool. The generated site's
+(`closePool: false`; a worker leaves it open anyway while inline workers
+run): on `sveltekit:shutdown` the engine stops claiming, waits for the jobs in
+hand and only then closes the pool, logging any still running after
+`shutdownTimeoutMs` (25 seconds). The generated site's
 [`docs/workers.md`](../packages/cms-cli/template/site/docs/workers.md) states
 the limits: one instance, shutdown and leases, derivative memory and CPU, and
 restarts. Custom servers that do not emit `sveltekit:shutdown` call
