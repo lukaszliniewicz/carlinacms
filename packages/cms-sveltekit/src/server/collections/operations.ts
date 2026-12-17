@@ -102,7 +102,8 @@ export function collectionCatalogueEntry(collection: CollectionDefinition) {
  * the admin screens share one authority; an unknown collection answers 404.
  */
 export function createCollectionOperationRegistrations(
-  registry: Pick<CmsRegistry, 'collections' | 'getCollection'> | undefined
+  registry:
+    Pick<CmsRegistry, 'collections' | 'getCollection' | 'blocks'> | undefined
 ): readonly OperationRegistration[] {
   const storeFor = registry
     ? createCollectionStores(registry)

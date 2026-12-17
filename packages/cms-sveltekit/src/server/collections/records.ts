@@ -325,7 +325,7 @@ const mediaPhases = { draft: ['draft'], published: ['published'] } as const;
 export function createCollectionRecordStore(
   collection: CollectionDefinition,
   /** The site's blocks, to hold rich text to the blocks a field allows. */
-  blocks: readonly BlockDefinition[] = []
+  blocks: readonly BlockDefinition[]
 ): LocalizedRecordStore<CollectionRecord> {
   const surface = collectionSurface(collection);
   return createLocalizedRecordStore<
@@ -443,8 +443,7 @@ export function createCollectionRecordStore(
  * collection has no store.
  */
 export function createCollectionStores(
-  registry: Pick<CmsRegistry, 'getCollection'> &
-    Partial<Pick<CmsRegistry, 'blocks'>>
+  registry: Pick<CmsRegistry, 'getCollection' | 'blocks'>
 ) {
   const stores = new Map<string, LocalizedRecordStore<CollectionRecord>>();
   return (
@@ -459,7 +458,7 @@ export function createCollectionStores(
     if (!collection) return undefined;
     let store = stores.get(collection.id);
     if (!store) {
-      store = createCollectionRecordStore(collection, registry.blocks ?? []);
+      store = createCollectionRecordStore(collection, registry.blocks);
       stores.set(collection.id, store);
     }
     return { collection, store };

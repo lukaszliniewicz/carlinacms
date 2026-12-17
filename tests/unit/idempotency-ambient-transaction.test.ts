@@ -75,6 +75,9 @@ const store = vi.hoisted(() => {
     rows(table: unknown): Row[] {
       return committed.get(table) ?? [];
     },
+    reset() {
+      committed = new Map();
+    },
     failNextReceipt(table: unknown) {
       receiptsTable = table;
       failNextReceipt = true;
@@ -92,7 +95,10 @@ vi.mock('@carlinacms/core/application-context', async (importOriginal) => ({
 
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import { runIdempotentOperation } from '@carlinacms/sveltekit/server/api/auth';
-import { withAmbientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
+import {
+  afterAmbientCommit,
+  withAmbientTransaction
+} from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { apiIdempotencyKeys } from '@carlinacms/sveltekit/server/db/schema/core';
 import type { ConsentDatabase } from '@carlinacms/module-consent/server/database';
 import { consentDocuments } from '@carlinacms/module-consent/server/db-schema';
@@ -187,5 +193,38 @@ describe('a module write inside the API idempotency envelope', () => {
     // neither retries the savepoint nor opens a transaction of its own.
     expect(ambient.transaction).toHaveBeenCalledTimes(1);
     expect(root.transaction).not.toHaveBeenCalled();
+  });
+
+  it('drops caches only after the envelope commits, and not on rollback', async () => {
+    // The fake ignores conditions, so start from empty tables.
+    store.reset();
+    const invalidated: string[] = [];
+    const perform = (label: string) => async () => {
+      afterAmbientCommit(() => invalidated.push(label));
+      // Nothing is invalidated while the write is still uncommitted.
+      expect(invalidated).toEqual([]);
+      return { status: 200, body: { ok: true } };
+    };
+    store.failNextReceipt(apiIdempotencyKeys);
+    await expect(
+      runIdempotentOperation(
+        credential,
+        'cache-key-0001',
+        'save',
+        perform('rolled back')
+      )
+    ).rejects.toThrow('result storage failed');
+    expect(invalidated).toEqual([]);
+    await runIdempotentOperation(
+      credential,
+      'cache-key-0002',
+      'save',
+      perform('committed')
+    );
+    expect(invalidated).toEqual(['committed']);
+
+    // Outside an envelope the callback runs at once.
+    afterAmbientCommit(() => invalidated.push('direct'));
+    expect(invalidated).toEqual(['committed', 'direct']);
   });
 });

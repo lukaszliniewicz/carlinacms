@@ -10,7 +10,12 @@ export type AmbientTransaction = Parameters<
   ? T
   : never;
 
-const storage = new AsyncLocalStorage<AmbientTransaction>();
+interface AmbientScope {
+  readonly transaction: AmbientTransaction;
+  readonly afterCommit: (() => void)[];
+}
+
+const storage = new AsyncLocalStorage<AmbientScope>();
 
 /**
  * Runs `perform` with `transaction` as the ambient transaction.
@@ -24,9 +29,23 @@ const storage = new AsyncLocalStorage<AmbientTransaction>();
  */
 export function withAmbientTransaction<T>(
   transaction: AmbientTransaction,
-  perform: () => Promise<T>
+  perform: () => Promise<T>,
+  afterCommit: (() => void)[] = []
 ): Promise<T> {
-  return storage.run(transaction, perform);
+  return storage.run({ transaction, afterCommit }, perform);
+}
+
+/**
+ * Runs `callback` once the ambient transaction commits, or at once outside
+ * one. Cache invalidation belongs here: cleared before the commit, a
+ * concurrent read could refill the cache with the state the write replaces.
+ * The envelope that opened the transaction runs the callbacks it collected
+ * after its commit, and drops them on rollback.
+ */
+export function afterAmbientCommit(callback: () => void): void {
+  const scope = storage.getStore();
+  if (scope) scope.afterCommit.push(callback);
+  else callback();
 }
 
 /**
@@ -39,5 +58,5 @@ export function withAmbientTransaction<T>(
  * rolls the envelope back and the caller retries the request.
  */
 export function ambientTransaction(): AmbientTransaction | undefined {
-  return storage.getStore();
+  return storage.getStore()?.transaction;
 }

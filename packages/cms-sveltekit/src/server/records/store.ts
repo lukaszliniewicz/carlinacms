@@ -29,7 +29,10 @@ import type {
   MySqlUpdateSetSource
 } from 'drizzle-orm/mysql-core';
 import { db } from '../db';
-import { ambientTransaction } from '../db/ambient-transaction';
+import {
+  afterAmbientCommit,
+  ambientTransaction
+} from '../db/ambient-transaction';
 import { isDuplicateKeyError } from '../db/errors';
 import { fromJsonColumn } from '../db/json';
 import { affectedRowCount } from '../db/results';
@@ -668,7 +671,7 @@ export function createLocalizedRecordStore<
           return slugFailure(patch[keys.slug]);
         throw cause;
       }
-      definition.invalidate(locale);
+      afterAmbientCommit(() => definition.invalidate(locale));
       return {
         ok: true,
         status: 201,
@@ -820,7 +823,7 @@ export function createLocalizedRecordStore<
         throw cause;
       }
       if (!outcome.ok) return outcome;
-      definition.invalidate();
+      afterAmbientCommit(() => definition.invalidate());
       return {
         ok: true as const,
         status: outcome.status,
@@ -1188,7 +1191,7 @@ export function createLocalizedRecordStore<
         throw cause;
       }
       if (!outcome.ok) return outcome;
-      definition.invalidate();
+      afterAmbientCommit(() => definition.invalidate());
       return {
         ok: true,
         status: outcome.status,
@@ -1286,7 +1289,7 @@ export function createLocalizedRecordStore<
           };
         }
       );
-      if (outcome.ok) definition.invalidate();
+      if (outcome.ok) afterAmbientCommit(() => definition.invalidate());
       return outcome;
     },
 
@@ -1433,7 +1436,7 @@ export function createLocalizedRecordStore<
       }
     );
     if (!outcome.ok) return outcome;
-    definition.invalidate();
+    afterAmbientCommit(() => definition.invalidate());
     return {
       ok: true,
       status: 200,
@@ -1542,7 +1545,7 @@ export function createLocalizedRecordStore<
         return failure(409, messages.reorderConflict, cause.details);
       throw cause;
     }
-    if (outcome.ok) definition.invalidate(locale);
+    if (outcome.ok) afterAmbientCommit(() => definition.invalidate(locale));
     return outcome;
   };
 
