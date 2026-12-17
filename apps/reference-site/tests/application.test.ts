@@ -176,7 +176,12 @@ describe('Northstar reference consumer', () => {
 
     expect(
       northstarApplicationRuntime.modules.map((module) => module.moduleId)
-    ).toEqual(['northstar', 'site-capabilities', 'core.site-baseline']);
+    ).toEqual([
+      'northstar',
+      'site-capabilities',
+      'core.collections',
+      'core.site-baseline'
+    ]);
     await expect(northstarApplicationRuntime.health()).resolves.toContainEqual(
       expect.objectContaining({
         id: 'site.health.capabilities',
