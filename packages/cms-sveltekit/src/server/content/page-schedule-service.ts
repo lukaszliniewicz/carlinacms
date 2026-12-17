@@ -23,6 +23,10 @@ import {
 } from './page-media-usages';
 import { validatePageBlocks } from './page-blocks';
 import { cancelPendingPageSchedule } from './page-schedules';
+import {
+  redirectHidesPageMessage,
+  redirectHidingPage
+} from './page-slug-service';
 import { validatePageStructuredContent } from './structured-content';
 import { evaluateTranslationReview } from './translation-metadata';
 import { validateForPublish } from './validation';
@@ -284,6 +288,16 @@ export async function schedulePage(
           ? `/media/${page.socialMediaId}/social.jpg`
           : undefined
       });
+      // A redirect from the page's address would hide it once published.
+      const hidden = await redirectHidingPage(tx, page);
+      if (hidden) {
+        validation.errors.push(redirectHidesPageMessage);
+        validation.codedErrors.push({
+          code: 'page.slug_redirected',
+          message: redirectHidesPageMessage,
+          params: { path: hidden.path }
+        });
+      }
       if (validation.errors.length)
         return failure(
           422,

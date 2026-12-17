@@ -46,6 +46,8 @@ export const pageServerText = defineInterfaceText({
       'Page blocks are not allowed here or do not match their data block fields.',
     'page.kind_not_creatable':
       'Choose a kind of page this site offers for new pages.',
+    'page.slug_collection_route':
+      'A collection publishes its records under {path}, so a page there would clash with it. Choose another address.',
     'page.slug_redirected':
       'A redirect already leaves from {path}, so a page there could not be reached. Remove the redirect first or choose another address.',
     'page.change_slug_not_allowed':
@@ -230,6 +232,8 @@ export const pageServerText = defineInterfaceText({
       'Bloki strony nie są tu dozwolone lub nie pasują do pól swoich bloków danych.',
     'page.kind_not_creatable':
       'Wybierz rodzaj strony, który ta witryna oferuje dla nowych stron.',
+    'page.slug_collection_route':
+      'Pod adresem {path} kolekcja publikuje swoje wpisy, więc strona kolidowałaby z nią. Wybierz inny adres.',
     'page.slug_redirected':
       'Z adresu {path} prowadzi już przekierowanie, więc strona pod nim byłaby nieosiągalna. Najpierw usuń przekierowanie albo wybierz inny adres.',
     'page.change_slug_not_allowed':
@@ -428,6 +432,8 @@ export const pageServerText = defineInterfaceText({
       'Seitenblöcke sind hier nicht erlaubt oder passen nicht zu den Feldern ihrer Datenblöcke.',
     'page.kind_not_creatable':
       'Wählen Sie eine Seitenart, die diese Website für neue Seiten anbietet.',
+    'page.slug_collection_route':
+      'Unter {path} veröffentlicht eine Sammlung ihre Einträge, eine Seite dort würde mit ihr kollidieren. Wählen Sie eine andere Adresse.',
     'page.slug_redirected':
       'Von {path} führt bereits eine Weiterleitung weg, daher wäre eine Seite dort nicht erreichbar. Entfernen Sie zuerst die Weiterleitung oder wählen Sie eine andere Adresse.',
     'page.change_slug_not_allowed':

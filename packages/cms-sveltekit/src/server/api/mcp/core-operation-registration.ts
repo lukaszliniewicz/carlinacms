@@ -61,6 +61,7 @@ import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/opera
 import {
   additiveAnnotations,
   failure,
+  resultCode,
   idempotentTool,
   messageFrom,
   publishAnnotations,
@@ -133,7 +134,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -158,7 +164,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -196,7 +207,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -222,7 +238,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -281,7 +302,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -307,7 +333,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -345,7 +376,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -371,7 +407,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -409,7 +450,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -435,7 +481,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -475,7 +526,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -512,7 +568,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -537,7 +598,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, undefined, result.code)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -646,7 +712,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, undefined, result.code)
+              : failure(
+                  result.status,
+                  result.message,
+                  undefined,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -682,7 +753,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, undefined, result.code)
+              : failure(
+                  result.status,
+                  result.message,
+                  undefined,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -709,7 +785,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.pages, { nextCursor: result.nextCursor })
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -736,7 +817,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.page)
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -788,7 +874,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -815,7 +906,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.data)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -842,7 +938,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.validation)
-          : failure(result.status, result.message, result.details)
+          : failure(
+              result.status,
+              result.message,
+              result.details,
+              resultCode(result)
+            )
       );
     }
   );
@@ -872,7 +973,12 @@ export function registerCoreMcpOperations(
               ...(result.page ? { page: result.page } : {}),
               surfaces: result.surfaces
             })
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -903,7 +1009,12 @@ export function registerCoreMcpOperations(
               surface: result.surface,
               content: result.content
             })
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -934,7 +1045,12 @@ export function registerCoreMcpOperations(
               surface: result.surface,
               translation: result.translation
             })
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -967,7 +1083,8 @@ export function registerCoreMcpOperations(
           : failure(
               result.status,
               result.message,
-              'details' in result ? result.details : undefined
+              'details' in result ? result.details : undefined,
+              resultCode(result)
             )
       );
     }
@@ -1012,7 +1129,8 @@ export function registerCoreMcpOperations(
                     body,
                     'The editable surface could not be updated.'
                   ),
-                  body
+                  body,
+                  resultCode(body) ?? resultCode(result)
                 )
           };
         }
@@ -1041,7 +1159,12 @@ export function registerCoreMcpOperations(
       return toolResult(
         result.ok
           ? success(result.preview)
-          : failure(result.status, result.message)
+          : failure(
+              result.status,
+              result.message,
+              undefined,
+              resultCode(result)
+            )
       );
     }
   );
@@ -1134,7 +1257,8 @@ export function registerCoreMcpOperations(
               : failure(
                   result.status,
                   messageFrom(result.body, 'The page could not be updated.'),
-                  result.body
+                  result.body,
+                  resultCode(result.body)
                 )
           };
         }
@@ -1186,7 +1310,8 @@ export function registerCoreMcpOperations(
                     result.body,
                     'The page pair could not be updated.'
                   ),
-                  result.body
+                  result.body,
+                  resultCode(result.body)
                 )
           };
         }
@@ -1229,7 +1354,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -1270,7 +1400,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -1316,7 +1451,7 @@ export function registerCoreMcpOperations(
                   result.status,
                   result.message,
                   undefined,
-                  'code' in result ? result.code : undefined
+                  resultCode(result)
                 )
           };
         }
@@ -1364,7 +1499,8 @@ export function registerCoreMcpOperations(
               : failure(
                   result.status,
                   messageFrom(result.body, 'The page could not be published.'),
-                  result.body
+                  result.body,
+                  resultCode(result.body)
                 )
           };
         }
@@ -1416,7 +1552,8 @@ export function registerCoreMcpOperations(
                     result.body,
                     'The page pair could not be published.'
                   ),
-                  result.body
+                  result.body,
+                  resultCode(result.body)
                 )
           };
         }
@@ -1458,7 +1595,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )
@@ -1645,7 +1787,12 @@ export function registerCoreMcpOperations(
             status: result.status,
             body: result.ok
               ? success(result.data)
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           };
         }
       )

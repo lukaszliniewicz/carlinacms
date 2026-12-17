@@ -517,7 +517,8 @@ export async function retryFailedJob(
       return {
         ok: false,
         status: 409,
-        message: 'Only a failed media job can be retried.'
+        message: 'Only a failed media job can be retried.',
+        details: { code: 'maintenance.media_job_not_failed' }
       };
     const now = new Date();
     const outcome = await db.transaction(async (tx) => {
@@ -570,7 +571,8 @@ export async function retryFailedJob(
           ok: false,
           status: 409,
           message:
-            'The media job changed. Read the failed-job list again before retrying.'
+            'The media job changed. Read the failed-job list again before retrying.',
+          details: { code: 'maintenance.media_job_changed' }
         };
   }
 
@@ -589,7 +591,8 @@ export async function retryFailedJob(
     return {
       ok: false,
       status: 409,
-      message: 'That publication schedule is already complete or cancelled.'
+      message: 'That publication schedule is already complete or cancelled.',
+      details: { code: 'maintenance.schedule_finished' }
     };
   const now = new Date();
   const outcome = await db.transaction(async (tx) => {
@@ -641,7 +644,8 @@ export async function retryFailedJob(
         ok: false,
         status: 409,
         message:
-          'The publication schedule changed. Read the failed-job list again before retrying.'
+          'The publication schedule changed. Read the failed-job list again before retrying.',
+        details: { code: 'maintenance.schedule_changed' }
       };
 }
 

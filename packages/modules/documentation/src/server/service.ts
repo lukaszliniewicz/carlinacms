@@ -577,7 +577,10 @@ export async function updateDocumentationMetadata(
           status: 409,
           message:
             'Documentation hierarchy changed elsewhere. Read it again before saving.',
-          details: { currentLockVersion: current.lockVersion }
+          details: {
+            code: 'documentation.changed_elsewhere',
+            currentLockVersion: current.lockVersion
+          }
         };
       }
       const parentPageGroupId =
@@ -678,7 +681,8 @@ export async function updateDocumentationMetadata(
           ok: false,
           status: 409,
           message:
-            'Documentation hierarchy changed elsewhere. Read it again before saving.'
+            'Documentation hierarchy changed elsewhere. Read it again before saving.',
+          details: { code: 'documentation.changed_elsewhere' }
         };
       }
       await tx.insert(auditEvents).values({

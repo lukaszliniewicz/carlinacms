@@ -75,6 +75,45 @@ export function success(
   return { ok: true, data: jsonValue(data), ...(meta ? { meta } : {}) };
 }
 
+/**
+ * Whether a conflict can clear when the call is made again: the target
+ * changed after the caller read it (a stale lock, schedule or configuration
+ * version), so reading it again and resending, with a fresh idempotency key
+ * as every write needs, can succeed. Such conflicts
+ * carry a code whose last part ends in `changed` or `changed_elsewhere`.
+ * Every other 409 is a refusal that repeats however often the call is sent:
+ * an address or name already in use, a state that does not allow the
+ * change, a reused idempotency key, or a bare `conflict` the server does not
+ * tell apart. Busy and unavailable answers are 429 and 5xx, not 409.
+ */
+export function isTransientConflictCode(code: string) {
+  const last = code.slice(code.lastIndexOf('.') + 1);
+  return /(?:^|_)changed(?:_elsewhere)?$/u.test(last);
+}
+
+/** Whether an agent may make the same call again, after reading again for a changed target. */
+export function retryableFailure(status: number, code: string) {
+  if (status === 409) return isTransientConflictCode(code);
+  // A workflow the installation has not enabled, or no database at all,
+  // stays so until someone changes the installation.
+  if (code === 'disabled' || code.endsWith('database_not_configured'))
+    return false;
+  return status === 429 || status >= 500;
+}
+
+/** The stable code a service result carries, at the top level or in its details. */
+export function resultCode(result: unknown): string | undefined {
+  if (!result || typeof result !== 'object') return undefined;
+  if ('code' in result && typeof result.code === 'string') return result.code;
+  const details = 'details' in result ? result.details : undefined;
+  return details &&
+    typeof details === 'object' &&
+    'code' in details &&
+    typeof details.code === 'string'
+    ? details.code
+    : undefined;
+}
+
 export function failure(
   status: number,
   message: string,
@@ -83,6 +122,7 @@ export function failure(
 ): ToolEnvelope {
   const resolvedCode =
     code ??
+    resultCode({ details }) ??
     (status === 404
       ? 'not_found'
       : status === 409
@@ -100,9 +140,7 @@ export function failure(
       code: resolvedCode,
       message,
       status,
-      retryable:
-        resolvedCode !== 'idempotency_conflict' &&
-        (status === 409 || status === 429 || status >= 500),
+      retryable: retryableFailure(status, resolvedCode),
       ...(details === undefined ? {} : { details: jsonValue(details) })
     }
   };

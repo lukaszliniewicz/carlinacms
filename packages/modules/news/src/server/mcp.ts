@@ -10,6 +10,7 @@ import {
   idempotentTool,
   publishAnnotations,
   readableAnnotations,
+  resultCode,
   success,
   toolResult,
   updateAnnotations,
@@ -23,6 +24,7 @@ import type { NewsOperationContract } from './operations';
 import {
   archiveArticleInputSchema,
   articlePageLockInputSchema,
+  cancelArticleScheduleInputSchema,
   createArticleInputSchema,
   listArticlesInputSchema,
   listNewsAuthorsInputSchema,
@@ -75,7 +77,12 @@ export function registerNewsMcpOperations(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -100,7 +107,12 @@ export function registerNewsMcpOperations(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -135,7 +147,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -171,7 +188,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -209,7 +231,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -249,7 +276,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -286,7 +318,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -300,7 +337,7 @@ export function registerNewsMcpOperations(
       'news.article.schedule',
       {
         description:
-          'Validate and schedule an immutable localized article snapshot for a future RFC 3339 time.',
+          'Validate and schedule an immutable localized article snapshot for a future RFC 3339 time. Pass scheduleVersion as the article list reports it; a schedule changed since is refused with page.schedule_changed_elsewhere.',
         inputSchema: scheduleArticleInputSchema,
         outputSchema: toolEnvelopeSchema,
         annotations: publishAnnotations
@@ -324,7 +361,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -338,8 +380,8 @@ export function registerNewsMcpOperations(
       'news.article.cancel-schedule',
       {
         description:
-          'Cancel a pending article publication using the current page lockVersion.',
-        inputSchema: articlePageLockInputSchema,
+          'Cancel a pending article publication using the current page lockVersion. Pass scheduleVersion as the article list reports it; a schedule changed since is refused with page.schedule_changed_elsewhere.',
+        inputSchema: cancelArticleScheduleInputSchema,
         outputSchema: toolEnvelopeSchema,
         annotations: publishAnnotations
       },
@@ -353,7 +395,8 @@ export function registerNewsMcpOperations(
               'news.article.cancel-schedule',
               {
                 pageId: args.pageId,
-                lockVersion: args.lockVersion
+                lockVersion: args.lockVersion,
+                scheduleVersion: args.scheduleVersion
               },
               args.idempotencyKey
             );
@@ -361,7 +404,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -400,7 +448,12 @@ export function registerNewsMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )

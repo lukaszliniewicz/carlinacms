@@ -33,9 +33,11 @@ export type CreateArticleDraftResult =
   | {
       ok: false;
       status: 400 | 409 | 503;
+      code?: string;
       body: {
         success: false;
         message: string;
+        code?: string;
         values?: Record<string, string>;
       };
     };
@@ -143,9 +145,11 @@ export async function createArticleDraft({
     return {
       ok: false,
       status: 409,
+      code: 'news.disabled',
       body: {
         success: false,
         message: 'Enable the news module before creating an article.',
+        code: 'news.disabled',
         values
       }
     };
@@ -159,9 +163,11 @@ export async function createArticleDraft({
     return {
       ok: false,
       status: 409,
+      code: 'news.slug_taken',
       body: {
         success: false,
         message: 'That address is already in use.',
+        code: 'news.slug_taken',
         values
       }
     };

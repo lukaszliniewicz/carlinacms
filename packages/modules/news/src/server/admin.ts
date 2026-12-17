@@ -49,7 +49,11 @@ export async function loadNewsAdminData(
   const groups = [
     ...listed.data
       .reduce((map, item: any) => {
-        const page = item.page;
+        const page = {
+          ...item.page,
+          scheduleVersion:
+            item.scheduleVersion ?? item.page?.scheduleVersion ?? 0
+        };
         const group = map.get(page.pageGroupId) ?? {
           id: page.pageGroupId,
           pages: {} as Record<string, typeof page>,
@@ -89,13 +93,21 @@ export async function loadNewsAdminData(
 const resultFailure = (result: {
   status: number;
   message: string;
+  code?: string;
   details?: Record<string, unknown>;
-}) =>
-  fail(result.status, {
+}) => {
+  const code =
+    result.code ??
+    (result.details && typeof result.details.code === 'string'
+      ? result.details.code
+      : undefined);
+  return fail(result.status, {
     success: false,
+    ...(code ? { code } : {}),
     message: result.message,
     details: result.details
   });
+};
 
 export function createNewsAdminActions(registry: ServerOperationRegistry) {
   return {
@@ -245,6 +257,7 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
       );
       const input = {
         lockVersion: Number(data.get('lockVersion')),
+        scheduleVersion: Number(data.get('scheduleVersion')),
         publishAt,
         reviewDecision:
           data.get('reviewDecision') === 'publish_anyway'
@@ -280,7 +293,8 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
         'news.article.cancel-schedule',
         {
           pageId: String(data.get('pageId') ?? ''),
-          lockVersion: Number(data.get('lockVersion'))
+          lockVersion: Number(data.get('lockVersion')),
+          scheduleVersion: Number(data.get('scheduleVersion'))
         },
         operationContextFromEditor(access, getClientAddress())
       );

@@ -119,7 +119,10 @@ export async function updateDocumentationConfiguration(
           status: 409,
           message:
             'Documentation configuration changed elsewhere. Read it again before saving.',
-          details: { currentLockVersion: current.lockVersion }
+          details: {
+            code: 'documentation.configuration_changed_elsewhere',
+            currentLockVersion: current.lockVersion
+          }
         };
       }
       const requestedSlug =
@@ -173,7 +176,8 @@ export async function updateDocumentationConfiguration(
           ok: false,
           status: 409,
           message:
-            'Documentation configuration changed elsewhere. Read it again before saving.'
+            'Documentation configuration changed elsewhere. Read it again before saving.',
+          details: { code: 'documentation.configuration_changed_elsewhere' }
         };
       }
       await tx.insert(auditEvents).values({

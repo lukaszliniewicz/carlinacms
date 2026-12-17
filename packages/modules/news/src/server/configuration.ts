@@ -37,6 +37,7 @@ type NewsConfigurationResult =
       ok: false;
       status: 400 | 403 | 404 | 409 | 503;
       message: string;
+      code?: string;
       details?: Record<string, unknown>;
     };
 
@@ -120,9 +121,13 @@ export async function updateNewsConfiguration(
         return {
           ok: false,
           status: 409,
+          code: 'news.configuration_changed_elsewhere',
           message:
             'Site configuration changed elsewhere. Read it again before saving.',
-          details: { currentLockVersion: current.lockVersion }
+          details: {
+            code: 'news.configuration_changed_elsewhere',
+            currentLockVersion: current.lockVersion
+          }
         };
       }
 
@@ -155,7 +160,9 @@ export async function updateNewsConfiguration(
           return {
             ok: false,
             status: 409,
-            message: `/${newsSlug} is already used by another page.`
+            code: 'news.slug_taken',
+            message: `/${newsSlug} is already used by another page.`,
+            details: { code: 'news.slug_taken' }
           };
         }
       }
@@ -188,8 +195,10 @@ export async function updateNewsConfiguration(
         return {
           ok: false,
           status: 409,
+          code: 'news.configuration_changed_elsewhere',
           message:
-            'Site configuration changed elsewhere. Read it again before saving.'
+            'Site configuration changed elsewhere. Read it again before saving.',
+          details: { code: 'news.configuration_changed_elsewhere' }
         };
       }
       await tx.insert(auditEvents).values({

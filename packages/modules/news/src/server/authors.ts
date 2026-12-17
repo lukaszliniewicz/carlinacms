@@ -36,6 +36,7 @@ type AuthorResult<T> =
       ok: false;
       status: 400 | 403 | 404 | 409 | 503;
       message: string;
+      code?: string;
       details?: Record<string, unknown>;
     };
 
@@ -265,9 +266,13 @@ export async function saveNewsAuthorProfile(
       return {
         ok: false,
         status: 409,
+        code: 'news.author_changed_elsewhere',
         message:
           'This author profile changed elsewhere. Read it again before saving.',
-        details: { currentLockVersion: current.lockVersion }
+        details: {
+          code: 'news.author_changed_elsewhere',
+          currentLockVersion: current.lockVersion
+        }
       };
     }
   }
@@ -316,8 +321,10 @@ export async function saveNewsAuthorProfile(
           return {
             ok: false,
             status: 409,
+            code: 'news.author_changed_elsewhere',
             message:
-              'This author profile changed elsewhere. Read it again before saving.'
+              'This author profile changed elsewhere. Read it again before saving.',
+            details: { code: 'news.author_changed_elsewhere' }
           };
         }
       } else {

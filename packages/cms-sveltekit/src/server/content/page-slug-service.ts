@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { and, asc, eq, like, ne, or, sql } from 'drizzle-orm';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
@@ -13,6 +13,10 @@ import {
   pages,
   redirects
 } from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  routedRedirectSource,
+  sameRoutedAddress
+} from '@carlinacms/sveltekit/server/redirect-validation';
 import { moduleOwnedPageKinds } from './page-kinds';
 import { pendingPageSchedule } from './page-schedules';
 
@@ -78,14 +82,109 @@ export const pagePath = (locale: string, slug: string) =>
  * handle answers redirects before it routes, so a page at such an address
  * would never be reached.
  */
-export async function activeRedirectFrom(executor: Executor, path: string) {
-  const [redirect] = await executor
+export async function activeRedirectFrom(
+  executor: Executor,
+  path: string,
+  options: { lock?: boolean } = {}
+) {
+  // Locking, the read takes the whole table in id order first, as the
+  // redirect writers do, so a redirect being added at the same moment
+  // either commits first and is found below, or waits for this transaction
+  // and then finds the page live. (While the table is empty there is no row
+  // to wait on.)
+  if (options.lock)
+    await executor
+      .select({ id: redirects.id })
+      .from(redirects)
+      .orderBy(asc(redirects.id))
+      .for('update');
+  // Compared in SQL, under the column's collation, as routing finds it.
+  const exact = executor
     .select({ id: redirects.id, toPath: redirects.toPath })
     .from(redirects)
     .where(and(eq(redirects.fromPath, path), eq(redirects.active, true)))
     .limit(1);
-  return redirect;
+  const [redirect] = await (options.lock ? exact.for('update') : exact);
+  if (redirect) return redirect;
+  // Another spelling of the address (escaped, or with a trailing slash)
+  // reaches the same page; only such sources need reading here.
+  const spellingQuery = executor
+    .select({
+      id: redirects.id,
+      fromPath: redirects.fromPath,
+      toPath: redirects.toPath
+    })
+    .from(redirects)
+    .where(
+      and(
+        eq(redirects.active, true),
+        or(
+          like(redirects.fromPath, '%/'),
+          sql`${redirects.fromPath} LIKE '%!%%' ESCAPE '!'`
+        )
+      )
+    )
+    .orderBy(asc(redirects.id));
+  const spellings = await (options.lock
+    ? spellingQuery.for('update')
+    : spellingQuery);
+  const spelled = redirectSpelling(spellings, path);
+  return spelled ? { id: spelled.id, toPath: spelled.toPath } : undefined;
 }
+
+export const redirectHidesPageMessage =
+  'A redirect leaves from this page address, so the page could not be reached once published. Remove the redirect on the redirects screen or change the page address first.';
+
+/**
+ * The active redirect that would stand in front of this page once it is
+ * live. Kinds a module routes under its own path are not at the engine's
+ * address, so nothing is reported for them.
+ */
+export async function redirectHidingPage(
+  executor: Executor,
+  page: { locale: string; slug: string; kind: string }
+) {
+  if (moduleOwnedPageKinds(getConfiguredCmsRegistry()).has(page.kind))
+    return undefined;
+  const path = pagePath(page.locale, page.slug);
+  // A locking read (MariaDB has no FOR SHARE). Callers lock their page rows
+  // first, as every page writer does, and the redirect table after them.
+  return (await activeRedirectFrom(executor, path, { lock: true }))
+    ? { path }
+    : undefined;
+}
+
+/** The redirect among these whose source is another spelling of `path`. */
+export function redirectSpelling<T extends { fromPath: string }>(
+  candidates: readonly T[],
+  path: string
+) {
+  return candidates.find((candidate) =>
+    sameRoutedAddress(routedRedirectSource(candidate.fromPath), path)
+  );
+}
+
+/**
+ * The collection whose public route takes this first path segment. Its
+ * records answer at `/{locale}/{segment}/{slug}` and a site lists them at
+ * `/{locale}/{segment}`, so a page with that slug would be shadowed or
+ * would shadow the list.
+ */
+export function collectionRouteForSlug(slug: string) {
+  if (!slug) return undefined;
+  return getConfiguredCmsRegistry().collections.find(
+    (collection) => collection.route?.segment === slug
+  );
+}
+
+/** The refusal for a page address that a collection's route takes. */
+export const slugCollectionRouteDetails = (
+  path: string,
+  collection: { id: string }
+) => ({
+  code: 'page.slug_collection_route',
+  params: { path, collection: collection.id }
+});
 
 const slugTaken = () =>
   failure(409, 'page.slug_taken', 'That localized slug is already in use.');
@@ -187,6 +286,14 @@ export async function changePageSlug(
 
       const oldPath = pagePath(page.locale, page.slug);
       const newPath = pagePath(page.locale, slug);
+      const collection = collectionRouteForSlug(slug);
+      if (collection)
+        return failure(
+          409,
+          'page.slug_collection_route',
+          'A collection publishes its records under this address. Choose another address.',
+          slugCollectionRouteDetails(newPath, collection).params
+        );
       // The redirect writers lock the whole table, and so does this change,
       // after the page row: no redirect can appear between these checks and
       // the writes below.
@@ -214,6 +321,19 @@ export async function changePageSlug(
           'page.slug_redirected',
           'A redirect already leaves from this address. Remove it on the redirects screen first.',
           { path: newPath }
+        );
+      // Another spelling of the new address would hide the page as well;
+      // only the redirect this page left behind gives way, above.
+      const spelling = redirectSpelling(
+        existing.filter((entry) => entry.active && entry.id !== claim?.id),
+        newPath
+      );
+      if (spelling)
+        return failure(
+          409,
+          'page.slug_redirected',
+          'A redirect already leaves from this address. Remove it on the redirects screen first.',
+          { path: spelling.fromPath }
         );
 
       const now = new Date();

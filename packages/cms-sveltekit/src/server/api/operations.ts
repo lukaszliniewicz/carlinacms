@@ -81,7 +81,9 @@ import {
 } from '@carlinacms/sveltekit/server/content/page-kinds';
 import {
   activeRedirectFrom,
-  pagePath
+  collectionRouteForSlug,
+  pagePath,
+  slugCollectionRouteDetails
 } from '@carlinacms/sveltekit/server/content/page-slug-service';
 import {
   missingSiteLocaleConflict,
@@ -96,6 +98,14 @@ const slugRedirected = (path: string) => ({
   message:
     'A redirect already leaves from this address, so the page could not be reached there. Remove the redirect first or choose another address.',
   details: { code: 'page.slug_redirected', params: { path } }
+});
+
+const slugCollectionRoute = (path: string, collection: { id: string }) => ({
+  ok: false as const,
+  status: 409,
+  message:
+    'A collection publishes its records under this address. Choose another address.',
+  details: slugCollectionRouteDetails(path, collection)
 });
 export type ApiActor = {
   userId: string;
@@ -247,6 +257,9 @@ export async function createSourcePage(
       message: 'That localized slug is already in use.',
       details: { code: 'page.slug_taken' }
     };
+  const routedCollection = collectionRouteForSlug(slug);
+  if (routedCollection)
+    return slugCollectionRoute(pagePath(locale, slug), routedCollection);
   if (await activeRedirectFrom(db, pagePath(locale, slug)))
     return slugRedirected(pagePath(locale, slug));
   const groupId = randomUUID();
@@ -530,6 +543,12 @@ export async function createPageTranslation(
           message: 'That localized slug is already in use.',
           details: { code: 'page.slug_taken' }
         };
+      const routedCollection = collectionRouteForSlug(slug);
+      if (routedCollection)
+        return slugCollectionRoute(
+          pagePath(targetLocale, slug),
+          routedCollection
+        );
       if (await activeRedirectFrom(tx, pagePath(targetLocale, slug)))
         return slugRedirected(pagePath(targetLocale, slug));
 

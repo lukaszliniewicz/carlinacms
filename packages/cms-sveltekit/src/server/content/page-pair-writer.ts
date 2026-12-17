@@ -55,6 +55,10 @@ import {
   replacePageMediaUsages
 } from './page-media-usages';
 import { cancelPendingPageSchedule } from './page-schedules';
+import {
+  redirectHidesPageMessage,
+  redirectHidingPage
+} from './page-slug-service';
 
 type EditorAccess = {
   user: { id: string };
@@ -699,6 +703,22 @@ export async function savePagePairMutation(
           code: 'page.publish_source_first',
           message:
             'The source draft changed in this workspace. Publish the source first or publish both pages together.'
+        });
+      }
+      // A redirect added while a page was a draft would hide it once live.
+      for (const [publishes, page, validation] of [
+        [publishSource, currentSource, sourceValidation],
+        [publishTarget, currentTarget, targetValidation]
+      ] as const) {
+        const hidden = publishes
+          ? await redirectHidingPage(tx, page)
+          : undefined;
+        if (!hidden) continue;
+        validation.errors.push(redirectHidesPageMessage);
+        validation.codedErrors.push({
+          code: 'page.slug_redirected',
+          message: redirectHidesPageMessage,
+          params: { path: hidden.path }
         });
       }
       if (

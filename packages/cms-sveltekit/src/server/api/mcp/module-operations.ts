@@ -13,6 +13,7 @@ import {
 } from '@carlinacms/sveltekit/server/api/mcp/operation-registration';
 import {
   failure,
+  resultCode,
   readableAnnotations,
   success,
   toolEnvelopeSchema,
@@ -174,7 +175,13 @@ export function registerModuleMcpOperations<TId extends string>(
         const perform = async (): Promise<ToolEnvelope> => {
           try {
             const denied = await options.beforeInvoke?.(id, input);
-            if (denied) return failure(denied.status, denied.message);
+            if (denied)
+              return failure(
+                denied.status,
+                denied.message,
+                undefined,
+                resultCode(denied)
+              );
             const result: unknown = await registry.invoke(
               id,
               input,

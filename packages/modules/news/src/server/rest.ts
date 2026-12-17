@@ -19,6 +19,7 @@ import { idSchema, pageLockBodySchema } from '@carlinacms/agent/contracts';
 import type { NewsOperationContract } from './operations';
 import {
   archiveArticleBodySchema,
+  cancelArticleScheduleBodySchema,
   createArticleBodySchema,
   listArticlesInputSchema,
   listNewsAuthorsInputSchema,
@@ -230,10 +231,11 @@ export function createNewsApiRoutes(
             event,
             registry,
             'news.article.cancel-schedule',
-            pageLockBodySchema,
+            cancelArticleScheduleBodySchema,
             (body, routeEvent) => ({
               pageId: routeEvent.params.id ?? '',
-              lockVersion: body.lockVersion
+              lockVersion: body.lockVersion,
+              scheduleVersion: body.scheduleVersion
             }),
             invokeFor('news.article.cancel-schedule'),
             'The article schedule could not be cancelled.',

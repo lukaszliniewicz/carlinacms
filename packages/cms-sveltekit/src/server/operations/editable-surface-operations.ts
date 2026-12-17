@@ -314,6 +314,7 @@ async function proposedSurfaceMutation(
       status: 409,
       message: 'The draft changed. Read the surface again before continuing.',
       details: {
+        code: 'page.changed_elsewhere',
         currentLockVersion: result.page.lockVersion
       }
     };

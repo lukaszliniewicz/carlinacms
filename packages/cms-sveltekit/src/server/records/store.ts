@@ -134,6 +134,44 @@ const failure = (
   details?: Record<string, unknown>
 ): LocalizedRecordFailure => ({ ok: false, status, message, details });
 
+/**
+ * The code of each conflict the store reports. A record, its source or its
+ * list that changed since it was read clears on reading again; the others
+ * are refusals that repeat.
+ */
+const conflictCodes = {
+  saveConflict: 'record.changed_elsewhere',
+  removeConflict: 'record.changed_elsewhere',
+  unpublishConflict: 'record.changed_elsewhere',
+  reorderLockConflict: 'record.changed_elsewhere',
+  sourceConflict: 'record.source_changed',
+  sourceLockConflict: 'record.source_changed',
+  groupSaveConflict: 'record.group_changed',
+  reorderListChanged: 'record.list_changed',
+  reorderConflict: 'record.list_changed',
+  slugTaken: 'record.slug_taken',
+  translationExists: 'record.translation_exists',
+  translationCreateConflict: 'record.translation_exists',
+  removeDependants: 'record.has_translations',
+  unpublishNotPublished: 'record.not_published',
+  localeFull: 'record.list_full'
+} as const satisfies Partial<
+  Record<keyof LocalizedRecordStoreMessages, string>
+>;
+
+/** A 409 from the store, with its message and code. */
+const conflict = (
+  key: keyof typeof conflictCodes,
+  messages: LocalizedRecordStoreMessages,
+  details?: Record<string, unknown>
+): LocalizedRecordFailure => ({
+  ok: false,
+  status: 409,
+  message: messages[key],
+  code: conflictCodes[key],
+  ...(details ? { details } : {})
+});
+
 export function createLocalizedRecordStore<
   TRecord,
   TRecordTable extends MySqlTable = MySqlTable,
@@ -460,7 +498,7 @@ export function createLocalizedRecordStore<
   }
 
   const slugFailure = (slug: unknown) =>
-    failure(409, messages.slugTaken, { field: 'slug', slug });
+    conflict('slugTaken', messages, { field: 'slug', slug });
 
   /**
    * Writes the record's publication row. Without a slug the only unique key
@@ -666,7 +704,7 @@ export function createLocalizedRecordStore<
         });
       } catch (cause) {
         if (cause instanceof LocaleFull)
-          return failure(409, messages.localeFull);
+          return conflict('localeFull', messages);
         if (
           keys.slug &&
           (cause instanceof SlugTaken || isDuplicateKeyError(cause))
@@ -709,7 +747,7 @@ export function createLocalizedRecordStore<
             .for('update')) as unknown as Row[];
           if (!found) return failure(404, messages.sourceNotFound);
           if (found[keys.lockVersion] !== input.sourceLockVersion)
-            return failure(409, messages.sourceLockConflict, {
+            return conflict('sourceLockConflict', messages, {
               currentLockVersion: found[keys.lockVersion]
             });
           if (
@@ -732,9 +770,9 @@ export function createLocalizedRecordStore<
               )
             )
             .limit(1)) as unknown as Row[];
-          if (existing) return failure(409, messages.translationExists);
+          if (existing) return conflict('translationExists', messages);
           if (await localeFull(tx, input.locale))
-            return failure(409, messages.localeFull);
+            return conflict('localeFull', messages);
           if (groups && groupKeys && groupIdColumn) {
             const [group] = (await tx
               .select({ id: groupIdColumn })
@@ -768,7 +806,7 @@ export function createLocalizedRecordStore<
                 )
               );
             if (affectedRowCount(update) !== 1)
-              return failure(409, messages.sourceLockConflict);
+              return conflict('sourceLockConflict', messages);
           }
           const id = randomUUID();
           const copied: Row = {
@@ -822,7 +860,7 @@ export function createLocalizedRecordStore<
         });
       } catch (cause) {
         if (isDuplicateKeyError(cause))
-          return failure(409, messages.translationCreateConflict);
+          return conflict('translationCreateConflict', messages);
         throw cause;
       }
       if (!outcome.ok) return outcome;
@@ -890,14 +928,14 @@ export function createLocalizedRecordStore<
             const currentRow =
               found as unknown as LocalizedRecordRow<TRecordTable>;
             if (found[keys.lockVersion] !== expectedVersion)
-              return failure(409, messages.saveConflict, {
+              return conflict('saveConflict', messages, {
                 currentLockVersion: found[keys.lockVersion]
               });
             if (
               found[keys.sourceId] &&
               (!sourceRow || sourceRow[keys.id] !== found[keys.sourceId])
             )
-              return failure(409, messages.sourceConflict);
+              return conflict('sourceConflict', messages);
             const dependents = found[keys.sourceId]
               ? []
               : ((await tx
@@ -1188,7 +1226,7 @@ export function createLocalizedRecordStore<
         );
       } catch (cause) {
         if (cause instanceof WriteConflict)
-          return failure(409, messages.groupSaveConflict, cause.details);
+          return conflict('groupSaveConflict', messages, cause.details);
         // Only the slug keys can collide on a save; a concurrent writer took
         // the slug between the check and the write.
         if (keys.slug && isDuplicateKeyError(cause))
@@ -1220,7 +1258,7 @@ export function createLocalizedRecordStore<
             .for('update')) as unknown as Row[];
           if (!found) return failure(404, messages.notFound);
           if (found[keys.lockVersion] !== lockVersion)
-            return failure(409, messages.removeConflict, {
+            return conflict('removeConflict', messages, {
               currentLockVersion: found[keys.lockVersion]
             });
           const current = record(found);
@@ -1229,7 +1267,7 @@ export function createLocalizedRecordStore<
             .from(records)
             .where(and(eq(sourceIdColumn, String(found[keys.id])), inScope))
             .limit(1)) as unknown as Row[];
-          if (dependent) return failure(409, messages.removeDependants);
+          if (dependent) return conflict('removeDependants', messages);
           const removed = await tx
             .delete(records)
             .where(
@@ -1239,7 +1277,7 @@ export function createLocalizedRecordStore<
               )
             );
           if (affectedRowCount(removed) !== 1)
-            return failure(409, messages.removeConflict);
+            return conflict('removeConflict', messages);
           await tx
             .delete(mediaUsages)
             .where(
@@ -1388,7 +1426,7 @@ export function createLocalizedRecordStore<
           .for('update')) as unknown as Row[];
         if (!found) return failure(404, messages.notFound);
         if (found[keys.lockVersion] !== lockVersion)
-          return failure(409, messages.unpublishConflict, {
+          return conflict('unpublishConflict', messages, {
             currentLockVersion: found[keys.lockVersion]
           });
         const removed = await tx
@@ -1398,7 +1436,7 @@ export function createLocalizedRecordStore<
           affectedRowCount(removed) === 0 &&
           found[keys.status] !== 'published'
         )
-          return failure(409, messages.unpublishNotPublished);
+          return conflict('unpublishNotPublished', messages);
         for (const field of definition.media?.fields.published ?? []) {
           await tx
             .delete(mediaUsages)
@@ -1426,7 +1464,7 @@ export function createLocalizedRecordStore<
             )
           );
         if (affectedRowCount(update) !== 1)
-          return failure(409, messages.unpublishConflict);
+          return conflict('unpublishConflict', messages);
         await insertAudit(
           tx,
           actor,
@@ -1492,13 +1530,13 @@ export function createLocalizedRecordStore<
           current.length !== items.length ||
           current.some((row) => !items.some((item) => item.id === row[keys.id]))
         ) {
-          return failure(409, messages.reorderListChanged);
+          return conflict('reorderListChanged', messages);
         }
         const byId = new Map(current.map((row) => [String(row[keys.id]), row]));
         for (const item of items) {
           const row = byId.get(item.id);
           if (!row || row[keys.lockVersion] !== item.lockVersion)
-            return failure(409, messages.reorderLockConflict, {
+            return conflict('reorderLockConflict', messages, {
               id: item.id,
               currentLockVersion: row?.[keys.lockVersion]
             });
@@ -1547,7 +1585,7 @@ export function createLocalizedRecordStore<
       });
     } catch (cause) {
       if (cause instanceof ReorderConflict)
-        return failure(409, messages.reorderConflict, cause.details);
+        return conflict('reorderConflict', messages, cause.details);
       throw cause;
     }
     if (outcome.ok) afterAmbientCommit(() => definition.invalidate(locale));

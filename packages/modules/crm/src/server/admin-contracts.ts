@@ -232,6 +232,8 @@ export type CrmAdminResult<T> =
       readonly ok: false;
       readonly status: 400 | 403 | 404 | 409 | 413 | 503;
       readonly message: string;
+      /** The stable code of a conflict; `…_changed` clears on reloading. */
+      readonly code?: string;
     };
 
 export interface CrmAdminRepository {
