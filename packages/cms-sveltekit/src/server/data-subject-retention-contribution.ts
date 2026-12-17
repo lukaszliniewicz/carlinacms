@@ -5,7 +5,7 @@ import {
   dataSubjectRetentionParticipantCollection,
   normalizeDataSubjectRetentionCompositionV2,
   type DataSubjectRetentionCoordinatorV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import {
   defineContribution,
   provide,

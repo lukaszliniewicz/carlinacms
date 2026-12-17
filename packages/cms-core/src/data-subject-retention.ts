@@ -2,9 +2,39 @@ import {
   defineCapability,
   defineCapabilityCollection,
   type CapabilityContract
-} from '../capabilities';
-import { privateDomainBounds } from './shared';
-import type { PrivateDomainCorrelationId, PrivateDomainId } from './shared';
+} from './capabilities';
+
+/** A data subject's, participant record's or audit record's identifier. */
+type DataSubjectRecordId = string;
+type DataSubjectCorrelationId = string;
+
+/**
+ * The limits are part of the retention wire contract. Participants and the
+ * coordinator validate them before accepting input or returning a DTO and
+ * must not silently widen them.
+ */
+export const dataSubjectRetentionBounds = Object.freeze({
+  idCharacters: 256,
+  correlationIdCharacters: 128,
+  fieldCodeCharacters: 128,
+  participantLabelCharacters: 128,
+  blockerCodes: 16,
+  participantDataClasses: 16,
+  participantOperations: 16,
+  participants: 64,
+  identityFamilyMembers: 128,
+  identityRedirectDepth: 16,
+  familyCommitmentCharacters: 64,
+  retentionRequestIdCharacters: 128,
+  exportRecords: 5_000,
+  exportFieldsPerRecord: 128,
+  exportJsonObjectKeys: 128,
+  exportJsonArrayItems: 256,
+  exportJsonDepth: 8,
+  exportJsonStringCharacters: 4_096,
+  exportMaxBytes: 10_000_000,
+  rectificationFields: 128
+} as const);
 
 export type DataSubjectDataClass =
   | 'party'
@@ -48,8 +78,8 @@ export type RetentionCompletionOutcome =
   'completed' | 'pending' | 'blocked' | 'unavailable' | 'not-found';
 
 export interface DataSubjectReference {
-  readonly subjectId: PrivateDomainId;
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly subjectId: DataSubjectRecordId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 /**
@@ -63,13 +93,13 @@ export type DataSubjectIdentityCanonicalState =
 export interface DataSubjectIdentityRequest extends DataSubjectReference {
   /**
    * Optional caller limits must be positive integers no greater than
-   * privateDomainBounds.identityFamilyMembers. Providers reject a wider
+   * dataSubjectRetentionBounds.identityFamilyMembers. Providers reject a wider
    * value; they must not silently widen the published contract bound.
    */
   readonly maxFamilyMembers?: number;
   /**
    * Optional caller limits must be positive integers no greater than
-   * privateDomainBounds.identityRedirectDepth. Providers reject a wider
+   * dataSubjectRetentionBounds.identityRedirectDepth. Providers reject a wider
    * value; they must not silently widen the published contract bound.
    */
   readonly maxRedirectDepth?: number;
@@ -81,11 +111,11 @@ export interface DataSubjectIdentityRequest extends DataSubjectReference {
  * canonical subject IDs. A successful result is never a partial traversal.
  */
 export interface DataSubjectIdentityResolution {
-  readonly requestedSubjectId: PrivateDomainId;
-  readonly canonicalSubjectId: PrivateDomainId;
-  readonly memberSubjectIds: readonly PrivateDomainId[];
+  readonly requestedSubjectId: DataSubjectRecordId;
+  readonly canonicalSubjectId: DataSubjectRecordId;
+  readonly memberSubjectIds: readonly DataSubjectRecordId[];
   /**
-   * Lowercase SHA-256 hex (exactly privateDomainBounds.familyCommitmentCharacters
+   * Lowercase SHA-256 hex (exactly dataSubjectRetentionBounds.familyCommitmentCharacters
    * characters) over a provider-defined, domain-separated canonical family
    * snapshot. It must change whenever the canonical ID, state, version, or
    * member IDs change.
@@ -93,7 +123,7 @@ export interface DataSubjectIdentityResolution {
   readonly familyCommitment: string;
   readonly canonicalState: DataSubjectIdentityCanonicalState;
   readonly canonicalVersion: number;
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export type DataSubjectIdentityErrorCode =
@@ -109,7 +139,7 @@ export type DataSubjectIdentityErrorCode =
 export interface DataSubjectIdentityError {
   readonly code: DataSubjectIdentityErrorCode;
   readonly retryable: boolean;
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export type DataSubjectIdentityResolutionResult =
@@ -135,44 +165,44 @@ export interface DataSubjectIdentityResolver {
 }
 
 export interface DataSubjectParticipantDescriptor {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   /** Bounded display text; not a provider error or arbitrary diagnostic. */
   readonly label: string;
   readonly contractVersion: number;
-  /** At most privateDomainBounds.participantDataClasses entries. */
+  /** At most dataSubjectRetentionBounds.participantDataClasses entries. */
   readonly dataClasses: readonly DataSubjectDataClass[];
-  /** At most privateDomainBounds.participantOperations entries. */
+  /** At most dataSubjectRetentionBounds.participantOperations entries. */
   readonly operations: readonly DataSubjectRetentionOperation[];
 }
 
 export interface DataSubjectParticipantObservation {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly configured: boolean;
   readonly available: boolean;
-  /** At most privateDomainBounds.participantDataClasses entries. */
+  /** At most dataSubjectRetentionBounds.participantDataClasses entries. */
   readonly coveredDataClasses: readonly DataSubjectDataClass[];
-  /** At most privateDomainBounds.participantOperations entries. */
+  /** At most dataSubjectRetentionBounds.participantOperations entries. */
   readonly supportedOperations: readonly DataSubjectRetentionOperation[];
-  /** At most privateDomainBounds.blockerCodes stable codes. */
+  /** At most dataSubjectRetentionBounds.blockerCodes stable codes. */
   readonly blockerCodes: readonly DataSubjectCoverageBlockerCode[];
 }
 
 export interface DataSubjectCoverageReport {
   readonly complete: boolean;
   readonly operation: DataSubjectRetentionOperation;
-  /** At most privateDomainBounds.participants configured participants. */
-  readonly expectedParticipantIds: readonly PrivateDomainId[];
-  readonly missingParticipantIds: readonly PrivateDomainId[];
+  /** At most dataSubjectRetentionBounds.participants configured participants. */
+  readonly expectedParticipantIds: readonly DataSubjectRecordId[];
+  readonly missingParticipantIds: readonly DataSubjectRecordId[];
   /** Observations not present in the installation's explicit composition. */
-  readonly unexpectedParticipantIds: readonly PrivateDomainId[];
-  readonly unavailableParticipantIds: readonly PrivateDomainId[];
-  readonly blockedParticipantIds: readonly PrivateDomainId[];
+  readonly unexpectedParticipantIds: readonly DataSubjectRecordId[];
+  readonly unavailableParticipantIds: readonly DataSubjectRecordId[];
+  readonly blockedParticipantIds: readonly DataSubjectRecordId[];
   /** Participants that did not declare a bounded data footprint. */
-  readonly uncoveredParticipantIds: readonly PrivateDomainId[];
+  readonly uncoveredParticipantIds: readonly DataSubjectRecordId[];
   /** Participants that cannot perform the assessed operation. */
-  readonly unsupportedParticipantIds: readonly PrivateDomainId[];
+  readonly unsupportedParticipantIds: readonly DataSubjectRecordId[];
   /** Duplicate configuration or observations make coverage ambiguous. */
-  readonly duplicateParticipantIds: readonly PrivateDomainId[];
+  readonly duplicateParticipantIds: readonly DataSubjectRecordId[];
 }
 
 /**
@@ -183,7 +213,7 @@ export interface DataSubjectCoverageReport {
  * closed and cannot support a completed anonymization.
  */
 export function evaluateDataSubjectCoverage(
-  expectedParticipantIds: readonly PrivateDomainId[],
+  expectedParticipantIds: readonly DataSubjectRecordId[],
   observations: readonly DataSubjectParticipantObservation[],
   operation: DataSubjectRetentionOperation
 ): DataSubjectCoverageReport {
@@ -271,34 +301,34 @@ export type DataSubjectJsonValue =
 /**
  * Export records are typed JSON only, never raw provider payloads. Keys,
  * strings, nesting, object members, arrays, record count, and total bytes must
- * stay within the corresponding privateDomainBounds values.
+ * stay within the corresponding dataSubjectRetentionBounds values.
  */
 export interface DataSubjectExportRecord {
   /** Bounded stable data-class record type, not a database table name. */
   readonly recordType: string;
-  readonly recordId: PrivateDomainId;
-  /** At most privateDomainBounds.exportFieldsPerRecord named fields. */
+  readonly recordId: DataSubjectRecordId;
+  /** At most dataSubjectRetentionBounds.exportFieldsPerRecord named fields. */
   readonly fields: { readonly [key: string]: DataSubjectJsonValue };
 }
 
 export interface DataSubjectExportRequest extends DataSubjectReference {
-  /** Must be between 1 and privateDomainBounds.exportRecords. */
+  /** Must be between 1 and dataSubjectRetentionBounds.exportRecords. */
   readonly maxRecords: number;
-  /** Must be between 1 and privateDomainBounds.exportMaxBytes. */
+  /** Must be between 1 and dataSubjectRetentionBounds.exportMaxBytes. */
   readonly maxBytes: number;
 }
 
 export interface DataSubjectExportResult {
-  readonly participantId: PrivateDomainId;
-  readonly subjectId: PrivateDomainId;
-  /** At most the requested maxRecords and privateDomainBounds.exportRecords. */
+  readonly participantId: DataSubjectRecordId;
+  readonly subjectId: DataSubjectRecordId;
+  /** At most the requested maxRecords and dataSubjectRetentionBounds.exportRecords. */
   readonly records: readonly DataSubjectExportRecord[];
   readonly truncated: boolean;
   readonly completed: boolean;
   readonly outcome: RetentionCompletionOutcome;
-  /** At most privateDomainBounds.blockerCodes stable codes. */
+  /** At most dataSubjectRetentionBounds.blockerCodes stable codes. */
   readonly blockerCodes: readonly RetentionBlockerCode[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 /** Aggregate export result retaining explicit participant provenance. */
@@ -308,7 +338,7 @@ export interface DataSubjectRetentionExportResult {
   readonly coverage: DataSubjectCoverageReport;
   /** Exactly one result for every expected participant when completed. */
   readonly participantResults: readonly DataSubjectExportResult[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 function validCoverageForCompletion(
@@ -320,10 +350,11 @@ function validCoverageForCompletion(
     coverage.complete &&
     coverage.operation === operation &&
     expectedIds.length > 0 &&
-    expectedIds.length <= privateDomainBounds.participants &&
+    expectedIds.length <= dataSubjectRetentionBounds.participants &&
     new Set(expectedIds).size === expectedIds.length &&
     expectedIds.every(
-      (id) => id.length > 0 && id.length <= privateDomainBounds.idCharacters
+      (id) =>
+        id.length > 0 && id.length <= dataSubjectRetentionBounds.idCharacters
     ) &&
     coverage.missingParticipantIds.length === 0 &&
     coverage.unexpectedParticipantIds.length === 0 &&
@@ -339,25 +370,27 @@ function validExportJsonValue(
   value: DataSubjectJsonValue,
   depth: number
 ): boolean {
-  if (depth > privateDomainBounds.exportJsonDepth) return false;
+  if (depth > dataSubjectRetentionBounds.exportJsonDepth) return false;
   if (value === null || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
   if (typeof value === 'string') {
-    return value.length <= privateDomainBounds.exportJsonStringCharacters;
+    return (
+      value.length <= dataSubjectRetentionBounds.exportJsonStringCharacters
+    );
   }
   if (Array.isArray(value)) {
     return (
-      value.length <= privateDomainBounds.exportJsonArrayItems &&
+      value.length <= dataSubjectRetentionBounds.exportJsonArrayItems &&
       value.every((item) => validExportJsonValue(item, depth + 1))
     );
   }
   if (typeof value !== 'object') return false;
   const entries = Object.entries(value);
   return (
-    entries.length <= privateDomainBounds.exportJsonObjectKeys &&
+    entries.length <= dataSubjectRetentionBounds.exportJsonObjectKeys &&
     entries.every(([key, item]) => {
       return (
-        key.length <= privateDomainBounds.fieldCodeCharacters &&
+        key.length <= dataSubjectRetentionBounds.fieldCodeCharacters &&
         validExportJsonValue(item, depth + 1)
       );
     })
@@ -368,14 +401,15 @@ function validExportRecord(record: DataSubjectExportRecord): boolean {
   const fields = Object.entries(record.fields);
   return (
     record.recordType.length > 0 &&
-    record.recordType.length <= privateDomainBounds.fieldCodeCharacters &&
+    record.recordType.length <=
+      dataSubjectRetentionBounds.fieldCodeCharacters &&
     record.recordId.length > 0 &&
-    record.recordId.length <= privateDomainBounds.idCharacters &&
-    fields.length <= privateDomainBounds.exportFieldsPerRecord &&
+    record.recordId.length <= dataSubjectRetentionBounds.idCharacters &&
+    fields.length <= dataSubjectRetentionBounds.exportFieldsPerRecord &&
     fields.every(([key, value]) => {
       return (
         key.length > 0 &&
-        key.length <= privateDomainBounds.fieldCodeCharacters &&
+        key.length <= dataSubjectRetentionBounds.fieldCodeCharacters &&
         validExportJsonValue(value, 1)
       );
     })
@@ -387,16 +421,18 @@ function validExportJsonValueV2(
   depth: number,
   ancestors = new Set<object>()
 ): boolean {
-  if (depth > privateDomainBounds.exportJsonDepth) return false;
+  if (depth > dataSubjectRetentionBounds.exportJsonDepth) return false;
   if (value === null || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
   if (typeof value === 'string') {
-    return value.length <= privateDomainBounds.exportJsonStringCharacters;
+    return (
+      value.length <= dataSubjectRetentionBounds.exportJsonStringCharacters
+    );
   }
   if (Array.isArray(value)) {
     if (
       ancestors.has(value) ||
-      value.length > privateDomainBounds.exportJsonArrayItems
+      value.length > dataSubjectRetentionBounds.exportJsonArrayItems
     )
       return false;
     ancestors.add(value);
@@ -416,11 +452,11 @@ function validExportJsonValueV2(
     }
     const entries = Object.entries(value);
     const valid =
-      entries.length <= privateDomainBounds.exportJsonObjectKeys &&
+      entries.length <= dataSubjectRetentionBounds.exportJsonObjectKeys &&
       entries.every(([key, item]) => {
         return (
           key.length > 0 &&
-          key.length <= privateDomainBounds.fieldCodeCharacters &&
+          key.length <= dataSubjectRetentionBounds.fieldCodeCharacters &&
           validExportJsonValueV2(item, depth + 1, ancestors)
         );
       });
@@ -453,14 +489,15 @@ function validExportRecordV2(record: DataSubjectExportRecord): boolean {
   }
   return (
     record.recordType.length > 0 &&
-    record.recordType.length <= privateDomainBounds.fieldCodeCharacters &&
+    record.recordType.length <=
+      dataSubjectRetentionBounds.fieldCodeCharacters &&
     record.recordId.length > 0 &&
-    record.recordId.length <= privateDomainBounds.idCharacters &&
-    fields.length <= privateDomainBounds.exportFieldsPerRecord &&
+    record.recordId.length <= dataSubjectRetentionBounds.idCharacters &&
+    fields.length <= dataSubjectRetentionBounds.exportFieldsPerRecord &&
     fields.every(([key, value]) => {
       return (
         key.length > 0 &&
-        key.length <= privateDomainBounds.fieldCodeCharacters &&
+        key.length <= dataSubjectRetentionBounds.fieldCodeCharacters &&
         validExportJsonValueV2(value, 1)
       );
     })
@@ -500,7 +537,7 @@ export function evaluateDataSubjectExport(
       result.outcome !== 'completed' ||
       result.truncated ||
       result.blockerCodes.length > 0 ||
-      result.records.length > privateDomainBounds.exportRecords ||
+      result.records.length > dataSubjectRetentionBounds.exportRecords ||
       result.records.some((record) => !validExportRecord(record))
     );
   });
@@ -513,13 +550,13 @@ export function evaluateDataSubjectExport(
   ).byteLength;
   const exceedsBounds =
     request.maxRecords < 1 ||
-    request.maxRecords > privateDomainBounds.exportRecords ||
+    request.maxRecords > dataSubjectRetentionBounds.exportRecords ||
     request.maxBytes < 1 ||
-    request.maxBytes > privateDomainBounds.exportMaxBytes ||
+    request.maxBytes > dataSubjectRetentionBounds.exportMaxBytes ||
     recordCount > request.maxRecords ||
-    recordCount > privateDomainBounds.exportRecords ||
+    recordCount > dataSubjectRetentionBounds.exportRecords ||
     serializedBytes > request.maxBytes ||
-    serializedBytes > privateDomainBounds.exportMaxBytes;
+    serializedBytes > dataSubjectRetentionBounds.exportMaxBytes;
   const hasNotFound = participantResults.some(
     (result) => result.outcome === 'not-found'
   );
@@ -559,27 +596,27 @@ export function evaluateDataSubjectExport(
 
 /** Non-identifying evidence for an operation; it contains no exported fields. */
 export interface DataSubjectActionEvidence {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly operation: DataSubjectRetentionOperation;
   readonly completed: boolean;
   readonly outcome: RetentionCompletionOutcome;
   readonly subjectVersion?: number;
-  readonly correlationId: PrivateDomainCorrelationId;
-  /** At most privateDomainBounds.blockerCodes stable codes. */
+  readonly correlationId: DataSubjectCorrelationId;
+  /** At most dataSubjectRetentionBounds.blockerCodes stable codes. */
   readonly blockerCodes: readonly RetentionBlockerCode[];
 }
 
 export interface DataSubjectInspection {
-  readonly participantId: PrivateDomainId;
-  readonly subjectId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
+  readonly subjectId: DataSubjectRecordId;
   readonly available: boolean;
   readonly subjectExists: boolean;
   readonly subjectVersion?: number;
   readonly restricted: boolean;
   readonly legalHold: boolean;
-  /** At most privateDomainBounds.blockerCodes stable codes. */
+  /** At most dataSubjectRetentionBounds.blockerCodes stable codes. */
   readonly blockerCodes: readonly RetentionBlockerCode[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export interface DataSubjectRectificationField {
@@ -589,7 +626,7 @@ export interface DataSubjectRectificationField {
 }
 
 export interface DataSubjectRectificationRequest extends DataSubjectReference {
-  /** At most privateDomainBounds.rectificationFields declared fields. */
+  /** At most dataSubjectRetentionBounds.rectificationFields declared fields. */
   readonly fields: readonly DataSubjectRectificationField[];
   readonly expectedVersion?: number;
 }
@@ -626,7 +663,7 @@ export interface DataSubjectRetentionOperationResult {
   readonly coverage: DataSubjectCoverageReport;
   /** Non-identifying, bounded evidence from explicitly configured participants. */
   readonly evidence: readonly DataSubjectActionEvidence[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 /**
@@ -638,7 +675,7 @@ export function evaluateDataSubjectOperation(
   operation: DataSubjectRetentionOperation,
   coverage: DataSubjectCoverageReport,
   evidence: readonly DataSubjectActionEvidence[],
-  correlationId: PrivateDomainCorrelationId
+  correlationId: DataSubjectCorrelationId
 ): DataSubjectRetentionOperationResult {
   const hasIncompleteCoverage = !validCoverageForCompletion(
     coverage,
@@ -756,8 +793,8 @@ export type DataSubjectRetentionRequestId = string;
 /** Participant-minimal accountable execution evidence; no ingress IP or token. */
 export interface DataSubjectRetentionAuditReferenceV2 {
   readonly surface: 'admin' | 'worker';
-  readonly actorId: PrivateDomainId;
-  readonly auditCorrelationId: PrivateDomainCorrelationId;
+  readonly actorId: DataSubjectRecordId;
+  readonly auditCorrelationId: DataSubjectCorrelationId;
 }
 
 declare const dataSubjectRetentionAuditBrand: unique symbol;
@@ -811,7 +848,7 @@ export interface DataSubjectRetentionParticipantExportRequestV2 extends DataSubj
 }
 
 export interface DataSubjectRetentionParticipantRectificationRequestV2 extends DataSubjectRetentionExecutionContext {
-  /** At most privateDomainBounds.rectificationFields declared fields. */
+  /** At most dataSubjectRetentionBounds.rectificationFields declared fields. */
   readonly fields: readonly DataSubjectRectificationField[];
   readonly expectedCanonicalVersion?: number;
 }
@@ -876,14 +913,14 @@ type DataSubjectRetentionActionRequestV2 =
 
 /** Shared identity evidence. Requested IDs are intentionally absent. */
 export interface DataSubjectRetentionIdentityEvidenceV2 {
-  readonly canonicalSubjectId: PrivateDomainId;
+  readonly canonicalSubjectId: DataSubjectRecordId;
   readonly canonicalVersion: number;
   readonly familyCommitment: string;
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export interface DataSubjectInspectionV2 extends DataSubjectRetentionIdentityEvidenceV2 {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly available: boolean;
   readonly subjectExists: boolean;
   readonly subjectVersion?: number;
@@ -893,7 +930,7 @@ export interface DataSubjectInspectionV2 extends DataSubjectRetentionIdentityEvi
 }
 
 export interface DataSubjectExportResultV2 extends DataSubjectRetentionIdentityEvidenceV2 {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly requestId: DataSubjectRetentionRequestId;
   readonly records: readonly DataSubjectExportRecord[];
   readonly truncated: boolean;
@@ -903,7 +940,7 @@ export interface DataSubjectExportResultV2 extends DataSubjectRetentionIdentityE
 }
 
 export interface DataSubjectActionEvidenceV2 extends DataSubjectRetentionIdentityEvidenceV2 {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly requestId: DataSubjectRetentionRequestId;
   readonly operation: DataSubjectRetentionActionOperation;
   readonly completed: boolean;
@@ -919,8 +956,8 @@ export interface DataSubjectRetentionInspectionResultV2 {
   readonly outcome: RetentionCompletionOutcome;
   readonly coverage: DataSubjectCoverageReport;
   readonly participantResults: readonly DataSubjectInspectionV2[];
-  readonly unexecutedParticipantIds: readonly PrivateDomainId[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly unexecutedParticipantIds: readonly DataSubjectRecordId[];
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export interface DataSubjectRetentionExportResultV2 {
@@ -930,8 +967,8 @@ export interface DataSubjectRetentionExportResultV2 {
   readonly outcome: RetentionCompletionOutcome;
   readonly coverage: DataSubjectCoverageReport;
   readonly participantResults: readonly DataSubjectExportResultV2[];
-  readonly unexecutedParticipantIds: readonly PrivateDomainId[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly unexecutedParticipantIds: readonly DataSubjectRecordId[];
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 export interface DataSubjectRetentionOperationResultV2 {
@@ -943,8 +980,8 @@ export interface DataSubjectRetentionOperationResultV2 {
   readonly coverage: DataSubjectCoverageReport;
   readonly evidence: readonly DataSubjectActionEvidenceV2[];
   /** Missing calls are explicit; a failed call remains participant evidence. */
-  readonly unexecutedParticipantIds: readonly PrivateDomainId[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly unexecutedParticipantIds: readonly DataSubjectRecordId[];
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 /** Rectification evidence names the bounded fields actually applied by a participant. */
@@ -963,7 +1000,7 @@ export interface DataSubjectRetentionParticipantRegistrationV2 {
 }
 
 export interface DataSubjectRetentionParticipantSnapshotV2 {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly label: string;
   readonly contractVersion: number;
   readonly dataClasses: readonly DataSubjectDataClass[];
@@ -975,9 +1012,11 @@ export interface DataSubjectRetentionParticipantSnapshotV2 {
 export interface DataSubjectRetentionCompositionV2 {
   readonly registrations: readonly DataSubjectRetentionParticipantRegistrationV2[];
   readonly participantSnapshots: readonly DataSubjectRetentionParticipantSnapshotV2[];
-  readonly finalizerParticipantId: PrivateDomainId;
+  readonly finalizerParticipantId: DataSubjectRecordId;
   readonly rectificationFieldCodes: readonly string[];
-  readonly rectificationFieldOwners: Readonly<Record<string, PrivateDomainId>>;
+  readonly rectificationFieldOwners: Readonly<
+    Record<string, DataSubjectRecordId>
+  >;
 }
 
 export interface DataSubjectRetentionCoordinatorV2Options {
@@ -985,7 +1024,7 @@ export interface DataSubjectRetentionCoordinatorV2Options {
 }
 
 export interface DataSubjectRetentionRectificationDispatchGroupV2 {
-  readonly participantId: PrivateDomainId;
+  readonly participantId: DataSubjectRecordId;
   readonly request: DataSubjectRetentionParticipantRectificationRequestV2;
 }
 
@@ -1009,8 +1048,8 @@ export interface DataSubjectRetentionRectificationResultV2 {
   readonly coverage: DataSubjectCoverageReport;
   readonly evidence: readonly DataSubjectRectificationActionEvidenceV2[];
   readonly dispatchPlan: DataSubjectRetentionRectificationDispatchPlanV2 | null;
-  readonly unexecutedParticipantIds: readonly PrivateDomainId[];
-  readonly correlationId: PrivateDomainCorrelationId;
+  readonly unexecutedParticipantIds: readonly DataSubjectRecordId[];
+  readonly correlationId: DataSubjectCorrelationId;
 }
 
 const dataSubjectDataClasses: readonly DataSubjectDataClass[] = Object.freeze([
@@ -1038,7 +1077,7 @@ function stableRectificationFieldCode(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.length > 0 &&
-    value.length <= privateDomainBounds.fieldCodeCharacters &&
+    value.length <= dataSubjectRetentionBounds.fieldCodeCharacters &&
     /^[a-z][a-z0-9]*(?:[-_.][a-z0-9]+)*$/u.test(value)
   );
 }
@@ -1048,7 +1087,7 @@ function boundedRectificationFieldCodes(
 ): value is readonly string[] {
   return (
     Array.isArray(value) &&
-    value.length <= privateDomainBounds.rectificationFields &&
+    value.length <= dataSubjectRetentionBounds.rectificationFields &&
     value.every(stableRectificationFieldCode) &&
     new Set(value).size === value.length
   );
@@ -1060,16 +1099,18 @@ function boundedParticipantDescriptor(
   return (
     typeof descriptor.label === 'string' &&
     descriptor.label.trim().length > 0 &&
-    descriptor.label.length <= privateDomainBounds.participantLabelCharacters &&
+    descriptor.label.length <=
+      dataSubjectRetentionBounds.participantLabelCharacters &&
     Array.isArray(descriptor.dataClasses) &&
     descriptor.dataClasses.length <=
-      privateDomainBounds.participantDataClasses &&
+      dataSubjectRetentionBounds.participantDataClasses &&
     descriptor.dataClasses.every((value) =>
       dataSubjectDataClasses.includes(value)
     ) &&
     new Set(descriptor.dataClasses).size === descriptor.dataClasses.length &&
     Array.isArray(descriptor.operations) &&
-    descriptor.operations.length <= privateDomainBounds.participantOperations &&
+    descriptor.operations.length <=
+      dataSubjectRetentionBounds.participantOperations &&
     descriptor.operations.every((value) =>
       dataSubjectRetentionOperations.includes(value)
     ) &&
@@ -1145,7 +1186,7 @@ export function normalizeDataSubjectRetentionCompositionV2(
   if (
     !Array.isArray(registrations) ||
     registrations.length === 0 ||
-    registrations.length > privateDomainBounds.participants
+    registrations.length > dataSubjectRetentionBounds.participants
   ) {
     throw new Error(
       'Data-subject retention composition must contain bounded participants.'
@@ -1155,7 +1196,7 @@ export function normalizeDataSubjectRetentionCompositionV2(
   const rectificationFieldCodes: string[] = [];
   const rectificationFieldOwners = Object.create(null) as Record<
     string,
-    PrivateDomainId
+    DataSubjectRecordId
   >;
   let finalizerParticipantId: string | undefined;
   const participantSnapshots = registrations.map((registration) => {
@@ -1178,7 +1219,7 @@ export function normalizeDataSubjectRetentionCompositionV2(
         !descriptor.operations.includes('rectify')) ||
       rectificationFieldCodes.length +
         registration.rectificationFieldCodes.length >
-        privateDomainBounds.rectificationFields
+        dataSubjectRetentionBounds.rectificationFields
     ) {
       throw new Error(
         'Data-subject retention participant composition is invalid.'
@@ -1339,7 +1380,7 @@ function boundedNonblankId(value: unknown): value is string {
   return (
     typeof value === 'string' &&
     value.trim().length > 0 &&
-    value.length <= privateDomainBounds.idCharacters
+    value.length <= dataSubjectRetentionBounds.idCharacters
   );
 }
 
@@ -1349,7 +1390,7 @@ function boundedRequestId(
   return (
     typeof value === 'string' &&
     value.trim().length > 0 &&
-    value.length <= privateDomainBounds.retentionRequestIdCharacters
+    value.length <= dataSubjectRetentionBounds.retentionRequestIdCharacters
   );
 }
 
@@ -1390,7 +1431,7 @@ export function isValidDataSubjectIdentityResolution(
     boundedNonblankId(resolution.canonicalSubjectId) &&
     Array.isArray(members) &&
     members.length > 0 &&
-    members.length <= privateDomainBounds.identityFamilyMembers &&
+    members.length <= dataSubjectRetentionBounds.identityFamilyMembers &&
     members.every(boundedNonblankId) &&
     new Set(members).size === members.length &&
     members.every((id, index) => index === 0 || members[index - 1] < id) &&
@@ -1400,7 +1441,7 @@ export function isValidDataSubjectIdentityResolution(
     safeCanonicalVersion(resolution.canonicalVersion) &&
     typeof resolution.familyCommitment === 'string' &&
     new RegExp(
-      `^[0-9a-f]{${privateDomainBounds.familyCommitmentCharacters}}$`
+      `^[0-9a-f]{${dataSubjectRetentionBounds.familyCommitmentCharacters}}$`
     ).test(resolution.familyCommitment) &&
     boundedNonblankCorrelation(resolution.correlationId) &&
     boundedNonblankCorrelation(expectedCorrelationId) &&
@@ -1410,11 +1451,11 @@ export function isValidDataSubjectIdentityResolution(
 
 function boundedNonblankCorrelation(
   value: unknown
-): value is PrivateDomainCorrelationId {
+): value is DataSubjectCorrelationId {
   return (
     typeof value === 'string' &&
     value.trim().length > 0 &&
-    value.length <= privateDomainBounds.correlationIdCharacters
+    value.length <= dataSubjectRetentionBounds.correlationIdCharacters
   );
 }
 
@@ -1539,7 +1580,8 @@ function validFrozenRectificationCompositionV2(
       Object.getPrototypeOf(composition.rectificationFieldOwners) !== null ||
       !boundedRectificationFieldCodes(composition.rectificationFieldCodes) ||
       composition.registrations.length === 0 ||
-      composition.registrations.length > privateDomainBounds.participants ||
+      composition.registrations.length >
+        dataSubjectRetentionBounds.participants ||
       composition.registrations.length !==
         composition.participantSnapshots.length ||
       !boundedNonblankId(composition.finalizerParticipantId)
@@ -1657,7 +1699,7 @@ export function validateNormalizedDataSubjectRetentionCompositionV2(
 
 function rectificationParticipantSnapshot(
   composition: DataSubjectRetentionCompositionV2,
-  participantId: PrivateDomainId
+  participantId: DataSubjectRecordId
 ): DataSubjectRetentionParticipantSnapshotV2 | undefined {
   return composition.participantSnapshots.find(
     (snapshot) => snapshot.participantId === participantId
@@ -1710,7 +1752,7 @@ export function createDataSubjectRetentionRectificationDispatchPlanV2(
       compareStableStrings(left.fieldCode, right.fieldCode)
     );
   const groupedFields = new Map<
-    PrivateDomainId,
+    DataSubjectRecordId,
     DataSubjectRectificationField[]
   >();
   for (const field of fields) {
@@ -1772,10 +1814,13 @@ export function createDataSubjectRetentionRectificationDispatchPlanV2(
 }
 
 function boundedParticipantIdList(
-  ids: readonly PrivateDomainId[] | undefined
-): { readonly valid: boolean; readonly ids: readonly PrivateDomainId[] } {
+  ids: readonly DataSubjectRecordId[] | undefined
+): { readonly valid: boolean; readonly ids: readonly DataSubjectRecordId[] } {
   if (ids === undefined) return { valid: true, ids: Object.freeze([]) };
-  if (!Array.isArray(ids) || ids.length > privateDomainBounds.participants) {
+  if (
+    !Array.isArray(ids) ||
+    ids.length > dataSubjectRetentionBounds.participants
+  ) {
     return { valid: false, ids: Object.freeze([]) };
   }
   const sorted = [...ids].sort();
@@ -1789,7 +1834,7 @@ function boundedParticipantIdList(
 function sameIdentityEvidence(
   evidence: DataSubjectRetentionIdentityEvidenceV2,
   identity: DataSubjectIdentityResolution,
-  correlationId: PrivateDomainCorrelationId,
+  correlationId: DataSubjectCorrelationId,
   requestId?: DataSubjectRetentionRequestId
 ): boolean {
   return (
@@ -1805,7 +1850,7 @@ function sameIdentityEvidence(
 
 function normalizeIdentityForResult(
   identity: DataSubjectIdentityResolution,
-  correlationId: PrivateDomainCorrelationId
+  correlationId: DataSubjectCorrelationId
 ): DataSubjectIdentityResolution | null {
   return isValidDataSubjectIdentityResolution(identity, correlationId)
     ? freezeDataSubjectIdentityResolution(identity, correlationId)
@@ -1813,10 +1858,10 @@ function normalizeIdentityForResult(
 }
 
 function resultParticipantIds(
-  ids: readonly PrivateDomainId[],
+  ids: readonly DataSubjectRecordId[],
   expected: ReadonlySet<string>
 ): {
-  readonly missing: readonly PrivateDomainId[];
+  readonly missing: readonly DataSubjectRecordId[];
   readonly unexpected: boolean;
   readonly duplicate: boolean;
 } {
@@ -1838,10 +1883,10 @@ function validV2RequestBounds(
     boundedRequestId(request.requestId) &&
     Number.isSafeInteger(request.maxRecords) &&
     request.maxRecords > 0 &&
-    request.maxRecords <= privateDomainBounds.exportRecords &&
+    request.maxRecords <= dataSubjectRetentionBounds.exportRecords &&
     Number.isSafeInteger(request.maxBytes) &&
     request.maxBytes > 0 &&
-    request.maxBytes <= privateDomainBounds.exportMaxBytes
+    request.maxBytes <= dataSubjectRetentionBounds.exportMaxBytes
   );
 }
 
@@ -1869,7 +1914,7 @@ function validRetentionBlockers(
 ): value is readonly RetentionBlockerCode[] {
   return (
     Array.isArray(value) &&
-    value.length <= privateDomainBounds.blockerCodes &&
+    value.length <= dataSubjectRetentionBounds.blockerCodes &&
     value.every(validRetentionBlockerCode) &&
     new Set(value).size === value.length
   );
@@ -1890,7 +1935,7 @@ function validRectificationFields(
 ): value is readonly DataSubjectRectificationField[] {
   return (
     Array.isArray(value) &&
-    value.length <= privateDomainBounds.rectificationFields &&
+    value.length <= dataSubjectRetentionBounds.rectificationFields &&
     value.every(
       (field) =>
         field &&
@@ -2149,7 +2194,7 @@ function validV2ParticipantExportResult(
       request.requestId
     ) &&
     Array.isArray(result.records) &&
-    result.records.length <= privateDomainBounds.exportRecords &&
+    result.records.length <= dataSubjectRetentionBounds.exportRecords &&
     typeof result.truncated === 'boolean' &&
     typeof result.completed === 'boolean' &&
     result.completed &&
@@ -2166,7 +2211,7 @@ function validV2ParticipantActionEvidence(
   evidence: DataSubjectActionEvidenceV2,
   identity: DataSubjectIdentityResolution,
   operation: DataSubjectRetentionActionOperation,
-  correlationId: PrivateDomainCorrelationId,
+  correlationId: DataSubjectCorrelationId,
   requestId: DataSubjectRetentionRequestId
 ): boolean {
   return (
@@ -2183,7 +2228,7 @@ function validV2ParticipantActionEvidence(
 function validV2Inspection(
   inspection: DataSubjectInspectionV2,
   identity: DataSubjectIdentityResolution,
-  correlationId: PrivateDomainCorrelationId
+  correlationId: DataSubjectCorrelationId
 ): boolean {
   return (
     Boolean(inspection && typeof inspection === 'object') &&
@@ -2199,10 +2244,10 @@ function validV2Inspection(
 }
 
 function operationUnexecutedIds(
-  expectedIds: readonly PrivateDomainId[],
-  supplied: readonly PrivateDomainId[] | undefined,
-  missingEvidence: readonly PrivateDomainId[]
-): { readonly valid: boolean; readonly ids: readonly PrivateDomainId[] } {
+  expectedIds: readonly DataSubjectRecordId[],
+  supplied: readonly DataSubjectRecordId[] | undefined,
+  missingEvidence: readonly DataSubjectRecordId[]
+): { readonly valid: boolean; readonly ids: readonly DataSubjectRecordId[] } {
   const listed = supplied === undefined ? missingEvidence : supplied;
   const normalized = boundedParticipantIdList(listed);
   if (!normalized.valid) return normalized;
@@ -2232,7 +2277,7 @@ function safeRetentionBlockers(
 ): readonly RetentionBlockerCode[] {
   if (
     !Array.isArray(blockers) ||
-    blockers.length > privateDomainBounds.blockerCodes
+    blockers.length > dataSubjectRetentionBounds.blockerCodes
   ) {
     return Object.freeze([]);
   }
@@ -2298,7 +2343,7 @@ function sanitizedExportResults(
 function sanitizedInspectionResults(
   results: readonly DataSubjectInspectionV2[],
   identity: DataSubjectIdentityResolution | null,
-  correlationId: PrivateDomainCorrelationId
+  correlationId: DataSubjectCorrelationId
 ): readonly DataSubjectInspectionV2[] {
   return Object.freeze(
     results.map((result) =>
@@ -2330,7 +2375,7 @@ function sanitizedActionEvidence(
   identity: DataSubjectIdentityResolution | null,
   operation: DataSubjectRetentionMutationOperation,
   requestId: DataSubjectRetentionRequestId,
-  correlationId: PrivateDomainCorrelationId
+  correlationId: DataSubjectCorrelationId
 ): readonly DataSubjectActionEvidenceV2[] {
   return Object.freeze(
     evidence.map((item) =>
@@ -2362,14 +2407,14 @@ function validRectificationAppliedFieldCodes(
 ): value is readonly string[] {
   return (
     Array.isArray(value) &&
-    value.length <= privateDomainBounds.rectificationFields &&
+    value.length <= dataSubjectRetentionBounds.rectificationFields &&
     value.every(stableRectificationFieldCode) &&
     new Set(value).size === value.length
   );
 }
 
 function exactRectificationParticipantIds(
-  expected: readonly PrivateDomainId[],
+  expected: readonly DataSubjectRecordId[],
   actual: unknown
 ): boolean {
   if (!Array.isArray(actual)) return false;
@@ -2387,7 +2432,7 @@ function exactRectificationParticipantIds(
 
 function validRectificationCoverageForOwners(
   coverage: DataSubjectCoverageReport,
-  ownerIds: readonly PrivateDomainId[]
+  ownerIds: readonly DataSubjectRecordId[]
 ): boolean {
   try {
     return (
@@ -2406,7 +2451,7 @@ function sanitizedRectificationEvidence(
   evidence: readonly DataSubjectRectificationActionEvidenceV2[],
   identity: DataSubjectIdentityResolution | null,
   requestId: DataSubjectRetentionRequestId,
-  correlationId: PrivateDomainCorrelationId,
+  correlationId: DataSubjectCorrelationId,
   allowedFieldCodes: ReadonlySet<string>
 ): readonly DataSubjectRectificationActionEvidenceV2[] {
   return Object.freeze(
@@ -2458,7 +2503,7 @@ export function evaluateDataSubjectRectificationV2(
   plan: DataSubjectRetentionRectificationDispatchPlanV2,
   coverage: DataSubjectCoverageReport,
   evidence: readonly DataSubjectRectificationActionEvidenceV2[],
-  suppliedUnexecutedParticipantIds?: readonly PrivateDomainId[]
+  suppliedUnexecutedParticipantIds?: readonly DataSubjectRecordId[]
 ): DataSubjectRetentionRectificationResultV2 {
   const safeRequest =
     request && typeof request === 'object'
@@ -2496,7 +2541,7 @@ export function evaluateDataSubjectRectificationV2(
   const ownerIds =
     recomputedPlan?.groups.map((group) => group.participantId) ?? [];
   const expectedFields = recomputedPlan?.request.fields ?? [];
-  const expectedFieldOwners = new Map<string, PrivateDomainId>();
+  const expectedFieldOwners = new Map<string, DataSubjectRecordId>();
   for (const group of recomputedPlan?.groups ?? []) {
     for (const field of group.request.fields) {
       expectedFieldOwners.set(field.fieldCode, group.participantId);
@@ -2536,7 +2581,7 @@ export function evaluateDataSubjectRectificationV2(
         ) ||
         !validRectificationAppliedFieldCodes(item?.appliedFieldCodes)
     );
-  const appliedFieldOwner = new Map<string, PrivateDomainId>();
+  const appliedFieldOwner = new Map<string, DataSubjectRecordId>();
   let duplicateAppliedField = false;
   let wrongAppliedFieldOwner = false;
   for (const item of evidenceItems) {
@@ -2688,7 +2733,7 @@ function evaluateDataSubjectExportV2Internal(
   coverage: DataSubjectCoverageReport,
   participantResults: readonly DataSubjectExportResultV2[],
   request: DataSubjectRetentionExportRequestV2,
-  suppliedUnexecutedParticipantIds?: readonly PrivateDomainId[]
+  suppliedUnexecutedParticipantIds?: readonly DataSubjectRecordId[]
 ): DataSubjectRetentionExportResultV2 {
   const safeRequest =
     request && typeof request === 'object'
@@ -2746,9 +2791,9 @@ function evaluateDataSubjectExportV2Internal(
   );
   const exceedsBounds =
     recordCount > (safeRequest.maxRecords ?? 0) ||
-    recordCount > privateDomainBounds.exportRecords ||
+    recordCount > dataSubjectRetentionBounds.exportRecords ||
     serializedBytes > (safeRequest.maxBytes ?? 0) ||
-    serializedBytes > privateDomainBounds.exportMaxBytes;
+    serializedBytes > dataSubjectRetentionBounds.exportMaxBytes;
   const hasBlocker = results.some(
     (result) =>
       !validRetentionBlockers(result?.blockerCodes) ||
@@ -2797,7 +2842,7 @@ export function evaluateDataSubjectExportV2(
   coverage: DataSubjectCoverageReport,
   participantResults: readonly DataSubjectExportResultV2[],
   request: DataSubjectRetentionExportRequestV2,
-  unexecutedParticipantIds?: readonly PrivateDomainId[]
+  unexecutedParticipantIds?: readonly DataSubjectRecordId[]
 ): DataSubjectRetentionExportResultV2 {
   return evaluateDataSubjectExportV2Internal(
     identity,
@@ -2816,7 +2861,7 @@ function evaluateDataSubjectOperationV2Internal<
   coverage: DataSubjectCoverageReport,
   evidence: readonly DataSubjectActionEvidenceV2[],
   request: DataSubjectRetentionMutationRequestV2[TOperation],
-  suppliedUnexecutedParticipantIds?: readonly PrivateDomainId[]
+  suppliedUnexecutedParticipantIds?: readonly DataSubjectRecordId[]
 ): DataSubjectRetentionOperationResultV2 {
   const requestId = boundedRequestId(request?.requestId)
     ? request.requestId
@@ -2912,7 +2957,7 @@ export function evaluateDataSubjectOperationV2<
   coverage: DataSubjectCoverageReport,
   evidence: readonly DataSubjectActionEvidenceV2[],
   request: DataSubjectRetentionMutationRequestV2[TOperation],
-  unexecutedParticipantIds?: readonly PrivateDomainId[]
+  unexecutedParticipantIds?: readonly DataSubjectRecordId[]
 ): DataSubjectRetentionOperationResultV2 {
   return evaluateDataSubjectOperationV2Internal(
     identity,

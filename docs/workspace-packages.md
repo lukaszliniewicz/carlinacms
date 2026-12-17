@@ -18,6 +18,7 @@ Installation repository (site code + routes)
   ├─ modules/booking
   ├─ modules/payments
   ├─ modules/calendar
+  │    └─ domain-contracts (with the domain modules and integrations)
   ├─ integration-stripe-checkout (optional)
   ├─ integration-google-calendar / integration-icalendar (optional)
   ├─ integration-altcha / integration-turnstile (optional)
@@ -34,10 +35,23 @@ Northstar reference (apps/reference-site)
        └─ cms-core
 ```
 
-The enforced direction is `site -> modules -> engine`.
+The enforced direction is `site -> modules -> engine`. The CRM, Consent,
+Booking, Payments and Calendar modules and their integrations also depend on
+`@carlinacms/domain-contracts`, which depends only on `@carlinacms/core`;
+engine packages never import it, so a site without those modules never
+installs it.
 
 - `@carlinacms/core` is framework-free policy, contracts, registry metadata,
-  application composition, settings, media contracts, and content types.
+  application composition, settings, media contracts, and content types. It
+  holds the generic capability mechanism (`@carlinacms/core/capabilities`) and
+  the data-subject retention contract
+  (`@carlinacms/core/data-subject-retention`), whose coordinator is part of the
+  engine.
+- `@carlinacms/domain-contracts` is the framework-independent CRM, Booking,
+  Payments and Calendar capability contracts: the party directory, legal
+  receipts, outbound communication, address assistance, payment collection,
+  cancellation and settlement, provider adapters and calendar channels. It is
+  installed only with the modules and integrations that use it.
 - `@carlinacms/sveltekit` is the reusable SvelteKit UI and server foundation:
   generic renderers and editors, localization, SEO, authentication, core
   persistence, publication, navigation, and administration services.
@@ -60,7 +74,7 @@ The enforced direction is `site -> modules -> engine`.
   CRM, Consent, Booking, Payments and Calendar are not selected by the
   core reference site or generated starter by default.
 - `@carlinacms/integration-stripe-checkout` is a server-only, schema-free
-  provider adapter over the versioned Core/Payments capability boundary. It
+  provider adapter over the versioned Payments capability contracts. It
   does not import Booking, Consent, CRM, or generated application code.
 - Each installation owns its identity, copy, assets, public behavior, seed
   content, style composition, and module selection.
@@ -71,7 +85,8 @@ The enforced direction is `site -> modules -> engine`.
   compatibility fixture.
 
 Packages must never import `$lib`, `$server`, `$components`, `src/lib/site`, or
-another application's code. Engine packages must not import optional modules.
+another application's code. Engine packages must not import optional modules
+or the domain contracts.
 The boundary tests in `tests/unit/package-boundaries.test.ts` enforce these
 rules as well as version pins, export targets, core portability, and absence
 of deployment branding.

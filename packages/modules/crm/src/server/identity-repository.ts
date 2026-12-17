@@ -1,12 +1,12 @@
 import { asc, inArray } from 'drizzle-orm';
+import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
 import {
-  privateDomainBounds,
   type DataSubjectIdentityCanonicalState,
   type DataSubjectIdentityErrorCode,
   type DataSubjectIdentityRequest,
   type DataSubjectIdentityResolution,
   type DataSubjectIdentityResolutionResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { isRetryableCrmTransactionError } from './repository';
 import {
   CrmInputError,

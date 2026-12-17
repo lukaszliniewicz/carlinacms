@@ -13,7 +13,7 @@ import type {
   DataSubjectRetentionParticipantV2,
   RetentionBlockerCode,
   RetentionCompletionOutcome
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
 import type { BookingDatabase } from './database';
 import type { BookingClock, BookingIdFactory } from './contracts';

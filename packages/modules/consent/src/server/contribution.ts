@@ -1,7 +1,5 @@
-import {
-  dataSubjectRetentionParticipantCollection,
-  legalReceiptCapability
-} from '@carlinacms/core/private-domain-capabilities';
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
+import { legalReceiptCapability } from '@carlinacms/core/private-domain-capabilities';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import {
   defineContribution,

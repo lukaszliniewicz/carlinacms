@@ -45,15 +45,18 @@ The dependency direction is always:
 site -> modules -> engine
 ```
 
-Engine packages cannot import an optional module or an installation. A
-reusable module depends only on declared engine packages and its own source;
+Engine packages cannot import an optional module, the domain contracts or an
+installation. A reusable module depends only on declared engine packages,
+`@carlinacms/domain-contracts` and its own source;
 applications compose multiple modules instead of coupling them to each other.
 A site module may declare logical registry dependencies on the selected
 modules it adapts. Cross-package consumers use declared package exports, never
 `packages/**/src` paths.
 
-Cross-module private behavior uses versioned capability ports whose neutral
-identifiers, DTOs, errors, and readiness descriptors belong to the engine.
+Cross-module private behavior uses versioned capability ports. The engine owns
+the port mechanism and the data-subject retention contract; the CRM, Booking,
+Payments and Calendar identifiers, DTOs, errors, and readiness descriptors
+belong to `@carlinacms/domain-contracts`, which depends only on core.
 The installation is the only composition root allowed to import both concrete
 modules and bind their server providers. Anonymous, staff/API, public-protocol,
 and external-guest operations are separate default-deny audiences; guest
@@ -181,7 +184,8 @@ uniform.
 
 | Package | Current responsibility | Important boundary |
 | --- | --- | --- |
-| `@carlinacms/core` | Framework-independent definitions, application context, registry, runtime contracts, settings, migrations, and media contracts | Must remain independent of SvelteKit, Node-only APIs, modules, and brands |
+| `@carlinacms/core` | Framework-independent definitions, application context, registry, runtime contracts, the capability mechanism, the data-subject retention contract, settings, migrations, and media contracts | Must remain independent of SvelteKit, Node-only APIs, modules, the domain contracts, and brands |
+| `@carlinacms/domain-contracts` | Framework-independent CRM, Booking, Payments and Calendar capability contracts | Depends only on core; installed only with the modules and integrations that use it |
 | `@carlinacms/sveltekit` | Generic public/editor components, content lifecycle, localization, SEO, authentication, persistence, administration, and server services | Owns the reusable SvelteKit implementation, not an installation's routes or presentation |
 | `@carlinacms/agent` | Stable REST, OpenAPI, MCP, scope, and operation-facing package boundary | Currently delegates substantial implementation to `cms-sveltekit`; this may be refined behind unchanged exports |
 | `@carlinacms/media` | Browser-safe media contracts plus storage, localization, library, Openverse, and derivative services | Storage policy and worker mounting remain deployment-owned |

@@ -39,7 +39,9 @@ import {
 import { createMysqlMigrationAdapter } from '../../packages/cms-cli/src/mysql-migration-adapter.mjs';
 import type {
   DataSubjectIdentityResolution,
-  DataSubjectIdentityResolver,
+  DataSubjectIdentityResolver
+} from '@carlinacms/core/data-subject-retention';
+import type {
   PartyDirectoryContract,
   PartySnapshot,
   UpsertPartyBySourceKeyRequest,

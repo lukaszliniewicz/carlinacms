@@ -13,7 +13,7 @@ import type { BookingDatabase } from '@carlinacms/module-booking/server/database
 import type {
   DataSubjectIdentityResolution,
   DataSubjectRetentionAuditReferenceV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const identity: DataSubjectIdentityResolution = {
   requestedSubjectId: 'party-1',

@@ -2,7 +2,6 @@ import { defineCapabilityRequirement } from '@carlinacms/core/capabilities';
 import {
   availabilityConstraintConsumerCapability,
   availabilityPublicationSourceCapability,
-  dataSubjectRetentionParticipantCollection,
   legalReceiptCapability,
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability,
@@ -15,6 +14,7 @@ import {
   paymentObligationProvisioningCapability,
   paymentSettlementConsumerCapability
 } from '@carlinacms/core/private-domain-capabilities';
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import type { AdminContributedScreen } from '@carlinacms/sveltekit/server/admin/router';
 import {
   defineContribution,

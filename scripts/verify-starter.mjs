@@ -662,6 +662,28 @@ async function verifyInlineWorkers(origin, cookie, pageId) {
   );
 }
 
+/**
+ * A site without the CRM, Booking, Payments or Calendar modules installs no
+ * domain contracts: the engine never depends on them. The overrides name
+ * every artifact, so only resolved packages count, never the override list.
+ */
+async function assertNoDomainContracts(directory) {
+  const lockfile = await readFile(
+    path.join(directory, 'pnpm-lock.yaml'),
+    'utf8'
+  );
+  const store = await readdir(path.join(directory, 'node_modules', '.pnpm'));
+  if (
+    /@carlinacms\/domain-contracts@/.test(lockfile) ||
+    store.some((entry) => entry.startsWith('@carlinacms+domain-contracts@'))
+  ) {
+    throw new Error(
+      'The core-only starter installed @carlinacms/domain-contracts.'
+    );
+  }
+  console.log('The core-only starter installs no domain contracts.');
+}
+
 /** Installs a generated site from the packed tarballs, never the registry. */
 async function writeArtifactWorkspace(directory) {
   const overrideLines = artifactManifest.packages
@@ -1462,6 +1484,7 @@ try {
 
   await addContentFixture(siteDirectory);
   await run('pnpm', ['install'], siteDirectory);
+  await assertNoDomainContracts(siteDirectory);
   await run('pnpm', ['content:verify'], siteDirectory);
 
   const installedCarlinaPackages = new Set(

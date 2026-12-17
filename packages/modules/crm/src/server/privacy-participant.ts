@@ -7,7 +7,7 @@ import type {
   DataSubjectRetentionParticipantRegistrationV2,
   DataSubjectRetentionParticipantV2,
   DataSubjectRetentionParticipantExportRequestV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import {
   dataSubjectRetentionReviewTokenFromCarrierV2,
   isTrustedDataSubjectRetentionReviewTokenCarrierV2

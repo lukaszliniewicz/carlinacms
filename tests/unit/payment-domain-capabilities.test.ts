@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { evaluateDataSubjectCoverage } from '@carlinacms/core/data-subject-retention';
 import {
-  evaluateDataSubjectCoverage,
   freezePaymentCollectionRequest,
   freezePaymentCollectionReceiptV2,
   freezePaymentSettlementEvidence,

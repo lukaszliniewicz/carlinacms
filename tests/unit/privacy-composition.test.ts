@@ -4,7 +4,7 @@ import {
   dataSubjectIdentityCapability,
   dataSubjectRetentionCapability,
   dataSubjectRetentionParticipantCollection
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import {
   composeSite,

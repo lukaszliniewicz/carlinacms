@@ -7,6 +7,7 @@ const publishableManifests = [
   'packages/cms-core/package.json',
   'packages/cms-media/package.json',
   'packages/cms-sveltekit/package.json',
+  'packages/domain-contracts/package.json',
   'packages/integration-altcha/package.json',
   'packages/integration-google-calendar/package.json',
   'packages/integration-icalendar/package.json',

@@ -37,6 +37,8 @@ branding (`apps/reference-site`) that exercises a core-only installation.
   `@carlinacms/module-crm`, `@carlinacms/module-consent`,
   `@carlinacms/module-booking`, `@carlinacms/module-payments` and
   `@carlinacms/module-calendar`.
+- Domain contracts: `@carlinacms/domain-contracts`, installed with the CRM,
+  Consent, Booking, Payments and Calendar modules and their integrations.
 - Integrations: `@carlinacms/integration-stripe-checkout`,
   `@carlinacms/integration-google-calendar`,
   `@carlinacms/integration-icalendar`,
@@ -44,8 +46,9 @@ branding (`apps/reference-site`) that exercises a core-only installation.
   `@carlinacms/integration-turnstile`.
 
 The dependency direction is always `site -> modules -> engine`. Engine
-packages never import modules or application code, and modules depend only
-on declared engine packages.
+packages never import modules, the domain contracts or application code, and
+modules depend only on declared engine packages and
+`@carlinacms/domain-contracts`, which depends only on `@carlinacms/core`.
 
 ## Create a site
 

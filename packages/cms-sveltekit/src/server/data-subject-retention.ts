@@ -44,7 +44,7 @@ import {
   type DataSubjectJsonValue,
   type RetentionBlockerCode,
   type TrustedDataSubjectRetentionAuditContextV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { isTrustedDataSubjectRetentionAuditContextV2 } from './privacy-audit';
 import { isTrustedDataSubjectRetentionReviewTokenCarrierV2 } from './privacy-review-token';
 

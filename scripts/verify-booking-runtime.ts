@@ -51,7 +51,7 @@ import type {
 import type {
   DataSubjectIdentityResolution,
   DataSubjectRetentionAuditReferenceV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 type VerificationPool = Omit<Pool, 'query'> & {
   query(

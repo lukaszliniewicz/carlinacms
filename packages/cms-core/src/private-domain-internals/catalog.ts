@@ -14,7 +14,7 @@ import { addressAssistanceCapability } from './address-assistance';
 import {
   dataSubjectIdentityCapability,
   dataSubjectRetentionCapability
-} from './retention';
+} from '../data-subject-retention';
 import { legalReceiptCapability } from './legal-receipt';
 import { outboundCommunicationTimelineCapability } from './outbound-communication';
 import { partyDirectoryCapability } from './party-directory';

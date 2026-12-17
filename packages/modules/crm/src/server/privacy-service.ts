@@ -1,13 +1,13 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
 import {
-  privateDomainBounds,
   type DataSubjectActionEvidenceV2,
   validateDataSubjectIdentityResolution,
   type DataSubjectExportResultV2,
   type DataSubjectInspectionV2,
   type DataSubjectIdentityResolution,
   type DataSubjectRetentionExecutionContext
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { isTrustedDataSubjectRetentionAuditContextV2 } from '@carlinacms/sveltekit/server/privacy-audit';
 import {
   dataSubjectRetentionReviewTokenFromCarrierV2,

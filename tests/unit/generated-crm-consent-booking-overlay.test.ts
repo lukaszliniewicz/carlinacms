@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest';
 import { createApplicationRuntime } from '@carlinacms/core/application-runtime';
 import {
   dataSubjectRetentionCapability,
-  dataSubjectRetentionParticipantCollection,
-  legalReceiptCapability
-} from '@carlinacms/core/private-domain-capabilities';
+  dataSubjectRetentionParticipantCollection
+} from '@carlinacms/core/data-subject-retention';
+import { legalReceiptCapability } from '@carlinacms/core/private-domain-capabilities';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { bookingPublicReservationRuntime } from '@carlinacms/module-booking/server/contribution';
 import {

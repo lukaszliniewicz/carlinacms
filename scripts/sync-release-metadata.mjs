@@ -9,6 +9,7 @@ const repositoryRoot = path.resolve(
 
 const packageDirectories = [
   'packages/cms-core',
+  'packages/domain-contracts',
   'packages/cms-sveltekit',
   'packages/cms-agent',
   'packages/cms-media',

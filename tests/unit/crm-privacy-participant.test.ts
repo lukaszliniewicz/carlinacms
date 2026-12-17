@@ -30,11 +30,11 @@ import type {
   DataSubjectExportResultV2,
   DataSubjectIdentityResolution,
   DataSubjectInspectionV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import {
   createDataSubjectRetentionRectificationDispatchPlanV2,
   normalizeDataSubjectRetentionCompositionV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const identity: DataSubjectIdentityResolution = (() => {
   const base = {

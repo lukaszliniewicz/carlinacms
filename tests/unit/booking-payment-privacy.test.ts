@@ -28,7 +28,7 @@ import type {
   DataSubjectIdentityResolution,
   DataSubjectRetentionAuditReferenceV2,
   DataSubjectExportRecord
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const identity: DataSubjectIdentityResolution = {
   requestedSubjectId: 'party-payment-1',

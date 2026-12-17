@@ -1,0 +1,35 @@
+{
+  "name": "@carlinacms/domain-contracts",
+  "version": "0.10.0",
+  "description": "Framework-independent CRM, Booking, Payments and Calendar capability contracts for CarlinaCMS modules and integrations.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lukaszliniewicz/carlinacms.git",
+    "directory": "packages/domain-contracts"
+  },
+  "homepage": "https://github.com/lukaszliniewicz/carlinacms",
+  "bugs": "https://github.com/lukaszliniewicz/carlinacms/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "carlinacms": {
+    "role": "contracts",
+    "releaseTrain": "platform"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./calendar-channel-capabilities": "./src/calendar-channel-capabilities.ts"
+  },
+  "dependencies": {
+    "@carlinacms/core": "workspace:0.10.0"
+  }
+}

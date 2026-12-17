@@ -3,7 +3,7 @@ import { createPaymentsPrivacyParticipantRegistration } from '@carlinacms/module
 import type {
   DataSubjectIdentityResolution,
   DataSubjectRetentionAuditReferenceV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const identity: DataSubjectIdentityResolution = {
   requestedSubjectId: 'subject-1',

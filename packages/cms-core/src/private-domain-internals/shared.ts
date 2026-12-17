@@ -1,3 +1,5 @@
+import { dataSubjectRetentionBounds } from '../data-subject-retention';
+
 export type PrivateDomainId = string;
 export type PrivateDomainCorrelationId = string;
 
@@ -8,26 +10,28 @@ export type PrivateDomainCorrelationId = string;
  * code without importing a server implementation.
  */
 export const privateDomainBounds = Object.freeze({
-  idCharacters: 256,
-  correlationIdCharacters: 128,
+  idCharacters: dataSubjectRetentionBounds.idCharacters,
+  correlationIdCharacters: dataSubjectRetentionBounds.correlationIdCharacters,
   sourceCharacters: 64,
   sourceKeyCharacters: 256,
   displayTextCharacters: 1_024,
-  fieldCodeCharacters: 128,
-  participantLabelCharacters: 128,
+  fieldCodeCharacters: dataSubjectRetentionBounds.fieldCodeCharacters,
+  participantLabelCharacters:
+    dataSubjectRetentionBounds.participantLabelCharacters,
   partyNames: 8,
   contactPoints: 16,
   addresses: 8,
   provenanceEntries: 16,
   candidateResults: 32,
   matchReasonCodes: 8,
-  blockerCodes: 16,
-  participantDataClasses: 16,
-  participantOperations: 16,
-  participants: 64,
-  identityFamilyMembers: 128,
-  identityRedirectDepth: 16,
-  familyCommitmentCharacters: 64,
+  blockerCodes: dataSubjectRetentionBounds.blockerCodes,
+  participantDataClasses: dataSubjectRetentionBounds.participantDataClasses,
+  participantOperations: dataSubjectRetentionBounds.participantOperations,
+  participants: dataSubjectRetentionBounds.participants,
+  identityFamilyMembers: dataSubjectRetentionBounds.identityFamilyMembers,
+  identityRedirectDepth: dataSubjectRetentionBounds.identityRedirectDepth,
+  familyCommitmentCharacters:
+    dataSubjectRetentionBounds.familyCommitmentCharacters,
   legalDocumentCodeCharacters: 128,
   legalDocumentVersionLabelCharacters: 64,
   legalDocumentLocaleCharacters: 35,
@@ -54,7 +58,8 @@ export const privateDomainBounds = Object.freeze({
   addressAssistanceLocalityCharacters: 128,
   addressAssistanceRegionCharacters: 128,
   addressAssistanceCountryCodeCharacters: 2,
-  retentionRequestIdCharacters: 128,
+  retentionRequestIdCharacters:
+    dataSubjectRetentionBounds.retentionRequestIdCharacters,
   paymentIdCharacters: 36,
   paymentOwnerReferenceCharacters: 120,
   paymentIdempotencyKeyCharacters: 128,
@@ -62,14 +67,15 @@ export const privateDomainBounds = Object.freeze({
   paymentCurrencyCharacters: 3,
   paymentHostedActionUrlCharacters: 2_048,
   paymentTimestampCharacters: 32,
-  exportRecords: 5_000,
-  exportFieldsPerRecord: 128,
-  exportJsonObjectKeys: 128,
-  exportJsonArrayItems: 256,
-  exportJsonDepth: 8,
-  exportJsonStringCharacters: 4_096,
-  exportMaxBytes: 10_000_000,
-  rectificationFields: 128
+  exportRecords: dataSubjectRetentionBounds.exportRecords,
+  exportFieldsPerRecord: dataSubjectRetentionBounds.exportFieldsPerRecord,
+  exportJsonObjectKeys: dataSubjectRetentionBounds.exportJsonObjectKeys,
+  exportJsonArrayItems: dataSubjectRetentionBounds.exportJsonArrayItems,
+  exportJsonDepth: dataSubjectRetentionBounds.exportJsonDepth,
+  exportJsonStringCharacters:
+    dataSubjectRetentionBounds.exportJsonStringCharacters,
+  exportMaxBytes: dataSubjectRetentionBounds.exportMaxBytes,
+  rectificationFields: dataSubjectRetentionBounds.rectificationFields
 } as const);
 
 export function hasPrivateDomainControlCharacter(value: string): boolean {
