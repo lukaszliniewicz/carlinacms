@@ -35,7 +35,7 @@ export interface RenderedMediaDerivative {
  * a static site's build both use it, so the two tiers serve the same files.
  */
 export async function renderMediaDerivative(
-  input: Buffer,
+  input: Uint8Array,
   plan: Pick<MediaDerivativePlan, 'width' | 'format'>
 ): Promise<RenderedMediaDerivative> {
   const pipeline = encode(

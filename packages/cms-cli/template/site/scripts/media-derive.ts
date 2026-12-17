@@ -76,7 +76,7 @@ async function derive(
   await mkdir(directory, { recursive: true });
   const files = [`original.${extension}`];
   await writeFile(path.join(directory, files[0]), source);
-  const variants: DerivedMediaAsset['variants'] = [];
+  const variants: DerivedMediaAsset['variants'][number][] = [];
   for (const plan of planMediaDerivatives(recipes, width)) {
     const rendered = await renderMediaDerivative(source, plan);
     const file = `${rendered.width}.${plan.format.extension}`;

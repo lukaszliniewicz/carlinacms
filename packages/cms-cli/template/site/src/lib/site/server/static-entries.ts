@@ -3,7 +3,7 @@ import { siteDefinition } from '../definition';
 
 /** The published pages of the active locales, as route parameters. */
 export function staticPageEntries() {
-  const active = new Set(
+  const active = new Set<string>(
     siteDefinition.localization.locales
       .filter((locale) => locale.status === 'active')
       .map((locale) => locale.code)
