@@ -13,7 +13,12 @@ import type { CreateDatabaseBackedPublicProtocolGuardPortsOptions } from '@carli
  * exactly as in production and its canonical-origin check and durable
  * handoff verifier stay the real ones. Only the three ports that would write
  * SQL (rate limit, idempotency claims and audit) are swapped for an in-memory
- * store that keeps the same claim/replay/conflict/in-progress semantics.
+ * store with the database store's semantics: a claim keeps its correlation,
+ * payload binding and receipt time for its whole life; a different payload
+ * under the same key is a conflict; a completed claim replays; an open one is
+ * in progress; a release for retry leaves it `retryable`, and the next request
+ * with the same payload reacquires it under a fresh token. Expiry is not
+ * modelled.
  *
  * This module must not import a package at runtime: the mocked
  * infrastructure module loads it from inside its factory.
@@ -26,9 +31,15 @@ type CreatePorts = (
 interface StoredClaim {
   readonly payloadHash: string;
   readonly correlationId: string;
+  /** Canonical ISO timestamp, as the database store returns it. */
+  readonly receivedAt: string;
+  status: 'claimed' | 'completed' | 'retryable';
   claimToken: string;
   response?: PublicProtocolStoredResponse;
 }
+
+/** A fixed receipt clock: one second apart, so each claim is distinct. */
+const RECEIPT_EPOCH = Date.UTC(2026, 11, 17, 10, 0, 0);
 
 const claims = new Map<string, StoredClaim>();
 const limits = new Map<
@@ -130,45 +141,63 @@ export function createInMemoryGuardPorts(
         const id = `${input.protocolId}|${input.partition}|${input.key}`;
         const existing = claims.get(id);
         if (!existing) {
+          sequence += 1;
           const claim: StoredClaim = {
             payloadHash: input.payloadHash,
-            correlationId: `correlation-${++sequence}`,
+            correlationId: `correlation-${sequence}`,
+            receivedAt: new Date(
+              RECEIPT_EPOCH + sequence * 1_000
+            ).toISOString(),
+            status: 'claimed',
             claimToken: `claim-${sequence}`
           };
           claims.set(id, claim);
           return {
             kind: 'claimed',
             claimToken: claim.claimToken,
-            correlationId: claim.correlationId
+            correlationId: claim.correlationId,
+            receivedAt: claim.receivedAt
           };
         }
+        const { correlationId, receivedAt } = existing;
         if (existing.payloadHash !== input.payloadHash)
-          return { kind: 'conflict', correlationId: existing.correlationId };
-        if (existing.response)
+          return { kind: 'conflict', correlationId, receivedAt };
+        if (existing.status === 'completed' && existing.response)
           return {
             kind: 'replay',
             response: existing.response,
-            correlationId: existing.correlationId
+            correlationId,
+            receivedAt
           };
-        return { kind: 'in-progress', correlationId: existing.correlationId };
+        if (existing.status === 'retryable') {
+          existing.status = 'claimed';
+          existing.claimToken = `claim-${++sequence}`;
+          return {
+            kind: 'claimed',
+            claimToken: existing.claimToken,
+            correlationId,
+            receivedAt
+          };
+        }
+        return { kind: 'in-progress', correlationId, receivedAt };
       },
       complete: async (input: {
         readonly claimToken: string;
         readonly response: PublicProtocolStoredResponse;
       }) => {
         const claim = byToken(input.claimToken);
-        if (!claim || claim.response)
+        if (!claim || claim.status !== 'claimed')
           throw new Error('The idempotency claim is not open.');
+        claim.status = 'completed';
         claim.response = input.response;
       },
       releaseForRetry: async (input: { readonly claimToken: string }) => {
-        for (const [id, claim] of claims) {
-          if (claim.claimToken === input.claimToken && !claim.response) {
-            claims.delete(id);
-            return;
-          }
-        }
-        throw new Error('The idempotency claim is not open.');
+        const claim = byToken(input.claimToken);
+        if (!claim || claim.status !== 'claimed')
+          throw new Error('The idempotency claim is not open.');
+        // Fence the released worker: its token never completes this claim.
+        claim.status = 'retryable';
+        claim.claimToken = `released-${++sequence}`;
       }
     }),
     audit: Object.freeze({
@@ -177,4 +206,9 @@ export function createInMemoryGuardPorts(
       }
     })
   });
+}
+
+/** The status of every stored claim, in insertion order. */
+export function claimStatuses(): StoredClaim['status'][] {
+  return [...claims.values()].map((claim) => claim.status);
 }

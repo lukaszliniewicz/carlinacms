@@ -1,4 +1,5 @@
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { expect } from 'vitest';
 import {
   BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
   bookingPublicReservationLegalFieldName
@@ -268,4 +269,28 @@ export async function outcome(run: () => unknown): Promise<RouteOutcome> {
       };
     return { kind: 'thrown', error: cause };
   }
+}
+
+/**
+ * The operation context the real guard hands a public operation: exactly the
+ * keys Booking's own context check accepts, with the claim's correlation and
+ * canonical receipt time.
+ */
+export function guardedOperationContext(
+  protocolId: string,
+  idempotencyKey: string
+) {
+  return {
+    surface: 'public-protocol',
+    principal: {
+      kind: 'public-protocol',
+      protocolId,
+      correlationId: expect.stringMatching(/^correlation-\d+$/u),
+      ipAddress: `ip:${CLIENT_ADDRESS}`
+    },
+    idempotencyKey,
+    receivedAt: expect.stringMatching(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+    )
+  };
 }

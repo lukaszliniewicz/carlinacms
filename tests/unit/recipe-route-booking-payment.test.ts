@@ -10,7 +10,8 @@ import {
   rateLimit,
   failGuardPortCreation,
   resetGuardPorts,
-  storedClaims
+  storedClaims,
+  claimStatuses
 } from '../support/recipe-routes/guard-ports';
 import { importProfileModule } from '../support/recipe-routes/profile';
 import {
@@ -928,7 +929,7 @@ describe('payment start action', () => {
       const res = await response();
       expectNoStore(res, 503);
       expect(res.headers.get('retry-after')).toBeTruthy();
-      expect(storedClaims().size).toBe(0);
+      expect(claimStatuses()).toEqual(['retryable']);
       expect(state.coordinator.collect).not.toHaveBeenCalled();
     });
 

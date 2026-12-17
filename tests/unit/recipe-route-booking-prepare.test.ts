@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOOKING_PUBLIC_RESERVATION_PAYMENT_DETAILS_COMPLETION_CODE,
   BOOKING_PUBLIC_RESERVATION_PAYMENT_DETAILS_HANDOFF_PROOF_KIND,
@@ -9,7 +9,9 @@ import {
   guardPortOptions,
   rateLimit,
   resetGuardPorts,
-  storedClaims
+  storedClaims,
+  claimStatuses,
+  guardAudit
 } from '../support/recipe-routes/guard-ports';
 import { importProfileModule } from '../support/recipe-routes/profile';
 import {
@@ -95,8 +97,16 @@ const KEY = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 const names = bookingCookieNames();
 
 let state: RecipeRouteState;
+// Unavailable stages log a fixed line; keep it out of the output and restore
+// the spy even when a test fails, so no test sees another's log.
+let consoleError: ReturnType<typeof vi.spyOn>;
+
+afterEach(() => {
+  consoleError.mockRestore();
+});
 
 beforeEach(() => {
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   resetGuardPorts();
   state = resetRecipeRouteState();
 });
@@ -269,13 +279,21 @@ describe('Booking prepare-payment-details action', () => {
           maxRetryAfterSeconds: 60
         }
       });
+      // A key of its own, so only the body limit can reject it.
       const oversized = await send({
         resume: 'valid',
+        key: 'c0a80121-7ac0-4e1c-9a3f-0d3b5c1e2f40',
         fields: [...detailsFields(), ['special_wishes', 'x'.repeat(130 * 1024)]]
       });
       expect(expectFailure(oversized.result, 400)).toMatchObject({
         formError: 'rejected'
       });
+      expect(guardAudit).toContainEqual(
+        expect.objectContaining({
+          outcome: 'rejected',
+          facts: { bodyWithinLimit: false }
+        })
+      );
     });
   });
 
@@ -303,9 +321,6 @@ describe('Booking prepare-payment-details action', () => {
     it('answers 503 and logs the guard stage when the recovery check throws', async () => {
       resolveResume();
       const operation = handler();
-      const logged = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
       state.paymentRepository.verifyPublicPaymentDetailsHandoff.mockRejectedValue(
         new Error('database down')
       );
@@ -315,11 +330,10 @@ describe('Booking prepare-payment-details action', () => {
         success: false,
         formError: 'temporary'
       });
-      expect(logged).toHaveBeenCalledWith(
+      expect(consoleError).toHaveBeenCalledWith(
         '[carlinacms.booking.public] unavailable at guard'
       );
       expect(operation).not.toHaveBeenCalled();
-      logged.mockRestore();
     });
 
     it('answers 503 when the recovered completion cannot be proven durable', async () => {
@@ -363,50 +377,38 @@ describe('Booking prepare-payment-details action', () => {
 
     it('answers 503 when the locale lookup throws', async () => {
       state.localeFailure = new Error('settings read failed');
-      const logged = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
       const { result } = await send({ resume: 'valid' });
       expect(expectFailure(result, 503)).toEqual({
         success: false,
         formError: 'temporary'
       });
-      expect(logged).toHaveBeenCalledWith(
+      expect(consoleError).toHaveBeenCalledWith(
         '[carlinacms.booking.public] unavailable at guard'
       );
-      logged.mockRestore();
     });
 
     it('answers 503 when a legal document is no longer published', async () => {
       state.consentEvidence.readPublishedDocumentVersion.mockResolvedValue({
         ok: false
       });
-      const logged = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
       const { result } = await send({ resume: 'valid' });
       expect(expectFailure(result, 503)).toEqual({
         success: false,
         formError: 'temporary'
       });
       expect(guardPortOptions).toHaveLength(0);
-      logged.mockRestore();
     });
 
     it('answers 503 when the guard ports cannot be created', async () => {
       failGuardPortCreation();
-      const logged = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => undefined);
       const { result } = await send({ resume: 'valid' });
       expect(expectFailure(result, 503)).toEqual({
         success: false,
         formError: 'temporary'
       });
-      expect(logged).toHaveBeenCalledWith(
+      expect(consoleError).toHaveBeenCalledWith(
         '[carlinacms.booking.public] unavailable at guard'
       );
-      logged.mockRestore();
     });
   });
 
@@ -611,7 +613,7 @@ describe('Booking prepare-payment-details action', () => {
         termsAcknowledged: true
       });
       expect(data).not.toHaveProperty('retryIdempotencyKey');
-      expect(storedClaims().size).toBe(0);
+      expect(claimStatuses()).toEqual(['retryable']);
     });
 
     it('answers 400 for any other thrown error and stores the failure', async () => {

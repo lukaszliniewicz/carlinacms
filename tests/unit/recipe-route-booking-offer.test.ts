@@ -12,7 +12,9 @@ import {
   limiterChecks,
   rateLimit,
   resetGuardPorts,
-  storedClaims
+  storedClaims,
+  claimStatuses,
+  guardAudit
 } from '../support/recipe-routes/guard-ports';
 import { importProfileModule } from '../support/recipe-routes/profile';
 import {
@@ -25,7 +27,8 @@ import {
   outcome,
   postRequest,
   routeEvent,
-  type RouteOutcome
+  type RouteOutcome,
+  guardedOperationContext
 } from '../support/recipe-routes/requests';
 import { BOOKING_TRANSIENT } from '../support/recipe-routes/transient';
 import {
@@ -242,6 +245,13 @@ describe('Booking offer action', () => {
       const input = handler.mock.calls[0]![0] as Record<string, unknown>;
       expect(input).toEqual({ entries: entriesOf(offerFields('en')) });
       expect(input).not.toHaveProperty('previousCarrier');
+    });
+
+    it('hands the operation the guarded context with the claim’s receipt time', async () => {
+      await submit();
+      expect(handler.mock.calls[0]![1]).toEqual(
+        guardedOperationContext(OPERATION, KEY)
+      );
     });
 
     it('stores the success response for replay under the idempotency key', async () => {
@@ -504,6 +514,12 @@ describe('Booking offer action', () => {
       expect(failure(result, 400)).toEqual(rejected);
       expect(handler).not.toHaveBeenCalled();
       expect(storedClaims().size).toBe(0);
+      expect(guardAudit).toContainEqual(
+        expect.objectContaining({
+          outcome: 'rejected',
+          facts: { bodyWithinLimit: false }
+        })
+      );
     });
 
     it('answers 429 temporary with the limiter retry-after header', async () => {
@@ -537,14 +553,14 @@ describe('Booking offer action', () => {
       expect(headers).toEqual({});
     });
 
-    it('answers 400 when the abuse proof is rejected and releases nothing to retry', async () => {
+    it('answers 400 when the abuse proof is rejected and leaves the claim retryable', async () => {
       state.abuseProvider.verifyProof.mockResolvedValue({
         outcome: 'rejected'
       });
       const { result } = await submit();
       expect(failure(result, 400)).toEqual(rejected);
       expect(handler).not.toHaveBeenCalled();
-      expect(storedClaims().size).toBe(0);
+      expect(claimStatuses()).toEqual(['retryable']);
     });
 
     it('answers 503 without a retry key when the abuse proof service is unavailable', async () => {
@@ -555,7 +571,7 @@ describe('Booking offer action', () => {
       const data = failure(result, 503);
       expect(data).toEqual(temporary);
       expect(data).not.toHaveProperty('retryIdempotencyKey');
-      expect(storedClaims().size).toBe(0);
+      expect(claimStatuses()).toEqual(['retryable']);
     });
 
     it('answers 503 without a retry key when verifying the abuse proof throws', async () => {
@@ -799,7 +815,7 @@ describe('Booking offer action', () => {
       // the page's own key instead of the released one.
       expect(data).not.toHaveProperty('retryIdempotencyKey');
       expect(first.written).toEqual([]);
-      expect(storedClaims().size).toBe(0);
+      expect(claimStatuses()).toEqual(['retryable']);
 
       // A retry with the same key is processed again and not replayed.
       const second = await submit();

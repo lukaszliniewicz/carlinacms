@@ -380,7 +380,9 @@ describe('Stripe webhook route: guarded delivery', () => {
     expect(first.headers.get('cache-control')).toBe('no-store');
     expect(first.headers.get('retry-after')).toBe('1');
     expectGeneric(await first.json());
-    expect(storedClaims().has(claimKey('evt_transient'))).toBe(false);
+    expect(storedClaims().get(claimKey('evt_transient'))?.status).toBe(
+      'retryable'
+    );
 
     const redelivery = await respond(webhook(payload));
     expect(redelivery.status).toBe(200);
