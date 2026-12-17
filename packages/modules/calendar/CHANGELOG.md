@@ -45,6 +45,10 @@
   MCP application's `registerModuleOperations` hook and grants the matching
   administrator scopes to the credential. The admin screens keep invoking the
   same operations through the registry, unchanged for operators.
+  From this release a site mounts every composed module's tools with
+  `siteComposition.registerMcpOperations` in the `domain` phase instead (see
+  "Module tools now reach a generated site"); a direct call also belongs in
+  the `domain` phase only, since registering a tool in a second phase fails.
 
   Migration: None.
 

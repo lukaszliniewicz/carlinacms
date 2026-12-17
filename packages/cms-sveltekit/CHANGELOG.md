@@ -176,8 +176,10 @@
   single-instance site to inline mode, copy `src/lib/site/server/workers.ts`
   from the starter (add the News queue if News is selected), import it from
   `src/lib/site/application.ts`, set `mode: 'inline'` or
-  `CARLINACMS_WORKERS=inline`, deploy, and then stop and disable the worker
-  units. To switch back, set `separate`, start the worker units and deploy.
+  `CARLINACMS_WORKERS=inline` (clear any `CARLINACMS_WORKERS=separate`, which
+  overrides the file), deploy, check the log for `Inline workers running in
+  this process`, and only then stop and disable the worker units. To switch
+  back, set `separate`, start the worker units and deploy.
 
   Migration: None.
 

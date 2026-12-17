@@ -21,6 +21,10 @@
   application's `registerModuleOperations` hook, and issues administrator
   credentials holding `crm:read` and `crm:write` (plus `crm:privacy` for
   merges).
+  From this release a site mounts every composed module's tools with
+  `siteComposition.registerMcpOperations` in the `domain` phase instead (see
+  "Module tools now reach a generated site"); a direct call also belongs in
+  the `domain` phase only, since registering a tool in a second phase fails.
 
   Migration: None.
 
