@@ -957,7 +957,7 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
   ) {
     throw new Error('The static about page does not share its social image.');
   }
-  if (!(await read('en.html')).includes('href="/en/contact"')) {
+  if (!/href="(?:\.{1,2}\/)*en\/contact"/u.test(await read('en.html'))) {
     throw new Error('The new navigation entry is not in the static header.');
   }
   if ((await read('en.html')).includes('/admin/login')) {
