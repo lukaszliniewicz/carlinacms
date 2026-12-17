@@ -35,6 +35,7 @@ import {
 import { normalizeTranslationReviewPolicy } from '@carlinacms/sveltekit/server/locale';
 import type { ContentTypeLifecycle } from './content/content-type-lifecycle';
 import { moduleOwnedPageKinds } from './content/page-kinds';
+import { redirectHidingPage } from './content/page-slug-service';
 import {
   draftPageMediaReferences,
   publicationSnapshotMediaReferences,
@@ -250,6 +251,14 @@ async function publishClaimed(
         .limit(1);
       latestSourceRevision = sourceRevision?.revisionNumber;
     }
+
+    // A redirect added from the address since scheduling would hide the
+    // page once live: the schedule waits, with the reason, until it goes.
+    const hidden = await redirectHidingPage(tx, page);
+    if (hidden)
+      throw new ScheduledPublicationError(
+        `An active redirect leaves from ${hidden.path}, so the page could not be reached there. Remove the redirect or change the page address.`
+      );
 
     // The address is the page's current one: a slug change after scheduling
     // must not publish the page at the address it left.

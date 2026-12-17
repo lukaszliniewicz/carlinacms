@@ -12,7 +12,8 @@ import {
 import { moduleOwnedPageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
 import {
   createsRedirectLoop,
-  internalRedirectPath
+  internalRedirectPath,
+  routedRedirectSource
 } from '@carlinacms/sveltekit/server/redirect-validation';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
@@ -34,11 +35,12 @@ type Executor = Pick<NonNullable<typeof db>, 'select'>;
  * redirects before it routes, so an active redirect from the address would
  * hide the page. A page lives at `/{locale}` (the home page) or
  * `/{locale}/{slug}`; kinds a module routes under its own path are not
- * there. Compared in SQL, under the columns' collation, as routing finds a
- * redirect.
+ * there. The source is read as routing reads it, so an escaped spelling or
+ * a trailing slash finds the page too, and compared in SQL, under the
+ * columns' collation, as routing finds a redirect.
  */
 async function livePageAt(executor: Executor, path: string) {
-  const match = /^\/([^/]+)(?:\/([^/]+))?$/u.exec(path);
+  const match = /^\/([^/]+)(?:\/([^/]+))?$/u.exec(routedRedirectSource(path));
   if (!match) return false;
   const moduleKinds = [...moduleOwnedPageKinds(getConfiguredCmsRegistry())];
   const [publication] = await executor

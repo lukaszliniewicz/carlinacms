@@ -9,6 +9,7 @@ import {
 import {
   additiveAnnotations,
   failure,
+  resultCode,
   idempotentTool,
   publishAnnotations,
   readableAnnotations,
@@ -85,7 +86,12 @@ export function registerDocumentationMcpOperations(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -111,7 +117,12 @@ export function registerDocumentationMcpOperations(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -138,7 +149,12 @@ export function registerDocumentationMcpOperations(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -173,7 +189,12 @@ export function registerDocumentationMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -211,7 +232,12 @@ export function registerDocumentationMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -250,7 +276,12 @@ export function registerDocumentationMcpOperations(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           }
         )

@@ -115,6 +115,74 @@ describe('the News screens in the interface language', () => {
     expect(text).toContain('Zarchiwizuj artykuł');
   });
 
+  it('carries the schedule version and shows a stale-schedule refusal in Polish', () => {
+    page.data.interfaceLanguage = 'pl';
+    const article = (id: string, slug: string, scheduleVersion: number) => ({
+      id,
+      locale: 'en',
+      slug,
+      h1: slug,
+      isLive: false,
+      hasUnpublishedChanges: false,
+      lockVersion: 4,
+      scheduleVersion
+    });
+    const target = render(NewsAdminScreen, {
+      data: {
+        editorName: 'Example editor',
+        locales,
+        primaryLocale: 'en',
+        newsSlug: 'news',
+        schedules: [
+          {
+            id: 'schedule-1',
+            pageId: 'page-scheduled',
+            publishAt: '2026-12-24T10:00:00.000Z',
+            completedAt: null,
+            cancelledAt: null,
+            version: 3
+          }
+        ],
+        authors: [],
+        ownAuthor: undefined,
+        people: [],
+        user: { name: 'Ada Editor' },
+        isAdmin: true,
+        translationReviewPolicy: 'advisory',
+        groups: ['scheduled', 'unscheduled'].map((name) => ({
+          id: `group-${name}`,
+          entry: {
+            featured: false,
+            archivedAt: null,
+            lockVersion: 1,
+            attributionMode: 'byline',
+            authorName: 'Ada Editor',
+            firstPublishedAt: null
+          },
+          pages: {
+            en: article(`page-${name}`, name, name === 'scheduled' ? 3 : 2)
+          }
+        }))
+      },
+      form: {
+        success: false,
+        code: 'page.schedule_changed_elsewhere',
+        message: 'The scheduled publication changed elsewhere.'
+      }
+    });
+    const version = (action: string) =>
+      (
+        target.querySelector(
+          `form[action="?/${action}"] input[name="scheduleVersion"]`
+        ) as HTMLInputElement | null
+      )?.value;
+    expect(version('cancelSchedule')).toBe('3');
+    expect(version('schedule')).toBe('2');
+    expect(normalized(target.textContent)).toContain(
+      'Zaplanowana publikacja została zmieniona w innym miejscu'
+    );
+  });
+
   it('renders the frontend editor in Polish', async () => {
     page.data.interfaceLanguage = 'pl';
     const target = render(NewsFrontendEditor, {

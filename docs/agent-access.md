@@ -102,3 +102,38 @@ schema) accepts the media picker's filters:
   example `image/png`, `video/mp4`, `application/pdf` or `text/vtt`. Omitted
   lists every type, as before. On the REST list these arrive as repeated
   `mime` or `mimeTypes` parameters and the filename search as `q`.
+
+## Errors and the retry hint
+
+A failed MCP tool call returns `ok: false` and an `error` with a stable
+`code`, the HTTP-style `status`, a `message` and `retryable`. The code is
+the service's own (`page.slug_taken`, `redirects.changed_elsewhere`); a tool
+passes it on whether the service reports it at the top of its result or in
+its details.
+
+`retryable` says whether the same call can succeed when it is sent again:
+
+- A conflict (409) is retryable only when the target changed after the agent
+  read it: a stale lock, schedule or configuration version. Its code ends in
+  `changed` or `changed_elsewhere` (`page.changed_elsewhere`,
+  `page.schedule_changed_elsewhere`, `record.source_changed`). Read the target
+  again and resend with the version it now reports and a fresh idempotency
+  key: a repeat with the same key replays the stored answer.
+- Every other conflict is a refusal that repeats until something about the
+  request or the site changes: an address, name or slug already in use
+  (`page.slug_taken`, `redirects.source_exists`), an address a redirect,
+  live page or collection holds (`page.slug_redirected`,
+  `redirects.source_live_page`, `page.slug_collection_route`), a state that
+  does not allow the change, an idempotency key reused for another request
+  (`idempotency_conflict`), or a bare `conflict`. Some modules answer a
+  stale version and a refused state alike with `conflict`; read the target
+  again and resend only if its version moved.
+- A rate limit (429) and a server or provider failure (5xx) are retryable,
+  including `idempotency_busy` while the same key is still in progress. A
+  workflow the installation has not enabled (`disabled`) is not, nor is a
+  `…database_not_configured` code.
+- Validation, permission and not-found answers (400, 403, 404, 422) are not
+  retryable.
+
+A tool that builds an error from a service result passes the result's code
+on; a repository test checks every MCP tool source for it.

@@ -57,6 +57,10 @@ import {
   replacePageMediaUsages
 } from './page-media-usages';
 import { cancelPendingPageSchedule } from './page-schedules';
+import {
+  redirectHidesPageMessage,
+  redirectHidingPage
+} from './page-slug-service';
 
 type EditorAccess = {
   user: { id: string };
@@ -444,10 +448,6 @@ export async function savePageMutation({
         !current.sourcePageId &&
         JSON.stringify(currentStructuredContent) !==
           JSON.stringify(structured.payload);
-      const structuredTargetChanged =
-        Boolean(current.sourcePageId) &&
-        JSON.stringify(currentStructuredContent) !==
-          JSON.stringify(structured.payload);
       const sourceTranslationChanged =
         !current.sourcePageId &&
         (current.bodyHtml !== normalizedBody ||
@@ -481,16 +481,16 @@ export async function savePageMutation({
         });
         nextBlockState = metadata.blocks;
         nextFieldState = metadata.fields;
-        translationAttention =
-          translationNeedsAttention(
-            sourcePage,
-            nextTarget,
-            nextBlockState,
-            nextFieldState,
-            structured.surfaces
-          ) ||
-          (current.translationStatus === 'outdated' &&
-            !structuredTargetChanged);
+        // Recomputed from the units on every save, as a paired save does:
+        // a source change marks the affected units outdated, so the status
+        // clears once they are brought up to date, whatever made it outdated.
+        translationAttention = translationNeedsAttention(
+          sourcePage,
+          nextTarget,
+          nextBlockState,
+          nextFieldState,
+          structured.surfaces
+        );
         translationReview = evaluateTranslationReview(
           sourcePage,
           nextTarget,
@@ -527,6 +527,19 @@ export async function savePageMutation({
         validation.codedErrors.push({
           code: translationReview.guidanceCode,
           message: translationReview.guidance
+        });
+      }
+      // A redirect added while the page was a draft would hide it once live.
+      const hidden =
+        intent === 'publish'
+          ? await redirectHidingPage(tx, current)
+          : undefined;
+      if (hidden) {
+        validation.errors.push(redirectHidesPageMessage);
+        validation.codedErrors.push({
+          code: 'page.slug_redirected',
+          message: redirectHidesPageMessage,
+          params: { path: hidden.path }
         });
       }
       if (intent === 'publish' && validation.errors.length) {

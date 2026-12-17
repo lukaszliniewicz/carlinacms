@@ -13,6 +13,7 @@ import {
 import {
   additiveAnnotations,
   failure,
+  resultCode,
   idempotentTool,
   publishAnnotations,
   readableAnnotations,
@@ -204,7 +205,12 @@ export function registerCollectionMcpOperations(
   const envelope = (result: LocalizedRecordResult<unknown>) =>
     result.ok
       ? success(result.data)
-      : failure(result.status, result.message, result.details);
+      : failure(
+          result.status,
+          result.message,
+          result.details,
+          resultCode(result)
+        );
 
   for (const tool of tools(toolName(collectionOperationIds.catalogue))) {
     registerMcpOperation(

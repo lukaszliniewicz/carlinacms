@@ -77,7 +77,11 @@ export interface NewsOperationContract {
     result: Awaited<ReturnType<typeof scheduleArticle>>;
   };
   'news.article.cancel-schedule': {
-    input: { pageId: string; lockVersion: number };
+    input: {
+      pageId: string;
+      lockVersion: unknown;
+      scheduleVersion: unknown;
+    };
     result: Awaited<ReturnType<typeof cancelArticleSchedule>>;
   };
   'news.configuration.update': {
@@ -162,9 +166,22 @@ export const newsOperationRegistrations = [
   {
     id: 'news.article.cancel-schedule',
     handler: (
-      { pageId, lockVersion }: { pageId: string; lockVersion: number },
+      {
+        pageId,
+        lockVersion,
+        scheduleVersion
+      }: {
+        pageId: string;
+        lockVersion: unknown;
+        scheduleVersion: unknown;
+      },
       context: OperationContext
-    ) => cancelArticleSchedule(pageId, lockVersion, articleActor(context))
+    ) =>
+      cancelArticleSchedule(
+        pageId,
+        { lockVersion, scheduleVersion },
+        articleActor(context)
+      )
   },
   {
     id: 'news.configuration.update',

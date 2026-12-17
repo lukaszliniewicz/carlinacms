@@ -6,12 +6,15 @@
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {
     useInterfaceFormat,
-    useInterfaceText
+    useInterfaceText,
+    useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { serverTextParts } from '@carlinacms/sveltekit/i18n/server-text';
   import { newsAdminText } from './news-admin.text';
 
   const t = useInterfaceText(newsAdminText);
   const common = useInterfaceText(commonText);
+  const serverText = useServerText();
   const format = useInterfaceFormat();
 
   const { data, form }: { data: any; form?: any } = $props();
@@ -83,7 +86,7 @@
     class:error-summary={!form.success}
     role="status"
   >
-    {form.message}
+    {serverText({ message: form.message, ...serverTextParts(form) })}
   </div>{/if}
 
 <section class="editor-panel news-author-profile">
@@ -422,6 +425,10 @@
                         type="hidden"
                         name="lockVersion"
                         value={page.lockVersion}
+                      /><input
+                        type="hidden"
+                        name="scheduleVersion"
+                        value={page.scheduleVersion ?? schedule.version ?? 0}
                       /><button class="text-button" type="submit"
                         >{t('cancelSchedule')}</button
                       >
@@ -440,6 +447,10 @@
                         type="hidden"
                         name="lockVersion"
                         value={page.lockVersion}
+                      /><input
+                        type="hidden"
+                        name="scheduleVersion"
+                        value={page.scheduleVersion ?? 0}
                       /><input type="hidden" name="publishAtIso" /><label
                         >{t('publishAtLocalTime')}<input
                           type="datetime-local"

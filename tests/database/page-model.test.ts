@@ -1067,6 +1067,26 @@ describe('a redirect from a live page address', () => {
     }
   });
 
+  it('is refused in every spelling that reaches the page', async () => {
+    for (const fromPath of [
+      '/en/live-target/',
+      '/en/%6Cive-target',
+      '/%65n/live-target/'
+    ]) {
+      expect(
+        await engine.createRedirect(
+          { fromPath, toPath: '/en/elsewhere' },
+          adminActor
+        ),
+        fromPath
+      ).toMatchObject({
+        ok: false,
+        status: 409,
+        code: 'redirects.source_live_page'
+      });
+    }
+  });
+
   it('may exist switched off, but neither turns on nor changes while the page is live', async () => {
     const created = await engine.createRedirect(
       { fromPath: '/en/live-target', toPath: '/en/elsewhere', active: false },
@@ -1180,10 +1200,214 @@ describe('primary language codes', () => {
   });
 });
 
+describe('a page address a redirect stands in front of', () => {
+  async function redirectFrom(fromPath: string) {
+    const created = await engine.createRedirect(
+      { fromPath, toPath: '/en/elsewhere' },
+      adminActor
+    );
+    expect(created).toMatchObject({ ok: true });
+  }
+
+  it('refuses to publish the page, in any spelling of its address', async () => {
+    for (const [slug, fromPath] of [
+      ['hidden-plain', '/en/hidden-plain'],
+      ['hidden-slash', '/en/hidden-slash/'],
+      ['hidden-escaped', '/en/%68idden-escaped']
+    ]) {
+      const pageId = await createPage(slug);
+      // A draft's address may take a redirect; publishing then finds it.
+      await redirectFrom(fromPath);
+      const result = await engine.mutateApiPage(
+        pageId,
+        { lockVersion: await lockOf(pageId) },
+        'publish',
+        adminApiActor
+      );
+      expect(result, slug).toMatchObject({
+        ok: false,
+        status: 422,
+        body: {
+          code: 'page.publish_blocked',
+          validation: {
+            codedErrors: expect.arrayContaining([
+              expect.objectContaining({
+                code: 'page.slug_redirected',
+                params: { path: `/en/${slug}` }
+              })
+            ])
+          }
+        }
+      });
+      const [publication] = await rows(
+        'SELECT id FROM page_publications WHERE page_id = ?',
+        [pageId]
+      );
+      expect(publication).toBeUndefined();
+    }
+  });
+
+  it('refuses to schedule the page', async () => {
+    const pageId = await createPage('hidden-scheduled');
+    await redirectFrom('/en/hidden-scheduled');
+    expect(
+      await engine.schedulePage(
+        pageId,
+        await scheduleInput(pageId, inMinutes(30)),
+        publisher
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 422,
+      code: 'page.publish_blocked'
+    });
+  });
+
+  it('holds a schedule whose address gained a redirect since', async () => {
+    const pageId = await createPage('hidden-later');
+    expect(
+      await engine.schedulePage(
+        pageId,
+        await scheduleInput(pageId, inMinutes(30)),
+        publisher
+      )
+    ).toMatchObject({ ok: true });
+    await redirectFrom('/en/hidden-later/');
+    await makeDue(pageId);
+    expect(await engine.runPagePublicationCycle('page-model-worker')).toBe(0);
+    expect(await scheduleOf(pageId)).toMatchObject({
+      completedAt: null,
+      cancelledAt: null,
+      error: expect.stringContaining('/en/hidden-later')
+    });
+    const [publication] = await rows(
+      'SELECT id FROM page_publications WHERE page_id = ?',
+      [pageId]
+    );
+    expect(publication).toBeUndefined();
+    await run('DELETE FROM page_publication_schedules WHERE page_id = ?', [
+      pageId
+    ]);
+  });
+
+  it('refuses a new page at an address a redirect holds in another spelling', async () => {
+    await redirectFrom('/en/held-address/');
+    expect(
+      await engine.createSourcePage(
+        {
+          h1: 'Held',
+          introduction: 'Created by the page model test.',
+          slug: 'held-address'
+        },
+        adminApiActor
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      details: { code: 'page.slug_redirected' }
+    });
+    const pageId = await createPage('moving-to-held');
+    expect(
+      await engine.changePageSlug(
+        pageId,
+        { slug: 'held-address', lockVersion: await lockOf(pageId) },
+        publisher
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'page.slug_redirected'
+    });
+  });
+});
+
+describe('a page address a collection route takes', () => {
+  it('is refused on creation, translation and address change', async () => {
+    const refusal = {
+      ok: false,
+      status: 409,
+      details: {
+        code: 'page.slug_collection_route',
+        params: { path: '/en/posts', collection: 'posts' }
+      }
+    };
+    expect(
+      await engine.createSourcePage(
+        {
+          h1: 'Posts',
+          introduction: 'Created by the page model test.',
+          slug: 'posts'
+        },
+        adminApiActor
+      )
+    ).toMatchObject(refusal);
+    const pageId = await createPage('not-posts');
+    expect(
+      await engine.changePageSlug(
+        pageId,
+        { slug: 'posts', lockVersion: await lockOf(pageId) },
+        publisher
+      )
+    ).toMatchObject({ ...refusal, code: 'page.slug_collection_route' });
+    expect(
+      await engine.createPageTranslation(
+        pageId,
+        { locale: 'de', slug: 'posts' },
+        adminApiActor
+      )
+    ).toMatchObject({
+      ...refusal,
+      details: {
+        ...refusal.details,
+        params: { path: '/de/posts', collection: 'posts' }
+      }
+    });
+  });
+});
+
+describe('a translation outdated by its source', () => {
+  it('becomes current again once its own units are brought up to date', async () => {
+    const sourceId = await createPage('latch-source');
+    expect(
+      await engine.createPageTranslation(
+        sourceId,
+        { locale: 'de', slug: 'latch-quelle' },
+        adminApiActor
+      )
+    ).toMatchObject({ ok: true });
+    const [translation] = await rows<{ id: string }>(
+      "SELECT id FROM pages WHERE locale = 'de' AND slug = 'latch-quelle'"
+    );
+    if (!translation) throw new Error('The test translation is missing.');
+    const status = async () =>
+      (
+        await rows<{ translationStatus: string }>(
+          'SELECT translation_status AS translationStatus FROM pages WHERE id = ?',
+          [translation.id]
+        )
+      )[0]?.translationStatus;
+
+    await save(sourceId, {
+      h1: 'Latch source, revised',
+      introduction: 'Created by the page model test.'
+    });
+    expect(await status()).toBe('outdated');
+
+    // The translator brings the outdated heading up to date and touches
+    // nothing structured; the status follows the units.
+    await save(translation.id, {
+      h1: 'Riegelquelle, überarbeitet',
+      introduction: 'Vom Seitenmodelltest erstellt.'
+    });
+    expect(await status()).not.toBe('outdated');
+  });
+});
+
 describe('MCP writes', () => {
   type ToolError = {
     code: string;
     status: number;
+    retryable: boolean;
     details?: Record<string, unknown>;
   };
   let callTool: (
@@ -1303,6 +1527,54 @@ describe('MCP writes', () => {
         status: 409,
         details: { params: { path: '/en/mcp-live' } }
       }
+    });
+  });
+  it('marks a refusal as final and a stale write as worth retrying', async () => {
+    const pageId = await createPage('mcp-retry');
+    await publish(pageId);
+    expect(
+      await callTool('add_redirect', {
+        fromPath: '/en/mcp-retry/',
+        toPath: '/en/elsewhere'
+      })
+    ).toMatchObject({
+      isError: true,
+      error: { code: 'redirects.source_live_page', retryable: false }
+    });
+    const created = await engine.createRedirect(
+      { fromPath: '/en/mcp-retry-old', toPath: '/en/elsewhere' },
+      adminActor
+    );
+    if (!created.ok) throw new Error('The test redirect was not created.');
+    expect(
+      await callTool('add_redirect', {
+        fromPath: '/en/mcp-retry-old',
+        toPath: '/en/elsewhere'
+      })
+    ).toMatchObject({
+      isError: true,
+      error: { code: 'redirects.source_exists', retryable: false }
+    });
+    expect(
+      await callTool('update_redirect', {
+        id: created.data.id,
+        toPath: '/en/somewhere-else',
+        lockVersion: created.data.lockVersion + 1
+      })
+    ).toMatchObject({
+      isError: true,
+      error: { code: 'redirects.changed_elsewhere', retryable: true }
+    });
+    const lockVersion = await lockOf(pageId);
+    expect(
+      await callTool('update_page', {
+        id: pageId,
+        lockVersion: lockVersion - 1,
+        h1: 'Stale heading'
+      })
+    ).toMatchObject({
+      isError: true,
+      error: { code: 'page.changed_elsewhere', status: 409, retryable: true }
     });
   });
 });

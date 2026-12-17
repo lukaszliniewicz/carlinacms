@@ -93,6 +93,7 @@ import {
   externalAdditiveAnnotations,
   externalReadableAnnotations,
   failure,
+  resultCode,
   hasScope,
   idempotentTool,
   messageFrom,
@@ -393,7 +394,12 @@ export function createCmsMcpServer(
                 ? 502
                 : 400;
           return toolResult(
-            failure(status, messageFrom(cause, 'Openverse search failed.'))
+            failure(
+              status,
+              messageFrom(cause, 'Openverse search failed.'),
+              undefined,
+              status === 429 ? 'openverse.rate_limited' : 'openverse.failed'
+            )
           );
         }
       }
@@ -416,7 +422,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.assets, { nextCursor: result.nextCursor })
-            : failure(result.status, result.message)
+            : failure(
+                result.status,
+                result.message,
+                undefined,
+                resultCode(result)
+              )
         );
       }
     );
@@ -438,7 +449,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -470,7 +486,12 @@ export function createCmsMcpServer(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message)
+                : failure(
+                    result.status,
+                    result.message,
+                    undefined,
+                    resultCode(result)
+                  )
             };
           }
         )
@@ -493,7 +514,12 @@ export function createCmsMcpServer(
           const result = await uploadApiMedia(input, actor(credential));
           const body = result.ok
             ? success(result.asset)
-            : failure(result.status, result.message);
+            : failure(
+                result.status,
+                result.message,
+                undefined,
+                resultCode(result)
+              );
           return { status: result.status, body };
         })
     );
@@ -520,7 +546,12 @@ export function createCmsMcpServer(
             const result = await updateApiMedia(id, input, actor(credential));
             const body = result.ok
               ? success(result.asset)
-              : failure(result.status, result.message);
+              : failure(
+                  result.status,
+                  result.message,
+                  undefined,
+                  resultCode(result)
+                );
             return { status: result.status, body };
           }
         );
@@ -551,7 +582,12 @@ export function createCmsMcpServer(
               status: result.status,
               body: result.ok
                 ? success(result.data)
-                : failure(result.status, result.message, result.details)
+                : failure(
+                    result.status,
+                    result.message,
+                    result.details,
+                    resultCode(result)
+                  )
             };
           })
       );
@@ -576,7 +612,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -598,7 +639,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -624,7 +670,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -649,7 +700,12 @@ export function createCmsMcpServer(
               ? success(result.data.events, {
                   nextCursor: result.data.nextCursor
                 })
-              : failure(result.status, result.message, result.details)
+              : failure(
+                  result.status,
+                  result.message,
+                  result.details,
+                  resultCode(result)
+                )
           );
         }
       );
@@ -680,7 +736,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -702,7 +763,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -724,7 +790,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -746,7 +817,12 @@ export function createCmsMcpServer(
         return toolResult(
           result.ok
             ? success(result.data)
-            : failure(result.status, result.message, result.details)
+            : failure(
+                result.status,
+                result.message,
+                result.details,
+                resultCode(result)
+              )
         );
       }
     );
@@ -784,7 +860,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -816,7 +897,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message)
+                  : failure(
+                      result.status,
+                      result.message,
+                      undefined,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -848,7 +934,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -888,7 +979,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -921,7 +1017,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -955,7 +1056,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )
@@ -988,7 +1094,12 @@ export function createCmsMcpServer(
                 status: result.status,
                 body: result.ok
                   ? success(result.data)
-                  : failure(result.status, result.message, result.details)
+                  : failure(
+                      result.status,
+                      result.message,
+                      result.details,
+                      resultCode(result)
+                    )
               };
             }
           )

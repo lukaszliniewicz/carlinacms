@@ -88,15 +88,33 @@ export const articlePageLockInputSchema = pageLockBodySchema
   })
   .strict();
 
+/** The schedule version last read; 0 for an article never scheduled. */
+const scheduleVersionSchema = z.number().int().min(0);
+
 export const scheduleArticleBodySchema = z
   .object({
     lockVersion: z.number().int().min(1),
+    scheduleVersion: scheduleVersionSchema,
     publishAt: z.string().datetime({ offset: true }),
     reviewDecision: z.literal('publish_anyway').optional()
   })
   .strict();
 
 export const scheduleArticleInputSchema = scheduleArticleBodySchema
+  .extend({
+    pageId: idSchema,
+    idempotencyKey: idempotencyKeySchema
+  })
+  .strict();
+
+export const cancelArticleScheduleBodySchema = z
+  .object({
+    lockVersion: z.number().int().min(1),
+    scheduleVersion: scheduleVersionSchema
+  })
+  .strict();
+
+export const cancelArticleScheduleInputSchema = cancelArticleScheduleBodySchema
   .extend({
     pageId: idSchema,
     idempotencyKey: idempotencyKeySchema

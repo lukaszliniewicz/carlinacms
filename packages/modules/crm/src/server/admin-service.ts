@@ -177,9 +177,10 @@ function ok<T>(data: T, status: 200 | 201 = 200): CrmAdminResult<T> {
 
 function failure<T>(
   status: 400 | 403 | 404 | 409 | 413 | 503,
-  message: string
+  message: string,
+  code?: string
 ): CrmAdminResult<T> {
-  return { ok: false, status, message };
+  return { ok: false, status, message, ...(code ? { code } : {}) };
 }
 
 function validActor(actor: CrmAdminActor): void {
@@ -403,7 +404,8 @@ function mapAssociationMutation<
   if (result.outcome === 'conflict')
     return failure(
       409,
-      'This CRM party changed. Reload it before saving associations.'
+      'This CRM party changed. Reload it before saving associations.',
+      'crm.party_changed'
     );
   if (result.outcome === 'invalid')
     return failure(
@@ -488,7 +490,8 @@ function mapDirectoryResult(
   if (result.error.code === 'conflict')
     return failure(
       409,
-      'This record changed or is not editable. Reload it before saving.'
+      'This record changed or is not editable. Reload it before saving.',
+      'crm.record_changed'
     );
   return failure(503, 'CRM is temporarily unavailable.');
 }
@@ -665,7 +668,8 @@ export function createCrmAdminService(
         if (!sourceKey)
           return failure(
             409,
-            'Only active records created manually in CRM can be edited here.'
+            'Only active records created manually in CRM can be edited here.',
+            'crm.record_not_editable'
           );
         const result = mapDirectoryResult(
           await write(input, sourceKey, positiveVersion(lockVersion), actor)
@@ -738,7 +742,8 @@ export function createCrmAdminService(
         if (result.outcome === 'conflict') {
           return failure(
             409,
-            'This note request is no longer current. Reload the party before retrying.'
+            'This note request is no longer current. Reload the party before retrying.',
+            'crm.note_request_conflict'
           );
         }
         return ok(

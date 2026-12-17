@@ -30,8 +30,51 @@ type ArticleResult<T> =
       ok: false;
       status: 400 | 403 | 404 | 409 | 422 | 503;
       message: string;
+      code?: string;
       details?: Record<string, unknown>;
     };
+
+type ArticleTransaction = Parameters<
+  Parameters<NonNullable<typeof db>['transaction']>[0]
+>[0];
+
+const conflictResult = (
+  code: string,
+  message: string,
+  details: Record<string, unknown> = {}
+): ArticleResult<never> => ({
+  ok: false,
+  status: 409,
+  code,
+  message,
+  details: { code, ...details }
+});
+
+/**
+ * Refuses a schedule or cancellation made from a stale read: every
+ * scheduling, cancellation and publication raises the version, so a
+ * publisher holding an older one would undo someone else's decision.
+ * Callers hold the article page lock; the schedule row is locked here.
+ */
+async function staleScheduleVersion(
+  tx: ArticleTransaction,
+  pageId: string,
+  expected: number
+): Promise<ArticleResult<never> | undefined> {
+  const [row] = await tx
+    .select({ version: pagePublicationSchedules.version })
+    .from(pagePublicationSchedules)
+    .where(eq(pagePublicationSchedules.pageId, pageId))
+    .limit(1)
+    .for('update');
+  const current = row?.version ?? 0;
+  if (current === expected) return undefined;
+  return conflictResult(
+    'page.schedule_changed_elsewhere',
+    'The scheduled publication changed elsewhere. Read the article again before scheduling or cancelling.',
+    { currentScheduleVersion: current }
+  );
+}
 
 export async function listArticles(): Promise<
   ArticleResult<Array<Record<string, unknown>>>
@@ -60,13 +103,7 @@ export async function listArticles(): Promise<
       ? db
           .select()
           .from(pagePublicationSchedules)
-          .where(
-            and(
-              inArray(pagePublicationSchedules.pageId, pageIds),
-              isNull(pagePublicationSchedules.completedAt),
-              isNull(pagePublicationSchedules.cancelledAt)
-            )
-          )
+          .where(inArray(pagePublicationSchedules.pageId, pageIds))
       : [],
     pageIds.length
       ? db
@@ -84,12 +121,17 @@ export async function listArticles(): Promise<
   const publicationByPage = new Map(
     publications.map((publication) => [publication.pageId, publication])
   );
+  const scheduleByPage = new Map(
+    schedules.map((schedule) => [schedule.pageId, schedule])
+  );
   return {
     ok: true,
     status: 200,
     data: articlePages.map((page) => {
       const mapped = mapDbPage(page);
       const publication = publicationByPage.get(page.id);
+      const schedule = scheduleByPage.get(page.id);
+      const scheduleVersion = schedule?.version ?? 0;
       return {
         page: {
           ...mapped,
@@ -98,11 +140,15 @@ export async function listArticles(): Promise<
             publication && page.status === 'draft'
           ),
           publishedAt:
-            publication?.publishedAt.toISOString() ?? mapped.publishedAt
+            publication?.publishedAt.toISOString() ?? mapped.publishedAt,
+          scheduleVersion
         },
         metadata: entryByGroup.get(page.pageGroupId),
         schedule:
-          schedules.find((schedule) => schedule.pageId === page.id) ?? null
+          schedule && !schedule.completedAt && !schedule.cancelledAt
+            ? schedule
+            : null,
+        scheduleVersion
       };
     })
   };
@@ -123,6 +169,7 @@ export async function addArticle(
     : {
         ok: false,
         status: result.status,
+        ...(result.body.code ? { code: result.body.code } : {}),
         message: result.body.message,
         details: result.body
       };
@@ -151,13 +198,11 @@ export async function updateArticleMetadata(
       if (!current || current.contentType !== 'article')
         return { ok: false, status: 404, message: 'Article not found.' };
       if (current.lockVersion !== lockVersion)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'Article metadata changed elsewhere. Read it again before saving.',
-          details: { currentLockVersion: current.lockVersion }
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'Article metadata changed elsewhere. Read it again before saving.',
+          { currentLockVersion: current.lockVersion }
+        );
       const authorName =
         input.authorName === undefined
           ? current.authorName
@@ -228,12 +273,10 @@ export async function updateArticleMetadata(
           )
         );
       if (affectedRowCount(saved) !== 1)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'Article metadata changed elsewhere. Read it again before saving.'
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'Article metadata changed elsewhere. Read it again before saving.'
+        );
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,
@@ -315,13 +358,11 @@ export async function archiveArticle(
       if (!current || current.contentType !== 'article')
         return { ok: false, status: 404, message: 'Article not found.' };
       if (current.lockVersion !== lockVersion)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'Article metadata changed elsewhere. Read it again before continuing.',
-          details: { currentLockVersion: current.lockVersion }
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'Article metadata changed elsewhere. Read it again before continuing.',
+          { currentLockVersion: current.lockVersion }
+        );
       const now = new Date();
       const nextVersion = current.lockVersion + 1;
       const saved = await tx
@@ -338,12 +379,10 @@ export async function archiveArticle(
           )
         );
       if (affectedRowCount(saved) !== 1)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'Article metadata changed elsewhere. Read it again before continuing.'
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'Article metadata changed elsewhere. Read it again before continuing.'
+        );
       if (archived)
         await tx
           .update(pagePublicationSchedules)
@@ -411,13 +450,11 @@ export async function unpublishArticle(
       if (!current)
         return { ok: false, status: 404, message: 'Article not found.' };
       if (current.lockVersion !== lockVersion)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'This article changed elsewhere. Read it again before unpublishing.',
-          details: { currentLockVersion: current.lockVersion }
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'This article changed elsewhere. Read it again before unpublishing.',
+          { currentLockVersion: current.lockVersion }
+        );
       await tx
         .delete(pagePublications)
         .where(eq(pagePublications.pageId, pageId));
@@ -433,12 +470,10 @@ export async function unpublishArticle(
           and(eq(pages.id, pageId), eq(pages.lockVersion, current.lockVersion))
         );
       if (affectedRowCount(saved) !== 1)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'This article changed elsewhere. Read it again before unpublishing.'
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'This article changed elsewhere. Read it again before unpublishing.'
+        );
       await tx
         .update(pagePublicationSchedules)
         .set({
@@ -500,6 +535,7 @@ export async function scheduleArticle(
         'Choose an RFC 3339 publication time at least one minute in the future.'
     };
   const lockVersion = Number(input.lockVersion);
+  const scheduleVersion = Number(input.scheduleVersion);
   return db.transaction(
     async (tx): Promise<ArticleResult<Record<string, unknown>>> => {
       const [page] = await tx
@@ -511,24 +547,27 @@ export async function scheduleArticle(
       if (!page)
         return { ok: false, status: 404, message: 'Article not found.' };
       if (page.lockVersion !== lockVersion)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'This article changed elsewhere. Read it again before scheduling.',
-          details: { currentLockVersion: page.lockVersion }
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'This article changed elsewhere. Read it again before scheduling.',
+          { currentLockVersion: page.lockVersion }
+        );
+      const scheduleConflict = await staleScheduleVersion(
+        tx,
+        page.id,
+        scheduleVersion
+      );
+      if (scheduleConflict) return scheduleConflict;
       const [entry] = await tx
         .select()
         .from(contentEntries)
         .where(eq(contentEntries.pageGroupId, page.pageGroupId))
         .limit(1);
       if (!entry || entry.archivedAt)
-        return {
-          ok: false,
-          status: 409,
-          message: 'Restore this article before scheduling it.'
-        };
+        return conflictResult(
+          'news.article_archived',
+          'Restore this article before scheduling it.'
+        );
       let translationReview;
       if (page.sourcePageId) {
         const [[source], [configuration]] = await Promise.all([
@@ -546,11 +585,10 @@ export async function scheduleArticle(
             .limit(1)
         ]);
         if (!source)
-          return {
-            ok: false,
-            status: 409,
-            message: 'The source article no longer exists.'
-          };
+          return conflictResult(
+            'news.source_missing',
+            'The source article no longer exists.'
+          );
         translationReview = evaluateTranslationReview(
           source,
           page,
@@ -655,6 +693,7 @@ export async function scheduleArticle(
           pageId,
           publishAt: publishAt.toISOString(),
           snapshotLockVersion: page.lockVersion,
+          scheduleVersion: scheduleVersion + 1,
           translationReview
         }
       };
@@ -666,7 +705,7 @@ export async function scheduleArticle(
 
 export async function cancelArticleSchedule(
   pageId: string,
-  lockVersion: number,
+  input: Record<string, unknown>,
   actor: SiteActor
 ): Promise<ArticleResult<Record<string, unknown>>> {
   if (!db)
@@ -681,6 +720,8 @@ export async function cancelArticleSchedule(
       status: 403,
       message: 'Publisher access is required to cancel scheduled publication.'
     };
+  const lockVersion = Number(input.lockVersion);
+  const scheduleVersion = Number(input.scheduleVersion);
   return db.transaction(
     async (tx): Promise<ArticleResult<Record<string, unknown>>> => {
       const [page] = await tx
@@ -692,15 +733,19 @@ export async function cancelArticleSchedule(
       if (!page)
         return { ok: false, status: 404, message: 'Article not found.' };
       if (page.lockVersion !== lockVersion)
-        return {
-          ok: false,
-          status: 409,
-          message:
-            'This article changed elsewhere. Read it again before cancelling.',
-          details: { currentLockVersion: page.lockVersion }
-        };
+        return conflictResult(
+          'news.article_changed_elsewhere',
+          'This article changed elsewhere. Read it again before cancelling.',
+          { currentLockVersion: page.lockVersion }
+        );
+      const scheduleConflict = await staleScheduleVersion(
+        tx,
+        page.id,
+        scheduleVersion
+      );
+      if (scheduleConflict) return scheduleConflict;
       const now = new Date();
-      await tx
+      const cancelled = await tx
         .update(pagePublicationSchedules)
         .set({
           cancelledAt: now,
@@ -716,6 +761,13 @@ export async function cancelArticleSchedule(
             isNull(pagePublicationSchedules.cancelledAt)
           )
         );
+      // As for pages: nothing pending is a refusal, and the version the
+      // caller holds stays current.
+      if (affectedRowCount(cancelled) !== 1)
+        return conflictResult(
+          'page.not_scheduled',
+          'This article has no pending scheduled publication.'
+        );
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,
@@ -725,7 +777,11 @@ export async function cancelArticleSchedule(
         payload: { surface: actor.surface, apiKeyId: actor.apiKeyId },
         ipAddress: actor.ipAddress
       });
-      return { ok: true, status: 200, data: { pageId, cancelledAt: now } };
+      return {
+        ok: true,
+        status: 200,
+        data: { pageId, cancelledAt: now, scheduleVersion: scheduleVersion + 1 }
+      };
     }
   );
 }

@@ -188,7 +188,10 @@ export async function validateApiPageMutation(
       ok: false as const,
       status: 409,
       message: 'The draft changed. Read it again before validating.',
-      details: { currentLockVersion: current.lockVersion }
+      details: {
+        code: 'page.changed_elsewhere',
+        currentLockVersion: current.lockVersion
+      }
     };
   }
 
@@ -344,7 +347,10 @@ export async function validateApiPageMutation(
       ok: false as const,
       status: 409,
       message: 'The source page changed or was removed.',
-      details: { currentLockVersion: current.lockVersion }
+      details: {
+        code: 'page.source_changed_elsewhere',
+        currentLockVersion: current.lockVersion
+      }
     };
   }
   const currentStructured = fromJsonColumn(current.structuredContent);
@@ -480,17 +486,14 @@ export async function validateApiPageMutation(
     });
     nextBlockState = metadata.blocks;
     nextFieldState = metadata.fields;
-    const structuredTargetChanged =
-      JSON.stringify(currentStructured) !== JSON.stringify(structured.payload);
-    translationAttention =
-      translationNeedsAttention(
-        source,
-        nextTarget,
-        nextBlockState,
-        nextFieldState,
-        structured.surfaces
-      ) ||
-      (current.translationStatus === 'outdated' && !structuredTargetChanged);
+    // As the page writer computes it on save.
+    translationAttention = translationNeedsAttention(
+      source,
+      nextTarget,
+      nextBlockState,
+      nextFieldState,
+      structured.surfaces
+    );
   }
   const checks = await validateForPublish({
     ...parsed.data,
@@ -696,7 +699,10 @@ export async function updateApiMedia(
       status: 409,
       message:
         'This media asset changed elsewhere. Read it again before saving.',
-      details: { currentLockVersion: current.lockVersion }
+      details: {
+        code: 'media.changed_elsewhere',
+        currentLockVersion: current.lockVersion
+      }
     };
   const currentRows = await db
     .select()
@@ -810,7 +816,8 @@ export async function updateApiMedia(
       ok: false as const,
       status: 409,
       message:
-        'This media asset changed elsewhere. Read it again before saving.'
+        'This media asset changed elsewhere. Read it again before saving.',
+      details: { code: 'media.changed_elsewhere' }
     };
   const savedRows = await db
     .select()

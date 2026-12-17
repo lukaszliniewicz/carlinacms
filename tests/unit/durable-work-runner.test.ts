@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fakeDatabase = vi.hoisted(() => ({
-  transaction: vi.fn()
+  transaction: vi.fn(),
+  update: vi.fn()
 }));
 
 vi.mock('../../packages/cms-sveltekit/src/server/db', () => ({
@@ -16,6 +17,7 @@ import {
 describe('durable-work worker runner', () => {
   beforeEach(() => {
     fakeDatabase.transaction.mockReset();
+    fakeDatabase.update.mockReset();
     vi.useFakeTimers();
   });
 
@@ -165,5 +167,70 @@ describe('durable-work worker runner', () => {
     controller.abort();
     fakeDatabase.transaction.mockResolvedValue(undefined);
     await expect(worker.run()).resolves.toBeUndefined();
+  });
+
+  it('passes the stop signal to handlers and hands an abandoned job back without its attempt', async () => {
+    const at = new Date('2026-12-17T12:00:00Z');
+    const job = {
+      id: 'job-1',
+      owner: 'example',
+      topic: 'deliver',
+      payload: null,
+      payloadClassification: 'none',
+      payloadHash: 'hash',
+      deduplicationKey: 'key',
+      status: 'processing',
+      attempts: 3,
+      maxAttempts: 3,
+      availableAt: at,
+      retentionExpiresAt: new Date('2027-01-17T12:00:00Z'),
+      payloadRedactedAt: null,
+      leaseOwner: 'runner-test',
+      leaseToken: 'lease-1',
+      leaseExpiresAt: new Date('2026-12-17T12:01:00Z'),
+      completedAt: null,
+      deadLetteredAt: null,
+      lastErrorCode: null,
+      lastErrorDiagnostic: null,
+      correlationId: null,
+      inboxReceiptId: null,
+      createdAt: at,
+      updatedAt: at
+    };
+    // The claim answers with the job; nothing else may open a transaction,
+    // as failing the job would.
+    fakeDatabase.transaction.mockResolvedValueOnce(job);
+    const set = vi.fn(() => ({
+      where: vi.fn(async () => [{ affectedRows: 1 }])
+    }));
+    fakeDatabase.update.mockReturnValue({ set });
+    const controller = new AbortController();
+    let received: AbortSignal | undefined;
+    const worker = createDurableWorkWorker({
+      handlers: {
+        'example:deliver': async ({ signal }) => {
+          received = signal;
+          controller.abort();
+          throw new Error('Stopped by the signal.');
+        }
+      },
+      signal: controller.signal,
+      workerId: 'runner-test',
+      now: () => at
+    });
+
+    await expect(worker.workOnce()).resolves.toBe(true);
+    expect(received).toBe(controller.signal);
+    expect(fakeDatabase.transaction).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'queued',
+        attempts: 2,
+        availableAt: at,
+        leaseOwner: null,
+        leaseToken: null,
+        leaseExpiresAt: null
+      })
+    );
   });
 });

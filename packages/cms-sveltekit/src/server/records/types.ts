@@ -60,6 +60,12 @@ export type LocalizedRecordFailure = {
   ok: false;
   status: 400 | 403 | 404 | 409 | 422 | 503;
   message: string;
+  /**
+   * The stable code of a conflict: `record.changed_elsewhere` and the other
+   * `…_changed` codes clear when the record is read again; the rest are
+   * refusals.
+   */
+  code?: string;
   details?: Record<string, unknown>;
 };
 

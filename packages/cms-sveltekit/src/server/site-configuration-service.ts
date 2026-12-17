@@ -111,7 +111,10 @@ export async function updateCoreSiteConfiguration(
           status: 409,
           message:
             'Site configuration changed elsewhere. Read it again before saving.',
-          details: { currentLockVersion: current.lockVersion }
+          details: {
+            code: 'site.configuration_changed_elsewhere',
+            currentLockVersion: current.lockVersion
+          }
         };
       }
       const translationReviewPolicy =
@@ -137,7 +140,8 @@ export async function updateCoreSiteConfiguration(
           ok: false,
           status: 409,
           message:
-            'Site configuration changed elsewhere. Read it again before saving.'
+            'Site configuration changed elsewhere. Read it again before saving.',
+          details: { code: 'site.configuration_changed_elsewhere' }
         };
       }
       await tx.insert(auditEvents).values({

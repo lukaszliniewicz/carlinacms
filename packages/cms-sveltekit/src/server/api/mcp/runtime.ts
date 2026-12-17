@@ -28,7 +28,7 @@ export function agentInstructions(
   const guidance = additionalGuidance.length
     ? ` ${additionalGuidance.join(' ')}`
     : '';
-  return `Use plain language and choose the narrowest tool for the user’s goal. If the user asks how the site or workflow works, call ${explainSystem} with the relevant topic and audience, then explain the returned guide conversationally. Read resources before changing them and preserve lockVersion and stable block IDs.${guidance} For data blocks, translate only the localized field values and keep shared fields and the stored JSON structure unchanged. Validate page content before saving. Publishing, unpublishing, deletion, failed-job retries, and immediately public site-setting changes require explicit user approval. The configured translation-review policy applies equally to UI and MCP; advisory publication can use reviewDecision "publish_anyway", while required review cannot be bypassed. Every write requires a fresh idempotency key; keys are retained for 24 hours. Paginate large lists.`;
+  return `Use plain language and choose the narrowest tool for the user’s goal. If the user asks how the site or workflow works, call ${explainSystem} with the relevant topic and audience, then explain the returned guide conversationally. Read resources before changing them and preserve lockVersion and stable block IDs.${guidance} For data blocks, translate only the localized field values and keep shared fields and the stored JSON structure unchanged. Validate page content before saving. Publishing, unpublishing, deletion, failed-job retries, and immediately public site-setting changes require explicit user approval. The configured translation-review policy applies equally to UI and MCP; advisory publication can use reviewDecision "publish_anyway", while required review cannot be bypassed. Every write requires a fresh idempotency key; keys are retained for 24 hours. An error marked retryable can succeed when sent again with a fresh idempotency key, after reading the target again if it changed elsewhere; any other error is a refusal that repeats until something about the request or the site changes. A bare conflict code does not say which: read the target again, and resend only if its version moved. Paginate large lists.`;
 }
 
 export {
@@ -40,6 +40,7 @@ export {
   externalAdditiveAnnotations,
   success,
   failure,
+  resultCode,
   toolResult,
   messageFrom
 } from './tool-result';

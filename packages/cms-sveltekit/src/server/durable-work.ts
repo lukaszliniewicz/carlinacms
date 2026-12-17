@@ -689,6 +689,14 @@ export async function recordInboundEvent(input: RecordInboundEventInput) {
 export interface DurableWorkHandlerContext {
   readonly job: DurableOutboxJob;
   renewLease(): Promise<void>;
+  /**
+   * Aborts when the worker is asked to stop. A long handler may pass it to
+   * its calls or check it between steps; a job that fails once it has
+   * aborted is handed back without counting the attempt. The worker always
+   * passes it; it is optional so that code calling a handler directly, such
+   * as a test, need not.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export type DurableWorkHandler = (
@@ -771,7 +779,10 @@ export interface DurableWorkWorkerOptions {
   readonly pollIntervalMs?: number;
   /** Maximum number of rows visited by each startup/shutdown maintenance pass. */
   readonly maintenanceBatchSize?: number;
-  /** Aborting stops the loop after the currently running claim/handler settles. */
+  /**
+   * Aborting stops the loop after the currently running claim/handler
+   * settles. Handlers receive it, so a long one can stop early.
+   */
   readonly signal?: AbortSignal;
   readonly reportFailure?: (
     failure: DurableWorkFailure,
@@ -1324,17 +1335,54 @@ export function createDurableWorkWorker(options: DurableWorkWorkerOptions) {
     });
   }
 
+  /**
+   * Return a job abandoned at shutdown to the queue at once, without the
+   * attempt its claim counted: stopping is not the job's failure, and a job
+   * on its last attempt would otherwise be dead-lettered when its lease
+   * expired.
+   */
+  async function handBack(job: DurableOutboxJob) {
+    const at = now();
+    const leaseToken = requireLeaseToken(job);
+    await (database as any)
+      .update(durableOutboxJobs)
+      .set({
+        status: 'queued',
+        attempts: Math.max(job.attempts - 1, 0),
+        availableAt: at,
+        leaseOwner: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        updatedAt: at
+      })
+      .where(
+        and(
+          eq(durableOutboxJobs.id, job.id),
+          eq(durableOutboxJobs.status, 'processing'),
+          eq(durableOutboxJobs.leaseOwner, workerId),
+          eq(durableOutboxJobs.leaseToken, leaseToken),
+          gt(durableOutboxJobs.retentionExpiresAt, at),
+          isNull(durableOutboxJobs.payloadRedactedAt)
+        )
+      );
+  }
+
   async function workOnce() {
     const job = await claim();
     if (job === null) return false;
     if (job === undefined) return true;
     const handler = options.handlers[handlerKey(job)];
+    const signal = options.signal ?? new AbortController().signal;
     try {
       if (!handler) throw new DurableWorkHandlerError('handler_unavailable');
-      await handler({ job, renewLease: () => renewLease(job) });
+      await handler({ job, renewLease: () => renewLease(job), signal });
       await complete(job);
     } catch (cause) {
       if (cause instanceof DurableWorkLeaseLostError) return true;
+      if (signal.aborted) {
+        await handBack(job);
+        return true;
+      }
       const handled = await fail(job, cause);
       if (handled)
         options.reportFailure?.(durableWorkFailure(cause), {
