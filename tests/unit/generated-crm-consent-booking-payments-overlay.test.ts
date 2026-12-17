@@ -262,6 +262,23 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
         'src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts'
       ])
         await expect(access(path.join(target, route))).resolves.toBeUndefined();
+      const bookingRoute = await read(
+        'src/routes/[locale]/booking/+page.server.ts'
+      );
+      // The load and the three actions each resolve the runtime of the route's
+      // own locale, so the guest flow runs on that locale's policy.
+      expect(
+        compactCode(bookingRoute).split(
+          compactCode(
+            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
+          )
+        )
+      ).toHaveLength(5);
+      expect(compactCode(bookingRoute)).not.toContain(
+        compactCode(
+          'bookingPublicReservationRuntime( siteComposition.services(booking) )'
+        )
+      );
       await expect(
         access(
           path.join(target, 'src/routes/[locale]/payments/+page.server.ts')

@@ -292,6 +292,20 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       ]) {
         await expect(access(path.join(target, retired))).rejects.toThrow();
       }
+      // The load and the three actions each resolve the runtime of the route's
+      // own locale, so the guest flow runs on that locale's policy.
+      expect(
+        compactCode(bookingRoute).split(
+          compactCode(
+            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
+          )
+        )
+      ).toHaveLength(5);
+      expect(compactCode(bookingRoute)).not.toContain(
+        compactCode(
+          'bookingPublicReservationRuntime( siteComposition.services(booking) )'
+        )
+      );
       expect(bookingRoute).toContain("'provide-payment-details'");
       expect(bookingRoute).toContain("'begin-payment'");
       expect(bookingRoute).not.toMatch(/\bsubmit:\s*async\s*\(/u);
