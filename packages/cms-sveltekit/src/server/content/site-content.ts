@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { CorePageContent, NavItem } from '@carlinacms/core/content-types';
 import { boundedArray } from '../api/bounded-array';
-import { createsRedirectLoop } from '../redirect-validation';
+import {
+  createsRedirectLoop,
+  routedRedirectSource
+} from '../redirect-validation';
 
 /**
  * A site's repository content: pages, navigation, settings, redirects and
@@ -299,6 +302,17 @@ const timestamp = (value: string) =>
   value.length === 10
     ? `${value}T00:00:00.000Z`
     : new Date(value).toISOString();
+
+/**
+ * One key per address as the site routes it: escapes decoded and a trailing
+ * slash dropped (`routedRedirectSource`), then letter case and accents
+ * folded, as the redirect and publication columns compare them.
+ */
+export const siteAddressKey = (path: string) =>
+  routedRedirectSource(path)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
 
 /** The public path of a page: `/<locale>` or `/<locale>/<slug>`. */
 export const sitePagePath = (page: { locale: string; slug: string }) =>
@@ -702,8 +716,8 @@ export function parseSiteContent(
     settings[locale] = payload;
   }
 
-  // The database compares paths without regard to case, so these checks do.
-  const fold = (path: string) => path.toLowerCase();
+  // Compared as the site routes and the database matches them.
+  const fold = siteAddressKey;
   const livePaths = new Set([...pagePaths.values()].map(fold));
   const redirectSources = new Set<string>();
   // Each edge needs an id: the loop check skips edges whose id matches.

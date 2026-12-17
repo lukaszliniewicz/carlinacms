@@ -24,7 +24,10 @@ import {
   replacePageMediaUsages
 } from '@carlinacms/sveltekit/server/content/page-media-usages';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
-import { sitePagePath } from '@carlinacms/sveltekit/server/content/site-content';
+import {
+  siteAddressKey,
+  sitePagePath
+} from '@carlinacms/sveltekit/server/content/site-content';
 import { createsRedirectLoop } from '@carlinacms/sveltekit/server/redirect-validation';
 import { siteContent } from '../src/lib/site/content';
 import { siteDefinition } from '../src/lib/site/definition';
@@ -455,11 +458,11 @@ const waiting = await database.transaction(async (tx) => {
           slug: pagePublications.slug
         })
         .from(pagePublications)
-    ).map((page) => sitePagePath(page).toLowerCase())
+    ).map((page) => siteAddressKey(sitePagePath(page)))
   );
   for (const redirect of redirects) {
     const managed = edges.some(
-      (edge) => edge.fromPath.toLowerCase() === redirect.from.toLowerCase()
+      (edge) => siteAddressKey(edge.fromPath) === siteAddressKey(redirect.from)
     );
     if (managed) continue;
     const candidate = {
@@ -468,7 +471,7 @@ const waiting = await database.transaction(async (tx) => {
       toPath: redirect.to,
       active: true
     };
-    if (livePaths.has(redirect.from.toLowerCase())) {
+    if (livePaths.has(siteAddressKey(redirect.from))) {
       throw new Error(
         `content/redirects.json redirects ${redirect.from}, which is a live page in the database.`
       );

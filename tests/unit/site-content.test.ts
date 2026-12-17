@@ -366,6 +366,24 @@ describe('site content files', () => {
     ]);
   });
 
+  it('reads a redirect source as the site routes it', () => {
+    const input = files({
+      redirects: {
+        redirects: [
+          { from: '/en/about/', to: '/en' },
+          { from: '/en/%61bout', to: '/en' },
+          { from: '/pl/O-STRONIE', to: '/pl' }
+        ]
+      }
+    });
+    expect(problemsOf(input).map((problem) => problem.message)).toEqual([
+      '"/en/about/" is a live page address.',
+      '"/en/%61bout" is a live page address.',
+      '"/en/%61bout" is redirected twice.',
+      '"/pl/O-STRONIE" is a live page address.'
+    ]);
+  });
+
   it('keeps a default SEO title within its column', () => {
     const content = parseSiteContent(files(), {
       ...options,
