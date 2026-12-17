@@ -733,11 +733,11 @@ function freezeModule(module: CmsModule): CmsModule {
     messageNamespaces,
     mediaDerivatives,
     contributions,
-    // A plain declaration gets the same defaults as one made with
-    // defineCollection, which leaves an already defined one as it is.
+    // Every declaration gets the defineCollection defaults, whether or not
+    // it was made with it; defining a defined collection changes nothing.
     collections: Object.freeze(
       (module.collections ?? []).map((collection) =>
-        Object.isFrozen(collection) ? collection : defineCollection(collection)
+        defineCollection(collection)
       )
     )
   });
