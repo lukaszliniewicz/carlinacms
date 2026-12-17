@@ -293,9 +293,53 @@ export async function serveMediaVariant(event: {
     return undefined;
   })();
   if (!resolved) error(404, 'Media variant not found.');
-  const { definition, variant } = resolved;
+  return variantResponse(resolved.variant, resolved.definition, event.request);
+}
+
+/** Width of the JPEG a page's social preview is served as. */
+const socialImageWidth = 1200;
+
+/**
+ * `/media/<id>/social.jpg`, the address a page's social image is written
+ * under. Serves the responsive JPEG of that width, as the static tier's
+ * `social.jpg` is a 1200 px JPEG, and falls back to the original while the
+ * worker has not derived it yet, for a source narrower than the width, and for
+ * a site whose recipes have no JPEG.
+ */
+export async function serveSocialImage(event: {
+  params: { id: string };
+  request: Request;
+}) {
+  if (!db) error(404, 'Media not found.');
+  const jpeg = getConfiguredCmsRegistry()
+    .mediaDerivatives.filter((recipe) => recipe.kind === 'responsive')
+    .flatMap((recipe) => recipe.formats)
+    .find((format) => format.format === 'jpeg');
+  if (jpeg) {
+    const [variant] = await db
+      .select()
+      .from(mediaVariants)
+      .where(
+        and(
+          eq(mediaVariants.mediaId, event.params.id),
+          eq(mediaVariants.kind, 'responsive'),
+          eq(mediaVariants.width, socialImageWidth),
+          eq(mediaVariants.format, jpeg.format)
+        )
+      )
+      .limit(1);
+    if (variant) return variantResponse(variant, jpeg, event.request);
+  }
+  return serveOriginalMedia(event);
+}
+
+async function variantResponse(
+  variant: typeof mediaVariants.$inferSelect,
+  definition: { mimeType: string },
+  request: Request
+) {
   const etag = `"variant-${variant.id}-${variant.updatedAt.getTime()}-${variant.byteSize}"`;
-  if (mediaEtagMatches(event.request.headers.get('if-none-match'), etag)) {
+  if (mediaEtagMatches(request.headers.get('if-none-match'), etag)) {
     return notModifiedMedia(definition.mimeType, etag, variant.updatedAt);
   }
   const body = await getMediaStorage()
