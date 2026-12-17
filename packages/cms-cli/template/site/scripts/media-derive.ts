@@ -42,11 +42,24 @@ const previous: DerivedMediaManifest = existsSync(derivedMediaManifestPath)
     ) as DerivedMediaManifest)
   : { formatVersion: 1, assets: {} };
 
+/**
+ * An image's own folder under static/media. Content keys are single safe
+ * names, but this script deletes folders, so it checks again, keys read
+ * back from derived.json included.
+ */
+function mediaDirectory(key: string) {
+  const directory = path.resolve(derivedMediaRoot, key);
+  if (path.dirname(directory) !== derivedMediaRoot) {
+    throw new Error(`The media key "${key}" is not a single folder name.`);
+  }
+  return directory;
+}
+
 async function derive(
   asset: (typeof siteContent.media)[number]
 ): Promise<DerivedMediaAsset> {
   const extension = rasterExtensions[asset.mimeType.toLowerCase()];
-  const directory = path.join(derivedMediaRoot, asset.key);
+  const directory = mediaDirectory(asset.key);
   const cached = previous.assets[asset.key];
   if (
     cached &&
@@ -128,7 +141,7 @@ for (let index = 0; index < assets.length; index += concurrency) {
 // Images no longer in media.json leave the build.
 for (const key of Object.keys(previous.assets)) {
   if (!derived.assets[key]) {
-    await rm(path.join(derivedMediaRoot, key), {
+    await rm(mediaDirectory(key), {
       recursive: true,
       force: true
     });

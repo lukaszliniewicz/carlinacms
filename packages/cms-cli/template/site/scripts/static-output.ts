@@ -11,6 +11,7 @@ import {
 } from '@carlinacms/sveltekit/server/security-headers';
 import { sitePagePath } from '@carlinacms/sveltekit/server/content/site-content';
 import { siteContent } from '../src/lib/site/content';
+import { siteDefinition } from '../src/lib/site/definition';
 import { staticPageEntries } from '../src/lib/site/server/static-entries';
 
 const root = path.resolve('build');
@@ -91,7 +92,14 @@ const redirectSources = new Set(
 );
 const reachable = (address: string) =>
   pagePaths.has(address) || redirectSources.has(address.toLowerCase());
+// Navigation of a draft language is not built, so it is not checked.
+const activeLocales = new Set(
+  siteDefinition.localization.locales
+    .filter((locale) => locale.status === 'active')
+    .map((locale): string => locale.code)
+);
 for (const item of siteContent.navigation) {
+  if (!activeLocales.has(item.locale)) continue;
   if (!item.external && !reachable(item.href)) {
     problems.push(
       `The "${item.label}" navigation link leads to ${item.href}, which was not built.`
