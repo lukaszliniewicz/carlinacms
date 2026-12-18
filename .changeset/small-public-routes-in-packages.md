@@ -21,9 +21,11 @@ longer ships `booking-payment-return-locale.ts`, which moved into Booking as
 `uniqueBookingPaymentReturnLocale`.
 
 Site work: a site created earlier keeps its copies of the route files and they
-keep working. To take the factories, run `carlinacms profile sync` and review the
-changed route files; a site that extended a route (a gate before the webhook,
-another form-action path, a pre-branch on the return redirect) passes it as the
-option named above.
+keep working. `carlinacms profile sync` reconciles starter mounts only, not
+recipe files, so taking a factory means replacing the route file with the
+recipe's current version by hand and rerunning the site's tests. A site that
+extended a route (a gate before the webhook, another form-action path, a
+pre-branch on the return redirect) passes the extension as the option named
+above.
 
 Migration: None.

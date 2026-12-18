@@ -81,7 +81,11 @@ function preferencePath(locale: string): string {
 function savedRedirect(request: Request, locale: string): Response {
   const destination = new URL(preferencePath(locale), request.url);
   destination.searchParams.set('saved', '1');
-  return Response.redirect(destination, 303);
+  // A fresh response, not `Response.redirect`, so the site handle may set headers on it.
+  return new Response(null, {
+    status: 303,
+    headers: { location: destination.href }
+  });
 }
 
 function responseIsSafeSuccess(response: Response): boolean {
