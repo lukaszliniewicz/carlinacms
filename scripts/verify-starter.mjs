@@ -1008,6 +1008,18 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
   ) {
     throw new Error('The static / does not choose a language.');
   }
+  // Pages outside a locale route take the default locale, not a placeholder.
+  for (const page of [chooser, await read('404.html')]) {
+    if (!page.includes('<html lang="en" dir="ltr">')) {
+      throw new Error(
+        'A static page outside the locale routes lacks the default locale.'
+      );
+    }
+  }
+  // The sitemap dates each page from its content file, not from the build.
+  if (!(await read('sitemap.xml')).includes('<lastmod>2026-07-25')) {
+    throw new Error('The static sitemap has no lastmod from the content.');
+  }
   if ((await read('_redirects')).trim() !== '/en/reach-us /en/contact 301') {
     throw new Error('The static _redirects file does not hold the redirect.');
   }

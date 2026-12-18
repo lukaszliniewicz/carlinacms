@@ -82,7 +82,10 @@ describe('media deletion cleanup evidence', () => {
       [
         { storedFilename: 'variants/small.webp' },
         { storedFilename: 'variants/small.webp' }
-      ]
+      ],
+      // The in-use check repeated under the asset lock: pages, then usages.
+      [],
+      []
     );
   });
 
@@ -157,6 +160,32 @@ describe('media deletion cleanup evidence', () => {
       }
     });
     expect(fixture.locks).toEqual(['media_assets', 'media_variants']);
+  });
+
+  it('refuses a deletion when a page links the asset after the first check', async () => {
+    // A page save committed its usage row between the unlocked check and the
+    // asset lock. Only a check made under the lock can see it.
+    fixture.selected[5] = [{ id: 'page-1' }];
+    expect(await deleteMediaAsset('media-1', 1, actor)).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'media.in_use'
+    });
+    expect(fixture.audit).toEqual([]);
+    expect(fixture.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses a deletion when a usage row appears after the first check', async () => {
+    fixture.selected[6] = [
+      { mediaId: 'media-1', ownerType: 'page', ownerId: 'page-1' }
+    ];
+    expect(await deleteMediaAsset('media-1', 1, actor)).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'media.in_use'
+    });
+    expect(fixture.audit).toEqual([]);
+    expect(fixture.remove).not.toHaveBeenCalled();
   });
 
   it('preserves an original or variant key still used by another asset', async () => {

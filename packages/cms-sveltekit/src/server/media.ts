@@ -180,6 +180,13 @@ export async function importUpload(
     .where(eq(mediaAssets.checksum, checksum))
     .limit(1);
   if (duplicate) {
+    // The row and the stored original recover independently. The bytes in hand
+    // match the row's checksum, so a lost original is written back rather than
+    // reported as imported while it cannot be served.
+    if (!(await storage.stat(duplicate.storedFilename)))
+      await storage.write(duplicate.storedFilename, buffer, {
+        overwrite: true
+      });
     const rows = await db
       .select()
       .from(mediaAssetLocalizations)
