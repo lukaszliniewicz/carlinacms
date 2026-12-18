@@ -147,6 +147,10 @@
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
         },
         {
+          "path": "packages/modules/consent/src/server/public-routes.ts",
+          "expression": "/[\\u0000-\\u001f\\u007f]/u"
+        },
+        {
           "path": "packages/modules/consent/src/server/catalogue-repository.ts",
           "expression": "/^[^\\u0000-\\u001f\\u007f]{1,36}$/u"
         },
@@ -635,12 +639,6 @@
         "line": 74,
         "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
         "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/consent/files/src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts",
-        "line": 21,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "    !/[\\u0000-\\u001f\\u007f]/u.test(value) &&\n    pattern.test(value)\n  );"
       },
       {
         "path": "packages/cms-cli/template/recipes/consent/files/src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.svelte",

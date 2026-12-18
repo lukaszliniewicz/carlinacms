@@ -47,9 +47,6 @@
       "target": "src/lib/site/server/booking-payment-return-bridge.ts"
     },
     {
-      "target": "src/lib/site/server/booking-payment-return-locale.ts"
-    },
-    {
       "target": "src/lib/site/server/form-action-policy.ts",
       "replaces": true
     },

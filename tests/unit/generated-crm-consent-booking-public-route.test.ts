@@ -363,15 +363,23 @@ describe('generated public Booking route', () => {
       expect(page).not.toContain('BOOKING_INTAKE_EVIDENCE_KEYS_JSON');
       expect(page).not.toContain('BOOKING_PUBLIC_PROTOCOL_HMAC_KEY');
       expect(page).not.toContain('review: resolved.data');
+      // The challenge route is a call to Booking's factory; the protocol it
+      // runs is pinned by the recipe route tests and the package.
       expect(compactCode(challengeRoute)).toContain(
-        compactCode('bookingAbuseProtection(siteComposition.services(booking))')
+        compactCode(
+          'createBookingAbuseChallenge({ composition: siteComposition, contribution: booking })'
+        )
       );
-      expect(challengeRoute).toContain('abuse.issueChallenge(');
-      expect(challengeRoute).toContain('abuse.isChallengeRequest(request)');
-      expect(challengeRoute).toContain('return issued.response;');
-      expect(challengeRoute).not.toContain('booking-abuse-protection');
-      expect(challengeRoute).not.toContain('altchaChallengeResponse');
-      expect(compactCode(challengeRoute)).toContain(
+      const challengeFactory = await readFile(
+        'packages/modules/booking/src/server/public-routes.ts',
+        'utf8'
+      );
+      expect(challengeFactory).toContain('abuse.issueChallenge(');
+      expect(challengeFactory).toContain('abuse.isChallengeRequest(request)');
+      expect(challengeFactory).toContain('return issued.response;');
+      expect(challengeFactory).not.toContain('booking-abuse-protection');
+      expect(challengeFactory).not.toContain('altchaChallengeResponse');
+      expect(compactCode(challengeFactory)).toContain(
         compactCode("'cache-control': 'no-store, max-age=0'")
       );
       expect(form).toContain("data.stage === 'offer'");
