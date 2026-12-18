@@ -13,6 +13,7 @@ The [quality policy](quality-gates.md) governs static, browser and release gates
 | Package exports/dependencies/templates | `pnpm packages:verify`, `pnpm starter:verify` |
 | Reference integration | `pnpm reference:verify` (schema drift, check, test, build) |
 | CRM/Consent/Booking/Payments/Stripe/Calendar profiles | Matching `pnpm starter:verify:<profile>` |
+| Recipe public routes (booking page, payment, returns, Stripe webhook, privacy submit, abuse challenge) | `pnpm vitest run tests/unit/recipe-route-` (part of `pnpm test`), then the matching profile verifier |
 | Complete default release preparation | `pnpm release:verify` plus affected optional/domain commands |
 
 Supported profile commands match [recipes and creation profiles](architecture/creation-profiles.md).
