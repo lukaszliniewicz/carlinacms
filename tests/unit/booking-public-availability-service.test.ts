@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createBookingPublicAvailabilityPageService } from '@carlinacms/module-booking/server/public-availability';
-import type { AvailabilityPublicationRequest } from '@carlinacms/core/calendar-channel-capabilities';
+import type { AvailabilityPublicationRequest } from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 const resource = {
   id: 'seaside-villa',

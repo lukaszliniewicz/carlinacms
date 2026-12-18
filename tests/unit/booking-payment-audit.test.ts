@@ -19,7 +19,7 @@ import type {
   PaymentObligationProvisioningContract,
   PaymentObligationProvisioningRequest,
   PaymentSettlementEvidence
-} from '../../packages/cms-core/src/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { createBookingPaymentRepository } from '../../packages/modules/booking/src/server/payment-repository';
 import {
   createBookingGuestSnapshot,

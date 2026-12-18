@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   paymentObligationCancellationCapability,
   type PaymentObligationCancellationRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { createCapabilityContainer } from '@carlinacms/sveltekit/server/capabilities';
 import { createPaymentsObligationCancellationProvider } from '../../packages/modules/payments/src/server/obligation-cancellation';
 import type { createPaymentsService } from '../../packages/modules/payments/src/server/service';

@@ -27,6 +27,7 @@ import * as domainContracts from '@carlinacms/domain-contracts';
 
 const execute = promisify(execFile);
 const oldDomain = '@carlinacms/core/private-domain-capabilities';
+const oldCalendar = '@carlinacms/core/calendar-channel-capabilities';
 const retention = '@carlinacms/core/data-subject-retention';
 const contracts = '@carlinacms/domain-contracts';
 
@@ -137,7 +138,7 @@ describe('carlinacms upgrade import rewrites', () => {
   it('moves the calendar subpath', () => {
     expect(
       rewrite(
-        `import { availabilityPublicationSourceCapability } from '@carlinacms/core/calendar-channel-capabilities';\n`
+        `import { availabilityPublicationSourceCapability } from '${oldCalendar}';\n`
       ).payload
     ).toBe(
       `import { availabilityPublicationSourceCapability } from '${contracts}/calendar-channel-capabilities';\n`
@@ -160,7 +161,7 @@ describe('carlinacms upgrade import rewrites', () => {
         'domain.partyDirectoryCapability;',
         'domain.dataSubjectRetentionCapability;',
         `vi.mock('${oldDomain}');`,
-        `const lazy = await import("${oldDomain}");`,
+        `const lazy = await import("${oldDomain}"); load(lazy);`,
         `import broken from '${oldDomain}';`,
         'import {',
         '  // the directory',
@@ -179,12 +180,39 @@ describe('carlinacms upgrade import rewrites', () => {
     );
   });
 
+  it('follows destructured and bound dynamic imports', () => {
+    const plan = rewrite(
+      [
+        `const { partyDirectoryCapability } = await import('${oldDomain}');`,
+        `const { dataSubjectRetentionCapability, partyDirectoryCapability: party } = await import('${oldDomain}');`,
+        "const { freezePaymentSettlementEvidence } = await import('@carlinacms/core');",
+        "const { defineCapability, freezePaymentSettlementEvidence: freeze } = await import('@carlinacms/core');",
+        "const core = await import('@carlinacms/core');",
+        'core.freezePaymentSettlementEvidence;',
+        "const { defineCapability: define } = await import('@carlinacms/core');",
+        "import('@carlinacms/core').then(load);",
+        ''
+      ].join('\n')
+    );
+    const lines = plan.payload.split('\n');
+    expect(lines[0]).toBe(
+      `const { partyDirectoryCapability } = await import('${contracts}');`
+    );
+    expect(lines[2]).toContain(`await import('${contracts}')`);
+    expect(lines[4]).toBe(`const core = await import('${contracts}');`);
+    expect(lines[6]).toContain("await import('@carlinacms/core')");
+    expect(plan.manual.map((item) => item.line)).toEqual([2, 4, 8]);
+    expect(plan.manual[1].reason).toContain(
+      `freezePaymentSettlementEvidence from import('@carlinacms/core') moved to ${contracts}`
+    );
+  });
+
   it('moves type queries by their member and keeps type-only star exports', () => {
     const plan = rewrite(
       [
         `type A = import('${oldDomain}').PaymentCollectionContractV2;`,
         `type B = import('${oldDomain}').DataSubjectRetentionCoordinatorV2;`,
-        `type C = typeof import('@carlinacms/core/calendar-channel-capabilities');`,
+        `type C = typeof import('${oldCalendar}');`,
         `type D = import('@carlinacms/core').PartySnapshot;`,
         `export type * from '${oldDomain}';`,
         ''

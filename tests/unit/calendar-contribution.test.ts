@@ -8,7 +8,7 @@ import {
   availabilityPublicationSourceCapability,
   type AvailabilityConstraintConsumerContract,
   type AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import {
   composeSite,

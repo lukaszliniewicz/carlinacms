@@ -5,7 +5,7 @@ import {
   legalReceiptCapability,
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CapabilityContract } from '@carlinacms/core/capabilities';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import {

@@ -6,7 +6,7 @@ import {
   isValidAvailabilityConstraintResult,
   isValidAvailabilityPublicationResult,
   type AvailabilityConstraintObservation
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   createBookingAvailabilityConstraintProvider,
   createBookingAvailabilityPublicationProvider,

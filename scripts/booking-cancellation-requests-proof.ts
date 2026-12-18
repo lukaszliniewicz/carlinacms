@@ -45,7 +45,7 @@ import type {
   PaymentAttemptResolutionResult,
   PaymentCollectionStopContract,
   PaymentCollectionStopRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const adminActor = Object.freeze({
   userId: 'booking-payments-runtime-admin',

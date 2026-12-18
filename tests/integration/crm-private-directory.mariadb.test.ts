@@ -46,7 +46,7 @@ import type {
   PartySnapshot,
   UpsertPartyBySourceKeyRequest,
   UpsertPartyBySourceKeyResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 type MigrationPlanInput = Parameters<typeof createPackageMigrationPlan>[0];
 type ResolvedPackageMigration = MigrationPlanInput['migrations'][number];

@@ -12,7 +12,7 @@ import {
   normalizeAvailabilityConstraintResult,
   normalizeAvailabilityPublicationRequest,
   normalizeAvailabilityPublicationResult
-} from '@carlinacms/core/calendar-channel-capabilities';
+} from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 const observation = {
   resourceReference: 'seaside-villa',

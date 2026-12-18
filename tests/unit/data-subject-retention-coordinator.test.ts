@@ -10,7 +10,7 @@ import {
   type DataSubjectRetentionReviewTokenCarrierReferenceV2,
   type DataSubjectRectificationField
 } from '@carlinacms/core/data-subject-retention';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import { createDataSubjectRetentionCoordinatorV2 } from '@carlinacms/sveltekit/server/data-subject-retention';
 import { dataSubjectRetentionAuditContextFromOperation } from '@carlinacms/sveltekit/server/privacy-audit';
 import { issueDataSubjectRetentionReviewTokenCarrierV2 } from '@carlinacms/sveltekit/server/privacy-review-token';

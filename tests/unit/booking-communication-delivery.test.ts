@@ -3,7 +3,7 @@ import {
   TransactionalMailDeliveryError,
   type TransactionalMailDeliveryAdapter
 } from '@carlinacms/core/mail-delivery';
-import type { OutboundCommunicationTimelineContract } from '@carlinacms/core/private-domain-capabilities';
+import type { OutboundCommunicationTimelineContract } from '@carlinacms/domain-contracts';
 import {
   normalizeBookingCommunicationDispatchConfiguration,
   planBookingCommunicationDispatches

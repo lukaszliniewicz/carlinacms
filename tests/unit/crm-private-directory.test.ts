@@ -5,7 +5,7 @@ import {
   partyDirectoryCapability,
   type PartyDirectoryContract,
   type PartyDirectoryResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { createCrmPartyDirectoryProvider } from '@carlinacms/module-crm/server/provider';
 import {
   CrmInputError,

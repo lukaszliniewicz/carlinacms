@@ -4,7 +4,7 @@ import type {
   PaymentAttemptResolutionContract,
   PaymentProviderAdapter,
   PaymentRefundExecutionContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from '../../packages/modules/payments/src/server/database';
 import { createPaymentProviderRouter } from '../../packages/modules/payments/src/server/provider-router';
 

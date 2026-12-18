@@ -13,7 +13,7 @@ import type { BookingClock } from '@carlinacms/module-booking/server/contracts';
 import type {
   OutboundCommunicationTimelineContract,
   OutboundCommunicationTimelineRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type {
   MailDeliveryResult,
   TransactionalMailDeliveryAdapter

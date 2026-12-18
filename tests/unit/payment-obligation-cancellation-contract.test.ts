@@ -10,7 +10,7 @@ import {
   privateDomainCapabilityCatalog,
   type PaymentObligationCancellationProofV1,
   type PaymentObligationCancellationRequest
-} from '../../packages/cms-core/src/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const request: PaymentObligationCancellationRequest = {
   obligationId: 'a1234567-b89c-4def-8123-456789abcdef',

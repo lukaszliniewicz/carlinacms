@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   normalizePaymentCancellationInspectionRequest as request,
   normalizePaymentCancellationInspectionSnapshot as snapshot
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 const binding = {
   obligationId: '10000000-0000-4000-8000-000000000001',
   ownerReference: 'booking:test:0',

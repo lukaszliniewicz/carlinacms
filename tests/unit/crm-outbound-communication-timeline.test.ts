@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   outboundCommunicationTimelineCapability,
   type OutboundCommunicationTimelineRequest
-} from '../../packages/cms-core/src/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { createCrmOutboundCommunicationTimelineProvider } from '../../packages/modules/crm/src/server/provider';
 import type {
   CrmOutboundCommunicationTimelineRepository,

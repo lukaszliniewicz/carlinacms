@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import {
   createCrmIdentityFamilyRepository,
   resolveCrmIdentityFamilyGraph,

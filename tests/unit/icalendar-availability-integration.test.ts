@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AvailabilityPublicationSnapshotV1 } from '@carlinacms/core/calendar-channel-capabilities';
+import type { AvailabilityPublicationSnapshotV1 } from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 import {
   ICalendarIntegrationError,
   createICalendarChannelAdapter,

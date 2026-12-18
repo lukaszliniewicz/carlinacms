@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { TransactionalMailDeliveryError } from '@carlinacms/core/mail-delivery';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import type { DurableOutboxJob } from '@carlinacms/sveltekit/server/durable-work';
-import type { OutboundCommunicationTimelineContract } from '@carlinacms/core/private-domain-capabilities';
+import type { OutboundCommunicationTimelineContract } from '@carlinacms/domain-contracts';
 import type { TransactionalMailDeliveryAdapter } from '@carlinacms/core/mail-delivery';
 import {
   actor,

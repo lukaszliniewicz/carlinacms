@@ -29,7 +29,7 @@ import {
   type LegalReceiptContract,
   type LegalReceiptRequest,
   type AddressAssistanceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   dataSubjectRetentionCapability,
   dataSubjectIdentityCapability,
@@ -2072,10 +2072,7 @@ describe('private domain capability contracts', () => {
 
   it('contains no server-only imports in the browser-safe contract module', () => {
     const source = readFileSync(
-      new URL(
-        '../../packages/cms-core/src/private-domain-capabilities.ts',
-        import.meta.url
-      ),
+      new URL('../../packages/domain-contracts/src/index.ts', import.meta.url),
       'utf8'
     );
     expect(source).not.toMatch(

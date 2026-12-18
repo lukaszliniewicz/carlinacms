@@ -1,4 +1,7 @@
-import { defineCapability, defineCapabilityCollection } from './capabilities';
+import {
+  defineCapability,
+  defineCapabilityCollection
+} from '@carlinacms/core/capabilities';
 import type { PaymentAttemptResolutionContract } from './payment-collection-resolution';
 import type { PaymentRefundExecutionContract } from './payment-cancellation-completion';
 

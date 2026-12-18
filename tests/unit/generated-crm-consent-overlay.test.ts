@@ -10,7 +10,7 @@ import {
   dataSubjectRetentionCapability,
   dataSubjectRetentionParticipantCollection
 } from '@carlinacms/core/data-subject-retention';
-import { legalReceiptCapability } from '@carlinacms/core/private-domain-capabilities';
+import { legalReceiptCapability } from '@carlinacms/domain-contracts';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import {
   composeSite,

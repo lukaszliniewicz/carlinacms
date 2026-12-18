@@ -28,7 +28,7 @@ import {
   type PaymentCollectionContractV2,
   type PaymentObligationProvisioningContract,
   type PaymentSettlementConsumerContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 const collectionRequest = {
   obligationId: 'obligation-1',

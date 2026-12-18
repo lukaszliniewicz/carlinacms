@@ -14,7 +14,7 @@ import type {
   PaymentRefundExecutionRequest,
   PaymentRefundExecutionResult,
   PaymentSettlementEvidence
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import {
   bookingCommunicationDispatches,
