@@ -61,13 +61,7 @@ describe('recipe route tests run the rendered Stripe Checkout profile', () => {
     const servers = [...rendered.files.keys()].filter((target) =>
       /\/\+(?:page\.server|server)\.ts$/u.test(target)
     );
-    // The two Consent pages render a form or a document and are outside this
-    // packet; P5.5b covers them when Consent's routes move into the package.
-    const notExecuted = new Set([
-      'src/routes/[locale]/privacy-settings/+page.server.ts',
-      'src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts'
-    ]);
-    expect(servers.filter((target) => !notExecuted.has(target)).sort()).toEqual(
+    expect(servers.sort()).toEqual(
       Object.keys(PROFILE_ROUTE_SOURCES)
         .filter((target) => target.startsWith('src/routes/'))
         .sort()

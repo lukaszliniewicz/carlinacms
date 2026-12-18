@@ -20,7 +20,7 @@ import {
 } from '../helpers/profile-recipes';
 import { bookingPaymentPresentation } from '../../packages/cms-cli/template/recipes/stripe-checkout/files/src/lib/site/booking-payment-presentation';
 import { selectedCmsModules } from '../fixtures/profiles/crm-consent-booking-payments-stripe-checkout/src/lib/site/selected-modules';
-import { uniqueBookingPaymentReturnLocale } from '../../packages/cms-cli/template/recipes/stripe-checkout/files/src/lib/site/server/booking-payment-return-locale';
+import { uniqueBookingPaymentReturnLocale } from '@carlinacms/module-booking/server/public-routes';
 import {
   booking,
   selectedContributions,
@@ -389,46 +389,72 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       expect(interstitialPage).not.toMatch(
         /carrier|collectable|obligation|amount|currency|provider/i
       );
-      expect(returnBridge).toContain('getSiteLocales()');
-      expect(returnBridge).toContain(
-        'uniqueBookingPaymentReturnLocale(matches)'
-      );
-      expect(returnBridge).toContain('resolvePublicPaymentResumeToken');
-      expect(returnBridge).toContain('isHttpError(cause) || isRedirect(cause)');
-      expect(returnBridge).not.toMatch(/searchParams|url\.search/i);
-      expect(compactCode(webhookRoute)).toContain(
-        compactCode('const checkout = siteComposition.services(stripeCheckout)')
+      // The routes are calls to the packages' factories; the protocol they
+      // run (statuses, headers, redirects, guard calls) is pinned by the
+      // recipe route tests and the packages.
+      expect(compactCode(returnBridge)).toContain(
+        compactCode(
+          'createBookingPaymentReturnRedirect({ composition: siteComposition, contribution: booking })'
+        )
       );
       expect(compactCode(webhookRoute)).toContain(
-        compactCode('stripe: checkout.client')
+        compactCode(
+          'createStripeWebhookRoute({ composition: siteComposition, contribution: stripeCheckout, protocol: () => {'
+        )
       );
       expect(compactCode(webhookRoute)).toContain(
-        compactCode('secretRing: checkout.webhookSecretRing')
+        compactCode(
+          'database: getSiteDatabase, operationRegistry: getOperationRegistry'
+        )
       );
-      expect(webhookRoute).toContain('readStripeWebhookRawBody');
-      expect(webhookRoute).toContain('verifyStripeWebhookSignature');
-      expect(webhookRoute).toContain('guardPublicProtocolRequest');
-      expect(webhookRoute).toContain("partition: 'stripe:webhook'");
-      expect(webhookRoute).toContain('identity.idempotencyKey');
-      expect(webhookRoute).toContain(
-        'createStripeWebhookDurableHandoffVerifier'
-      );
-      expect(webhookRoute).toContain('guardedBody.buffer');
-      expect(webhookRoute).toContain(
-        'return await completePublicProtocolRequest'
-      );
-      expect(webhookRoute).toContain('return await retryPublicProtocolRequest');
-      expect(webhookRoute).toContain('provider may redeliver after repair');
-      expect(webhookRoute).not.toContain('reference: received.proof.id');
-      expect(webhookRoute).not.toMatch(
-        /cookies\.|getSession|customer|card|address|console\./i
-      );
-      for (const route of [completeRoute, cancelRoute]) {
-        expect(route).toContain("'cache-control': 'no-store'");
-        expect(route).toContain("'x-robots-tag': 'noindex, nofollow'");
-        expect(route).toContain('resumeHref');
+      expect(webhookRoute).not.toContain('gate');
+      for (const [route, terminal] of [
+        [completeRoute, 'complete'],
+        [cancelRoute, 'cancel']
+      ] as const) {
+        expect(terminal).toMatch(/^(?:complete|cancel)$/u);
+        expect(compactCode(route)).toContain(
+          compactCode(
+            'createBookingPaymentReturnPage({ composition: siteComposition, contribution: booking, presentation: bookingPaymentPresentation,'
+          )
+        );
         expect(route).not.toMatch(/searchParams|url\.search/i);
       }
+      const factories = {
+        booking: await readFile(
+          'packages/modules/booking/src/server/public-routes.ts',
+          'utf8'
+        ),
+        stripe: await readFile(
+          'packages/integration-stripe-checkout/src/webhook-route.ts',
+          'utf8'
+        )
+      };
+      expect(factories.booking).toContain('getSiteLocales()');
+      expect(factories.booking).toContain(
+        'uniqueBookingPaymentReturnLocale(matches)'
+      );
+      expect(factories.booking).toContain('resolvePublicPaymentResumeToken');
+      expect(factories.booking).toContain(
+        'isHttpError(cause) || isRedirect(cause)'
+      );
+      expect(factories.booking).toContain("'cache-control': 'no-store'");
+      expect(factories.booking).toContain(
+        "'x-robots-tag': 'noindex, nofollow'"
+      );
+      expect(
+        factories.booking.slice(
+          factories.booking.indexOf(
+            'export function createBookingPaymentReturnPage'
+          )
+        )
+      ).not.toMatch(/searchParams|url\.search/i);
+      expect(factories.stripe).toContain('provider may redeliver after repair');
+      expect(factories.stripe).toContain('guardedBody.buffer');
+      expect(factories.stripe).not.toContain('reference: received.proof.id');
+      expect(factories.stripe).not.toMatch(
+        /cookies\.|getSession|customer|card|address|console\./i
+      );
       for (const page of [completePage, cancelPage]) {
         expect(page).toContain(
           '<meta name="robots" content="noindex, nofollow" />'

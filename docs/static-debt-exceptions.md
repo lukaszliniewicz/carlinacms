@@ -12,7 +12,7 @@ and component analyzed. No analyzer exclusion or baseline allowance is broadened
 these rules is added, moved or removed without the inventory following, and the
 lint gate already fails on a directive that no longer suppresses anything.
 
-- **Control bytes:** 90 exact expressions are inventoried. The original review
+- **Control bytes:** 91 exact expressions are inventoried. The original review
   covered 83, including four pre-existing exceptions and the 79 findings
   reviewed in this cleanup; three moved into package source when Booking's
   abuse-protection helper became module and engine code. The 2026-12-16 review
@@ -54,5 +54,5 @@ lint gate already fails on a directive that no longer suppresses anything.
 
 Remove an exception when the owning contract or analyzer no longer requires it.
 Review the inventory by the date above; removing historical findings never resets
-that deadline. The inventory also records nine creation-template directives.
+that deadline. The inventory also records eight creation-template directives.
 Installations retain local inventories and compiler/runtime requirements.

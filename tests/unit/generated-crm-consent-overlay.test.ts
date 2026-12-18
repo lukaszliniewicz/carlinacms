@@ -268,115 +268,37 @@ describe('generated CRM and Consent creation overlay', () => {
       expect(settingsPage).toContain('noindex, nofollow');
       expect(settingsPage).toContain('ConsentPreferenceWidget');
       expect(settingsPage).not.toContain('data.policyLink');
-      // A necessary-only policy returns before the contribution binds.
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode('optionalPurposes.length === 0')
-      );
-      expect(
-        settingsLoad.indexOf('optionalPurposes.length === 0')
-      ).toBeLessThan(settingsLoad.indexOf('siteComposition.services(consent)'));
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode('necessaryOnly: true')
-      );
-      expect(settingsLoad).not.toMatch(
-        /necessaryOnly:[\s\S]{0,240}policyLink/u
-      );
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode("randomBytes(32).toString('base64url')")
-      );
-      expect(settingsLoad).toContain('function isCanonicalSubjectToken');
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode("throw error(400, 'Invalid consent request.')")
-      );
-      expect(settingsLoad).toContain('readUniquePublicProtocolCookie');
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode('protocol.boundCsrfProtector.issue(rawSubject)')
-      );
-      expect(settingsLoad).toContain('globalPolicyPath');
-      expect(compactCode(settingsLoad)).toContain(
+      // The routes are calls to the Consent package's factories with the
+      // site's policy; the protocol they run is pinned by the recipe route
+      // tests and the package.
+      const factoryOptions = (name: string, extra = '') =>
         compactCode(
-          'isConsentPreferencePresentationReady( consentPreferencePolicy, consentPreferencePresentation )'
+          `${name}({ composition: siteComposition, contribution: consent${extra && `,${extra}`} })`
+        );
+      const policyOptions =
+        ' preferences: () => ({ policy: consentPreferencePolicy, presentation: consentPreferencePresentation })';
+      expect(compactCode(settingsLoad)).toContain(
+        factoryOptions('createConsentPreferencePage', policyOptions)
+      );
+      expect(compactCode(settingsSubmit)).toContain(
+        factoryOptions(
+          'createConsentPreferenceSubmit',
+          `${policyOptions}, database: getSiteDatabase, operationRegistry: getOperationRegistry`
         )
       );
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode('noticePathTemplates[purpose.noticeDocumentCode]')
+      expect(compactCode(documentLoad)).toContain(
+        factoryOptions('createConsentDocumentPage')
       );
-      expect(settingsLoad).toContain('consentNoticePathTemplate');
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode('configuredTemplate !== consentNoticePathTemplate')
-      );
-      expect(settingsLoad).toContain('purpose.notice.documentCode');
-      expect(settingsLoad).toContain('purpose.notice.versionLabel');
-      expect(settingsLoad).toContain('purpose.notice.locale');
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode(
-          "replace('{documentCode}', encodeURIComponent(notice.documentCode))"
-        )
-      );
-      expect(compactCode(settingsLoad)).toContain(
-        compactCode(
-          "replace('{versionLabel}', encodeURIComponent(notice.versionLabel))"
-        )
-      );
-      expect(settingsLoad).toContain(
-        'consentPreferenceMessageKeys.purposeNotice'
-      );
-      expect(settingsLoad).toContain('Presentation-only PRG hint');
-      expect(settingsLoad).not.toMatch(
-        /contentHash|localizationId|documentLocalizationId|subjectId/u
-      );
-
-      expect(
-        settingsSubmit.indexOf('optionalPurposes.length === 0')
-      ).toBeLessThan(
-        settingsSubmit.indexOf('siteComposition.services(consent)')
-      );
-      expect(settingsSubmit).toContain('guardPublicProtocolRequest');
-      expect(settingsSubmit).toContain('maxBodyBytes: 16 * 1024');
-      expect(settingsSubmit).toContain('cookieAuthenticated: false');
-      expect(settingsSubmit).toContain('invokeGuardedPublicProtocolOperation');
-      expect(settingsSubmit).toContain('verifyPreferenceHandoff');
-      expect(settingsSubmit).toContain('completePublicProtocolRequest');
-      expect(settingsSubmit).toContain('Response.redirect(destination, 303)');
-      expect(settingsSubmit).toContain('readUniquePublicProtocolCookie');
-      expect(settingsSubmit).toContain('result.ok === true');
-      expect(settingsSubmit).toContain('consent-preference-replacement-v1');
-      expect(settingsSubmit).toContain('ConsentPreferenceOperationContract');
-      expect(settingsSubmit).toContain('getSiteDatabase()');
-      expect(settingsSubmit).toContain(
-        'noticeRouteValuesAreRenderable(form.value)'
-      );
-      expect(settingsSubmit).toContain(
-        'isConsentNoticeDocumentCode(entry.value)'
-      );
-      expect(settingsSubmit).toContain(
-        'isConsentNoticeVersionLabel(entry.value)'
-      );
+      for (const route of [settingsLoad, settingsSubmit, documentLoad]) {
+        expect(route).toContain(
+          '@carlinacms/module-consent/server/public-routes'
+        );
+        expect(route).not.toMatch(
+          /process\.env|CONSENT_(?:CSRF|LEGAL_HOLD|PUBLIC_PROTOCOL|SUBJECT_TOKEN)_[A-Z_]+|provider SDK|import\(['"][^'"]*provider/iu
+        );
+      }
       expect(settingsPage).not.toMatch(
         /provider SDK|import\(['"][^'"]*provider|CONSENT_[A-Z_]+/iu
-      );
-      expect(settingsSubmit).not.toMatch(
-        /process\.env|CONSENT_(?:CSRF|LEGAL_HOLD|PUBLIC_PROTOCOL|SUBJECT_TOKEN)_[A-Z_]+|provider SDK|import\(['"][^'"]*provider/iu
-      );
-
-      expect(documentLoad).toContain('readPublishedDocumentVersion');
-      expect(compactCode(documentLoad)).toContain(
-        compactCode('siteComposition .services(consent) .evidence')
-      );
-      expect(documentLoad).toContain('documentCode: result.data.documentCode');
-      expect(documentLoad).toContain('versionLabel: result.data.versionLabel');
-      expect(documentLoad).toContain('locale: result.data.locale');
-      expect(documentLoad).toContain('title: result.data.title');
-      expect(documentLoad).toContain('bodyHtml: result.data.bodyHtml');
-      expect(documentLoad).toContain(
-        "throw error(503, 'Legal document storage is unavailable.')"
-      );
-      expect(documentLoad).toContain("throw error(404, 'Not found.')");
-      expect(documentLoad).not.toMatch(
-        /(?:contentHash|localizationId|documentLocalizationId|subjectId|lockVersion)/u
-      );
-      expect(documentLoad).not.toMatch(
-        /(?:cookies|csrf|idempotency|set-cookie)/iu
       );
       expect(documentPage).toContain('noindex, nofollow');
       expect(documentPage).toContain('{@html data.document.bodyHtml}');

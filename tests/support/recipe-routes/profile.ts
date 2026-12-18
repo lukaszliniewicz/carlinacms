@@ -34,14 +34,16 @@ export const PROFILE_ROUTE_SOURCES = Object.freeze({
     'stripe-checkout/files/src/routes/booking/payment/cancel/+page.server.ts',
   'src/routes/api/stripe/webhook/+server.ts':
     'stripe-checkout/files/src/routes/api/stripe/webhook/+server.ts',
+  'src/routes/[locale]/privacy-settings/+page.server.ts':
+    'consent/files/src/routes/[locale]/privacy-settings/+page.server.ts',
+  'src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts':
+    'consent/files/src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.server.ts',
   'src/routes/[locale]/privacy-settings/submit/+server.ts':
     'consent/files/src/routes/[locale]/privacy-settings/submit/+server.ts',
   'src/lib/site/booking-payment-presentation.ts':
     'stripe-checkout/files/src/lib/site/booking-payment-presentation.ts',
   'src/lib/site/server/booking-payment-return-bridge.ts':
     'stripe-checkout/files/src/lib/site/server/booking-payment-return-bridge.ts',
-  'src/lib/site/server/booking-payment-return-locale.ts':
-    'stripe-checkout/files/src/lib/site/server/booking-payment-return-locale.ts',
   'src/lib/site/consent-preference-policy.ts':
     'consent/files/src/lib/site/consent-preference-policy.ts'
 } as const);

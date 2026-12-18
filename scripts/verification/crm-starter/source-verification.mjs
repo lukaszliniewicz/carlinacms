@@ -1026,7 +1026,8 @@ export function createSourceVerification(context) {
           'utf8'
         );
         assert(
-          webhook.includes('siteComposition.services(stripeCheckout)'),
+          webhook.includes('createStripeWebhookRoute') &&
+            webhook.includes('contribution: stripeCheckout'),
           'Generated Stripe webhook does not read the composed Stripe Checkout contribution.'
         );
       }

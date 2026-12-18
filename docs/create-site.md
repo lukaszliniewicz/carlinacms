@@ -279,6 +279,19 @@ exact `https` origins to `img-src` and `connect-src` through
 `contentSecurityPolicy.imageSources` and `contentSecurityPolicy.connectSources`,
 for example a map's tile origin.
 
+The small public routes of the CRM, Consent, Booking and Stripe Checkout
+recipes are calls to package factories: `createConsentPreferenceSubmit`,
+`createConsentPreferencePage` and `createConsentDocumentPage`
+(`@carlinacms/module-consent/server/public-routes`), `createBookingAbuseChallenge`,
+`createBookingPaymentReturnPage` and `createBookingPaymentReturnRedirect`
+(`@carlinacms/module-booking/server/public-routes`), `createStripeWebhookRoute`
+and `stripeFormActionSources` (`@carlinacms/integration-stripe-checkout/server`).
+The route file passes the site's composition, policy and copy and re-exports the
+handler, so a protocol fix arrives with the package. The Stripe webhook takes a
+`gate` that runs before the body is read, the return redirect a `beforeReturn`,
+and the form-action policy extra `formActionPaths`. A site that needs more
+writes its own handler and does not call the factory.
+
 The engine's administration mount serves sign-in, two-factor verification,
 password recovery, the temporary-password change and OAuth consent for MCP
 clients. A site that wants its own version of one adds a route file at the

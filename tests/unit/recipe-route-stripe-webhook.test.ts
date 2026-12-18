@@ -59,16 +59,21 @@ const durable = vi.hoisted(() => ({
   inputs: [] as unknown[],
   result: true as boolean
 }));
-vi.mock('@carlinacms/integration-stripe-checkout/server', async (original) => ({
-  ...(await original<object>()),
-  createStripeWebhookDurableHandoffVerifier: (database: unknown) => {
-    durable.databases.push(database);
-    return async (input: unknown) => {
-      durable.inputs.push(input);
-      return durable.result;
-    };
-  }
-}));
+// The route lives in the package now, so the substitute goes where the factory
+// imports the verifier from, not at the package entry point.
+vi.mock(
+  '../../packages/integration-stripe-checkout/src/webhook-ingress',
+  async (original) => ({
+    ...(await original<object>()),
+    createStripeWebhookDurableHandoffVerifier: (database: unknown) => {
+      durable.databases.push(database);
+      return async (input: unknown) => {
+        durable.inputs.push(input);
+        return durable.result;
+      };
+    }
+  })
+);
 
 interface WebhookRoute {
   POST(event: unknown): Promise<Response>;
