@@ -185,6 +185,34 @@ export async function getSiteLocale(
   );
 }
 
+/**
+ * The site's default locale with its text direction, for pages that belong to
+ * no locale route: the root, the not-found page and error pages. It never
+ * throws, because an error page must still render when the database is down;
+ * it then falls back to the site definition's primary locale.
+ */
+export async function getDefaultSiteLocale(): Promise<
+  Pick<SiteLocale, 'code' | 'direction'>
+> {
+  try {
+    const locale = await getSiteLocale(await getPrimaryLocale(), {
+      includeDrafts: true
+    });
+    if (locale) return locale;
+  } catch {
+    // Fall through to the definition.
+  }
+  const { primaryLocale } = getFallbackSiteConfiguration();
+  return (
+    getFallbackSiteLocales().find(
+      (locale) => locale.code === primaryLocale
+    ) ?? {
+      code: primaryLocale,
+      direction: 'ltr'
+    }
+  );
+}
+
 async function loadLocaleMessages(code: LocaleCode): Promise<LocaleMessages> {
   if (db) {
     try {

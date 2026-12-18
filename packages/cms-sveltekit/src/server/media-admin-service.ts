@@ -30,6 +30,42 @@ type MediaAdminResult<T> =
       details?: Record<string, unknown>;
     };
 
+type MediaInUseRefusal = Extract<MediaAdminResult<never>, { ok: false }>;
+
+/** Reads through the pool, or through the deletion's own transaction. */
+type MediaUseReader = Pick<NonNullable<typeof db>, 'select'>;
+
+/**
+ * The 409 refusal when a page, a module or a usage row still uses the asset.
+ * Modules answer through the pool, so the check under the deletion's own
+ * transaction leaves them out: a transaction that waited for a pooled
+ * connection could stall once concurrent deletions held them all.
+ */
+async function mediaAssetUses(
+  reader: MediaUseReader,
+  id: string,
+  options: { modules: boolean }
+): Promise<MediaInUseRefusal | null> {
+  const [pageUse, moduleUse, recordedUse] = await Promise.all([
+    reader
+      .select({ id: pages.id })
+      .from(pages)
+      .where(or(eq(pages.heroMediaId, id), eq(pages.socialMediaId, id)))
+      .limit(1),
+    options.modules ? getServerApplicationRuntime().mediaUsages(id) : [],
+    reader.select().from(mediaUsages).where(eq(mediaUsages.mediaId, id))
+  ]);
+  if (!pageUse.length && !moduleUse.length && !recordedUse.length) return null;
+  return {
+    ok: false,
+    status: 409,
+    message:
+      'This media asset is in use. Remove all page and registered-content references first.',
+    code: 'media.in_use',
+    details: { pageUse, moduleUse, usages: recordedUse }
+  };
+}
+
 export async function getMediaAsset(
   id: string
 ): Promise<MediaAdminResult<Record<string, unknown>>> {
@@ -116,29 +152,9 @@ export async function deleteMediaAsset(
       code: 'media.changed_elsewhere',
       details: { currentLockVersion: asset.lockVersion }
     };
-  const [pageUse, moduleUse, recordedUse] = await Promise.all([
-    db
-      .select({ id: pages.id })
-      .from(pages)
-      .where(or(eq(pages.heroMediaId, id), eq(pages.socialMediaId, id)))
-      .limit(1),
-    getServerApplicationRuntime().mediaUsages(id),
-    db.select().from(mediaUsages).where(eq(mediaUsages.mediaId, id))
-  ]);
-  if (pageUse.length || moduleUse.length || recordedUse.length) {
-    return {
-      ok: false,
-      status: 409,
-      message:
-        'This media asset is in use. Remove all page and registered-content references first.',
-      code: 'media.in_use',
-      details: {
-        pageUse,
-        moduleUse,
-        usages: recordedUse
-      }
-    };
-  }
+  const inUse = await mediaAssetUses(db, id, { modules: true });
+  if (inUse) return inUse;
+  let usedUnderLock: MediaInUseRefusal | null = null;
   const storedFilenames = await db.transaction(async (tx) => {
     // The derivative worker takes this same asset lock before publishing.
     // Capture cleanup keys after the lock, so a just-published file is retained
@@ -155,6 +171,13 @@ export async function deleteMediaAsset(
       .from(mediaVariants)
       .where(eq(mediaVariants.mediaId, id))
       .for('update');
+    // The check above ran before this lock, so a page save may have linked the
+    // asset since. A save holds a shared lock on the asset row while it
+    // commits its usage row, which the lock above waited for: reading again
+    // now, in a snapshot that starts after the lock, sees every committed
+    // link, and a save that follows must find the asset gone.
+    usedUnderLock = await mediaAssetUses(tx, id, { modules: false });
+    if (usedUnderLock) return null;
     const filenames = [
       ...new Set([
         lockedAsset.storedFilename,
@@ -188,6 +211,7 @@ export async function deleteMediaAsset(
     });
     return filenames;
   });
+  if (usedUnderLock) return usedUnderLock;
   if (!storedFilenames)
     return {
       ok: false,

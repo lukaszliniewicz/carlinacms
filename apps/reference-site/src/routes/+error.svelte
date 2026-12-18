@@ -8,7 +8,7 @@
     <p class="eyebrow">{page.status}</p>
     <h1>That page is off course.</h1>
     <p>{page.error?.message ?? 'The requested page could not be found.'}</p>
-    <a class="hero-cta" href={resolve('/en')}
+    <a class="hero-cta" href={resolve('/')}
       >Return to Northstar <span aria-hidden="true">→</span></a
     >
   </section>

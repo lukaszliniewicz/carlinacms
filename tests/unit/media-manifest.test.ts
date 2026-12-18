@@ -105,7 +105,7 @@ const fixture = vi.hoisted(() => {
       },
       limit() {
         mode = 'limit';
-        return execute();
+        return Object.assign(execute(), { for: builder.for });
       },
       for() {
         mode = 'for';
@@ -707,6 +707,7 @@ describe('importUpload manifest metadata option', () => {
       lockVersion: 1
     };
     fixture.state.assets.push(existing);
+    fixture.state.storageFiles.set(existing.storedFilename, bytes);
     fixture.state.localizations.push({
       id: 'locale-existing',
       mediaId: existing.id,
@@ -735,5 +736,46 @@ describe('importUpload manifest metadata option', () => {
     expect(fixture.state.updateCount).toBe(0);
     expect(fixture.state.storageWrites).toEqual([]);
     expect(fixture.db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('restores the stored original when a duplicate asset has lost its file', async () => {
+    const bytes = Buffer.from('%PDF-1.7\nlost-original');
+    const existing = {
+      id: 'lost-media',
+      checksum: checksum(bytes),
+      storedFilename: 'originals/lost-media.pdf',
+      originalFilename: 'lost.pdf',
+      mimeType: 'application/pdf',
+      byteSize: bytes.length,
+      width: null,
+      height: null,
+      sourceUrl: null,
+      credit: null,
+      altEn: '',
+      altDe: '',
+      lockVersion: 1
+    };
+    fixture.state.assets.push(existing);
+
+    const result = await importUpload(
+      new File([bytes], 'incoming.pdf', { type: 'application/pdf' }),
+      'actor-1',
+      true,
+      {},
+      { preserveExistingMetadata: true }
+    );
+
+    expect(result).toMatchObject({
+      asset: { id: 'lost-media' },
+      duplicate: true
+    });
+    expect(fixture.state.storageWrites).toEqual([existing.storedFilename]);
+    // The write runs under the asset lock a deletion takes.
+    expect(fixture.state.lockedTables).toEqual(['media_assets']);
+    expect(
+      Buffer.from(
+        fixture.state.storageFiles.get(existing.storedFilename)!
+      ).equals(bytes)
+    ).toBe(true);
   });
 });

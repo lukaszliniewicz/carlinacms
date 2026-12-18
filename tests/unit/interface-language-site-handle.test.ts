@@ -61,6 +61,7 @@ vi.mock('@carlinacms/sveltekit/server/runtime-config', () => ({
   validateRuntimeConfiguration: vi.fn(() => undefined)
 }));
 vi.mock('@carlinacms/sveltekit/server/locale', () => ({
+  getDefaultSiteLocale: vi.fn(async () => ({ code: 'en', direction: 'ltr' })),
   getSiteLocale: vi.fn(async (code: string) => ({
     code,
     direction: code === 'ar' ? 'rtl' : 'ltr'
@@ -124,11 +125,15 @@ function createEvent({
 const resolve = vi.fn(
   async (
     _event: RequestEvent,
-    options?: { transformPageChunk?: (input: { html: string }) => string }
+    options?: {
+      transformPageChunk?: (input: {
+        html: string;
+      }) => string | Promise<string>;
+    }
   ) =>
     new Response(
       options?.transformPageChunk
-        ? options.transformPageChunk({ html: fixture.state.pageHtml })
+        ? await options.transformPageChunk({ html: fixture.state.pageHtml })
         : fixture.state.pageHtml
     )
 );
@@ -188,7 +193,7 @@ describe('createSiteHandle interface language', () => {
     expect(event.locals.siteLocale).toEqual({ code: 'pl', direction: 'ltr' });
   });
 
-  it('keeps the English fallback on a public page without a locale', async () => {
+  it('keeps the default locale on a public page without a locale, whatever the interface language', async () => {
     const { event, response } = await run({
       path: '/',
       acceptLanguage: 'pl'

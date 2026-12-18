@@ -13,7 +13,10 @@ import {
   shouldLoadEditorSession
 } from '@carlinacms/sveltekit/server/edit-mode';
 import { resolveInterfaceLanguage } from '@carlinacms/sveltekit/server/interface-language';
-import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
+import {
+  getDefaultSiteLocale,
+  getSiteLocale
+} from '@carlinacms/sveltekit/server/locale';
 import {
   contentSecurityPolicySources,
   siteContentSecurityPolicy,
@@ -261,11 +264,18 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
       passwordGateResponse ??
       (await svelteKitHandler({
         event,
-        resolve: (requestEvent) =>
-          resolve(requestEvent, {
-            transformPageChunk: ({ html }) => {
-              const pathname = requestEvent.url.pathname;
-              if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+        resolve: async (requestEvent) => {
+          const pathname = requestEvent.url.pathname;
+          const outsideAdmin =
+            pathname !== '/admin' && !pathname.startsWith('/admin/');
+          // The root, the not-found page and error pages belong to no locale
+          // route; they take the site's default locale, not a fixed language.
+          // Only an HTML response reads it, and it is read once.
+          let defaultLocale:
+            ReturnType<typeof getDefaultSiteLocale> | undefined;
+          return resolve(requestEvent, {
+            transformPageChunk: async ({ html }) => {
+              if (!outsideAdmin) {
                 return html
                   .replace(
                     '%lang%',
@@ -274,12 +284,15 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
                   )
                   .replace('%dir%', 'ltr');
               }
-              const locale = requestEvent.locals.siteLocale;
+              const locale =
+                requestEvent.locals.siteLocale ??
+                (await (defaultLocale ??= getDefaultSiteLocale()));
               return html
-                .replace('%lang%', locale?.code ?? 'en')
-                .replace('%dir%', locale?.direction ?? 'ltr');
+                .replace('%lang%', locale.code)
+                .replace('%dir%', locale.direction);
             }
-          }),
+          });
+        },
         auth,
         building
       }));

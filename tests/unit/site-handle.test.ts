@@ -15,7 +15,8 @@ const fixture = vi.hoisted(() => {
     passwordRequired: false,
     passwordRestricted: false,
     session: null as unknown,
-    sessionReads: 0
+    sessionReads: 0,
+    defaultLocale: { code: 'en', direction: 'ltr' }
   };
   const redirectBuilder = {
     from: () => redirectBuilder,
@@ -86,6 +87,7 @@ vi.mock('@carlinacms/sveltekit/server/runtime-config', () => ({
   })
 }));
 vi.mock('@carlinacms/sveltekit/server/locale', () => ({
+  getDefaultSiteLocale: vi.fn(async () => fixture.state.defaultLocale),
   getSiteLocale: vi.fn(async (code: string) => ({
     code,
     direction: code === 'ar' ? 'rtl' : 'ltr'
@@ -151,11 +153,15 @@ function createEvent({
 const resolve = vi.fn(
   async (
     _event: RequestEvent,
-    options?: { transformPageChunk?: (input: { html: string }) => string }
+    options?: {
+      transformPageChunk?: (input: {
+        html: string;
+      }) => string | Promise<string>;
+    }
   ) =>
     new Response(
       options?.transformPageChunk
-        ? options.transformPageChunk({ html: fixture.state.pageHtml })
+        ? await options.transformPageChunk({ html: fixture.state.pageHtml })
         : fixture.state.pageHtml,
       { status: fixture.state.status }
     )
@@ -195,6 +201,7 @@ beforeEach(() => {
   fixture.state.passwordRestricted = false;
   fixture.state.session = null;
   fixture.state.sessionReads = 0;
+  fixture.state.defaultLocale = { code: 'en', direction: 'ltr' };
   resolve.mockClear();
 });
 
@@ -400,6 +407,18 @@ describe('createSiteHandle', () => {
     const fallback = await run({ path: '/' });
     await expect(fallback.response.text()).resolves.toBe(
       '<html lang="en" dir="ltr">'
+    );
+  });
+
+  it('uses the default locale for pages outside a locale route', async () => {
+    fixture.state.defaultLocale = { code: 'ar', direction: 'rtl' };
+    for (const path of ['/', '/not-found', '/missing']) {
+      const { response } = await run({ path });
+      await expect(response.text()).resolves.toBe('<html lang="ar" dir="rtl">');
+    }
+    const localized = await run({ path: '/pl', locale: 'pl' });
+    await expect(localized.response.text()).resolves.toBe(
+      '<html lang="pl" dir="ltr">'
     );
   });
 

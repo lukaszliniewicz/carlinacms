@@ -12,6 +12,6 @@
   <section class="auth-card">
     <p class="eyebrow">Error {page.status}</p>
     <h1>{page.error?.message ?? 'Something went wrong.'}</h1>
-    <p><a href={resolve('/en')}>Return home</a></p>
+    <p><a href={resolve('/')}>Return home</a></p>
   </section>
 </main>
