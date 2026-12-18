@@ -3,7 +3,7 @@ import {
   normalizePaymentCollectionStopRequest,
   normalizePaymentCancellationCompletionRequest,
   normalizePaymentCancellationCompletionProof
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { bookingCancellationRequests } from './db-schema';
 
 export type BookingCancellationResolution =

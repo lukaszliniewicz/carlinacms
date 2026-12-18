@@ -4,7 +4,7 @@ import {
   normalizePaymentCancellationCompletionProof,
   type PaymentCancellationCompletionRequest,
   type PaymentCollectionResolutionProof
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import type { BookingDatabase } from './database';
 import { bookingCancellationRequests, bookingReservations } from './db-schema';

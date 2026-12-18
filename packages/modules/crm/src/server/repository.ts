@@ -8,7 +8,7 @@ import {
   type ReadPartySnapshotRequest,
   type ResolvePartyRequest,
   type UpsertPartyBySourceKeyResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import {

@@ -6,7 +6,7 @@ import {
   type PaymentCancellationInspectionObservation,
   type PaymentCancellationInspectionRequest,
   type PaymentCancellationInspectionResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from './database';
 import {
   paymentsCollectionAttempts,

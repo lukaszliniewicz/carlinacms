@@ -28,7 +28,7 @@ import {
   isValidPaymentSettlementConsumerResult,
   type PaymentSettlementConsumerContract,
   type PaymentSettlementEvidence
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from './database';
 import { createPaymentsReconciliationFingerprint } from './reconciliation-evidence';
 import { createPaymentsRepository } from './repository';

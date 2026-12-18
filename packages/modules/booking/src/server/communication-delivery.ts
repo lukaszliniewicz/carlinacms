@@ -13,7 +13,7 @@ import {
 import {
   isValidOutboundCommunicationTimelineRequest,
   type OutboundCommunicationTimelineContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,

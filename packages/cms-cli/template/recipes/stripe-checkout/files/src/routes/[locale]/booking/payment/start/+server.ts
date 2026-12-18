@@ -12,7 +12,7 @@ import {
   readUniquePublicProtocolCookie,
   type PublicProtocolDatabase
 } from '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure';
-import { paymentCollectionCapabilityV2 } from '@carlinacms/core/private-domain-capabilities';
+import { paymentCollectionCapabilityV2 } from '@carlinacms/domain-contracts';
 import {
   BOOKING_PUBLIC_RESERVATION_PAYMENT_HANDOFF_PROOF_KIND,
   BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID

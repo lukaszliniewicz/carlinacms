@@ -16,7 +16,7 @@ import {
   type AvailabilityPublicationRequest,
   type AvailabilityPublicationResult,
   type AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';

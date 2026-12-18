@@ -1,7 +1,7 @@
 import {
   normalizeAvailabilityPublicationResult,
   type AvailabilityPublicationSnapshotV1
-} from '@carlinacms/core/calendar-channel-capabilities';
+} from '@carlinacms/domain-contracts/calendar-channel-capabilities';
 
 /** Version of the deliberately smaller anonymous availability projection. */
 export const BOOKING_PUBLIC_AVAILABILITY_CONTRACT_VERSION =

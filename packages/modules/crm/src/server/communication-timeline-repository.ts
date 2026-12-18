@@ -1,5 +1,5 @@
 import { asc, eq, inArray } from 'drizzle-orm';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
   crmInteractions,

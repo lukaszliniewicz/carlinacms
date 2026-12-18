@@ -4,7 +4,7 @@ import {
   type PaymentObligationCancellationContract,
   type PaymentObligationCancellationRequest,
   type PaymentObligationCancellationResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsSystemActor } from './contracts';
 import type { createPaymentsService } from './service';
 

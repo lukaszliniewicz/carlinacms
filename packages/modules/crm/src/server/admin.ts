@@ -3,7 +3,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { operationContextFromEditor } from '@carlinacms/sveltekit/server/operation-context';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
-import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
+import { privateDomainBounds } from '@carlinacms/domain-contracts';
 import type { CrmAdminPartyInput } from './admin-contracts';
 import type { CrmMergePreview } from './merge-contracts';
 

@@ -8,7 +8,7 @@ import {
   type PaymentRefundExecutionContract,
   type PaymentRefundExecutionRequest,
   type PaymentRefundExecutionResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsDatabase } from './database';
 import { paymentsRefunds } from './db-schema';
 

@@ -4,7 +4,7 @@ import {
   type PaymentObligationProvisioningContract,
   type PaymentObligationProvisioningRequest,
   type PaymentObligationProvisioningResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import {
   PAYMENTS_MAX_CORRELATION_ID,

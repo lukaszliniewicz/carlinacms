@@ -7,7 +7,7 @@ import {
   type LegalReceiptContract,
   type LegalReceiptSnapshot,
   type PartyDirectoryContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   isBookingPublicCommercialTerms,
   type BookingPublicCommercialTerms

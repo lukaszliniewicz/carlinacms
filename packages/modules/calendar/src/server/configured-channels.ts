@@ -1,7 +1,7 @@
 import type {
   AvailabilityConstraintConsumerContract,
   AvailabilityPublicationSourceContract
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import type { CalendarChannelPublicationAdapter } from './channel-publication';
 import { createCalendarChannelPublicationCoordinator } from './channel-publication';

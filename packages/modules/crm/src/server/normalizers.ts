@@ -12,7 +12,7 @@ import {
   type PartyContactPointSnapshot,
   type PartyNameSnapshot,
   type UpsertPartyBySourceKeyRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type {
   CrmLookupProtector,
   CrmNormalizedAddress,

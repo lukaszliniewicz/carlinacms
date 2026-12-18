@@ -1,7 +1,7 @@
 import {
   normalizePaymentCollectionRequestV2,
   type PaymentCollectionContractV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import { BOOKING_PUBLIC_RESERVATION_PAYMENT_COMPLETION_CODE } from '../public/contracts';
 import type {
   BookingPublicReservationCommandContext,

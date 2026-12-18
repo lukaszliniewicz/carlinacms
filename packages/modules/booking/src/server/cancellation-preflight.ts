@@ -2,7 +2,7 @@ import {
   normalizePaymentCancellationInspectionSnapshot,
   type PaymentCancellationInspectionContract,
   type PaymentCancellationInspectionSnapshot
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import {
   assessBookingCancellationPolicy,
   type BookingCancellationPolicyAssessment

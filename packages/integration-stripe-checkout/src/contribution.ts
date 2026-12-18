@@ -11,7 +11,7 @@ import {
   type PaymentProviderAdapter,
   type PaymentRefundExecutionContract,
   type PaymentRefundExecutionRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 import type { PaymentsRepository } from '@carlinacms/module-payments/server/contracts';
 import { paymentsProviderBridgeCapability } from '@carlinacms/module-payments/server/provider-bridge';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';

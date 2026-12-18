@@ -6,7 +6,7 @@ import {
   type PaymentCancellationCompletionRequest,
   type PaymentCollectionResolutionProof,
   type PaymentCollectionStopRequest
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/domain-contracts';
 
 import {
   auditByRequest,

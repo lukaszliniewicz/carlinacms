@@ -37,6 +37,7 @@ import {
 import {
   applyRecipes,
   loadRecipeCatalogue,
+  recordedRecipeDependencies,
   recipesForName
 } from './recipes.mjs';
 import {
@@ -333,8 +334,28 @@ async function upgrade(flags) {
   const sourcePlan = moves.length
     ? await planSourceImportRewrites(projectDirectory, moves)
     : undefined;
+  // This CLI's recipe catalogue describes its own release, so for that
+  // release or a later one a recorded recipe's new packages are declared.
+  const [targetParts, cliParts] = [target, cliManifest.version].map((value) =>
+    value
+      .split(/[-+]/, 1)[0]
+      .split('.')
+      .map((part) => Number(part))
+  );
+  const recipePackages =
+    (targetParts[0] - cliParts[0] ||
+      targetParts[1] - cliParts[1] ||
+      targetParts[2] - cliParts[2]) >= 0
+      ? await recordedRecipeDependencies(
+          await loadRecipeCatalogue(packageDirectory, cliManifest.version),
+          manifest
+        )
+      : [];
   const addedDependencies = new Set();
-  for (const name of sourcePlan?.importedPackages ?? []) {
+  for (const name of new Set([
+    ...(sourcePlan?.importedPackages ?? []),
+    ...recipePackages.filter((name) => name.startsWith('@carlinacms/'))
+  ])) {
     if (dependencies.some((dependency) => dependency.name === name)) continue;
     addedDependencies.add(name);
     changes.push({

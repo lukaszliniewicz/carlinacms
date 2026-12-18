@@ -8,6 +8,7 @@
     "payments"
   ],
   "dependencies": {
+    "@carlinacms/domain-contracts": "0.10.0",
     "@carlinacms/integration-stripe-checkout": "0.10.0"
   },
   "env": {
