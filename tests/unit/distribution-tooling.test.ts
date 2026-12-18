@@ -790,6 +790,10 @@ export const GET: RequestHandler = () => ${handler}();
         path.join(templateRoot, mountPath),
         "import { report } from '$lib/site/server/report';\nexport const GET = report;\n"
       );
+      // A directory without an index does not resolve the import.
+      await mkdir(path.join(projectDirectory, 'src/lib/site/server/report'), {
+        recursive: true
+      });
 
       const held = await syncProfile({
         projectDirectory,
@@ -805,9 +809,6 @@ export const GET: RequestHandler = () => ${handler}();
         await readFile(path.join(projectDirectory, mountPath), 'utf8')
       ).toBe('export {};\n');
 
-      await mkdir(path.join(projectDirectory, 'src/lib/site/server'), {
-        recursive: true
-      });
       await writeFile(
         path.join(projectDirectory, 'src/lib/site/server/report.ts'),
         'export const report = () => new Response();\n'

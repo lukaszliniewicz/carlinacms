@@ -7,6 +7,7 @@ import {
   readdir,
   rm,
   rmdir,
+  stat,
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +19,14 @@ async function pathExists(target) {
   try {
     await access(target);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+async function isFile(target) {
+  try {
+    return (await stat(target)).isFile();
   } catch {
     return false;
   }
@@ -98,14 +107,20 @@ async function defaultProfileFiles(packageDirectory) {
 }
 
 const LIB_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\$lib\/([^'"]+)['"]/g;
+// Vite's default resolve.extensions, plus Svelte components and directory indexes.
 const LIB_EXTENSIONS = [
   '',
-  '.ts',
-  '.js',
   '.mjs',
+  '.js',
+  '.mts',
+  '.ts',
+  '.jsx',
+  '.tsx',
+  '.json',
   '.svelte',
-  '/index.ts',
-  '/index.js'
+  '/index.mjs',
+  '/index.js',
+  '/index.ts'
 ];
 
 /** The project files a `$lib/...` specifier can resolve to. */
@@ -130,7 +145,8 @@ async function missingLibImports(payload, projectDirectory, written) {
     if (candidates.some((candidate) => written.has(candidate))) continue;
     let present = false;
     for (const candidate of candidates) {
-      if (await pathExists(path.join(projectDirectory, candidate))) {
+      // A directory resolves only through one of its index candidates.
+      if (await isFile(path.join(projectDirectory, candidate))) {
         present = true;
         break;
       }

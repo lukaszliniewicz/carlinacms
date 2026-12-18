@@ -1068,7 +1068,9 @@ export function createProjectInspector({ packageDirectory }) {
           report,
           'ok',
           'profile-drift',
-          'Framework-managed mounts are synchronized with the installed profile.'
+          profile.counts.blocked
+            ? 'No profile update can be applied until the site has the modules listed under profile-blocked.'
+            : 'Framework-managed mounts are synchronized with the installed profile.'
         );
       }
       const blocked = profile.records.filter(
