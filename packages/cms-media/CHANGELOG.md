@@ -30,7 +30,9 @@
   `/en/` and `/en.html` on to `/en`, so `pnpm test:public` checks it with its headers. The generated `docs/static-hosting.md`
   covers both hosts, an nginx example, why GitHub Pages is not supported, and
   the move to the full tier: remove the field and run `pnpm run setup`, which
-  seeds the database from the same content files.
+  seeds a new database from the same content files. A database seeded
+  earlier keeps its content: the seed runs once and afterwards only links
+  new media.
 
   `@carlinacms/sveltekit/server/security-headers` holds the public security
   headers: `createSiteHandle` sends them as before, and `staticHostHeaders()`

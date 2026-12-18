@@ -18,7 +18,9 @@
   directory with `crm.record_conflict`; neither is retryable now, and the agent instructions say to read the target again and resend
   only if its version moved. Rate limits and server failures stay retryable,
   and `idempotency_busy` is resent with the same idempotency key, so it returns
-  the first call's answer instead of running the operation twice; a
+  the first call's stored answer instead of running the operation twice (a
+  server failure is not stored, so a resend after one runs the operation
+  again); a
   disabled workflow and a coded `…database_not_configured` answer do not. Every MCP tool now passes
   the service's code on, whether the result carries it at the top or in its
   details, and services that answered a stale write without a code now give
@@ -51,12 +53,18 @@
   as pages do, and refuse a stale one with `page.schedule_changed_elsewhere`;
   cancelling when nothing is pending is refused with `page.not_scheduled`, as
   for pages. `news.article.list` and the News screen report the version. Sites and agents that
-  schedule articles through REST or MCP must send it.
+  schedule articles through REST or MCP must send it. A site that mounts its
+  own cancellation route must parse the body with
+  `cancelArticleScheduleBodySchema` from
+  `@carlinacms/module-news/server/contracts` and pass `scheduleVersion` on: a
+  route that passes only `lockVersion` has every cancellation refused as
+  `page.schedule_changed_elsewhere`.
 
   Durable work handlers receive the worker's abort signal, so a long handler can
   stop when the process shuts down. A job abandoned because of it returns to the
-  queue without counting the attempt, even if its lease ran out meanwhile; a
-  handler's permanent failure still stands. The context's `signal` is optional in
+  queue without counting the attempt, even if its lease ran out meanwhile,
+  unless another worker has claimed it or dead-lettered it since; a handler's
+  permanent failure still dead-letters the job while its lease holds. The context's `signal` is optional in
   the type, so code that calls a handler directly need not pass one.
 
   Migration: None.
