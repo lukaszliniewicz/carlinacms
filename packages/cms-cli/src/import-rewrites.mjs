@@ -152,18 +152,52 @@ function codeOnly(source) {
   );
 }
 
-/** Names reachable from a namespace binding that moved elsewhere. */
-function movedNamespaceMembers(source, binding, compiled, specifier) {
-  const members = new Set();
+/** Every `binding.member` name used in the source. */
+function namespaceMembers(source, binding) {
   const pattern = new RegExp(
     `(?<![\\w$.])${escapeRegExp(binding)}\\s*\\.\\s*([A-Za-z_$][\\w$]*)`,
     'g'
   );
-  for (const match of codeOnly(source).matchAll(pattern)) {
-    const target = destinationFor(compiled, specifier, match[1]);
-    if (target !== (compiled.catchAll ?? specifier)) members.add(match[1]);
+  return [
+    ...new Set([...codeOnly(source).matchAll(pattern)].map((match) => match[1]))
+  ];
+}
+
+/** Names reachable from a namespace binding that moved elsewhere. */
+function movedNamespaceMembers(source, binding, compiled, specifier) {
+  return namespaceMembers(source, binding).filter(
+    (name) =>
+      destinationFor(compiled, specifier, name) !==
+      (compiled.catchAll ?? specifier)
+  );
+}
+
+const dynamicBinding =
+  /\b(?:const|let|var)\s+(\{[^{}]*\}|[A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?$/;
+
+/**
+ * The names a dynamic `import()` at `index` yields, when its result is
+ * destructured or bound to a name used only as `name.member`; otherwise
+ * undefined.
+ */
+function dynamicImportNames(source, index, end) {
+  const declared = source
+    .slice(Math.max(0, index - 1000), index)
+    .match(dynamicBinding);
+  if (!declared) return undefined;
+  const pattern = declared[1];
+  if (!pattern.startsWith('{')) {
+    return usesNamespaceAsWhole(source, pattern, end)
+      ? undefined
+      : namespaceMembers(source, pattern);
   }
-  return [...members];
+  const entries = pattern
+    .slice(1, -1)
+    .split(',')
+    .map((text) => text.trim())
+    .filter(Boolean);
+  if (entries.some((entry) => entry.startsWith('...'))) return undefined;
+  return entries.map((entry) => entry.split(/[:=]/)[0].trim());
 }
 
 /** Whether a namespace binding is used other than as `binding.member`. */
@@ -452,18 +486,37 @@ export function planImportRewrites(source, moves = importMoves) {
     const member = promiseMembers.has(accessed) ? undefined : accessed;
     const compiled = compiledMoves.get(specifier);
     if (edited(match.index)) continue;
-    const target = member
-      ? destinationFor(compiled, specifier, member)
-      : compiled.named.length === 0
-        ? (compiled.catchAll ?? specifier)
-        : specifier;
     const line = lineAt(source, match.index);
+    const names = member
+      ? [member]
+      : dynamicImportNames(source, match.index, match.index + whole.length);
+    const targets = names
+      ? [
+          ...new Set(
+            names.map((name) => destinationFor(compiled, specifier, name))
+          )
+        ]
+      : [];
+    const target =
+      targets.length === 1
+        ? targets[0]
+        : names?.length === 0 || compiled.named.length === 0
+          ? (compiled.catchAll ?? specifier)
+          : specifier;
     if (target === specifier) {
-      if (!member && compiled.catchAll) {
+      const moved = (names ?? []).filter(
+        (name) => destinationFor(compiled, specifier, name) !== specifier
+      );
+      if (
+        moved.length ||
+        (!names && (compiled.catchAll || compiled.named.length))
+      ) {
         reportedRanges.push([match.index, match.index + whole.length]);
         manual.push({
           line,
-          reason: `import(${quote}${specifier}${quote}) moved; its names now come from ${newHomes(compiled)}`
+          reason: moved.length
+            ? `${moved.join(', ')} from import(${quote}${specifier}${quote}) moved to ${newHomes(compiled)}; import ${moved.length === 1 ? 'it' : 'them'} from there`
+            : `import(${quote}${specifier}${quote}) may use names that moved to ${newHomes(compiled)}; check it by hand`
         });
       }
       continue;

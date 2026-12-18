@@ -39,8 +39,9 @@ is not their final lockfile or evidence of registry publication.
 When a release moves a module between packages, `upgrade` rewrites the site's
 imports. It reads every source file outside `node_modules`, build output and
 directories whose name starts with a dot, and changes static `import` and
-`export` declarations and `import('…').Name` type queries: a declaration whose
-names all moved gets its new specifier, and one that mixes moved and unmoved
+`export` declarations, `import('…').Name` type queries and dynamic imports
+whose result is destructured or bound to a name used as `name.member`: an
+import whose names all moved gets its new specifier, and one that mixes moved and unmoved
 names is split in two. It matches text, not syntax, so a declaration quoted in
 a comment or a string changes too. When a rewritten import needs a package the
 site does not declare yet, `upgrade` adds it at the target version. The preview
@@ -54,8 +55,9 @@ the first `upgrade --apply` installs the new train, and running
 `--apply` writes them. Run the site's formatter on the rewritten files.
 
 What it cannot rewrite safely is reported as `! <file>:<line>` with the new
-home: namespace imports whose members moved, a bare `import()` or `vi.mock()`
-of a moved specifier, default imports and a declaration with comments between
+home: namespace imports whose members moved, a dynamic import that mixes moved
+and unmoved names or whose names it cannot see, `vi.mock()` of a moved
+specifier, default imports and a declaration with comments between
 its braces. `--apply` then exits with status 1; a later run reports what still
 names a moved specifier, but not a namespace import it has already pointed at
 the new package, so change those before building.
