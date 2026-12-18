@@ -4,7 +4,7 @@ import {
   idSchema,
   idempotencyKeySchema,
   localeSchema
-} from '@carlinacms/agent/contracts';
+} from '@carlinacms/sveltekit/server/api/contracts';
 
 export const listPeopleInputSchema = z
   .object({

@@ -12,7 +12,7 @@
   } from '@lucide/svelte';
   import { onMount, untrack } from 'svelte';
   import type {
-    Locale,
+    LocaleCode,
     SiteLocale,
     TranslationReviewPolicy
   } from '@carlinacms/core/content-types';
@@ -48,7 +48,7 @@
   }: {
     members: PersonRecord[];
     sourceMembers?: PersonRecord[];
-    locale: Locale;
+    locale: LocaleCode;
     locales?: SiteLocale[];
     primaryLocale?: string;
     translationReviewPolicy?: TranslationReviewPolicy;

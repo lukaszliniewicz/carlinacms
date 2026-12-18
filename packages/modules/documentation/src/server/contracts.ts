@@ -4,7 +4,7 @@ import {
   idSchema,
   idempotencyKeySchema,
   slugSchema
-} from '@carlinacms/agent/contracts';
+} from '@carlinacms/sveltekit/server/api/contracts';
 import { documentationAudienceValues } from '../types';
 
 const localeSchema = z.string().min(1).max(35);

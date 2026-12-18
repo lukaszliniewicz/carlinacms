@@ -5,8 +5,6 @@ import type {
 import type { ResponsiveImageSource } from './media-derivatives';
 
 export type LocaleCode = string;
-/** @deprecated Prefer LocaleCode. Kept as a compatibility alias while localized components migrate. */
-export type Locale = LocaleCode;
 export type TextDirection = 'ltr' | 'rtl';
 export type LocaleStatus = 'draft' | 'active';
 export type TranslationReviewPolicy = 'open' | 'advisory' | 'required';
@@ -50,8 +48,6 @@ export type TranslationBlockState = Record<
  * fields use canonical paths derived from their editable-surface schema.
  */
 export type TranslationFieldPath = string;
-/** @deprecated Prefer TranslationFieldPath. */
-export type TranslationFieldKey = TranslationFieldPath;
 export type TranslationFieldState = Partial<
   Record<
     TranslationFieldPath,
@@ -117,7 +113,7 @@ export interface CorePageContent<Kind extends string = string> {
   id: string;
   seedKey: string;
   pageGroupId: string;
-  locale: Locale;
+  locale: LocaleCode;
   slug: string;
   /** Application-resolved public path for content types with custom routing. */
   href?: string;
@@ -178,12 +174,12 @@ export interface NavItem {
   id: string;
   moduleId?: string;
   translationGroupId?: string;
-  locale: Locale;
+  locale: LocaleCode;
   /** Stable implementation-declared menu location. */
   area: string;
   label: string;
   href: string;
-  hreflang?: Locale;
+  hreflang?: LocaleCode;
   external?: boolean;
   order: number;
 }

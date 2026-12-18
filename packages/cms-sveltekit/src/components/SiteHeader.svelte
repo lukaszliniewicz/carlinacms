@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { Languages, Menu, X } from '@lucide/svelte';
   import type {
-    Locale,
+    LocaleCode,
     NavItem,
     PageContent,
     SiteLocale
@@ -27,7 +27,7 @@
     brand,
     themeStorageKey
   }: {
-    locale: Locale;
+    locale: LocaleCode;
     navigation: NavItem[];
     alternates?: PageContent[];
     locales?: SiteLocale[];

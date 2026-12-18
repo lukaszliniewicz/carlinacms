@@ -2,11 +2,11 @@ import {
   createPageOperationRegistrations,
   createServerOperationRegistry,
   type PageOperationContract
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import type {
   OperationContext,
   ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import { getSettings } from '@carlinacms/sveltekit/server/content/repository';
 import { readSitePresentation } from '@carlinacms/sveltekit/server/presentation-service';
 import type { ResolvedBrandProfile } from '@carlinacms/core/brand';

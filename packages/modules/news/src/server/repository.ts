@@ -1,5 +1,8 @@
 import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
-import type { CorePageContent, Locale } from '@carlinacms/core/content-types';
+import type {
+  CorePageContent,
+  LocaleCode
+} from '@carlinacms/core/content-types';
 import type {
   ArticleSummary,
   NewsPageMetadata,
@@ -80,7 +83,7 @@ export async function enrichArticlePage(
 }
 
 export async function getArticlePage(
-  locale: Locale,
+  locale: LocaleCode,
   selector: { slug?: string; seedKey?: string; pageGroupId?: string },
   includeDrafts = false,
   personProvider?: NewsPersonProvider
@@ -106,7 +109,7 @@ export async function getArticleVariants(
 }
 
 export async function getArticles(
-  locale: Locale,
+  locale: LocaleCode,
   options: {
     limit?: number;
     cursor?: string | null;
@@ -288,7 +291,7 @@ export async function getArticles(
 }
 
 export async function getPublishedArticlePages(
-  locale?: Locale,
+  locale?: LocaleCode,
   personProvider?: NewsPersonProvider
 ) {
   if (!db) return [] as ArticlePage[];

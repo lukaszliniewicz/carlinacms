@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type {
-  Locale,
+  LocaleCode,
   TranslationFieldState
 } from '@carlinacms/core/content-types';
 import { db } from '@carlinacms/sveltekit/server/db';
@@ -988,7 +988,7 @@ export async function translationStatus(pageId: string) {
   return {
     pageId: page.id,
     pageGroupId: page.pageGroupId,
-    locale: page.locale as Locale,
+    locale: page.locale as LocaleCode,
     status: page.translationStatus,
     sourcePageId: page.sourcePageId,
     translatedFromRevision: page.sourceRevisionNumber,

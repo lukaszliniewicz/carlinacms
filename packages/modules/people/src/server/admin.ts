@@ -9,7 +9,7 @@ import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
 import {
   operationContextFromEditor,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 
 type PeopleEditorRecord = PersonRecord & {
   sortOrder: number;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { Locale } from '@carlinacms/core/content-types';
+  import type { LocaleCode } from '@carlinacms/core/content-types';
   import { useInterfaceFormat } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import ContentRenderer from '../ContentRenderer.svelte';
   import type { EditableAddress } from './context';
@@ -71,7 +71,7 @@
       {#if body}
         <RichTextEditor
           value={current}
-          locale={draft.locale as Locale}
+          locale={draft.locale as LocaleCode}
           variant="inline"
           dynamicBlock={draft.managedBlock}
           managedBlockRenderer={draft.managedBlockRenderer}
@@ -90,7 +90,7 @@
              site's measure and position. -->
         <RichTextEditor
           value={current}
-          locale={draft.locale as Locale}
+          locale={draft.locale as LocaleCode}
           variant="inline"
           textOnly
           submitValue={false}

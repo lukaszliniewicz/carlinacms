@@ -36,7 +36,7 @@ lint gate already fails on a directive that no longer suppresses anything.
   writable bindings and read-only props. Keep the binding behavior; do not add
   wrappers or state solely to silence `prefer-const`.
 - **Public interfaces and aliases:** eleven interfaces keep declaration merging;
-  nineteen supported aliases keep function/value identity with Knip's
+  eighteen supported aliases keep function/value identity with Knip's
   [`@alias` tag](https://knip.dev/reference/jsdoc-tsdoc-tags). These are existing
   compatibility APIs, not unused private implementations.
 - **Error causes:** two migration recovery branches attach both failures through

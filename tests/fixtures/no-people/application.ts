@@ -11,7 +11,7 @@ import { newsOperationRegistrations } from '@carlinacms/module-news/server/opera
 import {
   createPageOperationRegistrations,
   createServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import type { CmsMcpApplication } from '@carlinacms/agent/mcp-server';
 import { registerNewsMcpOperations } from '@carlinacms/module-news/server/mcp';
 import { createNewsApiRoutes } from '@carlinacms/module-news/server/rest';

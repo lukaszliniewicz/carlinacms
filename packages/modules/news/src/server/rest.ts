@@ -14,8 +14,11 @@ import {
 import {
   operationContextFromCredential,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
-import { idSchema, pageLockBodySchema } from '@carlinacms/agent/contracts';
+} from '@carlinacms/sveltekit/server/operations';
+import {
+  idSchema,
+  pageLockBodySchema
+} from '@carlinacms/sveltekit/server/api/contracts';
 import type { NewsOperationContract } from './operations';
 import {
   archiveArticleBodySchema,

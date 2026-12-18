@@ -7,7 +7,7 @@ import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
 import {
   operationContextFromEditor,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import { getNewsConfiguration } from './configuration';
 import { listArticles } from './article-service';
 import type { NewsPersonProvider } from '../types';

@@ -256,10 +256,9 @@ page editor and the frontend editor:
   checks ran. Publication blockers stay until the next publish attempt checks
   them again.
 
-A custom structured editor receives the latest issues as `issues` in
-`StructuredEditorContext`. Mark each field's wrapper with `data-editor-field`
-set to `structuredFieldAnchor(...)` from
-`@carlinacms/sveltekit/editor/editor-issues`, and use `placeIssues` to show
+An editor built for a structured field marks its wrapper with
+`data-editor-field` set to `structuredFieldAnchor(...)` from
+`@carlinacms/sveltekit/editor/editor-issues`, and uses `placeIssues` to show
 each issue at its field. The summary can then move focus to it. Page-pair
 translation views list their blockers with the page each belongs to; placing
 them beside paired fields is not implemented yet.

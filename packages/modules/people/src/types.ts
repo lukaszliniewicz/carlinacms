@@ -1,11 +1,14 @@
-import type { Locale, TranslationStatus } from '@carlinacms/core/content-types';
+import type {
+  LocaleCode,
+  TranslationStatus
+} from '@carlinacms/core/content-types';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 
 export interface PersonRecord {
   id: string;
   translationGroupId?: string;
   sourceMemberId?: string;
-  locale: Locale;
+  locale: LocaleCode;
   name: string;
   summary: string;
   biographyHtml: string;

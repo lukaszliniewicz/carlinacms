@@ -23,7 +23,7 @@ import {
   type PublicProtocolGuardPorts,
   type PublicProtocolIdempotencyClaim,
   type PublicProtocolStoredResponse
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import { operationCapabilityCatalog } from '@carlinacms/agent/capabilities';
 import { northstarSiteDefinition } from '$lib/site/definition';
 

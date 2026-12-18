@@ -1,6 +1,6 @@
 import type {
   CorePageContent,
-  Locale,
+  LocaleCode,
   NavItem
 } from '@carlinacms/core/content-types';
 
@@ -8,8 +8,14 @@ export interface ContentFallbackProvider {
   readonly pages: readonly CorePageContent<string>[];
   readonly navigation: readonly NavItem[];
   readonly settings: Readonly<Record<string, object>>;
-  pageByKind(locale: Locale, kind: string): CorePageContent<string> | undefined;
-  pageBySlug(locale: Locale, slug: string): CorePageContent<string> | undefined;
+  pageByKind(
+    locale: LocaleCode,
+    kind: string
+  ): CorePageContent<string> | undefined;
+  pageBySlug(
+    locale: LocaleCode,
+    slug: string
+  ): CorePageContent<string> | undefined;
 }
 
 let activeProvider: ContentFallbackProvider | undefined;

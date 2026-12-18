@@ -78,7 +78,7 @@
     toggleHeaderRow
   } from 'prosemirror-tables';
   import type {
-    Locale,
+    LocaleCode,
     TranslationBlockState
   } from '@carlinacms/core/content-types';
   import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
@@ -188,7 +188,7 @@
   }: {
     value: string;
     name?: string;
-    locale?: Locale;
+    locale?: LocaleCode;
     onchange?: (html: string) => void;
     variant?: 'page' | 'compact' | 'inline' | 'translation';
     dynamicBlock?: DynamicBlock;

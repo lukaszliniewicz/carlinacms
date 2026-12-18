@@ -5,29 +5,11 @@ import type {
   EditableSurfaceDefinition,
   StructuredCollectionItem,
   StructuredContentPayload,
-  StructuredContentValidationIssue,
   StructuredSurfaceContent
 } from '@carlinacms/core/editable-surfaces';
-import type { SiteLocale } from '@carlinacms/core/content-types';
 import { createEditorId } from './id';
 
 export type StructuredEditorRole = 'editor' | 'admin';
-
-export interface StructuredEditorContext {
-  value: StructuredContentPayload;
-  role: StructuredEditorRole;
-  locale: string;
-  sourceLocale: string;
-  locales: SiteLocale[];
-  /**
-   * Issues from the last refused save. Mark each field's wrapper with
-   * `data-editor-field` set to `structuredFieldAnchor(...)` from
-   * `@carlinacms/sveltekit/editor/editor-issues` to show them in place and
-   * let the issue summary move focus to it.
-   */
-  issues?: readonly StructuredContentValidationIssue[];
-  onchange: (value: StructuredContentPayload) => void;
-}
 
 const objectValue = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value)

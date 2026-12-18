@@ -9,7 +9,7 @@ import {
   type OperationDefinition
 } from '@carlinacms/core/cms-registry';
 import { northstarSiteDefinition } from '$lib/site/definition';
-import type { ApiCredential } from '@carlinacms/agent/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import { operationCapabilityCatalog } from '@carlinacms/agent/capabilities';
 import {
   mcpOperationToolName,
@@ -17,13 +17,15 @@ import {
 } from '@carlinacms/agent/mcp/core-operation-registration';
 import {
   createServerOperationRegistry,
-  createOpenApiDocument,
-  findOpenApiOperationMetadata,
-  openApiOperationMetadata,
-  operationApiScopes,
   operationContextFromCredential,
   operationContextFromEditor,
   operationContextFromGuest
+} from '@carlinacms/sveltekit/server/operations';
+import {
+  createOpenApiDocument,
+  findOpenApiOperationMetadata,
+  openApiOperationMetadata,
+  operationApiScopes
 } from '@carlinacms/agent/operations';
 import { getOperationRegistry } from '$lib/site/server/operations';
 import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';

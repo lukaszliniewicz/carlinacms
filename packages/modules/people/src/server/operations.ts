@@ -1,4 +1,4 @@
-import type { OperationRegistration } from '@carlinacms/agent/operations/registry';
+import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
 import { localizedRecordOperationRegistrations } from '@carlinacms/sveltekit/server/records';
 import { peopleOperationIds } from '../definition';
 import {

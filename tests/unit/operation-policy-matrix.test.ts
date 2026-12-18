@@ -11,7 +11,7 @@ import { consentCmsModule } from '@carlinacms/module-consent/definition';
 import { crmCmsModule } from '@carlinacms/module-crm/definition';
 import { newsCmsModule } from '@carlinacms/module-news/definition';
 import { peopleCmsModule } from '@carlinacms/module-people/definition';
-import type { ApiCredential } from '@carlinacms/agent/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
   createServerOperationRegistry,
   OperationInvocationError,
@@ -19,7 +19,7 @@ import {
   operationContextFromEditor,
   type OperationContext,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import { getOperationRegistry } from '$lib/site/server/operations';
 
 /**

@@ -14,8 +14,8 @@ import {
 import {
   operationContextFromCredential,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
-import { idSchema } from '@carlinacms/agent/contracts';
+} from '@carlinacms/sveltekit/server/operations';
+import { idSchema } from '@carlinacms/sveltekit/server/api/contracts';
 import type { PeopleOperationContract } from './operations';
 import {
   createPersonBodySchema,

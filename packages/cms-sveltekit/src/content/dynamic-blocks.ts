@@ -1,5 +1,5 @@
 import { topLevelElements } from '@carlinacms/core/block-markup';
-import type { Locale } from '@carlinacms/core/content-types';
+import type { LocaleCode } from '@carlinacms/core/content-types';
 import { isDataBlockElement } from '@carlinacms/core/data-blocks';
 import { fallbackLocaleMessages } from '@carlinacms/sveltekit/i18n/messages';
 
@@ -7,7 +7,7 @@ export type ManagedBlockKind = string;
 
 export function managedBlock(
   kind: ManagedBlockKind,
-  locale: Locale,
+  locale: LocaleCode,
   label = kind
 ): string {
   const messages = fallbackLocaleMessages(locale);

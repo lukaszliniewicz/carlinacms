@@ -3,7 +3,7 @@
   import { enhance } from '$app/forms';
   import { Mail, Send } from '@lucide/svelte';
   import { untrack } from 'svelte';
-  import type { Locale } from '@carlinacms/core/content-types';
+  import type { LocaleCode } from '@carlinacms/core/content-types';
   import {
     fallbackContactLocaleMessages,
     type ContactLocaleMessages
@@ -21,7 +21,7 @@
     settingsUpdateUrl,
     onsettingschange
   }: {
-    locale: Locale;
+    locale: LocaleCode;
     settings: ContactSettings & { lockVersion?: number };
     messages?: ContactLocaleMessages;
     privacyHref: string;

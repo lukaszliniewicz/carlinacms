@@ -1,5 +1,5 @@
 import type { BlockDefinition } from '@carlinacms/core/cms-registry';
-import type { Locale } from '@carlinacms/core/content-types';
+import type { LocaleCode } from '@carlinacms/core/content-types';
 import { managedBlock } from '@carlinacms/sveltekit/content/dynamic-blocks';
 
 export const peopleDirectoryBlock = {
@@ -63,7 +63,7 @@ export const peopleDirectoryBlock = {
 
 export type PeopleDirectoryBlock = typeof peopleDirectoryBlock;
 
-export function peopleDirectoryBlockLabel(locale: Locale) {
+export function peopleDirectoryBlockLabel(locale: LocaleCode) {
   return (
     peopleDirectoryBlock.labels[
       locale as keyof typeof peopleDirectoryBlock.labels
@@ -91,7 +91,7 @@ export function peopleDirectoryBlockDescriptor(
   };
 }
 
-export function peopleDirectoryBlockMarkup(locale: Locale) {
+export function peopleDirectoryBlockMarkup(locale: LocaleCode) {
   return managedBlock(
     peopleDirectoryBlock.kind,
     locale,

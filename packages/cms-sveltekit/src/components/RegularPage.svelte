@@ -7,7 +7,7 @@
   import type {
     CoreSiteSettings,
     HeroVariant,
-    Locale,
+    LocaleCode,
     NavItem,
     PageContent,
     SiteLocale,
@@ -40,10 +40,7 @@
     requiredTranslationFieldKeys,
     translationReviewPending as isTranslationReviewPending
   } from '@carlinacms/sveltekit/editor/translation-review';
-  import {
-    cloneStructuredContent,
-    type StructuredEditorContext
-  } from '@carlinacms/sveltekit/editor/structured-surfaces';
+  import { cloneStructuredContent } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import {
     adminEditorHref,
     findTranslationTarget,
@@ -118,7 +115,6 @@
     dataBlocks,
     managedBlock,
     managedBlockRenderer,
-    structuredEditor,
     header,
     footer
   }: {
@@ -135,7 +131,7 @@
     dataBlocks?: readonly BlockDefinition[];
     navigation: NavItem[];
     settings: CoreSiteSettings;
-    locale: Locale;
+    locale: LocaleCode;
     user?: unknown;
     themeStorageKey?: string;
     brand?: {
@@ -155,7 +151,6 @@
     children?: import('svelte').Snippet;
     managedBlock?: { kind: string; label: string; description?: string };
     managedBlockRenderer?: ManagedBlockRenderer;
-    structuredEditor?: Snippet<[StructuredEditorContext]>;
     header?: Snippet;
     footer?: Snippet;
   } = $props();
@@ -503,8 +498,7 @@
     introduction: () => introductionEnabled,
     heroAlt: () => heroEnabled,
     bodyHtml: () => bodyEnabled,
-    // A site-supplied structured editor does not mark its fields.
-    structuredContent: () => editorSurfaces.length > 0 && !structuredEditor
+    structuredContent: () => editorSurfaces.length > 0
   };
   // The paired translation view lays out both pages itself and does not mark
   // its fields yet, so its issues are listed without a link.
@@ -901,58 +895,39 @@
           <ContentRenderer html={bodyHtml} {...rendererLabels} />
         {/if}
         {#if editorSurfaces.length}
-          {#if structuredEditor}
-            {@render structuredEditor({
-              value: structuredContent,
-              role: isAdmin ? 'admin' : 'editor',
-              locale,
-              sourceLocale: primaryLocale,
-              locales,
-              issues: session.issues.structured,
-              onchange: (next) => {
-                structuredContent = next;
-                dirty();
-              }
-            })}
-          {:else}
-            <section
-              class="inline-structured-editor"
-              aria-label={t('structuredEditorLabel')}
-              data-editor-field="structuredContent"
-            >
-              <header lang={format.language}>
-                <strong>{t('structuredHeading')}</strong>
-                <span>{t('structuredHelp')}</span>
-              </header>
-              {#await structuredSurfaceEditorComponent}
-                <p
-                  class="form-status"
-                  aria-live="polite"
-                  lang={format.language}
-                >
-                  {t('loadingStructuredEditor')}
-                </p>
-              {:then StructuredSurfaceEditor}
-                {#if StructuredSurfaceEditor}
-                  {@render inlineFieldIssues('structuredContent')}
-                  <StructuredSurfaceEditor
-                    surfaces={editorSurfaces}
-                    value={structuredContent}
-                    role={isAdmin ? 'admin' : 'editor'}
-                    {locale}
-                    sourceLocale={primaryLocale}
-                    {locales}
-                    compact
-                    issues={session.issues.structured}
-                    onchange={(next) => {
-                      structuredContent = next;
-                      dirty();
-                    }}
-                  />
-                {/if}
-              {/await}
-            </section>
-          {/if}
+          <section
+            class="inline-structured-editor"
+            aria-label={t('structuredEditorLabel')}
+            data-editor-field="structuredContent"
+          >
+            <header lang={format.language}>
+              <strong>{t('structuredHeading')}</strong>
+              <span>{t('structuredHelp')}</span>
+            </header>
+            {#await structuredSurfaceEditorComponent}
+              <p class="form-status" aria-live="polite" lang={format.language}>
+                {t('loadingStructuredEditor')}
+              </p>
+            {:then StructuredSurfaceEditor}
+              {#if StructuredSurfaceEditor}
+                {@render inlineFieldIssues('structuredContent')}
+                <StructuredSurfaceEditor
+                  surfaces={editorSurfaces}
+                  value={structuredContent}
+                  role={isAdmin ? 'admin' : 'editor'}
+                  {locale}
+                  sourceLocale={primaryLocale}
+                  {locales}
+                  compact
+                  issues={session.issues.structured}
+                  onchange={(next) => {
+                    structuredContent = next;
+                    dirty();
+                  }}
+                />
+              {/if}
+            {/await}
+          </section>
         {/if}
       {:else if managedContent}
         {#if managedContent.before.trim()}<ContentRenderer

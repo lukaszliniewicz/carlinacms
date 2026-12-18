@@ -152,11 +152,6 @@ const focalPositionPattern = /^(?:100|[1-9]?\d)%\s+(?:100|[1-9]?\d)%$/;
 
 export const isLocalMediaSource = (value: string | undefined) =>
   Boolean(value?.startsWith('/') && !value.startsWith('//'));
-/**
- * @deprecated Use isLocalMediaSource for mixed image/video content.
- * @alias isLocalMediaSource
- */
-export const isLocalImageSource = isLocalMediaSource;
 
 const sanitizedHeadingAttributes = (attrs: Record<string, string>) => {
   if (!attrs.id || /^[a-z0-9][a-z0-9_-]{0,99}$/i.test(attrs.id)) {

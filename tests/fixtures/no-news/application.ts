@@ -4,7 +4,7 @@ import {
 } from '@carlinacms/core/cms-registry';
 import { coreCmsModule } from '@carlinacms/core/core-module';
 import { createApplicationRuntime } from '@carlinacms/core/application-runtime';
-import { createPageOperationRegistry } from '@carlinacms/agent/operations';
+import { createPageOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import type { CmsMcpApplication } from '@carlinacms/agent/mcp-server';
 
 export const noNewsCmsRegistry = createCmsRegistry({
