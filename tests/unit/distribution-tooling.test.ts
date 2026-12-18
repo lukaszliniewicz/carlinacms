@@ -688,6 +688,143 @@ describe('CarlinaCMS distribution tooling', () => {
     }
   });
 
+  it("brings the static tier helper when it updates an older site's robots and sitemap mounts", async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-tier-test-')
+    );
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const packageDirectory = path.resolve('packages/cms-cli');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const tierPath = 'src/lib/site/server/tier.ts';
+    // The two mounts as sites created before the static tier have them.
+    const olderMounts = {
+      'src/routes/robots.txt/+server.ts': 'handleRobotsTxt',
+      'src/routes/sitemap.xml/+server.ts': 'handleSitemapXml'
+    };
+    try {
+      const files: Record<string, { sha256: string }> = {};
+      for (const [relativePath, handler] of Object.entries(olderMounts)) {
+        const payload = `import type { RequestHandler } from './$types';
+import { ${handler} } from '@carlinacms/sveltekit/server/seo-routes';
+import '$lib/site/application';
+
+export const GET: RequestHandler = () => ${handler}();
+`;
+        await mkdir(path.dirname(path.join(projectDirectory, relativePath)), {
+          recursive: true
+        });
+        await writeFile(path.join(projectDirectory, relativePath), payload);
+        files[relativePath] = {
+          sha256: createHash('sha256').update(payload).digest('hex')
+        };
+      }
+      await mkdir(path.join(projectDirectory, 'src/lib/site'), {
+        recursive: true
+      });
+      await writeFile(
+        path.join(projectDirectory, 'src/lib/site/application.ts'),
+        'export {};\n'
+      );
+      await writeFile(
+        path.join(projectDirectory, '.carlinacms-profile.json'),
+        `${JSON.stringify({
+          formatVersion: 1,
+          profile: 'default-editorial',
+          release: '0.9.0',
+          files
+        })}\n`
+      );
+
+      const preview = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '0.10.1'
+      });
+      expect(preview.changed).toEqual(
+        expect.arrayContaining([...Object.keys(olderMounts), tierPath])
+      );
+      await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '0.10.1',
+        apply: true
+      });
+      for (const relativePath of [...Object.keys(olderMounts), tierPath]) {
+        expect(
+          await readFile(path.join(projectDirectory, relativePath), 'utf8')
+        ).toBe(await readFile(path.join(templateRoot, relativePath), 'utf8'));
+      }
+      expect(
+        await readFile(
+          path.join(projectDirectory, 'src/routes/robots.txt/+server.ts'),
+          'utf8'
+        )
+      ).toContain("from '$lib/site/server/tier'");
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('holds back a mount update that imports a site module the site lacks', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-blocked-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const mountPath = 'src/routes/admin/report/+server.ts';
+    try {
+      for (const root of [templateRoot, projectDirectory]) {
+        await mkdir(path.dirname(path.join(root, mountPath)), {
+          recursive: true
+        });
+        await writeFile(path.join(root, mountPath), 'export {};\n');
+      }
+      await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      await writeFile(
+        path.join(templateRoot, mountPath),
+        "import { report } from '$lib/site/server/report';\nexport const GET = report;\n"
+      );
+      // A directory without an index does not resolve the import.
+      await mkdir(path.join(projectDirectory, 'src/lib/site/server/report'), {
+        recursive: true
+      });
+
+      const held = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0',
+        apply: true
+      });
+      expect(held.changed).toEqual([]);
+      expect(held.blocked).toEqual([
+        { path: mountPath, missingImports: ['$lib/site/server/report'] }
+      ]);
+      expect(
+        await readFile(path.join(projectDirectory, mountPath), 'utf8')
+      ).toBe('export {};\n');
+
+      await writeFile(
+        path.join(projectDirectory, 'src/lib/site/server/report.ts'),
+        'export const report = () => new Response();\n'
+      );
+      const released = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(released.changed).toEqual([mountPath]);
+      expect(released.blocked).toEqual([]);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
   it('removes unchanged retired mounts the engine now serves and keeps customized ones', async () => {
     const temporaryRoot = await mkdtemp(
       path.join(tmpdir(), 'carlinacms-profile-retired-test-')

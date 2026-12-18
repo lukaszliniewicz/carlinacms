@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "profile": "default-editorial",
-  "release": "0.7.14",
+  "release": "0.10.0",
   "files": {
     "scripts/media-worker.ts": {
       "sha256": "5f236733e2fb152d14e7b60c84f2adcc3428463d3397f98083e9367ef1ec10d7"
@@ -28,7 +28,7 @@
       "sha256": "569c76fc62f58c6b8bf6915ddb0ca1bed5c2a7090c3efca6db6e6b9e2f7a03e1"
     },
     "src/routes/admin/+layout.svelte": {
-      "sha256": "80eaf3013b9c8b4be704e242c4eef2ff171ecbc65daf55861b0ca60a14964f29"
+      "sha256": "47cd6faa1bc8d840b9d146f28d31df29e9d60a9199e814a53fc722d4eeed6dce"
     },
     "src/routes/healthz/+server.ts": {
       "sha256": "08329fd2de50bbb85783a41e04675f4d29f51447561eeb8b3bab5ce1743acbab"
@@ -40,10 +40,10 @@
       "sha256": "bd7cc6b6ccbf2c689c681a75579eaf841a993ec12355118e6b1a130950975d75"
     },
     "src/routes/robots.txt/+server.ts": {
-      "sha256": "0790fa5788383cd25cdd30765278499244c3cebd56506b3e241ef424ba3771ef"
+      "sha256": "4ef7b10074d45e60e0c9cbc23579ea3dc6646977f5b87db69b4f4f73265907c8"
     },
     "src/routes/sitemap.xml/+server.ts": {
-      "sha256": "b975cbe286ca41027cec2d4ff0e893e1e2439122b357cbdfbd963a7d85c98a6f"
+      "sha256": "99a19ddd791bbdaaad1cd9a945b1f3f365100c17364b62d9d9c678044fe3bcde"
     },
     "quality/browser-scenarios.json": {
       "sha256": "4c0e528e40be175645edfdceff19358280987462c429b81cef025902df4b3926"
@@ -62,6 +62,12 @@
     },
     "src/routes/admin/[...path]/+page.ts": {
       "sha256": "728eb8772d73e5f3d9aeefa7f5e0d7522e9735759c1f01538554139b4637b218"
+    },
+    "src/lib/site/server/tier.ts": {
+      "sha256": "867b3fa71a234f00d706f81171e407b8920da97d69e8e52d1792021c9664568f"
+    },
+    "src/routes/media/[id]/social.jpg/+server.ts": {
+      "sha256": "f117e49dbdf2b8a64cf8553cce5f73ae45095fce17a3f044c7698f6b320bbd5e"
     }
   }
 }

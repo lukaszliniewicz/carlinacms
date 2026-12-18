@@ -622,6 +622,19 @@ async function profileCommand(positionals, flags) {
         } that the engine now serves: ${result.removed.join(', ')}.`
       );
     }
+    if (result.blocked.length) {
+      console.log(
+        `Held back ${result.blocked.length} update${
+          result.blocked.length === 1 ? '' : 's'
+        } that import${
+          result.blocked.length === 1 ? 's' : ''
+        } site modules the site lacks: ${result.blocked
+          .map(
+            (record) => `${record.path} (${record.missingImports.join(', ')})`
+          )
+          .join('; ')}.`
+      );
+    }
     if (result.protected.length) {
       console.log(
         `Protected ${result.protected.length} customized or intentionally missing mount${

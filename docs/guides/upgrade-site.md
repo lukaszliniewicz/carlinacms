@@ -91,6 +91,16 @@ meanwhile, usually one that exports `serveOriginalMedia`, shows it as
 `untracked`: delete the file and sync to take the template's, which serves the
 1200 px JPEG.
 
+The sync holds back a new or updated mount that imports a `$lib` module the
+site lacks and the profile does not provide, and names the module; doctor
+reports it as `profile-blocked`. Add the module, or keep the site's own copy
+of the mount. A site created before the static tier receives
+`src/lib/site/server/tier.ts` together with its `robots.txt` and
+`sitemap.xml` mounts that import it, provided those mounts still match their
+recorded baseline. A site that adopts its profile only after this upgrade has
+the older mounts protected as customised: sync adds the helper, and the
+`prerender` lines of the template's two mounts have to be merged by hand.
+
 ## Migration review
 
 For a release with package migrations:

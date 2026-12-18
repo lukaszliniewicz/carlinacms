@@ -7,6 +7,7 @@ import {
   readdir,
   rm,
   rmdir,
+  stat,
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +19,14 @@ async function pathExists(target) {
   try {
     await access(target);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+async function isFile(target) {
+  try {
+    return (await stat(target)).isFile();
   } catch {
     return false;
   }
@@ -80,6 +89,8 @@ async function defaultProfileFiles(packageDirectory) {
   const optionalManagedFiles = [
     'src/hooks.server.ts',
     ['src', 'lib', 'site', 'server', 'health-readiness.ts'].join('/'),
+    // Read by the managed robots and sitemap mounts to prerender on the static tier.
+    ['src', 'lib', 'site', 'server', 'tier.ts'].join('/'),
     'scripts/media-worker.ts',
     'scripts/media-manifest.ts',
     'scripts/verify-public.mjs',
@@ -93,6 +104,56 @@ async function defaultProfileFiles(packageDirectory) {
     }
   }
   return [...managedRoutes, ...presentManagedFiles].sort();
+}
+
+const LIB_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\$lib\/([^'"]+)['"]/g;
+// Vite's default resolve.extensions, plus Svelte components and directory indexes.
+const LIB_EXTENSIONS = [
+  '',
+  '.mjs',
+  '.js',
+  '.mts',
+  '.ts',
+  '.jsx',
+  '.tsx',
+  '.json',
+  '.svelte',
+  '/index.mjs',
+  '/index.js',
+  '/index.ts'
+];
+
+/** The project files a `$lib/...` specifier can resolve to. */
+function libCandidates(specifier) {
+  const bases = [specifier];
+  // TypeScript sources are often imported by their emitted `.js` name.
+  if (specifier.endsWith('.js')) bases.push(`${specifier.slice(0, -3)}.ts`);
+  return bases.flatMap((base) =>
+    LIB_EXTENSIONS.map((suffix) => `src/lib/${base}${suffix}`)
+  );
+}
+
+/**
+ * The `$lib` modules a template file imports that the site would still lack
+ * after the sync: neither present in the project nor among the profile files
+ * the sync writes. Writing the file anyway would break the site's build.
+ */
+async function missingLibImports(payload, projectDirectory, written) {
+  const missing = [];
+  for (const [, specifier] of payload.matchAll(LIB_IMPORT)) {
+    const candidates = libCandidates(specifier);
+    if (candidates.some((candidate) => written.has(candidate))) continue;
+    let present = false;
+    for (const candidate of candidates) {
+      // A directory resolves only through one of its index candidates.
+      if (await isFile(path.join(projectDirectory, candidate))) {
+        present = true;
+        break;
+      }
+    }
+    if (!present) missing.push(`$lib/${specifier}`);
+  }
+  return [...new Set(missing)].sort();
 }
 
 /** Remove now-empty directories from `relative` up to, not including, `src/routes`. */
@@ -171,6 +232,39 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       ...(baselineSha256 ? { baselineSha256 } : {})
     });
   }
+  /*
+   * A new or updated mount that imports a site module through `$lib` is held
+   * back as `blocked` while the site lacks that module and the profile does
+   * not provide it, so a sync never writes a file the site cannot build.
+   */
+  const written = new Set(
+    records
+      .filter((record) =>
+        ['synchronized', 'update_available', 'new'].includes(record.status)
+      )
+      .map((record) => record.path)
+  );
+  // Holding back a `$lib` profile file can hold back the mounts importing it.
+  let held;
+  do {
+    held = false;
+    for (const record of records) {
+      if (record.status !== 'new' && record.status !== 'update_available') {
+        continue;
+      }
+      const missingImports = await missingLibImports(
+        await readFile(path.join(templateRoot, record.path), 'utf8'),
+        projectDirectory,
+        written
+      );
+      if (missingImports.length) {
+        record.status = 'blocked';
+        record.missingImports = missingImports;
+        written.delete(record.path);
+        held = true;
+      }
+    }
+  } while (held);
   const activeFiles = new Set(files);
   const retired = Object.keys(state?.files ?? {})
     .filter((relativePath) => !activeFiles.has(relativePath))
@@ -198,6 +292,7 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
     [
       'synchronized',
       'update_available',
+      'blocked',
       'customized',
       'missing',
       'new',
@@ -336,6 +431,12 @@ export async function syncProfile({
       .map((record) => ({
         path: record.path,
         status: record.status
+      })),
+    blocked: profile.records
+      .filter((record) => record.status === 'blocked')
+      .map((record) => ({
+        path: record.path,
+        missingImports: record.missingImports
       })),
     removed: removed.map((record) => record.path),
     retired: profile.retiredRecords

@@ -101,8 +101,10 @@ pnpm carlinacms profile sync --apply
 Both `adopt` and `sync` preview by default. Adoption protects every
 pre-existing mount that differs from the installed template; it never assumes
 that an unknown difference is safe to overwrite. Review `customized`,
-`missing`, and retired entries explicitly. A generated site receives profile
-metadata automatically.
+`missing`, and retired entries explicitly. `sync` holds back, as `blocked`,
+any new or updated mount that imports a `$lib` module the site lacks and the
+profile does not provide. A generated site receives profile metadata
+automatically.
 
 ## Guarded package migrations
 
