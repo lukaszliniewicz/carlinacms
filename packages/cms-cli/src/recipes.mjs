@@ -1197,6 +1197,24 @@ function adoptionMatchesRecipe(adopted, entry) {
  * Check a site against the recipes it records. The checks read files only, so
  * they work before `pnpm install`.
  */
+/**
+ * The packages the site's recorded recipes declare in this catalogue, or
+ * none when the site records no recipes or its record cannot be read.
+ */
+export async function recordedRecipeDependencies(catalogue, packageManifest) {
+  try {
+    const installed = legacyOrRecorded(packageManifest, catalogue);
+    if (installed.ids.length === 0) return [];
+    const rendered = await renderRecipeSet(
+      catalogue,
+      resolveRecipeSet(catalogue, installed.ids)
+    );
+    return Object.keys(rendered.dependencies).sort();
+  } catch {
+    return [];
+  }
+}
+
 export async function inspectRecipes({
   projectDirectory,
   packageDirectory,

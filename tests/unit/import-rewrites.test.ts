@@ -387,6 +387,50 @@ describe('carlinacms upgrade import rewrites', () => {
     }
   );
 
+  it('declares a package that a recorded recipe now needs', async () => {
+    const current = JSON.parse(
+      await readFile('packages/cms-cli/package.json', 'utf8')
+    ).version as string;
+    const site = await mkdtemp(path.join(tmpdir(), 'carlinacms-recipes-'));
+    try {
+      await mkdir(path.join(site, 'src/lib/site'), { recursive: true });
+      await writeFile(
+        path.join(site, 'package.json'),
+        `${JSON.stringify({
+          name: 'fixture-site',
+          dependencies: { '@carlinacms/core': current },
+          carlinacms: { recipes: ['stripe-checkout'] }
+        })}\n`
+      );
+      await writeFile(
+        path.join(site, 'src/lib/site/module.ts'),
+        `export const siteModule = { engineVersion: '^${current}' };\n`
+      );
+      const preview = await execute(process.execPath, [
+        'packages/cms-cli/src/cli.mjs',
+        'upgrade',
+        '--cwd',
+        site,
+        '--to',
+        current
+      ]);
+      expect(preview.stdout).toContain(
+        `→ ${contracts}: (not declared) -> ${current}`
+      );
+      const older = await execute(process.execPath, [
+        'packages/cms-cli/src/cli.mjs',
+        'upgrade',
+        '--cwd',
+        site,
+        '--to',
+        '0.1.0'
+      ]);
+      expect(older.stdout).not.toContain(contracts);
+    } finally {
+      await rm(site, { recursive: true, force: true });
+    }
+  });
+
   it('previews, then applies the rewrites and declares the new package', async () => {
     const current = JSON.parse(
       await readFile('packages/cms-cli/package.json', 'utf8')
