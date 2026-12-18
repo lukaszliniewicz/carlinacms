@@ -136,9 +136,14 @@ export function createBookingPaymentReturnPage<TPresentation>(
       'cache-control': 'no-store',
       'x-robots-tag': 'noindex, nofollow'
     });
-    if (!LOCALE.test(params.locale) || !(await getSiteLocale(params.locale))) {
-      throw error(404, 'Not found.');
+    if (!LOCALE.test(params.locale)) throw error(404, 'Not found.');
+    let installed: boolean;
+    try {
+      installed = Boolean(await getSiteLocale(params.locale));
+    } catch {
+      throw error(503, 'Payment status is temporarily unavailable.');
     }
+    if (!installed) throw error(404, 'Not found.');
     const needsAssistance = () => {
       const status = 'needs-assistance' as const;
       return {

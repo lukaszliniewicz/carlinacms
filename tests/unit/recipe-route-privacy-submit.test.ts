@@ -39,6 +39,9 @@ vi.mock(
   '../../packages/cms-cli/template/site/src/lib/site/server/operations',
   () => import('../support/recipe-routes/site')
 );
+vi.mock('@carlinacms/sveltekit/server/locale', async (original) =>
+  (await import('../support/recipe-routes/mocks')).locale(original)
+);
 vi.mock(
   '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure',
   async (original) =>
@@ -324,17 +327,29 @@ describe('Privacy settings submit route with an optional purpose', () => {
     ).toHaveBeenCalledOnce();
   });
 
-  it('redirects to the locale path of the request without validating the locale', async () => {
+  it('redirects to the locale path of an installed locale', async () => {
     registerHandler();
-    for (const locale of ['pl', 'de', 'x y']) {
-      const response = await respond(
-        submission({ locale, idempotencyKey: randomUUID() })
-      );
-      expect(response.status).toBe(303);
-      expect(response.headers.get('location')).toBe(
-        `${ORIGIN}/${encodeURIComponent(locale)}/privacy-settings?saved=1`
-      );
-    }
+    const response = await respond(
+      submission({ locale: 'pl', idempotencyKey: randomUUID() })
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(
+      `${ORIGIN}/pl/privacy-settings?saved=1`
+    );
+  });
+
+  it.each([
+    ['a locale the site does not install', 'de'],
+    ['a malformed locale', 'x y']
+  ])('answers 404 for %s before the guard runs', async (_label, locale) => {
+    const handler = registerHandler();
+    const response = await respond(
+      submission({ locale, idempotencyKey: randomUUID() })
+    );
+    expect(response.status).toBe(404);
+    expect(response.headers.get('location')).toBeNull();
+    expect(handler).not.toHaveBeenCalled();
+    expect(storedClaims().size).toBe(0);
   });
 
   it('answers 409 for a different submission under the same idempotency key', async () => {
@@ -478,30 +493,39 @@ describe('Privacy settings submit route with an optional purpose', () => {
     expect(response.status).toBe(503);
   });
 
-  it('has no error handling around guard port creation', async () => {
+  it('answers 503 when the guard ports cannot be created', async () => {
     registerHandler();
     failGuardPortCreation();
-    // PINNED (possible defect): the route has no try/catch, so an outage while
-    // creating the guard ports escapes as an exception (SvelteKit answers 500)
-    // instead of a bounded 503 as the Stripe webhook route gives.
-    const result = await outcome(() => route.POST(submission().event));
-    expect(result.kind).toBe('thrown');
+    expect((await respond(submission())).status).toBe(503);
   });
 
-  it('has no error handling around the composition services', async () => {
+  it('answers 503 when the composition services fail', async () => {
     registerHandler();
     state.servicesFailure = new Error('composition unavailable');
-    // PINNED (possible defect): as above, a services failure escapes as an exception.
-    const result = await outcome(() => route.POST(submission().event));
-    expect(result.kind).toBe('thrown');
+    expect((await respond(submission())).status).toBe(503);
   });
 
-  it('has no error handling around a failing site database read', async () => {
+  it('answers 503 when the site database read fails', async () => {
     registerHandler();
     state.databaseFailure = new Error('database unavailable');
-    // PINNED (possible defect): as above.
-    const result = await outcome(() => route.POST(submission().event));
-    expect(result.kind).toBe('thrown');
+    expect((await respond(submission())).status).toBe(503);
+  });
+
+  it('answers 503 when the locale lookup fails', async () => {
+    const handler = registerHandler();
+    state.localeFailure = new Error('settings unavailable');
+    expect((await respond(submission())).status).toBe(503);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('answers 503 when the operation throws past the guard', async () => {
+    state.operations.set(
+      OPERATION_ID,
+      vi.fn(async () => {
+        throw new Error('unexpected');
+      })
+    );
+    expect((await respond(submission())).status).toBe(503);
   });
 
   it('uses a version 4 uuid as the stored reference', async () => {

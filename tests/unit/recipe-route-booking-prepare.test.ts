@@ -601,18 +601,16 @@ describe('Booking prepare-payment-details action', () => {
       });
       state.operations.set(OPERATION, operation);
       const { result } = await send({ resume: 'valid' });
-      // PINNED (possible defect): the route reads publicProtocolBrowserRetryKey
-      // after retryPublicProtocolRequest has consumed the request (+page.server.ts
-      // line 1031), so no retryIdempotencyKey reaches the form. `confirm` reads it
-      // before the retry and does return one.
+      // The key is read before the retry consumes the request, as `confirm`
+      // does, so the form resubmits with the key of the released claim.
       const data = expectFailure(result, 503);
       expect(data).toEqual({
         success: false,
         formError: 'temporary',
         values: expect.objectContaining({ given_name: 'Ada' }),
-        termsAcknowledged: true
+        termsAcknowledged: true,
+        retryIdempotencyKey: KEY
       });
-      expect(data).not.toHaveProperty('retryIdempotencyKey');
       expect(claimStatuses()).toEqual(['retryable']);
     });
 

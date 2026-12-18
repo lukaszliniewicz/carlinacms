@@ -975,6 +975,7 @@ export const actions = {
         );
     } catch (cause) {
       if (isBookingPublicReservationTransientFailure(cause)) {
+        const retryIdempotencyKey = publicProtocolBrowserRetryKey(guarded);
         const retried = await retryPublicProtocolRequest(
           guarded,
           createPublicProtocolTransientFailure()
@@ -983,7 +984,7 @@ export const actions = {
           retried,
           presentation,
           event.setHeaders,
-          publicProtocolBrowserRetryKey(guarded)
+          retryIdempotencyKey
         );
       }
       const completed = await completePublicProtocolRequest(guarded, {

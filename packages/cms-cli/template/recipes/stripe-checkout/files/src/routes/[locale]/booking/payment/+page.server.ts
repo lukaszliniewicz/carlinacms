@@ -34,10 +34,10 @@ export const load = (async ({ params, request, cookies, setHeaders }) => {
     'x-robots-tag': 'noindex, nofollow'
   });
   const locale = params.locale;
-  if (!LOCALE.test(locale) || !(await getSiteLocale(locale)))
-    throw error(404, 'Not found.');
+  if (!LOCALE.test(locale)) throw error(404, 'Not found.');
   let runtime: BookingPublicReservationRuntime;
   try {
+    if (!(await getSiteLocale(locale))) throw error(404, 'Not found.');
     const services = siteComposition.services(booking);
     runtime = bookingPublicReservationRuntime(services);
     const abuse = bookingAbuseProtection(services);

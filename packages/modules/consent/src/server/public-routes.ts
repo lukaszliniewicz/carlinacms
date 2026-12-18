@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { error, type Cookies } from '@sveltejs/kit';
+import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import type {
   SiteComposition,
@@ -123,6 +124,131 @@ function hasCompletedPreferenceProof(
   );
 }
 
+const ROUTE_LOCALE = /^[a-z][a-z0-9-]{0,34}$/u;
+
+/**
+ * Everything after the policy checks. The caller bounds any failure of the
+ * site settings, composition, guard ports or database to an empty 503.
+ */
+async function submitPreferences(
+  options: ConsentPreferenceSubmitOptions,
+  event: ConsentPreferenceSubmitEvent,
+  policy: ConsentPreferencePolicy
+): Promise<Response> {
+  const locale = event.params.locale;
+  if (!ROUTE_LOCALE.test(locale) || !(await getSiteLocale(locale))) {
+    return new Response(null, { status: 404 });
+  }
+  const services = options.composition.services(options.contribution);
+  const { protocol } = services;
+  const csrfCookieName = protocol.boundCsrfProtector.cookieOptions().name;
+  const databasePorts = createDatabaseBackedPublicProtocolGuardPorts({
+    database: options.database() as unknown as PublicProtocolDatabase,
+    canonicalOrigin: protocol.canonicalOrigin,
+    allowLoopbackHttpDevelopment: protocol.allowLoopbackHttpDevelopment,
+    policies: {
+      [policy.publicProtocolId]: {
+        windowSeconds: 60,
+        maxRequests: 20,
+        idempotencyTtlSeconds: 24 * 60 * 60,
+        maxRetryAfterSeconds: 60
+      }
+    },
+    keyedProtector: protocol.publicProtocolKeyedProtector,
+    durableHandoffVerifier: ({ proof, protocolId, correlationId }) =>
+      services.preferenceRepository.verifyPreferenceHandoff({
+        proofId: proof.id,
+        protocolId,
+        correlationId
+      })
+  });
+  const ports = {
+    ...databasePorts,
+    csrf: {
+      validate: ({
+        request,
+        submittedToken
+      }: {
+        readonly request: Request;
+        readonly submittedToken: string;
+      }) => {
+        const header = request.headers.get('cookie');
+        const subject = readUniquePublicProtocolCookie(
+          header,
+          protocol.subjectCookie.name
+        );
+        const csrf = readUniquePublicProtocolCookie(header, csrfCookieName);
+        return (
+          subject.kind === 'present' &&
+          csrf.kind === 'present' &&
+          protocol.boundCsrfProtector.validate(
+            subject.value,
+            csrf.value,
+            submittedToken
+          )
+        );
+      }
+    }
+  };
+  const guarded = await guardPublicProtocolRequest(
+    {
+      request: event.request,
+      operationId: policy.publicProtocolId,
+      registry: options.operationRegistry(),
+      partition: `ip:${event.getClientAddress()}`,
+      maxBodyBytes: 16 * 1024,
+      acceptedContentTypes: ['application/x-www-form-urlencoded'],
+      cookieAuthenticated: false
+    },
+    ports
+  );
+  if (!guarded.ok) {
+    return guarded.replayed && responseIsSafeSuccess(guarded.response)
+      ? savedRedirect(event.request, event.params.locale)
+      : guarded.response;
+  }
+  const form = await parsePublicProtocolFormBody(guarded);
+  if (!form.ok) return form.response;
+  if (!noticeRouteValuesAreRenderable(form.value)) {
+    return completePublicProtocolRequest(guarded, { ok: false });
+  }
+
+  const subject = readUniquePublicProtocolCookie(
+    event.request.headers.get('cookie'),
+    protocol.subjectCookie.name
+  );
+  if (subject.kind !== 'present') {
+    return completePublicProtocolRequest(guarded, { ok: false });
+  }
+  const protectedTokenCandidates =
+    await protocol.subjectTokenProtector.protectForLookup(subject.value);
+  const protectedToken = protectedTokenCandidates[0];
+  if (!protectedToken) {
+    return completePublicProtocolRequest(guarded, { ok: false });
+  }
+  const result =
+    await invokeGuardedPublicProtocolOperation<ConsentPreferenceReplaceResult>(
+      guarded,
+      { protectedToken, protectedTokenCandidates, entries: form.value }
+    );
+  if (!hasCompletedPreferenceProof(result)) {
+    return completePublicProtocolRequest(guarded, { ok: false });
+  }
+  const completed = await completePublicProtocolRequest(guarded, {
+    ok: true,
+    response: {
+      status: 200,
+      body: {
+        result: { code: 'preferences_saved', reference: result.data.proof.id }
+      }
+    },
+    durableHandoffProof: result.data.proof
+  });
+  return responseIsSafeSuccess(completed)
+    ? savedRedirect(event.request, event.params.locale)
+    : completed;
+}
+
 /**
  * `POST /[locale]/privacy-settings/submit`: the guarded browser form that
  * replaces the visitor's consent preferences, then redirects to `?saved=1`.
@@ -140,114 +266,11 @@ export function createConsentPreferenceSubmit(
       return new Response(null, { status: 503 });
     }
 
-    const services = options.composition.services(options.contribution);
-    const { protocol } = services;
-    const csrfCookieName = protocol.boundCsrfProtector.cookieOptions().name;
-    const databasePorts = createDatabaseBackedPublicProtocolGuardPorts({
-      database: options.database() as unknown as PublicProtocolDatabase,
-      canonicalOrigin: protocol.canonicalOrigin,
-      allowLoopbackHttpDevelopment: protocol.allowLoopbackHttpDevelopment,
-      policies: {
-        [policy.publicProtocolId]: {
-          windowSeconds: 60,
-          maxRequests: 20,
-          idempotencyTtlSeconds: 24 * 60 * 60,
-          maxRetryAfterSeconds: 60
-        }
-      },
-      keyedProtector: protocol.publicProtocolKeyedProtector,
-      durableHandoffVerifier: ({ proof, protocolId, correlationId }) =>
-        services.preferenceRepository.verifyPreferenceHandoff({
-          proofId: proof.id,
-          protocolId,
-          correlationId
-        })
-    });
-    const ports = {
-      ...databasePorts,
-      csrf: {
-        validate: ({
-          request,
-          submittedToken
-        }: {
-          readonly request: Request;
-          readonly submittedToken: string;
-        }) => {
-          const header = request.headers.get('cookie');
-          const subject = readUniquePublicProtocolCookie(
-            header,
-            protocol.subjectCookie.name
-          );
-          const csrf = readUniquePublicProtocolCookie(header, csrfCookieName);
-          return (
-            subject.kind === 'present' &&
-            csrf.kind === 'present' &&
-            protocol.boundCsrfProtector.validate(
-              subject.value,
-              csrf.value,
-              submittedToken
-            )
-          );
-        }
-      }
-    };
-    const guarded = await guardPublicProtocolRequest(
-      {
-        request: event.request,
-        operationId: policy.publicProtocolId,
-        registry: options.operationRegistry(),
-        partition: `ip:${event.getClientAddress()}`,
-        maxBodyBytes: 16 * 1024,
-        acceptedContentTypes: ['application/x-www-form-urlencoded'],
-        cookieAuthenticated: false
-      },
-      ports
-    );
-    if (!guarded.ok) {
-      return guarded.replayed && responseIsSafeSuccess(guarded.response)
-        ? savedRedirect(event.request, event.params.locale)
-        : guarded.response;
+    try {
+      return await submitPreferences(options, event, policy);
+    } catch {
+      return new Response(null, { status: 503 });
     }
-    const form = await parsePublicProtocolFormBody(guarded);
-    if (!form.ok) return form.response;
-    if (!noticeRouteValuesAreRenderable(form.value)) {
-      return completePublicProtocolRequest(guarded, { ok: false });
-    }
-
-    const subject = readUniquePublicProtocolCookie(
-      event.request.headers.get('cookie'),
-      protocol.subjectCookie.name
-    );
-    if (subject.kind !== 'present') {
-      return completePublicProtocolRequest(guarded, { ok: false });
-    }
-    const protectedTokenCandidates =
-      await protocol.subjectTokenProtector.protectForLookup(subject.value);
-    const protectedToken = protectedTokenCandidates[0];
-    if (!protectedToken) {
-      return completePublicProtocolRequest(guarded, { ok: false });
-    }
-    const result =
-      await invokeGuardedPublicProtocolOperation<ConsentPreferenceReplaceResult>(
-        guarded,
-        { protectedToken, protectedTokenCandidates, entries: form.value }
-      );
-    if (!hasCompletedPreferenceProof(result)) {
-      return completePublicProtocolRequest(guarded, { ok: false });
-    }
-    const completed = await completePublicProtocolRequest(guarded, {
-      ok: true,
-      response: {
-        status: 200,
-        body: {
-          result: { code: 'preferences_saved', reference: result.data.proof.id }
-        }
-      },
-      durableHandoffProof: result.data.proof
-    });
-    return responseIsSafeSuccess(completed)
-      ? savedRedirect(event.request, event.params.locale)
-      : completed;
   };
 }
 

@@ -164,14 +164,14 @@ describe('payment page load', () => {
     expect(state.runtimeLocales).toEqual([]);
   });
 
-  it('does not catch a failing locale lookup', async () => {
-    // PINNED (possible defect): the locale lookup sits outside the route's
-    // try block, so SvelteKit would answer 500 where the rest of the route
-    // gives a bounded 503 (payment/+page.server.ts, getSiteLocale call).
-    const failure = new Error('settings unavailable');
-    state.localeFailure = failure;
+  it('answers 503 when the locale lookup fails', async () => {
+    state.localeFailure = new Error('settings unavailable');
     const { result } = await load('en');
-    expect(result).toEqual({ kind: 'thrown', error: failure });
+    expect(result).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Payment is temporarily unavailable.'
+    });
   });
 
   it('uses the base runtime, not a locale runtime', async () => {
@@ -576,15 +576,10 @@ describe('payment start action', () => {
       expect(state.runtimeLocales).toEqual([]);
     });
 
-    it('does not catch a failing locale lookup', async () => {
-      // PINNED (possible defect): the locale lookup runs before the route's
-      // try block, so a failed settings read surfaces as an uncaught error
-      // (SvelteKit answers 500) instead of the bounded 503 used elsewhere
-      // (payment/start/+server.ts, getSiteLocale call).
-      const failure = new Error('settings unavailable');
-      state.localeFailure = failure;
-      const { result } = await run();
-      expect(result).toEqual({ kind: 'thrown', error: failure });
+    it('answers 503 with no-store when the locale lookup fails', async () => {
+      state.localeFailure = new Error('settings unavailable');
+      expectNoStore(await response(), 503);
+      expect(state.runtimeLocales).toEqual([]);
     });
 
     it.each([
