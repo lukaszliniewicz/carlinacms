@@ -32,7 +32,7 @@
   } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
   import type { Action } from 'svelte/action';
-  import type { Locale } from '@carlinacms/core/content-types';
+  import type { LocaleCode } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {
     useInterfaceFormat,
@@ -69,7 +69,7 @@
     onpreview,
     onhistory
   }: {
-    locale: Locale;
+    locale: LocaleCode;
     status: 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
     /** The request in flight, named in the status. */
     pending?: 'save' | 'publish' | 'unpublish' | null;

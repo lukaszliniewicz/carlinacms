@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Locale } from '@carlinacms/core/content-types';
+  import type { LocaleCode } from '@carlinacms/core/content-types';
   import type { PersonRecord } from '../types';
   import {
     fallbackLocaleMessages,
@@ -14,7 +14,7 @@
     messages = fallbackLocaleMessages(locale)
   }: {
     members: PersonRecord[];
-    locale: Locale;
+    locale: LocaleCode;
     messages?: LocaleMessages;
   } = $props();
   const resolvedMessages = $derived(withPeopleLocaleMessages(messages, locale));

@@ -1,4 +1,4 @@
-import type { Locale } from '@carlinacms/core/content-types';
+import type { LocaleCode } from '@carlinacms/core/content-types';
 import type { ResponsiveImageSource } from '@carlinacms/core/media-derivatives';
 
 export interface NewsConfiguration {
@@ -28,7 +28,7 @@ export interface NewsAuthorAttribution {
 }
 
 export interface NewsAuthorLocalization {
-  locale: Locale;
+  locale: LocaleCode;
   displayName: string;
   biographyHtml?: string;
   portraitAlt?: string;
@@ -53,7 +53,7 @@ export interface NewsAuthorProfile {
  */
 export interface NewsPersonRecord {
   reference: string;
-  locale: Locale;
+  locale: LocaleCode;
   displayName: string;
   biographyHtml?: string;
   image?: string;
@@ -70,9 +70,9 @@ export interface NewsPersonRecord {
 export interface NewsPersonProvider {
   resolve(
     reference: string,
-    locale: Locale
+    locale: LocaleCode
   ): Promise<NewsPersonRecord | undefined>;
-  list?(locale: Locale): Promise<readonly NewsPersonRecord[]>;
+  list?(locale: LocaleCode): Promise<readonly NewsPersonRecord[]>;
 }
 
 export interface NewsPageMetadata {
@@ -90,7 +90,7 @@ export interface NewsPageMetadata {
 export interface ArticleSummary {
   id: string;
   pageGroupId: string;
-  locale: Locale;
+  locale: LocaleCode;
   slug: string;
   title: string;
   introduction: string;

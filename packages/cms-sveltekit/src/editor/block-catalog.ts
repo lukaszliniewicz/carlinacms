@@ -1,4 +1,4 @@
-import type { Locale } from '@carlinacms/core/content-types';
+import type { LocaleCode } from '@carlinacms/core/content-types';
 import type { EditableFieldDefinition } from '@carlinacms/core/editable-surfaces';
 import {
   initialDataBlockValues,
@@ -249,7 +249,7 @@ export function registeredBlockAuthoringGuide(
 
 export function paletteBlockTemplate(
   kind: PaletteBlockKind,
-  locale: Locale,
+  locale: LocaleCode,
   prefix: string,
   id: string = createEditorId(),
   dynamicBlocks: DynamicBlockDefinition[] = []
@@ -325,7 +325,7 @@ export function paletteBlockTemplate(
 
 export function localizeManagedBlock(
   block: TranslationHtmlBlock,
-  locale: Locale,
+  locale: LocaleCode,
   id: string,
   dynamicBlocks: DynamicBlockDefinition[] = []
 ): TranslationHtmlBlock {

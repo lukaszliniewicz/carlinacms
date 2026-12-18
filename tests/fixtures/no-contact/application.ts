@@ -18,7 +18,7 @@ import { createPeopleApiRoutes } from '@carlinacms/module-people/server/rest';
 import {
   createPageOperationRegistrations,
   createServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import type { CmsMcpApplication } from '@carlinacms/agent/mcp-server';
 
 const emptyPeopleQuery = {

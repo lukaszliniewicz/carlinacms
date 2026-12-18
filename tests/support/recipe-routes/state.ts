@@ -5,7 +5,7 @@ import {
   createCmsRegistry,
   type CmsModule
 } from '@carlinacms/core/cms-registry';
-import type { OperationContext } from '@carlinacms/agent/operations';
+import type { OperationContext } from '@carlinacms/sveltekit/server/operations';
 import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import type { PublicProtocolDatabase } from '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure';
 import { coreCmsModule } from '@carlinacms/core/core-module';

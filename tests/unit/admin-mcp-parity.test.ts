@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ApiCredential } from '@carlinacms/agent/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import { createAgentAccessAdminScreens } from '@carlinacms/agent/admin/agent-access';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import {

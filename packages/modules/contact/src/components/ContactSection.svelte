@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { Locale } from '@carlinacms/core/content-types';
+  import type { LocaleCode } from '@carlinacms/core/content-types';
   import {
     fallbackContactLocaleMessages,
     type ContactLocaleMessages
@@ -21,7 +21,7 @@
     settingsUpdateUrl,
     editorNotice
   }: {
-    locale: Locale;
+    locale: LocaleCode;
     settings: EditableContactSettings;
     messages?: ContactLocaleMessages;
     privacyHref: string;

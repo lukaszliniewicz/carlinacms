@@ -1,5 +1,5 @@
 import type {
-  Locale,
+  LocaleCode,
   PageContent,
   SiteLocale
 } from '@carlinacms/core/content-types';
@@ -36,7 +36,7 @@ export function resolveSeo(
   alternateInput: PageContent | PageContent[],
   options: {
     site: Pick<SiteDefinition, 'organization'>;
-    primaryLocale: Locale;
+    primaryLocale: LocaleCode;
     defaultSocialImage?: string;
     brand?: ResolvedBrandProfile;
     siteSeo?: SiteSeoPayload;
@@ -124,7 +124,7 @@ export function resolveSeo(
 
 export function structuredData(
   page: PageContent,
-  locale: Locale,
+  locale: LocaleCode,
   organizationDetails: {
     name?: string;
     siteName?: string;
@@ -273,7 +273,7 @@ export function structuredData(
 
 export interface SeoPresentationOptions {
   readonly site: Pick<SiteDefinition, 'name' | 'organization'>;
-  readonly primaryLocale: Locale;
+  readonly primaryLocale: LocaleCode;
   readonly defaultSocialImage?: string;
   readonly organization?: {
     name?: string;

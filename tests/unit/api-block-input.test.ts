@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assembleApiBlocks,
   validateRawBodyIdentity
-} from '@carlinacms/agent/block-input';
+} from '@carlinacms/sveltekit/server/api/block-input';
 
 describe('structured API block input', () => {
   it('assembles one stable top-level element per supplied block', () => {

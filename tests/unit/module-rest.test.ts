@@ -20,10 +20,8 @@ import type {
 import { agentToolName } from '@carlinacms/core/site-definition';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
-import {
-  createOpenApiDocument,
-  createServerOperationRegistry
-} from '@carlinacms/agent/operations';
+import { createOpenApiDocument } from '@carlinacms/agent/operations';
+import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import {
   createApiRouter,
   type ApiRoute,

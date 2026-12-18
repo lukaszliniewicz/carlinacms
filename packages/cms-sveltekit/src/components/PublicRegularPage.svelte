@@ -2,7 +2,7 @@
   import { splitAtManagedBlock } from '@carlinacms/sveltekit/content/dynamic-blocks';
   import type {
     CoreSiteSettings,
-    Locale,
+    LocaleCode,
     NavItem,
     PageContent,
     SiteLocale
@@ -35,7 +35,7 @@
     page: PageContent;
     alternates?: PageContent[];
     locales?: SiteLocale[];
-    locale: Locale;
+    locale: LocaleCode;
     messages?: LocaleMessages;
     navigation: NavItem[];
     settings: CoreSiteSettings;

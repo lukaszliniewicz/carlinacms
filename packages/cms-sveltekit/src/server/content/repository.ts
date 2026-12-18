@@ -1,5 +1,8 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import type { CorePageContent, Locale } from '@carlinacms/core/content-types';
+import type {
+  CorePageContent,
+  LocaleCode
+} from '@carlinacms/core/content-types';
 import { db } from '@carlinacms/sveltekit/server/db';
 import {
   navigationItems,
@@ -34,7 +37,7 @@ type PageContent = CorePageContent<string>;
 
 export interface LocalizedSettingsRecord {
   [key: string]: any;
-  locale: Locale;
+  locale: LocaleCode;
   id?: string;
   lockVersion?: number;
   defaultHeroVariant?: 'split' | 'overlay';
@@ -57,7 +60,7 @@ export function mapDbPage(row: typeof pages.$inferSelect): PageContent {
     id: row.id,
     seedKey: row.seedKey ?? `page:${row.kind}`,
     pageGroupId: row.pageGroupId,
-    locale: row.locale as Locale,
+    locale: row.locale as LocaleCode,
     slug: row.slug,
     kind: row.kind,
     status: row.status as 'draft' | 'published',
@@ -204,7 +207,7 @@ async function getPublicationStates(pageIds: readonly string[]) {
 }
 
 export async function getPage(
-  locale: Locale,
+  locale: LocaleCode,
   selector: {
     kind?: string;
     slug?: string;
@@ -291,7 +294,7 @@ export async function getPage(
   );
 }
 
-export async function getAllPages(locale?: Locale, includeDrafts = false) {
+export async function getAllPages(locale?: LocaleCode, includeDrafts = false) {
   if (db) {
     if (!includeDrafts) {
       const conditions = [];
@@ -382,7 +385,7 @@ export async function getPageVariants(
   });
 }
 
-export async function getNavigation(locale: Locale) {
+export async function getNavigation(locale: LocaleCode) {
   return memoizeRequest(`navigation:${locale}`, () =>
     memoizeServer(`navigation:${locale}`, 15_000, async () => {
       if (db) {
@@ -415,7 +418,7 @@ export async function getNavigation(locale: Locale) {
 }
 
 export async function getSettings(
-  locale: Locale
+  locale: LocaleCode
 ): Promise<LocalizedSettingsRecord> {
   return memoizeRequest(`settings:${locale}`, () =>
     memoizeServer(`settings:${locale}`, 15_000, async () => {

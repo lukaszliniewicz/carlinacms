@@ -2,8 +2,11 @@ import { fail } from '@sveltejs/kit';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { engineAdminScreenIds } from '@carlinacms/sveltekit/admin/screen-ids';
 import type { AdminScreen } from '@carlinacms/sveltekit/server/admin/router';
-import { API_SCOPES, type ApiScope } from '@carlinacms/agent/auth';
-import { AGENT_SCOPE_PROFILES } from '@carlinacms/agent/scopes';
+import {
+  API_SCOPES,
+  type ApiScope
+} from '@carlinacms/sveltekit/server/api/auth';
+import { AGENT_SCOPE_PROFILES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
   mcpResource,
   protectedResourceMetadataUrl

@@ -1,6 +1,6 @@
 import type {
   CorePageContent,
-  Locale,
+  LocaleCode,
   NavItem
 } from '@carlinacms/core/content-types';
 import { serializeDataBlock } from '@carlinacms/core/data-blocks';
@@ -21,7 +21,7 @@ const callToAction = (values: Record<string, unknown>) =>
   });
 
 function page(
-  locale: Locale,
+  locale: LocaleCode,
   slug: string,
   h1: string,
   introduction: string,
@@ -230,13 +230,13 @@ export const settings: Record<string, Record<string, unknown>> = {
   }
 };
 
-export function pageByKind(locale: Locale, kind: string) {
+export function pageByKind(locale: LocaleCode, kind: string) {
   return pages.find(
     (candidate) => candidate.locale === locale && candidate.kind === kind
   );
 }
 
-export function pageBySlug(locale: Locale, slug: string) {
+export function pageBySlug(locale: LocaleCode, slug: string) {
   return pages.find(
     (candidate) => candidate.locale === locale && candidate.slug === slug
   );

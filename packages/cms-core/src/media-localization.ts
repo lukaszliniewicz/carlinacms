@@ -5,7 +5,7 @@ export interface MediaLocalizationRow {
   readonly alt: string;
 }
 
-export interface LegacyMediaAltFields {
+interface LegacyMediaAltFields {
   readonly altEn?: string | null;
   readonly altDe?: string | null;
 }

@@ -114,7 +114,7 @@ async function loadEngine() {
     import('@carlinacms/module-people/server/runtime'),
     import('@carlinacms/module-people/definition'),
     import('@carlinacms/module-people/server/operations'),
-    import('@carlinacms/agent/operations'),
+    import('@carlinacms/sveltekit/server/operations'),
     import('@carlinacms/core/cms-registry'),
     import('@carlinacms/sveltekit/server/api/auth'),
     import('@carlinacms/sveltekit/server/server-cache')

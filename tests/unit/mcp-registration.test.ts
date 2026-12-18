@@ -1,6 +1,9 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ApiCredential, ApiScope } from '@carlinacms/agent/auth';
+import type {
+  ApiCredential,
+  ApiScope
+} from '@carlinacms/sveltekit/server/api/auth';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import { agentResourceUri } from '@carlinacms/core/site-definition';
 import { northstarSiteDefinition } from '$lib/site/definition';

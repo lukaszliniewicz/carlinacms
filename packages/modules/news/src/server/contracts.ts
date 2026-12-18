@@ -4,7 +4,7 @@ import {
   idempotencyKeySchema,
   pageLockBodySchema,
   slugSchema
-} from '@carlinacms/agent/contracts';
+} from '@carlinacms/sveltekit/server/api/contracts';
 
 export const listArticlesInputSchema = z.object({}).strict();
 

@@ -7,7 +7,7 @@ import {
 import {
   operationContextFromEditor,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import { buildDocumentationNavigation } from '../navigation';
 import type { DocumentationTreeNode } from '../types';
 import { getDocumentationConfiguration } from './configuration';

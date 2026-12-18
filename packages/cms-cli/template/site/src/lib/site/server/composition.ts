@@ -1,4 +1,4 @@
-import type { ServerOperationRegistry } from '@carlinacms/agent/operations';
+import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import { composeSite } from '@carlinacms/sveltekit/server/composition';
 import { siteDefinition } from '../definition';
 import { siteCmsRegistry } from '../registry';

@@ -1,7 +1,10 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { McpServer } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { API_SCOPES, type ApiCredential } from '@carlinacms/agent/auth';
+import {
+  API_SCOPES,
+  type ApiCredential
+} from '@carlinacms/sveltekit/server/api/auth';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import { agentToolName } from '@carlinacms/core/site-definition';
 import {

@@ -2,8 +2,8 @@ import {
   operationActor,
   operationActorSurface,
   type OperationContext
-} from '@carlinacms/agent/operations/context';
-import type { OperationRegistration } from '@carlinacms/agent/operations/registry';
+} from '@carlinacms/sveltekit/server/operation-context';
+import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
 import {
   addArticle,
   archiveArticle,

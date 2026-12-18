@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
-import type { ApiCredential } from '@carlinacms/agent/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
   mcpOperationToolName,
   registerMcpOperation
@@ -19,7 +19,7 @@ import {
 import {
   operationContextFromCredential,
   type ServerOperationRegistry
-} from '@carlinacms/agent/operations';
+} from '@carlinacms/sveltekit/server/operations';
 import type { NewsOperationContract } from './operations';
 import {
   archiveArticleInputSchema,
@@ -33,7 +33,7 @@ import {
   updateNewsConfigurationInputSchema,
   updateArticleMetadataInputSchema
 } from './contracts';
-import { toolEnvelopeSchema } from '@carlinacms/agent/contracts';
+import { toolEnvelopeSchema } from '@carlinacms/sveltekit/server/api/contracts';
 
 export type NewsMcpRegistrationPhase =
   'read' | 'write' | 'publish' | 'configuration';

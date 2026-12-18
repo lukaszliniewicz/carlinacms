@@ -607,7 +607,7 @@
       ]
     },
     "Knip duplicates": {
-      "reason": "Nineteen existing public aliases retain direct identity and are marked with the supported @alias tag.",
+      "reason": "Eighteen existing public aliases retain direct identity and are marked with the supported @alias tag.",
       "removal": "A separately reviewed API change removes the compatibility name.",
       "paths": [
         "packages/integration-stripe-checkout/src/adapter.ts",
@@ -615,8 +615,7 @@
         "packages/modules/booking/src/server/payment-schedule.ts",
         "packages/modules/booking/src/server/privacy-participant.ts",
         "packages/modules/consent/src/server/privacy-participant.ts",
-        "packages/modules/crm/src/server/privacy-participant.ts",
-        "packages/cms-sveltekit/src/server/content/sanitize.ts"
+        "packages/modules/crm/src/server/privacy-participant.ts"
       ]
     }
   },

@@ -1,4 +1,4 @@
-import type { Locale } from '@carlinacms/core/content-types';
+import type { LocaleCode } from '@carlinacms/core/content-types';
 import type { PersonRecord } from '../types';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { memoizeRequest } from '@carlinacms/sveltekit/server/request-cache';
@@ -11,14 +11,14 @@ export interface PublicPeopleQueryOptions {
 
 export interface PublicPeopleQuery {
   list(
-    locale: Locale,
+    locale: LocaleCode,
     options?: PublicPeopleQueryOptions
   ): Promise<PersonRecord[]>;
 }
 
 export interface PublicPeopleQueryConfiguration {
   fallback?(
-    locale: Locale
+    locale: LocaleCode
   ): readonly PersonRecord[] | Promise<readonly PersonRecord[]>;
 }
 
@@ -39,7 +39,7 @@ export function projectPublicPersonRecord(person: PersonRecord): PersonRecord {
 }
 
 async function loadPeople(
-  locale: Locale,
+  locale: LocaleCode,
   includeDrafts: boolean,
   fallback?: PublicPeopleQueryConfiguration['fallback']
 ): Promise<PersonRecord[]> {
@@ -57,7 +57,7 @@ export function createPublicPeopleQuery(
   configuration: PublicPeopleQueryConfiguration = {}
 ): PublicPeopleQuery {
   return Object.freeze({
-    list(locale: Locale, options: PublicPeopleQueryOptions = {}) {
+    list(locale: LocaleCode, options: PublicPeopleQueryOptions = {}) {
       const includeDrafts = options.includeDrafts === true;
       const key = `people:${locale}:${includeDrafts ? 'drafts' : 'published'}`;
       return memoizeRequest(key, () =>
