@@ -1,16 +1,13 @@
 import { z } from 'zod';
-import type {
-  ApiRoute,
-  ApiRouteHandler
-} from '@carlinacms/sveltekit/server/api/router';
-import type { ModuleApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import type { ApiRoute, ApiRouteHandler } from '@carlinacms/agent/router';
+import type { ModuleApiRoutes } from '@carlinacms/agent/routes';
 import {
   invokeRestCommand,
   invokeRestQuery,
   parseRestInput,
   type RestInvoke,
   type RestRouteEvent
-} from '@carlinacms/sveltekit/server/api/rest-handler';
+} from '@carlinacms/agent/rest-handler';
 import {
   operationContextFromCredential,
   type ServerOperationRegistry

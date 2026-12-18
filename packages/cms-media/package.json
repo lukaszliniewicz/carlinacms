@@ -41,6 +41,7 @@
     "./server/routes": "./src/server/routes.ts"
   },
   "dependencies": {
+    "@carlinacms/agent": "workspace:0.10.0",
     "@carlinacms/core": "workspace:0.10.0",
     "@carlinacms/sveltekit": "workspace:0.10.0",
     "drizzle-orm": "0.45.4",

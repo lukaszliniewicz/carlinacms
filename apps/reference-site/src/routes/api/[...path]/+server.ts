@@ -1,6 +1,6 @@
 import { createMediaApiRoutes } from '@carlinacms/media/server/mount';
-import { createApiRouter } from '@carlinacms/sveltekit/server/api/router';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import { createApiRouter } from '@carlinacms/agent/router';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import { createNorthstarCmsMcpHandler } from '$lib/site/server/mcp';
 import { getOperationRegistry } from '$lib/site/server/operations';

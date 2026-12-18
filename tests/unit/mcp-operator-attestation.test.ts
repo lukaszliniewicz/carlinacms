@@ -17,16 +17,16 @@ import { agentToolName } from '@carlinacms/core/site-definition';
 import {
   moduleResultEnvelope,
   registerModuleMcpOperations
-} from '@carlinacms/sveltekit/server/api/mcp/module-operations';
+} from '@carlinacms/agent/mcp/module-operations';
 import {
   OPERATOR_ATTESTATION_FIELD,
   registerMcpOperation
-} from '@carlinacms/sveltekit/server/api/mcp/operation-registration';
+} from '@carlinacms/agent/mcp/operation-registration';
 import {
   success,
   toolEnvelopeSchema,
   toolResult
-} from '@carlinacms/sveltekit/server/api/mcp/tool-result';
+} from '@carlinacms/agent/mcp/tool-result';
 import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import { northstarMcpApplication } from '$lib/site/server/mcp';

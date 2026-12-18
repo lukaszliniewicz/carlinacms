@@ -276,6 +276,9 @@ importers:
 
   packages/cms-media:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../cms-core
@@ -477,6 +480,9 @@ importers:
 
   packages/modules/booking:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
@@ -504,6 +510,9 @@ importers:
 
   packages/modules/calendar:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
@@ -531,6 +540,9 @@ importers:
 
   packages/modules/consent:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
@@ -585,6 +597,9 @@ importers:
 
   packages/modules/crm:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core
@@ -672,6 +687,9 @@ importers:
 
   packages/modules/payments:
     dependencies:
+      '@carlinacms/agent':
+        specifier: workspace:0.10.0
+        version: link:../../cms-agent
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:../../cms-core

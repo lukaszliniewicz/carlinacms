@@ -6,7 +6,7 @@ import {
   failure,
   isTransientConflictCode,
   resultCode
-} from '@carlinacms/sveltekit/server/api/mcp/tool-result';
+} from '@carlinacms/agent/mcp/tool-result';
 
 const root = join(import.meta.dirname, '..', '..');
 

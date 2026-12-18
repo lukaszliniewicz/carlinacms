@@ -1,8 +1,5 @@
 import type { AdminScreen } from '@carlinacms/sveltekit/server/admin/router';
-import type {
-  ApiRoute,
-  ApiRouteHandler
-} from '@carlinacms/sveltekit/server/api/router';
+import type { ApiRoute, ApiRouteHandler } from '@carlinacms/agent/router';
 import { engineAdminScreenIds } from '@carlinacms/sveltekit/admin/screen-ids';
 import {
   importOpenverseFromAdmin,
