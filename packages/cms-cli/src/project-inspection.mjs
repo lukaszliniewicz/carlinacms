@@ -1009,7 +1009,10 @@ export function createProjectInspector({ packageDirectory }) {
     const missingDefaultMounts =
       profile?.records
         .filter(
-          (record) => record.status === 'missing' || record.status === 'new'
+          (record) =>
+            record.status === 'missing' ||
+            record.status === 'new' ||
+            (record.status === 'blocked' && !record.localSha256)
         )
         .map((record) => record.path) ?? [];
     if (missingDefaultMounts.length) {
@@ -1066,6 +1069,31 @@ export function createProjectInspector({ packageDirectory }) {
           'ok',
           'profile-drift',
           'Framework-managed mounts are synchronized with the installed profile.'
+        );
+      }
+      const blocked = profile.records.filter(
+        (record) => record.status === 'blocked'
+      );
+      if (blocked.length) {
+        addResult(
+          report,
+          'warning',
+          'profile-blocked',
+          `${blocked.length} profile update${
+            blocked.length === 1 ? ' is' : 's are'
+          } held back because ${
+            blocked.length === 1 ? 'it imports' : 'they import'
+          } site modules the site lacks: ${blocked
+            .map(
+              (record) => `${record.path} (${record.missingImports.join(', ')})`
+            )
+            .join('; ')}.`,
+          {
+            blocked: blocked.map((record) => ({
+              path: record.path,
+              missingImports: record.missingImports
+            }))
+          }
         );
       }
       const shadowing = profile.retiredRecords
