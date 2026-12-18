@@ -4,6 +4,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   rm,
   writeFile
 } from 'node:fs/promises';
@@ -16,6 +17,7 @@ import {
   importMoves,
   importMovesForTarget,
   planImportRewrites,
+  resolveExportTarget,
   unreleasedImportMoves,
   planSourceImportRewrites
 } from '../../packages/cms-cli/src/import-rewrites.mjs';
@@ -278,21 +280,38 @@ describe('carlinacms upgrade import rewrites', () => {
 
   it('refuses to version a train that removes an entry point before its move', () => {
     const since = importMoves[0].since;
-    const without = { '.': './src/index.ts' };
-    const withOld = {
-      ...without,
-      './private-domain-capabilities': './x.ts',
-      './calendar-channel-capabilities': './y.ts'
-    };
+    const gone = new Set([
+      oldDomain,
+      oldCalendar,
+      '@carlinacms/sveltekit/server/api/mcp-server'
+    ]);
+    const resolves = (specifier: string) => !gone.has(specifier);
     expect(
-      unreleasedImportMoves('0.10.0', without).map((move) => move.from)
+      unreleasedImportMoves('0.10.0', resolves).map((move) => move.from)
     ).toEqual([
       oldDomain,
       oldDomain,
-      '@carlinacms/core/calendar-channel-capabilities'
+      oldCalendar,
+      '@carlinacms/sveltekit/server/api/mcp-server'
     ]);
-    expect(unreleasedImportMoves(since, without)).toEqual([]);
-    expect(unreleasedImportMoves('0.10.0', withOld)).toEqual([]);
+    expect(unreleasedImportMoves(since, resolves)).toEqual([]);
+    expect(unreleasedImportMoves('0.10.0', () => true)).toEqual([]);
+  });
+
+  it('resolves a subpath through exact and wildcard exports', () => {
+    const exportsField = {
+      '.': './src/index.ts',
+      './server/api/*': './src/server/api/*.ts',
+      './server': './src/server/index.ts'
+    };
+    expect(resolveExportTarget(exportsField, '')).toBe('./src/index.ts');
+    expect(resolveExportTarget(exportsField, 'server')).toBe(
+      './src/server/index.ts'
+    );
+    expect(resolveExportTarget(exportsField, 'server/api/auth')).toBe(
+      './src/server/api/auth.ts'
+    );
+    expect(resolveExportTarget(exportsField, 'other')).toBeNull();
   });
 
   it('applies a move only to targets at or after its first release', () => {
@@ -334,6 +353,146 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(runtime).toContain('partyDirectoryCapability');
     for (const name of runtime) expect(domainContractNames).toContain(name);
     expect(importMoves.map((move) => move.from)).toContain(oldDomain);
+  });
+
+  it('moves the agent transport out of the engine and drops the forwarding paths', () => {
+    const engine = '@carlinacms/sveltekit/server';
+    const source = [
+      `import { createCmsMcpServer } from '${engine}/api/mcp-server';`,
+      `import { createApiRouter, type ApiRoute } from '${engine}/api/router';`,
+      `import { registerModuleMcpOperations } from '${engine}/api/mcp/module-operations';`,
+      `import { idempotentJson, hashApiToken, API_SCOPES } from '${engine}/api/auth';`,
+      `import { toolEnvelopeSchema, idSchema } from '${engine}/api/contracts';`,
+      `import { createCollectionApiRoutes, collectionRecordPath } from '${engine}/collections';`,
+      `import { createServerOperationRegistry, createOpenApiDocument } from '${engine}/operations';`,
+      `import { protectedResourceDiscoveryResponse } from '${engine}/discovery';`,
+      `import { API_SCOPES as scopes } from '@carlinacms/agent/scopes';`,
+      `import { authenticateApiRequest } from '@carlinacms/agent/auth';`,
+      `import {`,
+      `  createOpenApiDocument as openApi,`,
+      `  operationContextFromEditor`,
+      `} from '@carlinacms/agent/operations';`,
+      `import type { ServerOperationRegistry } from '@carlinacms/agent/operations/registry';`,
+      ''
+    ].join('\n');
+    const plan = rewrite(source);
+    expect(plan.manual).toEqual([]);
+    expect(plan.payload).toContain(
+      `import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';`
+    );
+    expect(plan.payload).toContain(
+      `import { createApiRouter, type ApiRoute } from '@carlinacms/agent/router';`
+    );
+    expect(plan.payload).toContain(
+      `from '@carlinacms/agent/mcp/module-operations';`
+    );
+    expect(plan.payload).toContain(
+      `import { idempotentJson } from '@carlinacms/agent/rest-handler';`
+    );
+    expect(plan.payload).toContain(
+      `import { hashApiToken } from '${engine}/api/auth';`
+    );
+    expect(plan.payload).toContain(
+      `import { API_SCOPES } from '${engine}/api/scopes';`
+    );
+    expect(plan.payload).toContain(
+      `import { toolEnvelopeSchema } from '@carlinacms/agent/mcp/tool-result';`
+    );
+    expect(plan.payload).toContain(
+      `import { idSchema } from '${engine}/api/contracts';`
+    );
+    expect(plan.payload).toContain(
+      `import { createCollectionApiRoutes } from '@carlinacms/agent/collections/rest';`
+    );
+    expect(plan.payload).toContain(
+      `import { collectionRecordPath } from '${engine}/collections';`
+    );
+    expect(plan.payload).toContain(
+      `import { createServerOperationRegistry } from '${engine}/operations';`
+    );
+    expect(plan.payload).toContain(
+      `import { createOpenApiDocument } from '@carlinacms/agent/operations';`
+    );
+    expect(plan.payload).toContain(
+      `import { protectedResourceDiscoveryResponse } from '@carlinacms/agent/discovery';`
+    );
+    expect(plan.payload).toContain(
+      `import { API_SCOPES as scopes } from '${engine}/api/scopes';`
+    );
+    expect(plan.payload).toContain(
+      `import { authenticateApiRequest } from '${engine}/api/auth';`
+    );
+    expect(plan.payload).toContain(
+      `import { createOpenApiDocument as openApi } from '@carlinacms/agent/operations';`
+    );
+    expect(plan.payload).toContain(
+      `import { operationContextFromEditor } from '${engine}/operations';`
+    );
+    expect(plan.payload).toContain(
+      `import type { ServerOperationRegistry } from '${engine}/operations/registry';`
+    );
+    expect(rewrite(plan.payload).changed).toBe(false);
+  });
+
+  it('moves every name to an entry point that exports it', async () => {
+    const manifests = new Map<
+      string,
+      { directory: string; exports: unknown }
+    >();
+    for (const parent of ['packages', 'packages/modules']) {
+      for (const entry of await readdir(parent, { withFileTypes: true })) {
+        const manifestPath = path.join(parent, entry.name, 'package.json');
+        const manifest = await readFile(manifestPath, 'utf8').then(
+          (text) => JSON.parse(text),
+          () => null
+        );
+        if (manifest?.name) {
+          manifests.set(manifest.name, {
+            directory: path.join(parent, entry.name),
+            exports: manifest.exports
+          });
+        }
+      }
+    }
+    const fileFor = (specifier: string) => {
+      const name = [...manifests.keys()].find(
+        (candidate) =>
+          specifier === candidate || specifier.startsWith(`${candidate}/`)
+      );
+      if (!name) return undefined;
+      const { directory, exports: exportsField } = manifests.get(name)!;
+      const target = resolveExportTarget(
+        exportsField as Record<string, unknown>,
+        specifier.slice(name.length + 1)
+      );
+      return target ? path.resolve(directory, target) : undefined;
+    };
+    const missing: string[] = [];
+    const exportsOf = new Map<string, Set<string>>();
+    for (const move of importMoves) {
+      const target = fileFor(move.to);
+      const exists = target
+        ? await readFile(target).then(
+            () => true,
+            () => false
+          )
+        : false;
+      if (!exists) {
+        missing.push(`${move.to} does not exist`);
+        continue;
+      }
+      const names = (move as { names?: readonly string[] }).names;
+      if (!names) continue;
+      if (!exportsOf.has(target!)) {
+        exportsOf.set(target!, exportedNames(target!));
+      }
+      for (const name of names) {
+        if (!exportsOf.get(target!)!.has(name)) {
+          missing.push(`${move.to} does not export ${name}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it('plans a site, skipping dependencies and dot directories', async () => {

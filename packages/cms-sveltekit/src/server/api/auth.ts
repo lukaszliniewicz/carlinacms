@@ -12,12 +12,10 @@ import {
   apiIdempotencyKeys,
   apiKeys
 } from '@carlinacms/sveltekit/server/db/schema/core';
-import { protectedResourceMetadataUrl } from './mcp-config';
+import { protectedResourceMetadataUrl } from '../oauth-resource-config';
 import { filterApiScopesForRole, isApiScope, type ApiScope } from './scopes';
-import { verifyMcpAccessToken } from './oauth-resource';
+import { verifyAgentAccessToken } from './oauth-resource';
 import { getConfiguredSiteDefinition } from '@carlinacms/core/application-context';
-
-export { API_SCOPES, type ApiScope } from './scopes';
 
 export type ApiCredential = {
   id: string;
@@ -226,7 +224,7 @@ async function authenticateOAuth(
 ): Promise<ApiCredential | null> {
   if (!db) return null;
   try {
-    const payload = await verifyMcpAccessToken(token);
+    const payload = await verifyAgentAccessToken(token);
     const userId = typeof payload.sub === 'string' ? payload.sub : '';
     if (!userId) return null;
     const [oauthUser] = await db
@@ -494,42 +492,4 @@ export async function runIdempotentOperation<T>(
   // Committed: now caches may drop what the operation replaced.
   for (const callback of afterCommit) callback();
   return outcome;
-}
-
-export async function idempotentJson(
-  request: Request,
-  credential: ApiCredential,
-  rawBody: string,
-  perform: () => Promise<Response>
-) {
-  const key = request.headers.get('idempotency-key') ?? undefined;
-  if (!key)
-    return jsonError(
-      400,
-      'missing_idempotency_key',
-      'Send an Idempotency-Key header for every mutation.'
-    );
-  const result = await runIdempotentOperation(
-    credential,
-    key,
-    `${request.method}\n${new URL(request.url).pathname}\n${rawBody}`,
-    async () => {
-      const response = await perform();
-      const body = await response
-        .clone()
-        .json()
-        .catch(() => ({
-          error: {
-            code: 'invalid_response',
-            message: 'Operation returned a non-JSON response.'
-          }
-        }));
-      return { status: response.status, body };
-    }
-  );
-  if (!result.ok) return jsonError(result.status, result.code, result.message);
-  return Response.json(result.body, {
-    status: result.status,
-    headers: result.replayed ? { 'Idempotency-Replayed': 'true' } : undefined
-  });
 }

@@ -969,12 +969,6 @@ export const deleteMediaInputSchema = deleteMediaBodySchema
   .extend({ id: idSchema, idempotencyKey: idempotencyKeySchema })
   .strict();
 
-export {
-  toolErrorSchema,
-  toolEnvelopeSchema,
-  type ToolEnvelope
-} from './mcp/tool-result';
-
 export const asJsonSchema = (schema: z.ZodType) =>
   z.toJSONSchema(schema, { target: 'draft-2020-12' });
 

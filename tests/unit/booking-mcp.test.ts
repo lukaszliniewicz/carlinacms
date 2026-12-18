@@ -13,10 +13,8 @@ import { createBookingOperationRegistrations } from '@carlinacms/module-booking/
 import { bookingMcpInputSchemas } from '@carlinacms/module-booking/server/mcp-schemas';
 import { registerBookingMcpOperations } from '@carlinacms/module-booking/server/mcp';
 import { crmCmsModule } from '@carlinacms/module-crm/definition';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { DEFAULT_AGENT_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
   createServerOperationRegistry,

@@ -13,10 +13,8 @@ import { peopleCmsModule } from '@carlinacms/module-people/definition';
 import { createPeopleApiRoutes } from '@carlinacms/module-people/server/rest';
 import { documentationCmsModule } from '@carlinacms/module-documentation/definition';
 import { createDocumentationApiRoutes } from '@carlinacms/module-documentation/server/rest';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { agentToolName } from '@carlinacms/core/site-definition';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
@@ -122,49 +120,24 @@ vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
       };
       return { ok: true as const, credential };
     },
-    idempotentJson: async (
-      request: Request,
+    runIdempotentOperation: async (
       credential: ApiCredential,
-      rawBody: string,
-      perform: () => Promise<Response>
+      key: string | undefined,
+      fingerprint: string,
+      perform: () => Promise<{ status: number; body: unknown }>
     ) => {
-      const key = request.headers.get('idempotency-key');
-      if (!key) {
-        return errorResponse(
-          400,
-          'missing_idempotency_key',
-          'Send an Idempotency-Key header for every mutation.'
+      const stored = key
+        ? idempotentResponses.get(`${credential.id}\n${key}\n${fingerprint}`)
+        : undefined;
+      if (stored) return { ok: true as const, ...stored, replayed: true };
+      const result = await perform();
+      if (key) {
+        idempotentResponses.set(
+          `${credential.id}\n${key}\n${fingerprint}`,
+          result
         );
       }
-      const fingerprint = [
-        credential.id,
-        key,
-        request.method,
-        new URL(request.url).pathname,
-        rawBody
-      ].join('\n');
-      const stored = idempotentResponses.get(fingerprint);
-      if (stored) {
-        return Response.json(stored.body, {
-          status: stored.status,
-          headers: { 'idempotency-replayed': 'true' }
-        });
-      }
-      const response = await perform();
-      const body: unknown = await response
-        .clone()
-        .json()
-        .catch(() => ({
-          error: {
-            code: 'invalid_response',
-            message: 'Operation returned a non-JSON response.'
-          }
-        }));
-      idempotentResponses.set(fingerprint, {
-        status: response.status,
-        body
-      });
-      return Response.json(body, { status: response.status });
+      return { ok: true as const, ...result, replayed: false };
     }
   };
 });

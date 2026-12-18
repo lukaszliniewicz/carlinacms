@@ -251,7 +251,7 @@ deletion or legal-document publication) also declares
 before its handler runs, and its input schema declares that field as
 `z.literal(true)`. The server cannot verify the attestation; the scope on the
 credential is the control. A module registers its tools through
-`registerModuleMcpOperations` (`@carlinacms/sveltekit/server/api/mcp/module-operations`),
+`registerModuleMcpOperations` (`@carlinacms/agent/mcp/module-operations`),
 which strips the attestation and the idempotency key before the operation
 runs; Booking's `server/mcp.ts` is the worked example. Two tests hold the
 platform to this: `tests/unit/operation-transport-parity.test.ts` refuses a
@@ -266,7 +266,7 @@ capability versions and readiness explicitly.
 
 Hand-written MCP tools that are not registry operations are listed in
 `frameworkMcpTools` in
-`packages/cms-sveltekit/src/server/api/mcp/framework-tools.ts`, each with a
+`packages/cms-agent/src/mcp/framework-tools.ts`, each with a
 one-sentence reason, and are registered only through `registerFrameworkTool`,
 which rejects a name with no manifest entry. The manifest test
 (`tests/unit/mcp-tool-manifest.test.ts`) checks that every registered tool

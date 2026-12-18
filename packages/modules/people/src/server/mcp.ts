@@ -20,7 +20,7 @@ import {
   operationContextFromCredential,
   type ServerOperationRegistry
 } from '@carlinacms/sveltekit/server/operations';
-import { toolEnvelopeSchema } from '@carlinacms/sveltekit/server/api/contracts';
+import { toolEnvelopeSchema } from '@carlinacms/agent/mcp/tool-result';
 import type { PeopleOperationContract } from './operations';
 import {
   createPersonInputSchema,

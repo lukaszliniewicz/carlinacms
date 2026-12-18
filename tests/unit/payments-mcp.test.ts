@@ -13,10 +13,8 @@ import {
   createPaymentsOperationRegistrations,
   type PaymentsOperationDependencies
 } from '@carlinacms/module-payments/server/operations';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { DEFAULT_AGENT_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
   createServerOperationRegistry,

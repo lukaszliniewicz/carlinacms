@@ -1,0 +1,55 @@
+---
+'@carlinacms/agent': minor
+'@carlinacms/sveltekit': minor
+'@carlinacms/cli': minor
+'@carlinacms/media': minor
+'@carlinacms/module-booking': minor
+'@carlinacms/module-calendar': minor
+'@carlinacms/module-consent': minor
+'@carlinacms/module-crm': minor
+'@carlinacms/module-payments': minor
+---
+
+The agent transport has left `@carlinacms/sveltekit`. The MCP server, the REST
+handlers and router, OpenAPI generation and the discovery responses now live in
+`@carlinacms/agent`, and the engine keeps no re-export of them. The operation
+registry, its context and policy, the API credentials and scopes, the OAuth
+provider and the shared contracts stay in the engine, since every module
+defines its operations through them. `@carlinacms/agent` stops forwarding
+engine code under its own paths (`/auth`, `/scopes`, `/contracts`,
+`/agent-operations`, `/api-operations`, `/operations/context`,
+`/operations/registry`, `/operations/page-operations`), and its `/operations`
+entry point now holds only `authorizeRestOperation`, `operationApiScopes` and
+the OpenAPI functions. The engine and core no longer depend on
+`@modelcontextprotocol/server`, and a dependency rule and a boundary test keep
+protocol modules out of them. `ContributionMcpRegistrar` now takes its server as
+`never` in the engine: a module's registrar declares `McpServer` itself, and
+`SiteComposition.registerMcpOperations` accepts any server.
+
+Other moves in the same change: `idempotentJson` moved from
+`@carlinacms/sveltekit/server/api/auth` to `@carlinacms/agent/rest-handler`
+(its engine half, `runIdempotentOperation`, stays); `API_SCOPES` and `ApiScope`
+are no longer re-exported from `server/api/auth` (use `server/api/scopes`);
+`toolEnvelopeSchema`, `toolErrorSchema` and `ToolEnvelope` are no longer
+re-exported from `server/api/contracts` (use `@carlinacms/agent/mcp/tool-result`);
+`createCollectionApiRoutes` and `registerCollectionMcpOperations` are no longer
+exported from `server/collections` (use `@carlinacms/agent/collections/rest`
+and `/collections/mcp`); `protectedResourceDiscoveryResponse` and
+`openCodeDiscoveryResponse` moved from `server/discovery` to
+`@carlinacms/agent/discovery`; the engine's address and audience helpers moved to
+`server/oauth-resource-config` (`mcpValidAudiences` is now
+`agentResourceAudiences`, and `verifyMcpAccessToken` is now
+`verifyAgentAccessToken`). The Booking, Calendar, Consent, CRM, Payments and
+Media packages now depend on `@carlinacms/agent`.
+
+Site work, which `carlinacms upgrade` performs once the CLI of this release is
+installed (run `upgrade --to <version>` again after the first `--apply`): every
+moved or dropped specifier above is rewritten by name, a declaration that mixes
+destinations is split, and a site that now imports `@carlinacms/agent` gets it
+as an exact dependency. It reports, and leaves to the site, a `vi.mock()` of a
+moved specifier (a test that replaced `idempotentJson` mocks
+`@carlinacms/agent/rest-handler` now, or `runIdempotentOperation` in the engine's
+auth module), a namespace import whose members moved, a bare `import()`, and any
+direct use of the renamed helpers.
+
+Migration: None.

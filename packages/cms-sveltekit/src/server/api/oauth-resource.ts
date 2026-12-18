@@ -1,7 +1,7 @@
 import { createAuthClient } from 'better-auth/client';
 import { oauthProviderResourceClient } from '@better-auth/oauth-provider/resource-client';
 import { getConfiguredCmsAuth } from '@carlinacms/sveltekit/server/auth-context';
-import { configuredOrigin, mcpResource } from './mcp-config';
+import { agentResource, configuredOrigin } from '../oauth-resource-config';
 
 function createResourceClient() {
   return createAuthClient({
@@ -17,8 +17,8 @@ function getResourceClient() {
   return resourceClient;
 }
 
-export async function verifyMcpAccessToken(token: string) {
+export async function verifyAgentAccessToken(token: string) {
   return getResourceClient().verifyAccessToken(token, {
-    verifyOptions: { audience: mcpResource() }
+    verifyOptions: { audience: agentResource() }
   });
 }

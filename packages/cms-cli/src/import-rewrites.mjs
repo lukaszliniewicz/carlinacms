@@ -8,6 +8,46 @@ import {
 const coreDomainCapabilities = '@carlinacms/core/private-domain-capabilities';
 /** The first release in which the domain contracts left core. */
 const domainContractsRelease = '0.11.0';
+/** The first release in which the agent transport left the engine. */
+const agentTransportRelease = '0.11.0';
+
+const engineApi = '@carlinacms/sveltekit/server/api';
+const agent = '@carlinacms/agent';
+
+/** Engine modules that moved to the agent package under the same name. */
+const transportModules = Object.freeze([
+  ['mcp-server', 'mcp-server'],
+  ['mcp-endpoint', 'mcp-endpoint'],
+  ['mcp-config', 'mcp-config'],
+  ['rest-handler', 'rest-handler'],
+  ['router', 'router'],
+  ['routes', 'routes'],
+  ['page-rest', 'page-rest'],
+  ['editable-surface-rest', 'editable-surface-rest'],
+  ['media-rest', 'media-rest'],
+  ['site-operation-rest', 'site-operation-rest'],
+  ['openapi', 'openapi'],
+  ['capabilities', 'capabilities'],
+  ['mcp/core-operation-registration', 'mcp/core-operation-registration'],
+  ['mcp/module-operation-registration', 'mcp/module-operation-registration'],
+  ['mcp/operation-registration', 'mcp/operation-registration'],
+  ['mcp/module-operations', 'mcp/module-operations'],
+  ['mcp/runtime', 'mcp/runtime'],
+  ['mcp/tool-result', 'mcp/tool-result'],
+  ['mcp/framework-tools', 'mcp/framework-tools']
+]);
+
+/**
+ * Names that `@carlinacms/agent/operations` keeps. Everything else it used to
+ * forward from the engine is now imported from the engine.
+ */
+const agentOperationNames = Object.freeze([
+  'authorizeRestOperation',
+  'operationApiScopes',
+  'createOpenApiDocument',
+  'findOpenApiOperationMetadata',
+  'openApiOperationMetadata'
+]);
 
 /**
  * Module moves that `carlinacms upgrade` applies to a site's source.
@@ -42,6 +82,123 @@ export const importMoves = Object.freeze([
     from: '@carlinacms/core',
     names: domainContractNames,
     to: '@carlinacms/domain-contracts'
+  }),
+  ...transportModules.map(([from, to]) =>
+    Object.freeze({
+      since: agentTransportRelease,
+      from: `${engineApi}/${from}`,
+      to: `${agent}/${to}`
+    })
+  ),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations/rest',
+    to: `${agent}/operations/rest`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations/openapi',
+    to: `${agent}/operations/openapi`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations',
+    names: agentOperationNames,
+    to: `${agent}/operations`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/collections',
+    names: ['createCollectionApiRoutes'],
+    to: `${agent}/collections/rest`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/collections',
+    names: ['registerCollectionMcpOperations'],
+    to: `${agent}/collections/mcp`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/discovery',
+    names: ['protectedResourceDiscoveryResponse', 'openCodeDiscoveryResponse'],
+    to: `${agent}/discovery`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/contracts`,
+    names: ['toolErrorSchema', 'toolEnvelopeSchema', 'ToolEnvelope'],
+    to: `${agent}/mcp/tool-result`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/auth`,
+    names: ['API_SCOPES', 'ApiScope'],
+    to: `${engineApi}/scopes`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/auth`,
+    names: ['idempotentJson'],
+    to: `${agent}/rest-handler`
+  }),
+  // The agent package used to forward engine code under its own paths, and
+  // `auth` and `contracts` also carried names that moved on from there.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/auth`,
+    names: ['idempotentJson'],
+    to: `${agent}/rest-handler`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/auth`,
+    names: ['API_SCOPES', 'ApiScope'],
+    to: `${engineApi}/scopes`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/contracts`,
+    names: ['toolErrorSchema', 'toolEnvelopeSchema', 'ToolEnvelope'],
+    to: `${agent}/mcp/tool-result`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/mcp-config`,
+    names: ['configuredOrigin', 'oauthIssuer', 'protectedResourceMetadataUrl'],
+    to: '@carlinacms/sveltekit/server/oauth-resource-config'
+  }),
+  ...[
+    ['auth', `${engineApi}/auth`],
+    ['scopes', `${engineApi}/scopes`],
+    ['contracts', `${engineApi}/contracts`],
+    ['agent-operations', `${engineApi}/agent-operations`],
+    ['api-operations', `${engineApi}/operations`],
+    ['block-input', `${engineApi}/block-input`],
+    ['oauth-resource', `${engineApi}/oauth-resource`],
+    ['operations/context', '@carlinacms/sveltekit/server/operation-context'],
+    ['operations/registry', '@carlinacms/sveltekit/server/operations/registry'],
+    [
+      'operations/page-operations',
+      '@carlinacms/sveltekit/server/operations/page-operations'
+    ]
+  ].map(([from, to]) =>
+    Object.freeze({
+      since: agentTransportRelease,
+      from: `${agent}/${from}`,
+      to
+    })
+  ),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/operations`,
+    names: agentOperationNames,
+    to: `${agent}/operations`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/operations`,
+    to: '@carlinacms/sveltekit/server/operations'
   })
 ]);
 
@@ -52,26 +209,45 @@ function releaseParts(value) {
     .map((part) => Number(part));
 }
 
+/** The file a package `exports` map gives a subpath, or null when it has none. */
+export function resolveExportTarget(exportsField, subpath) {
+  const key = subpath === '' ? '.' : `./${subpath}`;
+  const exact = exportsField?.[key];
+  if (exact !== undefined) return typeof exact === 'string' ? exact : null;
+  for (const [pattern, target] of Object.entries(exportsField ?? {})) {
+    const star = pattern.indexOf('*');
+    if (star < 0 || typeof target !== 'string') continue;
+    const prefix = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 1);
+    if (
+      key.startsWith(prefix) &&
+      key.endsWith(suffix) &&
+      key.length >= prefix.length + suffix.length
+    ) {
+      return target.replace(
+        '*',
+        key.slice(prefix.length, key.length - suffix.length)
+      );
+    }
+  }
+  return null;
+}
+
 /**
- * Moves whose old core entry point is gone from `coreExports` (core's
- * package.json `exports`) but whose first release is later than `version`.
+ * Moves whose old entry point no longer resolves (`stillResolves` answers for
+ * one package specifier) but whose first release is later than `version`.
  * Releasing such a train would remove an import before `carlinacms upgrade`
  * rewrites it, so versioning refuses.
  */
 export function unreleasedImportMoves(
   version,
-  coreExports,
+  stillResolves,
   moves = importMoves
 ) {
   const released = new Set(importMovesForTarget(version, moves));
-  return moves.filter((move) => {
-    const subpath = move.from.match(/^@carlinacms\/core\/(.+)$/)?.[1];
-    return (
-      subpath !== undefined &&
-      !Object.hasOwn(coreExports, `./${subpath}`) &&
-      !released.has(move)
-    );
-  });
+  return moves.filter(
+    (move) => !released.has(move) && !stillResolves(move.from)
+  );
 }
 
 /** The moves an upgrade to `target` applies. */
@@ -329,6 +505,8 @@ export function planImportRewrites(source, moves = importMoves) {
           if (target !== specifier) {
             edits.push({ start, end, payload: replaceSpecifier(target) });
             rewrites.push({ line, from: specifier, to: [target] });
+          } else {
+            reportedRanges.push([start, end]);
           }
         } else if (targets.size > 1) {
           report({
@@ -351,7 +529,11 @@ export function planImportRewrites(source, moves = importMoves) {
       if (groups.size === 0) continue;
       if (groups.size === 1) {
         const [target] = groups.keys();
-        if (target === specifier) continue;
+        if (target === specifier) {
+          // Every name stays: a specifier that is also a destination.
+          reportedRanges.push([start, end]);
+          continue;
+        }
         edits.push({ start, end, payload: replaceSpecifier(target) });
         rewrites.push({ line, from: specifier, to: [target] });
         continue;

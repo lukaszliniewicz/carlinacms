@@ -33,7 +33,7 @@ import {
   updateNewsConfigurationInputSchema,
   updateArticleMetadataInputSchema
 } from './contracts';
-import { toolEnvelopeSchema } from '@carlinacms/sveltekit/server/api/contracts';
+import { toolEnvelopeSchema } from '@carlinacms/agent/mcp/tool-result';
 
 export type NewsMcpRegistrationPhase =
   'read' | 'write' | 'publish' | 'configuration';

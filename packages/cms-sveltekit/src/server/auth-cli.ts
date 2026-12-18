@@ -9,7 +9,7 @@ import {
   DEFAULT_AGENT_SCOPES,
   SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from './api/scopes';
-import { mcpValidAudiences } from './api/mcp-config';
+import { agentResourceAudiences } from './oauth-resource-config';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 
 export function createCmsSchemaAuth(siteDefinition: SiteDefinition) {
@@ -54,7 +54,7 @@ export function createCmsSchemaAuth(siteDefinition: SiteDefinition) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         allowPublicClientPrelogin: true,
-        validAudiences: mcpValidAudiences(),
+        validAudiences: agentResourceAudiences(),
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']

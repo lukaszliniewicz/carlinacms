@@ -5,12 +5,12 @@ import type { AdminScreen } from '@carlinacms/sveltekit/server/admin/router';
 import {
   API_SCOPES,
   type ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+} from '@carlinacms/sveltekit/server/api/scopes';
 import { AGENT_SCOPE_PROFILES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
-  mcpResource,
+  agentResource,
   protectedResourceMetadataUrl
-} from '@carlinacms/agent/mcp-config';
+} from '@carlinacms/sveltekit/server/oauth-resource-config';
 import {
   operationContextFromEditor,
   type CredentialOperationContract,
@@ -20,7 +20,7 @@ import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
 import { parseBoundedInteger } from '@carlinacms/sveltekit/server/numeric-input';
 
 export function agentConnectionGuide(site: SiteDefinition) {
-  const endpoint = mcpResource();
+  const endpoint = agentResource();
   const agentKey = site.agent.toolPrefix;
   return {
     endpoint,
