@@ -152,11 +152,22 @@ async function redirectToCollection(
  */
 export const POST = (async (event) => {
   const locale = event.params.locale;
-  if (
-    typeof locale !== 'string' ||
-    !LOCALE.test(locale) ||
-    !(await getSiteLocale(locale))
-  ) {
+  if (typeof locale !== 'string' || !LOCALE.test(locale)) {
+    return new Response(null, {
+      status: 404,
+      headers: { 'cache-control': 'no-store' }
+    });
+  }
+  let installed: boolean;
+  try {
+    installed = Boolean(await getSiteLocale(locale));
+  } catch {
+    return new Response(null, {
+      status: 503,
+      headers: { 'cache-control': 'no-store' }
+    });
+  }
+  if (!installed) {
     return new Response(null, {
       status: 404,
       headers: { 'cache-control': 'no-store' }

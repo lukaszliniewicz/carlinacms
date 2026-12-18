@@ -793,7 +793,7 @@ describe('Booking offer action', () => {
   });
 
   describe('operation failures', () => {
-    it('answers 503 without a retry key and releases the claim when the operation fails transiently', async () => {
+    it('answers 503 with the retry key and releases the claim when the operation fails transiently', async () => {
       handler.mockRejectedValueOnce(BOOKING_TRANSIENT);
       const first = await submit();
       const data = failure(first.result, 503);
@@ -808,12 +808,9 @@ describe('Booking offer action', () => {
         },
         termsAcknowledged: false
       });
-      // PINNED (possible defect): the route reads the browser retry key after
-      // `retryPublicProtocolRequest` has consumed the request, so the key is
-      // always undefined here. `confirm` reads it before retrying; the offer
-      // action (route line 836) reads it afterwards, so the form falls back to
-      // the page's own key instead of the released one.
-      expect(data).not.toHaveProperty('retryIdempotencyKey');
+      // The route reads the browser retry key before the retry consumes the
+      // request, so the form resubmits with the key of the released claim.
+      expect(data).toHaveProperty('retryIdempotencyKey', KEY);
       expect(first.written).toEqual([]);
       expect(claimStatuses()).toEqual(['retryable']);
 

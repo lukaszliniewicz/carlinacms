@@ -155,14 +155,17 @@ describe.each(localized)('localized %s page', (terminal, target) => {
     ).not.toHaveBeenCalled();
   });
 
-  it('does not catch a failing locale lookup', async () => {
-    // PINNED (possible defect): the locale lookup sits outside the route's
-    // try block, so SvelteKit would answer 500 where the rest of the route
-    // gives a bounded 503 (payment/complete and cancel +page.server.ts).
-    const failure = new Error('settings unavailable');
-    state.localeFailure = failure;
+  it('answers 503 when the locale lookup fails', async () => {
+    state.localeFailure = new Error('settings unavailable');
     const { result } = await load('en', withCookie);
-    expect(result).toEqual({ kind: 'thrown', error: failure });
+    expect(result).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Payment status is temporarily unavailable.'
+    });
+    expect(
+      state.paymentRepository.resolvePublicPaymentResumeToken
+    ).not.toHaveBeenCalled();
   });
 
   it('uses the base runtime', async () => {
