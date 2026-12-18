@@ -153,7 +153,6 @@ export function createStarterProfile(creationFeature = 'crm') {
         'src/lib/site/selected-admin-screens.ts',
         'src/lib/site/selected-modules.ts',
         'src/lib/site/server/booking-payment-return-bridge.ts',
-        'src/lib/site/server/booking-payment-return-locale.ts',
         'src/lib/site/server/form-action-policy.ts',
         'src/lib/site/server/selected-contributions.ts',
         'src/lib/site/server/selected-schema.ts',
