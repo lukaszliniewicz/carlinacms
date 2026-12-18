@@ -1,5 +1,63 @@
 # @carlinacms/media
 
+## 0.10.0
+
+### Minor Changes
+
+- [#36](https://github.com/lukaszliniewicz/carlinacms/pull/36) [`f951eae`](https://github.com/lukaszliniewicz/carlinacms/commit/f951eaecbf4644851dd64f651f66f24556dcd203) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A simple site can be built into plain files for Cloudflare Pages or Netlify,
+  with no database or server: the static tier.
+
+  `carlinacms create --tier static` writes `"carlinacms": { "tier": "static" }`
+  into the site's `package.json` and refuses `--with` and `--preset`: the tier
+  serves core pages only. One codebase serves both tiers. `svelte.config.js`
+  reads the field and builds with `@sveltejs/adapter-static` (now a dev
+  dependency of every new site) or `adapter-node`. On the static tier the
+  public routes are prerendered, with `entries()` from the content files, and
+  `pnpm build` (now `scripts/build.mjs`) derives the images, prerenders with
+  no database and a one-off authentication secret, then writes `_headers` and
+  `_redirects` and fails if a published page is missing, a page or sitemap
+  entry is not a published page, server code or a server route is present, or
+  a file contains that secret, or a navigation link or redirect leads to an
+  address that was not built. Prerendering follows links between pages and
+  stops the build at a broken one; a link to a redirected address is allowed.
+  Assets load from absolute addresses, and `404.html` is a prerendered page
+  that offers each language's home page. `/` lists the languages and a small script sends
+  the visitor to the one they chose before or their browser prefers; without
+  scripts a refresh goes to the default. The language switcher now remembers
+  the choice in the locale cookie, which the full tier's `/` redirect reads
+  too, and it offers the site's other active language instead of assuming
+  English and Polish; a site with one language shows none. `scripts/static-server.mjs` serves a build as the hosts do, sending
+  `/en/` and `/en.html` on to `/en`, so `pnpm test:public` checks it with its headers. The generated `docs/static-hosting.md`
+  covers both hosts, an nginx example, why GitHub Pages is not supported, and
+  the move to the full tier: remove the field and run `pnpm run setup`, which
+  seeds the database from the same content files.
+
+  `@carlinacms/sveltekit/server/security-headers` holds the public security
+  headers: `createSiteHandle` sends them as before, and `staticHostHeaders()`
+  writes the same values into `_headers`, so the tiers cannot drift apart.
+  `staticHostRedirects()` writes `_redirects`. `@carlinacms/media/server/derivative-rendering`
+  exports `renderMediaDerivative`, the media worker's encoder, which
+  `pnpm media:derive` uses for the static tier's images; their URLs come from
+  the engine's `projectResponsiveImageSource`. `carlinacms doctor` recognises
+  the static tier and does not ask it for a migration journal.
+
+  The starter's page loader no longer reads the query string while
+  prerendering, its public page renders the hero image, and its footer links
+  to the editor only on the full tier.
+
+  Existing sites are on the full tier and need no change: without the field a
+  site builds and runs exactly as before.
+
+  Migration: None.
+
+### Patch Changes
+
+- [#39](https://github.com/lukaszliniewicz/carlinacms/pull/39) [`7f97f7b`](https://github.com/lukaszliniewicz/carlinacms/commit/7f97f7ba9204cb5e0a7e83b527236453a06c05dd) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The full tier now serves `/media/<id>/social.jpg`, the address the engine writes as a page's social image. It previously answered 404, so social previews had no image. `serveSocialImage` in `@carlinacms/media/server/routes` returns the 1200 px responsive JPEG, as the static tier's `social.jpg` is, and falls back to the original while the worker has not derived one. Caches revalidate the address hourly. The starter mounts it in `src/routes/media/[id]/social.jpg/+server.ts`; `carlinacms profile sync` adds the file to an existing site.
+
+- Updated dependencies [[`2749a58`](https://github.com/lukaszliniewicz/carlinacms/commit/2749a58f84093a63008be803635633703ddee3f5), [`abfc56e`](https://github.com/lukaszliniewicz/carlinacms/commit/abfc56e459d3cec02d94ffe9c03f5cf195feab30), [`f951eae`](https://github.com/lukaszliniewicz/carlinacms/commit/f951eaecbf4644851dd64f651f66f24556dcd203)]:
+  - @carlinacms/sveltekit@0.10.0
+  - @carlinacms/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes
@@ -32,8 +90,7 @@
   from the starter (add the News queue if News is selected), import it from
   `src/lib/site/application.ts`, set `mode: 'inline'` or
   `CARLINACMS_WORKERS=inline` (clear any `CARLINACMS_WORKERS=separate`, which
-  overrides the file), deploy, check the log for `Inline workers running in
-  this process`, and only then stop and disable the worker units. To switch
+  overrides the file), deploy, check the log for `Inline workers running in this process`, and only then stop and disable the worker units. To switch
   back, set `separate`, start the worker units and deploy.
 
   Migration: None.

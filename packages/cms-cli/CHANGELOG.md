@@ -1,5 +1,112 @@
 # @carlinacms/cli
 
+## 0.10.0
+
+### Minor Changes
+
+- [#35](https://github.com/lukaszliniewicz/carlinacms/pull/35) [`abfc56e`](https://github.com/lukaszliniewicz/carlinacms/commit/abfc56e459d3cec02d94ffe9c03f5cf195feab30) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A site's pages, navigation, settings, redirects and images can live in JSON
+  files that every part of the site reads.
+
+  `parseSiteContent` from `@carlinacms/sveltekit/server/content/site-content`
+  reads `pages.json`, `navigation.json`, `settings.json`, `redirects.json` and
+  `media.json` (the format `pnpm media:manifest` already imports) and returns
+  the engine's page and navigation records. It derives ids, page groups,
+  translation sources and navigation addresses from page keys, keeping ids
+  within 36 characters, and checks what types cannot: one slug per locale and
+  page, the home page, translations for every locale unless a page lists the
+  locale in `untranslated`, navigation targets, media keys, alt text for heroes,
+  raster social images, a file listed under two keys or at a path the media
+  import would refuse, ids that two keys derive alike, and redirects that start
+  at live page addresses or lead in a circle. Navigation items in several areas
+  get ids per area, and an item may link to a path of the site that is not a
+  page, such as a module's listing. It
+  throws one `SiteContentError` that lists every problem with its file and JSON
+  path. Media keys are single safe names, and redirect paths may not use the
+  hosts' pattern syntax (`*`, `/:name`). The package ships JSON Schemas for the
+  files in `schemas/`. `mediaManifestFormatProblem` from
+  `@carlinacms/sveltekit/server/media-manifest` reports, without reading files
+  or the database, why `importMediaManifest` would refuse a manifest's format.
+
+  New sites keep their content in `content/`, with `docs/content.md` for
+  editors and agents. `src/lib/site/content.ts` parses the files for the
+  fallback provider, and `pnpm content:verify` checks them, each image
+  against its SHA-256 and `media.json` against the media import's rules, without a build or a database; the generated CI runs it.
+  The seed reads the same files. It links a page's hero and social image to the
+  asset the media import stored with the same checksum, writes the page's media
+  usage rows, and seeds `redirects.json` into the redirect table without
+  touching an existing redirect, refusing one that starts at a page the
+  database serves or closes a loop with its redirects. On a later run it links media imported since
+  the first seed to pages nobody has edited, changing only their media: a page
+  someone unpublished stays unpublished. `pnpm run setup` imports the
+  images in `content/media.json` after creating the administrator and seeds
+  again, so one command takes the content files, images included, into a
+  database.
+
+  Existing sites keep their own `content.ts` and seed and need no change. A
+  site that wants the files copies `content/`, `src/lib/site/content.ts`,
+  `scripts/seed.ts`, `scripts/content-verify.ts` and the `content:verify`
+  script from the starter and moves its pages into `pages.json`. The derived
+  ids match those of the starter's own pages, so a database seeded from an
+  unchanged starter keeps its rows; a page a site added with its own id gets a
+  new one.
+
+  The content fallback no longer serves a draft page to a public read, which
+  matches what a database-backed site does.
+
+  Migration: None.
+
+- [#36](https://github.com/lukaszliniewicz/carlinacms/pull/36) [`f951eae`](https://github.com/lukaszliniewicz/carlinacms/commit/f951eaecbf4644851dd64f651f66f24556dcd203) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A simple site can be built into plain files for Cloudflare Pages or Netlify,
+  with no database or server: the static tier.
+
+  `carlinacms create --tier static` writes `"carlinacms": { "tier": "static" }`
+  into the site's `package.json` and refuses `--with` and `--preset`: the tier
+  serves core pages only. One codebase serves both tiers. `svelte.config.js`
+  reads the field and builds with `@sveltejs/adapter-static` (now a dev
+  dependency of every new site) or `adapter-node`. On the static tier the
+  public routes are prerendered, with `entries()` from the content files, and
+  `pnpm build` (now `scripts/build.mjs`) derives the images, prerenders with
+  no database and a one-off authentication secret, then writes `_headers` and
+  `_redirects` and fails if a published page is missing, a page or sitemap
+  entry is not a published page, server code or a server route is present, or
+  a file contains that secret, or a navigation link or redirect leads to an
+  address that was not built. Prerendering follows links between pages and
+  stops the build at a broken one; a link to a redirected address is allowed.
+  Assets load from absolute addresses, and `404.html` is a prerendered page
+  that offers each language's home page. `/` lists the languages and a small script sends
+  the visitor to the one they chose before or their browser prefers; without
+  scripts a refresh goes to the default. The language switcher now remembers
+  the choice in the locale cookie, which the full tier's `/` redirect reads
+  too, and it offers the site's other active language instead of assuming
+  English and Polish; a site with one language shows none. `scripts/static-server.mjs` serves a build as the hosts do, sending
+  `/en/` and `/en.html` on to `/en`, so `pnpm test:public` checks it with its headers. The generated `docs/static-hosting.md`
+  covers both hosts, an nginx example, why GitHub Pages is not supported, and
+  the move to the full tier: remove the field and run `pnpm run setup`, which
+  seeds the database from the same content files.
+
+  `@carlinacms/sveltekit/server/security-headers` holds the public security
+  headers: `createSiteHandle` sends them as before, and `staticHostHeaders()`
+  writes the same values into `_headers`, so the tiers cannot drift apart.
+  `staticHostRedirects()` writes `_redirects`. `@carlinacms/media/server/derivative-rendering`
+  exports `renderMediaDerivative`, the media worker's encoder, which
+  `pnpm media:derive` uses for the static tier's images; their URLs come from
+  the engine's `projectResponsiveImageSource`. `carlinacms doctor` recognises
+  the static tier and does not ask it for a migration journal.
+
+  The starter's page loader no longer reads the query string while
+  prerendering, its public page renders the hero image, and its footer links
+  to the editor only on the full tier.
+
+  Existing sites are on the full tier and need no change: without the field a
+  site builds and runs exactly as before.
+
+  Migration: None.
+
+### Patch Changes
+
+- [#37](https://github.com/lukaszliniewicz/carlinacms/pull/37) [`813b53d`](https://github.com/lukaszliniewicz/carlinacms/commit/813b53d32b72c031ca7016b56419019c24d1b6b4) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The booking, payments and Stripe Checkout recipes now resolve the guest flow runtime of the route's own locale on the public booking page, in the load and in the offer, details and confirm actions. The page previously used the base policy, so a locale with its own legal documents or messages ran the flow on the wrong policy.
+
+- [#39](https://github.com/lukaszliniewicz/carlinacms/pull/39) [`7f97f7b`](https://github.com/lukaszliniewicz/carlinacms/commit/7f97f7ba9204cb5e0a7e83b527236453a06c05dd) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The full tier now serves `/media/<id>/social.jpg`, the address the engine writes as a page's social image. It previously answered 404, so social previews had no image. `serveSocialImage` in `@carlinacms/media/server/routes` returns the 1200 px responsive JPEG, as the static tier's `social.jpg` is, and falls back to the original while the worker has not derived one. Caches revalidate the address hourly. The starter mounts it in `src/routes/media/[id]/social.jpg/+server.ts`; `carlinacms profile sync` adds the file to an existing site.
+
 ## 0.9.0
 
 ### Minor Changes

@@ -1,5 +1,168 @@
 # @carlinacms/sveltekit
 
+## 0.10.0
+
+### Minor Changes
+
+- [#34](https://github.com/lukaszliniewicz/carlinacms/pull/34) [`2749a58`](https://github.com/lukaszliniewicz/carlinacms/commit/2749a58f84093a63008be803635633703ddee3f5) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Mark only conflicts that can clear as retryable, and close page address and
+  scheduling gaps left by the page model work.
+
+  MCP errors now say `retryable: true` for a conflict (409) only when the target
+  changed after it was read, that is when the code ends in `changed` or
+  `changed_elsewhere`; reading again and resending can then succeed. Refusals
+  such as `redirects.source_live_page`, `redirects.source_exists`,
+  `page.slug_taken`, `idempotency_conflict` or a module's bare `conflict` are
+  no longer marked retryable, so an agent that follows the hint stops instead
+  of repeating the call. Booking, Calendar, Consent and Payments still answer a
+  stale version and a refused state alike with a bare `conflict`, and CRM's
+  directory with `crm.record_conflict`; neither is retryable now, and the agent instructions say to read the target again and resend
+  only if its version moved. Rate limits and server failures stay retryable,
+  and `idempotency_busy` is resent with the same idempotency key, so it returns
+  the first call's answer instead of running the operation twice; a
+  disabled workflow and a coded `…database_not_configured` answer do not. Every MCP tool now passes
+  the service's code on, whether the result carries it at the top or in its
+  details, and services that answered a stale write without a code now give
+  one (`page.changed_elsewhere`, `media.changed_elsewhere`,
+  `site.configuration_changed_elsewhere`, the `record.*` codes of the
+  collection store, `documentation.*`, `crm.*` and News codes). The agent
+  instructions and `docs/agent-access.md` describe the hint.
+
+  Publishing or scheduling a page whose address an active redirect leaves from
+  is refused with `page.slug_redirected` among the publication issues, and a
+  schedule that comes due after such a redirect was added waits with the
+  reason instead of publishing a page nobody could reach. Publication, by hand
+  or on schedule, locks the redirect table as the redirect writers do, after
+  its page rows, so a redirect added at the same moment is either found or
+  waits for the publication and is then refused. Redirect sources are
+  read as routing reads them: a trailing slash or a percent-encoded spelling of
+  a live page's address is refused as a redirect source, and finds the redirect
+  when a page is created, translated, moved or published. A page address equal
+  to a collection's route segment is refused on creation, translation and
+  address change with `page.slug_collection_route`, translated in every
+  interface language.
+
+  A single-page save of a translation now recomputes its `outdated` status from
+  its units, as a paired save does, so it clears once the outdated units are
+  brought up to date instead of waiting for a change to structured content.
+  A source change that touches no translatable unit (only shared values) no
+  longer holds a translation outdated once it is saved again.
+
+  News article scheduling and cancellation take the expected `scheduleVersion`,
+  as pages do, and refuse a stale one with `page.schedule_changed_elsewhere`;
+  cancelling when nothing is pending is refused with `page.not_scheduled`, as
+  for pages. `news.article.list` and the News screen report the version. Sites and agents that
+  schedule articles through REST or MCP must send it.
+
+  Durable work handlers receive the worker's abort signal, so a long handler can
+  stop when the process shuts down. A job abandoned because of it returns to the
+  queue without counting the attempt, even if its lease ran out meanwhile; a
+  handler's permanent failure still stands. The context's `signal` is optional in
+  the type, so code that calls a handler directly need not pass one.
+
+  Migration: None.
+
+- [#35](https://github.com/lukaszliniewicz/carlinacms/pull/35) [`abfc56e`](https://github.com/lukaszliniewicz/carlinacms/commit/abfc56e459d3cec02d94ffe9c03f5cf195feab30) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A site's pages, navigation, settings, redirects and images can live in JSON
+  files that every part of the site reads.
+
+  `parseSiteContent` from `@carlinacms/sveltekit/server/content/site-content`
+  reads `pages.json`, `navigation.json`, `settings.json`, `redirects.json` and
+  `media.json` (the format `pnpm media:manifest` already imports) and returns
+  the engine's page and navigation records. It derives ids, page groups,
+  translation sources and navigation addresses from page keys, keeping ids
+  within 36 characters, and checks what types cannot: one slug per locale and
+  page, the home page, translations for every locale unless a page lists the
+  locale in `untranslated`, navigation targets, media keys, alt text for heroes,
+  raster social images, a file listed under two keys or at a path the media
+  import would refuse, ids that two keys derive alike, and redirects that start
+  at live page addresses or lead in a circle. Navigation items in several areas
+  get ids per area, and an item may link to a path of the site that is not a
+  page, such as a module's listing. It
+  throws one `SiteContentError` that lists every problem with its file and JSON
+  path. Media keys are single safe names, and redirect paths may not use the
+  hosts' pattern syntax (`*`, `/:name`). The package ships JSON Schemas for the
+  files in `schemas/`. `mediaManifestFormatProblem` from
+  `@carlinacms/sveltekit/server/media-manifest` reports, without reading files
+  or the database, why `importMediaManifest` would refuse a manifest's format.
+
+  New sites keep their content in `content/`, with `docs/content.md` for
+  editors and agents. `src/lib/site/content.ts` parses the files for the
+  fallback provider, and `pnpm content:verify` checks them, each image
+  against its SHA-256 and `media.json` against the media import's rules, without a build or a database; the generated CI runs it.
+  The seed reads the same files. It links a page's hero and social image to the
+  asset the media import stored with the same checksum, writes the page's media
+  usage rows, and seeds `redirects.json` into the redirect table without
+  touching an existing redirect, refusing one that starts at a page the
+  database serves or closes a loop with its redirects. On a later run it links media imported since
+  the first seed to pages nobody has edited, changing only their media: a page
+  someone unpublished stays unpublished. `pnpm run setup` imports the
+  images in `content/media.json` after creating the administrator and seeds
+  again, so one command takes the content files, images included, into a
+  database.
+
+  Existing sites keep their own `content.ts` and seed and need no change. A
+  site that wants the files copies `content/`, `src/lib/site/content.ts`,
+  `scripts/seed.ts`, `scripts/content-verify.ts` and the `content:verify`
+  script from the starter and moves its pages into `pages.json`. The derived
+  ids match those of the starter's own pages, so a database seeded from an
+  unchanged starter keeps its rows; a page a site added with its own id gets a
+  new one.
+
+  The content fallback no longer serves a draft page to a public read, which
+  matches what a database-backed site does.
+
+  Migration: None.
+
+- [#36](https://github.com/lukaszliniewicz/carlinacms/pull/36) [`f951eae`](https://github.com/lukaszliniewicz/carlinacms/commit/f951eaecbf4644851dd64f651f66f24556dcd203) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A simple site can be built into plain files for Cloudflare Pages or Netlify,
+  with no database or server: the static tier.
+
+  `carlinacms create --tier static` writes `"carlinacms": { "tier": "static" }`
+  into the site's `package.json` and refuses `--with` and `--preset`: the tier
+  serves core pages only. One codebase serves both tiers. `svelte.config.js`
+  reads the field and builds with `@sveltejs/adapter-static` (now a dev
+  dependency of every new site) or `adapter-node`. On the static tier the
+  public routes are prerendered, with `entries()` from the content files, and
+  `pnpm build` (now `scripts/build.mjs`) derives the images, prerenders with
+  no database and a one-off authentication secret, then writes `_headers` and
+  `_redirects` and fails if a published page is missing, a page or sitemap
+  entry is not a published page, server code or a server route is present, or
+  a file contains that secret, or a navigation link or redirect leads to an
+  address that was not built. Prerendering follows links between pages and
+  stops the build at a broken one; a link to a redirected address is allowed.
+  Assets load from absolute addresses, and `404.html` is a prerendered page
+  that offers each language's home page. `/` lists the languages and a small script sends
+  the visitor to the one they chose before or their browser prefers; without
+  scripts a refresh goes to the default. The language switcher now remembers
+  the choice in the locale cookie, which the full tier's `/` redirect reads
+  too, and it offers the site's other active language instead of assuming
+  English and Polish; a site with one language shows none. `scripts/static-server.mjs` serves a build as the hosts do, sending
+  `/en/` and `/en.html` on to `/en`, so `pnpm test:public` checks it with its headers. The generated `docs/static-hosting.md`
+  covers both hosts, an nginx example, why GitHub Pages is not supported, and
+  the move to the full tier: remove the field and run `pnpm run setup`, which
+  seeds the database from the same content files.
+
+  `@carlinacms/sveltekit/server/security-headers` holds the public security
+  headers: `createSiteHandle` sends them as before, and `staticHostHeaders()`
+  writes the same values into `_headers`, so the tiers cannot drift apart.
+  `staticHostRedirects()` writes `_redirects`. `@carlinacms/media/server/derivative-rendering`
+  exports `renderMediaDerivative`, the media worker's encoder, which
+  `pnpm media:derive` uses for the static tier's images; their URLs come from
+  the engine's `projectResponsiveImageSource`. `carlinacms doctor` recognises
+  the static tier and does not ask it for a migration journal.
+
+  The starter's page loader no longer reads the query string while
+  prerendering, its public page renders the hero image, and its footer links
+  to the editor only on the full tier.
+
+  Existing sites are on the full tier and need no change: without the field a
+  site builds and runs exactly as before.
+
+  Migration: None.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @carlinacms/core@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes
@@ -177,8 +340,7 @@
   from the starter (add the News queue if News is selected), import it from
   `src/lib/site/application.ts`, set `mode: 'inline'` or
   `CARLINACMS_WORKERS=inline` (clear any `CARLINACMS_WORKERS=separate`, which
-  overrides the file), deploy, check the log for `Inline workers running in
-  this process`, and only then stop and disable the worker units. To switch
+  overrides the file), deploy, check the log for `Inline workers running in this process`, and only then stop and disable the worker units. To switch
   back, set `separate`, start the worker units and deploy.
 
   Migration: None.
