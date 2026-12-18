@@ -4,7 +4,7 @@ import {
   BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID
 } from '@carlinacms/module-booking/public';
 import { createBookingPublicReservationPaymentHandoffProof } from '@carlinacms/module-booking/server/public-reservation-resume';
-import { paymentCollectionCapabilityV2 } from '@carlinacms/core/private-domain-capabilities';
+import { paymentCollectionCapabilityV2 } from '@carlinacms/domain-contracts';
 import {
   guardPortOptions,
   rateLimit,
