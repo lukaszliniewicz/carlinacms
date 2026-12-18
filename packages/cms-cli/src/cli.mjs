@@ -2,11 +2,13 @@
 
 import { createHash } from 'node:crypto';
 import {
+  chmod,
   cp,
   lstat,
   mkdir,
   readFile,
   readdir,
+  rename,
   rm,
   stat,
   writeFile
@@ -29,6 +31,7 @@ import {
 import { planSiteModuleEngineUpdate } from './site-module-engine.mjs';
 import {
   importMovesForTarget,
+  planImportRewrites,
   planSourceImportRewrites
 } from './import-rewrites.mjs';
 import {
@@ -53,6 +56,23 @@ const SITE_MODULE_FILE = ['src', 'lib', 'site', 'module.ts'].join('/');
 const exactVersionPattern =
   /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const inspectProject = createProjectInspector({ packageDirectory });
+
+/**
+ * Replace a source file through a temporary sibling and a rename, so a
+ * failed write never leaves it half written, and keep its mode.
+ */
+async function replaceFile(target, payload) {
+  const temporary = `${target}.carlinacms-${process.pid}.tmp`;
+  const { mode } = await stat(target);
+  try {
+    await writeFile(temporary, payload, 'utf8');
+    await chmod(temporary, mode & 0o7777);
+    await rename(temporary, target);
+  } catch (cause) {
+    await rm(temporary, { force: true });
+    throw cause;
+  }
+}
 
 function parseArguments(values) {
   const positionals = [];
@@ -418,14 +438,32 @@ async function upgrade(flags) {
     }
   }
   const rewrittenFiles = sourceFiles.filter((file) => file.changed);
+  // The site module may need both its engine range and a moved import.
+  const siteModuleRewrite = rewrittenFiles.find(
+    (file) => file.absolutePath === siteModulePath
+  );
+  if (siteModuleRewrite && siteModuleChange?.changed) {
+    siteModuleRewrite.payload = planImportRewrites(
+      siteModuleChange.payload,
+      moves
+    ).payload;
+  }
   const writtenFiles = [];
   const restoreDeclarations = async () => {
     await writeFile(manifestPath, originalPayload, 'utf8');
     if (siteModuleChange?.changed) {
-      await writeFile(siteModulePath, originalSiteModulePayload, 'utf8');
+      await replaceFile(siteModulePath, originalSiteModulePayload);
     }
+    const unrestored = [];
     for (const file of writtenFiles) {
-      await writeFile(file.absolutePath, file.original, 'utf8');
+      await replaceFile(file.absolutePath, file.original).catch(() =>
+        unrestored.push(file.path)
+      );
+    }
+    if (unrestored.length) {
+      throw new Error(
+        `These rewritten files could not be restored: ${unrestored.join(', ')}.`
+      );
     }
   };
   try {
@@ -435,10 +473,10 @@ async function upgrade(flags) {
       'utf8'
     );
     if (siteModuleChange?.changed) {
-      await writeFile(siteModulePath, siteModuleChange.payload, 'utf8');
+      await replaceFile(siteModulePath, siteModuleChange.payload);
     }
     for (const file of rewrittenFiles) {
-      await writeFile(file.absolutePath, file.payload, 'utf8');
+      await replaceFile(file.absolutePath, file.payload);
       writtenFiles.push(file);
     }
   } catch (cause) {

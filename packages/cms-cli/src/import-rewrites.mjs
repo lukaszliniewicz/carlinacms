@@ -52,6 +52,28 @@ function releaseParts(value) {
     .map((part) => Number(part));
 }
 
+/**
+ * Moves whose old core entry point is gone from `coreExports` (core's
+ * package.json `exports`) but whose first release is later than `version`.
+ * Releasing such a train would remove an import before `carlinacms upgrade`
+ * rewrites it, so versioning refuses.
+ */
+export function unreleasedImportMoves(
+  version,
+  coreExports,
+  moves = importMoves
+) {
+  const released = new Set(importMovesForTarget(version, moves));
+  return moves.filter((move) => {
+    const subpath = move.from.match(/^@carlinacms\/core\/(.+)$/)?.[1];
+    return (
+      subpath !== undefined &&
+      !Object.hasOwn(coreExports, `./${subpath}`) &&
+      !released.has(move)
+    );
+  });
+}
+
 /** The moves an upgrade to `target` applies. */
 export function importMovesForTarget(target, moves = importMoves) {
   const [major, minor, patch] = releaseParts(target);
@@ -122,6 +144,14 @@ function destinationFor(compiled, specifier, name) {
   return compiled.catchAll ?? specifier;
 }
 
+/** The source with comments and string literals blanked, offsets kept. */
+function codeOnly(source) {
+  return source.replace(
+    /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g,
+    (text) => text.replace(/[^\n]/g, ' ')
+  );
+}
+
 /** Names reachable from a namespace binding that moved elsewhere. */
 function movedNamespaceMembers(source, binding, compiled, specifier) {
   const members = new Set();
@@ -129,12 +159,26 @@ function movedNamespaceMembers(source, binding, compiled, specifier) {
     `(?<![\\w$.])${escapeRegExp(binding)}\\s*\\.\\s*([A-Za-z_$][\\w$]*)`,
     'g'
   );
-  for (const match of source.matchAll(pattern)) {
+  for (const match of codeOnly(source).matchAll(pattern)) {
     const target = destinationFor(compiled, specifier, match[1]);
     if (target !== (compiled.catchAll ?? specifier)) members.add(match[1]);
   }
   return [...members];
 }
+
+/** Whether a namespace binding is used other than as `binding.member`. */
+function usesNamespaceAsWhole(source, binding, declarationEnd) {
+  const pattern = new RegExp(
+    `(?<![\\w$.])${escapeRegExp(binding)}(?![\\w$])(?!\\s*\\.)`,
+    'g'
+  );
+  for (const match of codeOnly(source).matchAll(pattern)) {
+    if (match.index >= declarationEnd) return true;
+  }
+  return false;
+}
+
+const promiseMembers = new Set(['then', 'catch', 'finally']);
 
 function parseSpecifiers(body) {
   return body
@@ -343,12 +387,21 @@ export function planImportRewrites(source, moves = importMoves) {
         keyword === 'import'
           ? movedNamespaceMembers(source, binding, compiled, specifier)
           : [];
+      const wholeUse =
+        keyword === 'import' &&
+        compiled.named.length > 0 &&
+        usesNamespaceAsWhole(source, binding, end);
       if (keyword === 'export' && compiled.named.length) {
         report({
           line,
           reason: `the namespace ${binding} re-exported from ${specifier} no longer holds the names now in ${[
             ...new Set(compiled.named.map((move) => move.to))
           ].join(', ')}`
+        });
+      } else if (wholeUse) {
+        report({
+          line,
+          reason: `the namespace ${binding} is used as a whole, but its names now come from ${newHomes(compiled)}; import them by name`
         });
       } else if (moved.length) {
         report({
@@ -394,7 +447,9 @@ export function planImportRewrites(source, moves = importMoves) {
   // `import('…').Name` names its member, so a type query can move; a bare
   // `import('…')` can, too, when every name has the same new home.
   for (const match of source.matchAll(importCall)) {
-    const [whole, quote, specifier, member] = match;
+    const [whole, quote, specifier, accessed] = match;
+    // `import('…').then(…)` is a runtime import, not a type query.
+    const member = promiseMembers.has(accessed) ? undefined : accessed;
     const compiled = compiledMoves.get(specifier);
     if (edited(match.index)) continue;
     const target = member

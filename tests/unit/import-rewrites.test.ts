@@ -16,6 +16,7 @@ import {
   importMoves,
   importMovesForTarget,
   planImportRewrites,
+  unreleasedImportMoves,
   planSourceImportRewrites
 } from '../../packages/cms-cli/src/import-rewrites.mjs';
 import {
@@ -227,6 +228,45 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(plan.manual[3].reason).toContain('n.dataSubjectRetentionCapability');
   });
 
+  it('reports namespaces used as a whole and runtime import() chains', () => {
+    const plan = rewrite(
+      [
+        `import * as domain from '${oldDomain}';`,
+        'const { dataSubjectRetentionCapability } = domain;',
+        `import * as core from '@carlinacms/core';`,
+        'register(core);',
+        `import('${oldDomain}').then((module) => module);`,
+        `import('@carlinacms/core/calendar-channel-capabilities').then(load);`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([1, 3, 5]);
+    expect(plan.manual[0].reason).toContain('used as a whole');
+    expect(plan.payload).toContain(
+      `import('${contracts}/calendar-channel-capabilities').then(load);`
+    );
+    expect(plan.payload).toContain(`import('${oldDomain}').then`);
+  });
+
+  it('refuses to version a train that removes an entry point before its move', () => {
+    const since = importMoves[0].since;
+    const without = { '.': './src/index.ts' };
+    const withOld = {
+      ...without,
+      './private-domain-capabilities': './x.ts',
+      './calendar-channel-capabilities': './y.ts'
+    };
+    expect(
+      unreleasedImportMoves('0.10.0', without).map((move) => move.from)
+    ).toEqual([
+      oldDomain,
+      oldDomain,
+      '@carlinacms/core/calendar-channel-capabilities'
+    ]);
+    expect(unreleasedImportMoves(since, without)).toEqual([]);
+    expect(unreleasedImportMoves('0.10.0', withOld)).toEqual([]);
+  });
+
   it('applies a move only to targets at or after its first release', () => {
     const since = importMoves[0].since;
     expect(importMovesForTarget(since)).toHaveLength(importMoves.length);
@@ -311,8 +351,9 @@ describe('carlinacms upgrade import rewrites', () => {
           `export const siteModule = { engineVersion: '^0.9.0' };\n`
         );
         await writeFile(path.join(site, 'src/a.ts'), original);
-        await writeFile(path.join(site, 'src/b.ts'), original);
-        await chmod(path.join(site, 'src/b.ts'), 0o444);
+        await mkdir(path.join(site, 'src/locked'));
+        await writeFile(path.join(site, 'src/locked/b.ts'), original);
+        await chmod(path.join(site, 'src/locked'), 0o555);
         await expect(
           execute(process.execPath, [
             'packages/cms-cli/src/cli.mjs',
@@ -336,8 +377,11 @@ describe('carlinacms upgrade import rewrites', () => {
         expect(await readFile(path.join(site, 'package.json'), 'utf8')).toBe(
           manifestText
         );
+        expect(await readFile(path.join(site, 'src/locked/b.ts'), 'utf8')).toBe(
+          original
+        );
       } finally {
-        await chmod(path.join(site, 'src/b.ts'), 0o644).catch(() => {});
+        await chmod(path.join(site, 'src/locked'), 0o755).catch(() => {});
         await rm(site, { recursive: true, force: true });
       }
     }
@@ -362,7 +406,7 @@ describe('carlinacms upgrade import rewrites', () => {
       );
       await writeFile(
         path.join(site, 'src/lib/site/module.ts'),
-        `export const siteModule = { engineVersion: '^${current}' };\n`
+        `import { partyDirectoryCapability } from '${oldDomain}';\nexport const siteModule = { engineVersion: '^${current}', partyDirectoryCapability };\n`
       );
       await writeFile(source, original);
       const cli = [
@@ -401,6 +445,11 @@ describe('carlinacms upgrade import rewrites', () => {
         'zod'
       ]);
       expect(manifest.dependencies[contracts]).toBe(version);
+      expect(
+        await readFile(path.join(site, 'src/lib/site/module.ts'), 'utf8')
+      ).toBe(
+        `import { partyDirectoryCapability } from '${contracts}';\nexport const siteModule = { engineVersion: '^${version}', partyDirectoryCapability };\n`
+      );
 
       await writeFile(source, original);
       const older = await execute(process.execPath, [

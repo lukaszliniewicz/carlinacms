@@ -54,7 +54,8 @@ dispatched:
    empty directory, write a `package.json` with only the package's `name`,
    `"version": "0.0.1-bootstrap"`, `"license": "MIT"` and
    `"publishConfig": { "access": "public" }`, then run
-   `npm stage publish --registry=https://registry.npmjs.org`. For a package
+   `npm stage publish --tag stage --registry=https://registry.npmjs.org`
+   (npm refuses a prerelease without a tag). For a package
    that does not exist yet, npm creates a public placeholder version
    `0.0.0-stage` and holds `0.0.1-bootstrap` for approval, unpublished.
    Reject it (`npm stage list <name>`, then `npm stage reject <id>`); the

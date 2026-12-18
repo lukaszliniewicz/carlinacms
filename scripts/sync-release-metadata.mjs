@@ -1,6 +1,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { unreleasedImportMoves } from '../packages/cms-cli/src/import-rewrites.mjs';
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -154,6 +155,22 @@ const replacements = [
     replacement: `engineVersion: '^${version}'`
   }))
 ];
+
+// A train that removes a moved core entry point must be the release from
+// which `carlinacms upgrade` rewrites it, or sites would lose the import.
+const coreManifest = packages.find(
+  ({ directory }) => directory === 'packages/cms-core'
+).manifest;
+const unreleasedMoves = unreleasedImportMoves(version, coreManifest.exports);
+if (unreleasedMoves.length) {
+  throw new Error(
+    `Release ${version} removes ${[
+      ...new Set(unreleasedMoves.map((move) => move.from))
+    ].join(', ')}, but carlinacms upgrade rewrites it only from ${[
+      ...new Set(unreleasedMoves.map((move) => move.since))
+    ].join(', ')}. Align the move's since with this release.`
+  );
+}
 
 const recipeRoot = 'packages/cms-cli/template/recipes';
 for (const entry of await readdir(path.join(repositoryRoot, recipeRoot), {
