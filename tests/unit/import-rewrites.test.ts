@@ -1,0 +1,464 @@
+import { execFile } from 'node:child_process';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import {
+  importMoves,
+  importMovesForTarget,
+  planImportRewrites,
+  unreleasedImportMoves,
+  planSourceImportRewrites
+} from '../../packages/cms-cli/src/import-rewrites.mjs';
+import {
+  dataSubjectRetentionNames,
+  domainContractNames
+} from '../../packages/cms-cli/src/moved-import-names.mjs';
+import * as domainContracts from '@carlinacms/domain-contracts';
+
+const execute = promisify(execFile);
+const oldDomain = '@carlinacms/core/private-domain-capabilities';
+const retention = '@carlinacms/core/data-subject-retention';
+const contracts = '@carlinacms/domain-contracts';
+
+function rewrite(source: string) {
+  return planImportRewrites(source);
+}
+
+/** Exported names of a TypeScript entry file, types included. */
+function exportedNames(file: string): Set<string> {
+  const program = ts.createProgram([file], {
+    target: ts.ScriptTarget.ESNext,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowImportingTsExtensions: true,
+    noEmit: true
+  });
+  const source = program.getSourceFile(file);
+  if (!source) throw new Error(`${file} was not loaded.`);
+  const symbol = program.getTypeChecker().getSymbolAtLocation(source);
+  if (!symbol) throw new Error(`${file} has no module symbol.`);
+  return new Set(
+    program
+      .getTypeChecker()
+      .getExportsOfModule(symbol)
+      .map((entry) => entry.name)
+  );
+}
+
+describe('carlinacms upgrade import rewrites', () => {
+  it('moves a domain-only import by changing just its specifier', () => {
+    const source = [
+      'import {',
+      '  partyDirectoryCapability,',
+      '  type PartyDirectoryContract',
+      `} from '${oldDomain}';`,
+      ''
+    ].join('\n');
+    const plan = rewrite(source);
+    expect(plan.payload).toBe(source.replace(oldDomain, contracts));
+    expect(plan.rewrites).toEqual([
+      { line: 1, from: oldDomain, to: [contracts] }
+    ]);
+    expect(plan.manual).toEqual([]);
+  });
+
+  it('splits a mixed import, keeping type modifiers, aliases and quotes', () => {
+    const source = [
+      'function first() {}',
+      'import {',
+      '  partyDirectoryCapability as directory,',
+      '  dataSubjectRetentionCapability,',
+      '  type DataSubjectRetentionCoordinatorV2,',
+      '  type PaymentCollectionContract',
+      `} from "${oldDomain}"`,
+      ''
+    ].join('\n');
+    expect(rewrite(source).payload).toBe(
+      [
+        'function first() {}',
+        'import {',
+        '  partyDirectoryCapability as directory,',
+        '  type PaymentCollectionContract',
+        `} from "${contracts}"`,
+        'import {',
+        '  dataSubjectRetentionCapability,',
+        '  type DataSubjectRetentionCoordinatorV2',
+        `} from "${retention}"`,
+        ''
+      ].join('\n')
+    );
+  });
+
+  it('keeps a type-only import type-only on every side and wraps long lines', () => {
+    const plan = rewrite(
+      `  export type { DataSubjectRetentionCoordinatorV2, PaymentSettlementConsumerContract, PartySnapshot } from '${oldDomain}';\n`
+    );
+    expect(plan.payload).toBe(
+      [
+        `  export type { DataSubjectRetentionCoordinatorV2 } from '${retention}';`,
+        '  export type {',
+        '    PaymentSettlementConsumerContract,',
+        '    PartySnapshot',
+        `  } from '${contracts}';`,
+        ''
+      ].join('\n')
+    );
+  });
+
+  it('takes only moved names out of the core root and keeps the rest', () => {
+    const plan = rewrite(
+      `import { defineCapability, partyDirectoryCapability, dataSubjectRetentionCapability } from '@carlinacms/core';\n`
+    );
+    expect(plan.payload).toBe(
+      [
+        'import {',
+        '  defineCapability,',
+        '  dataSubjectRetentionCapability',
+        `} from '@carlinacms/core';`,
+        `import { partyDirectoryCapability } from '${contracts}';`,
+        ''
+      ].join('\n')
+    );
+    expect(
+      rewrite(`import { defineCapability } from '@carlinacms/core';\n`).changed
+    ).toBe(false);
+  });
+
+  it('moves the calendar subpath', () => {
+    expect(
+      rewrite(
+        `import { availabilityPublicationSourceCapability } from '@carlinacms/core/calendar-channel-capabilities';\n`
+      ).payload
+    ).toBe(
+      `import { availabilityPublicationSourceCapability } from '${contracts}/calendar-channel-capabilities';\n`
+    );
+  });
+
+  it('expands a star re-export to every new home', () => {
+    expect(rewrite(`export * from '${oldDomain}';\n`).payload).toBe(
+      `export * from '${retention}';\nexport * from '${contracts}';\n`
+    );
+    const root = rewrite(`export * from '@carlinacms/core';\n`);
+    expect(root.changed).toBe(false);
+    expect(root.manual).toHaveLength(1);
+  });
+
+  it('reports what it cannot rewrite safely', () => {
+    const plan = rewrite(
+      [
+        `import * as domain from '${oldDomain}';`,
+        'domain.partyDirectoryCapability;',
+        'domain.dataSubjectRetentionCapability;',
+        `vi.mock('${oldDomain}');`,
+        `const lazy = await import("${oldDomain}");`,
+        `import broken from '${oldDomain}';`,
+        'import {',
+        '  // the directory',
+        '  partyDirectoryCapability,',
+        '  dataSubjectRetentionCapability',
+        `} from '${oldDomain}';`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.payload.split('\n')[0]).toBe(
+      `import * as domain from '${contracts}';`
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([1, 4, 5, 6, 7]);
+    expect(plan.manual[0].reason).toContain(
+      `domain.dataSubjectRetentionCapability moved; import it from ${retention}`
+    );
+  });
+
+  it('moves type queries by their member and keeps type-only star exports', () => {
+    const plan = rewrite(
+      [
+        `type A = import('${oldDomain}').PaymentCollectionContractV2;`,
+        `type B = import('${oldDomain}').DataSubjectRetentionCoordinatorV2;`,
+        `type C = typeof import('@carlinacms/core/calendar-channel-capabilities');`,
+        `type D = import('@carlinacms/core').PartySnapshot;`,
+        `export type * from '${oldDomain}';`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.payload).toBe(
+      [
+        `type A = import('${contracts}').PaymentCollectionContractV2;`,
+        `type B = import('${retention}').DataSubjectRetentionCoordinatorV2;`,
+        `type C = typeof import('${contracts}/calendar-channel-capabilities');`,
+        `type D = import('${contracts}').PartySnapshot;`,
+        `export type * from '${retention}';`,
+        `export type * from '${contracts}';`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual).toEqual([]);
+  });
+
+  it('keeps CRLF line endings and reports lines of the original source', () => {
+    const source = [
+      `import { partyDirectoryCapability, dataSubjectRetentionCapability, privateDomainBounds, isValidDataSubjectRetentionRequestId } from '${oldDomain}';`,
+      'const later = 1;',
+      `vi.mock('${oldDomain}'); import broken from '${oldDomain}';`,
+      `import pdc from '${oldDomain}'; import * as n from '${oldDomain}';`,
+      'n.dataSubjectRetentionCapability;',
+      ''
+    ].join('\r\n');
+    const plan = rewrite(source);
+    expect(plan.payload.replaceAll('\r\n', '')).not.toContain('\n');
+    expect(plan.payload.split('\r\n').slice(0, 4)).toEqual([
+      'import {',
+      '  partyDirectoryCapability,',
+      '  privateDomainBounds',
+      `} from '${contracts}';`
+    ]);
+    expect(plan.manual.map((item) => item.line)).toEqual([3, 3, 4, 4]);
+    expect(plan.manual[0].reason).toContain('no default export');
+    expect(plan.manual[1].reason).toContain('has moved');
+    expect(plan.manual[2].reason).toContain('no default export');
+    expect(plan.manual[3].reason).toContain('n.dataSubjectRetentionCapability');
+  });
+
+  it('reports namespaces used as a whole and runtime import() chains', () => {
+    const plan = rewrite(
+      [
+        `import * as domain from '${oldDomain}';`,
+        'const { dataSubjectRetentionCapability } = domain;',
+        `import * as core from '@carlinacms/core';`,
+        'register(core);',
+        `import('${oldDomain}').then((module) => module);`,
+        `import('@carlinacms/core/calendar-channel-capabilities').then(load);`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([1, 3, 5]);
+    expect(plan.manual[0].reason).toContain('used as a whole');
+    expect(plan.payload).toContain(
+      `import('${contracts}/calendar-channel-capabilities').then(load);`
+    );
+    expect(plan.payload).toContain(`import('${oldDomain}').then`);
+  });
+
+  it('refuses to version a train that removes an entry point before its move', () => {
+    const since = importMoves[0].since;
+    const without = { '.': './src/index.ts' };
+    const withOld = {
+      ...without,
+      './private-domain-capabilities': './x.ts',
+      './calendar-channel-capabilities': './y.ts'
+    };
+    expect(
+      unreleasedImportMoves('0.10.0', without).map((move) => move.from)
+    ).toEqual([
+      oldDomain,
+      oldDomain,
+      '@carlinacms/core/calendar-channel-capabilities'
+    ]);
+    expect(unreleasedImportMoves(since, without)).toEqual([]);
+    expect(unreleasedImportMoves('0.10.0', withOld)).toEqual([]);
+  });
+
+  it('applies a move only to targets at or after its first release', () => {
+    const since = importMoves[0].since;
+    expect(importMovesForTarget(since)).toHaveLength(importMoves.length);
+    expect(importMovesForTarget(`${since}-next.1`)).toHaveLength(
+      importMoves.length
+    );
+    expect(importMovesForTarget('0.9.0')).toEqual([]);
+    expect(importMovesForTarget('0.10.0')).toEqual([]);
+  });
+
+  it('rewrites a side-effect import and is idempotent', () => {
+    const source = `import '${oldDomain}';\nimport { privateDomainBounds, isValidDataSubjectRetentionRequestId } from '${oldDomain}';\n`;
+    const once = rewrite(source);
+    expect(once.payload).toBe(
+      `import '${contracts}';\nimport { privateDomainBounds } from '${contracts}';\nimport { isValidDataSubjectRetentionRequestId } from '${retention}';\n`
+    );
+    expect(rewrite(once.payload).changed).toBe(false);
+  });
+
+  it('records moved names that their new homes still export', () => {
+    const retentionExports = exportedNames(
+      path.resolve('packages/cms-core/src/data-subject-retention.ts')
+    );
+    const contractExports = exportedNames(
+      path.resolve('packages/domain-contracts/src/index.ts')
+    );
+    expect(dataSubjectRetentionNames.length).toBeGreaterThan(0);
+    for (const name of dataSubjectRetentionNames) {
+      expect(retentionExports, name).toContain(name);
+    }
+    for (const name of domainContractNames) {
+      expect(contractExports, name).toContain(name);
+      expect(dataSubjectRetentionNames).not.toContain(name);
+    }
+    // Runtime values resolve through the package a rewritten import names.
+    const runtime = new Set(Object.keys(domainContracts));
+    expect(runtime).toContain('partyDirectoryCapability');
+    for (const name of runtime) expect(domainContractNames).toContain(name);
+    expect(importMoves.map((move) => move.from)).toContain(oldDomain);
+  });
+
+  it('plans a site, skipping dependencies and dot directories', async () => {
+    const site = await mkdtemp(path.join(tmpdir(), 'carlinacms-imports-'));
+    try {
+      const domainImport = `import { partyDirectoryCapability } from '${oldDomain}';\n`;
+      for (const relative of [
+        'src/lib/a.ts',
+        'src/routes/+page.svelte',
+        'node_modules/x/index.ts',
+        '.temp/copy.ts'
+      ]) {
+        await mkdir(path.dirname(path.join(site, relative)), {
+          recursive: true
+        });
+        await writeFile(path.join(site, relative), domainImport);
+      }
+      const plan = await planSourceImportRewrites(site);
+      expect(plan.files.map((file) => file.path)).toEqual([
+        'src/lib/a.ts',
+        'src/routes/+page.svelte'
+      ]);
+      expect(plan.importedPackages).toContain(contracts);
+    } finally {
+      await rm(site, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'restores the manifest and written sources when a rewrite cannot be written',
+    async () => {
+      const site = await mkdtemp(path.join(tmpdir(), 'carlinacms-restore-'));
+      const original = `import { partyDirectoryCapability } from '${oldDomain}';\n`;
+      const manifestText = `${JSON.stringify({
+        name: 'fixture-site',
+        dependencies: { '@carlinacms/core': '0.9.0' }
+      })}\n`;
+      try {
+        await mkdir(path.join(site, 'src/lib/site'), { recursive: true });
+        await writeFile(path.join(site, 'package.json'), manifestText);
+        await writeFile(
+          path.join(site, 'src/lib/site/module.ts'),
+          `export const siteModule = { engineVersion: '^0.9.0' };\n`
+        );
+        await writeFile(path.join(site, 'src/a.ts'), original);
+        await mkdir(path.join(site, 'src/locked'));
+        await writeFile(path.join(site, 'src/locked/b.ts'), original);
+        await chmod(path.join(site, 'src/locked'), 0o555);
+        await expect(
+          execute(process.execPath, [
+            'packages/cms-cli/src/cli.mjs',
+            'upgrade',
+            '--cwd',
+            site,
+            '--to',
+            importMoves[0].since,
+            '--apply',
+            '--no-install',
+            '--skip-registry'
+          ])
+        ).rejects.toMatchObject({
+          stderr: expect.stringContaining(
+            'could not be written and were restored'
+          )
+        });
+        expect(await readFile(path.join(site, 'src/a.ts'), 'utf8')).toBe(
+          original
+        );
+        expect(await readFile(path.join(site, 'package.json'), 'utf8')).toBe(
+          manifestText
+        );
+        expect(await readFile(path.join(site, 'src/locked/b.ts'), 'utf8')).toBe(
+          original
+        );
+      } finally {
+        await chmod(path.join(site, 'src/locked'), 0o755).catch(() => {});
+        await rm(site, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('previews, then applies the rewrites and declares the new package', async () => {
+    const current = JSON.parse(
+      await readFile('packages/cms-cli/package.json', 'utf8')
+    ).version as string;
+    const version = importMoves[0].since;
+    const site = await mkdtemp(path.join(tmpdir(), 'carlinacms-upgrade-'));
+    const source = path.join(site, 'src/lib/site/server/payment.ts');
+    const original = `import { paymentCollectionCapability, dataSubjectRetentionCapability } from '${oldDomain}';\n`;
+    try {
+      await mkdir(path.dirname(source), { recursive: true });
+      await writeFile(
+        path.join(site, 'package.json'),
+        `${JSON.stringify({
+          name: 'fixture-site',
+          dependencies: { '@carlinacms/core': current, zod: '4.4.3' }
+        })}\n`
+      );
+      await writeFile(
+        path.join(site, 'src/lib/site/module.ts'),
+        `import { partyDirectoryCapability } from '${oldDomain}';\nexport const siteModule = { engineVersion: '^${current}', partyDirectoryCapability };\n`
+      );
+      await writeFile(source, original);
+      const cli = [
+        'packages/cms-cli/src/cli.mjs',
+        'upgrade',
+        '--cwd',
+        site,
+        '--to',
+        version
+      ];
+
+      const preview = await execute(process.execPath, cli);
+      expect(preview.stdout).toContain(
+        `→ ${contracts}: (not declared) -> ${version}`
+      );
+      expect(preview.stdout).toContain(
+        `→ src/lib/site/server/payment.ts:1 ${oldDomain} -> ${contracts} + ${retention}`
+      );
+      expect(await readFile(source, 'utf8')).toBe(original);
+
+      await execute(process.execPath, [
+        ...cli,
+        '--apply',
+        '--no-install',
+        '--skip-registry'
+      ]).catch((error: unknown) => error);
+      expect(await readFile(source, 'utf8')).toBe(
+        `import { paymentCollectionCapability } from '${contracts}';\nimport { dataSubjectRetentionCapability } from '${retention}';\n`
+      );
+      const manifest = JSON.parse(
+        await readFile(path.join(site, 'package.json'), 'utf8')
+      );
+      expect(Object.keys(manifest.dependencies)).toEqual([
+        '@carlinacms/core',
+        contracts,
+        'zod'
+      ]);
+      expect(manifest.dependencies[contracts]).toBe(version);
+      expect(
+        await readFile(path.join(site, 'src/lib/site/module.ts'), 'utf8')
+      ).toBe(
+        `import { partyDirectoryCapability } from '${contracts}';\nexport const siteModule = { engineVersion: '^${version}', partyDirectoryCapability };\n`
+      );
+
+      await writeFile(source, original);
+      const older = await execute(process.execPath, [
+        ...cli.slice(0, -1),
+        '0.9.0'
+      ]);
+      expect(older.stdout).not.toContain('payment.ts');
+    } finally {
+      await rm(site, { recursive: true, force: true });
+    }
+  });
+});

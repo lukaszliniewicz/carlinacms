@@ -13,7 +13,7 @@ import type { ConsentDatabase } from '@carlinacms/module-consent/server/database
 import {
   normalizeDataSubjectRetentionCompositionV2,
   type DataSubjectIdentityResolution
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const current = new Date('2026-08-24T12:00:00.000Z');
 const snapshotBase = {

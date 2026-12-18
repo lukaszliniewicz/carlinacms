@@ -12,6 +12,7 @@ const repositoryRoot = path.resolve(
 const artifactDirectory = path.join(repositoryRoot, 'artifacts', 'packages');
 const packageDirectories = [
   'packages/cms-core',
+  'packages/domain-contracts',
   'packages/cms-sveltekit',
   'packages/cms-agent',
   'packages/cms-media',

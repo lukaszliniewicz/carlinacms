@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   dataSubjectRetentionCapability,
   normalizeDataSubjectRetentionCompositionV2,
-  privateDomainBounds,
   type DataSubjectActionEvidenceV2,
   type DataSubjectIdentityResolution,
   type DataSubjectInspectionV2,
@@ -10,7 +9,8 @@ import {
   type DataSubjectRetentionParticipantV2,
   type DataSubjectRetentionReviewTokenCarrierReferenceV2,
   type DataSubjectRectificationField
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
+import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
 import { createDataSubjectRetentionCoordinatorV2 } from '@carlinacms/sveltekit/server/data-subject-retention';
 import { dataSubjectRetentionAuditContextFromOperation } from '@carlinacms/sveltekit/server/privacy-audit';
 import { issueDataSubjectRetentionReviewTokenCarrierV2 } from '@carlinacms/sveltekit/server/privacy-review-token';

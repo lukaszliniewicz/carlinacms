@@ -1,6 +1,8 @@
 import {
   dataSubjectIdentityCapability,
-  dataSubjectRetentionParticipantCollection,
+  dataSubjectRetentionParticipantCollection
+} from '@carlinacms/core/data-subject-retention';
+import {
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability
 } from '@carlinacms/core/private-domain-capabilities';

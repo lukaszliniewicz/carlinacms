@@ -13,7 +13,7 @@ import type {
   TrustedDataSubjectRetentionReviewTokenCarrierV2,
   TrustedDataSubjectRetentionAuditContextV2,
   DataSubjectRetentionParticipantV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type { CrmClock, CrmIdFactory } from './contracts';
 import type { CrmDatabase } from './database';
 

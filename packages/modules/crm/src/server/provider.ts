@@ -1,10 +1,12 @@
 import {
   dataSubjectIdentityCapability,
+  type DataSubjectIdentityResolver
+} from '@carlinacms/core/data-subject-retention';
+import {
   isValidOutboundCommunicationTimelineRequest,
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability,
   type OutboundCommunicationTimelineRequest,
-  type DataSubjectIdentityResolver,
   type OutboundCommunicationTimelineContract,
   type OutboundCommunicationTimelineResult,
   type PartyDirectoryContract

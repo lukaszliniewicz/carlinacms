@@ -31,7 +31,7 @@ import {
   type DataSubjectActionEvidenceV2,
   type DataSubjectIdentityResolution,
   type DataSubjectRetentionParticipantV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

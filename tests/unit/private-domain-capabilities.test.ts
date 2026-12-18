@@ -4,19 +4,6 @@ import {
   addressAssistanceCapability,
   availabilityConstraintConsumerCapability,
   availabilityPublicationSourceCapability,
-  dataSubjectRetentionCapability,
-  dataSubjectIdentityCapability,
-  evaluateDataSubjectCoverage,
-  evaluateDataSubjectExport,
-  evaluateDataSubjectOperation,
-  evaluateDataSubjectExportV2,
-  evaluateDataSubjectOperationV2,
-  evaluateDataSubjectInspectionV2,
-  createDataSubjectRetentionRectificationDispatchPlanV2,
-  evaluateDataSubjectRectificationV2,
-  freezeDataSubjectIdentityResolution,
-  isValidDataSubjectIdentityResolution,
-  normalizeDataSubjectRetentionCompositionV2,
   privateDomainBounds,
   partyDirectoryCapability,
   legalReceiptCapability,
@@ -38,6 +25,25 @@ import {
   paymentCollectionPolicyCapability,
   paymentCollectionResolutionCapability,
   paymentSettlementConsumerCapability,
+  type PartyDirectoryContract,
+  type LegalReceiptContract,
+  type LegalReceiptRequest,
+  type AddressAssistanceContract
+} from '@carlinacms/core/private-domain-capabilities';
+import {
+  dataSubjectRetentionCapability,
+  dataSubjectIdentityCapability,
+  evaluateDataSubjectCoverage,
+  evaluateDataSubjectExport,
+  evaluateDataSubjectOperation,
+  evaluateDataSubjectExportV2,
+  evaluateDataSubjectOperationV2,
+  evaluateDataSubjectInspectionV2,
+  createDataSubjectRetentionRectificationDispatchPlanV2,
+  evaluateDataSubjectRectificationV2,
+  freezeDataSubjectIdentityResolution,
+  isValidDataSubjectIdentityResolution,
+  normalizeDataSubjectRetentionCompositionV2,
   type DataSubjectActionEvidenceV2,
   type DataSubjectRectificationActionEvidenceV2,
   type DataSubjectIdentityResolver,
@@ -48,12 +54,8 @@ import {
   type DataSubjectRetentionExportRequestV2,
   type DataSubjectRetentionRectificationRequestV2,
   type DataSubjectExportResultV2,
-  type DataSubjectRetentionCoordinator,
-  type PartyDirectoryContract,
-  type LegalReceiptContract,
-  type LegalReceiptRequest,
-  type AddressAssistanceContract
-} from '@carlinacms/core/private-domain-capabilities';
+  type DataSubjectRetentionCoordinator
+} from '@carlinacms/core/data-subject-retention';
 
 describe('private domain capability contracts', () => {
   it('publishes exact frozen capability identities and descriptors', () => {

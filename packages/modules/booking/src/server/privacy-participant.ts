@@ -6,7 +6,7 @@ import type {
   DataSubjectRetentionParticipantAnonymizationRequestV2,
   DataSubjectRetentionParticipantRegistrationV2,
   DataSubjectRetentionParticipantV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import {
   type BookingPrivacyParticipantComposition,
   type BookingPrivacyParticipantOptions

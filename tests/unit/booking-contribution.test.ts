@@ -7,7 +7,6 @@ import type { CapabilityContract } from '@carlinacms/core/capabilities';
 import {
   availabilityConstraintConsumerCapability,
   availabilityPublicationSourceCapability,
-  dataSubjectRetentionParticipantCollection,
   legalReceiptCapability,
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability,
@@ -21,6 +20,7 @@ import {
   paymentSettlementConsumerCapability,
   type PaymentCollectionPolicySource
 } from '@carlinacms/core/private-domain-capabilities';
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { CapabilityProvider } from '@carlinacms/sveltekit/server/capabilities';
 import {

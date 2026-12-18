@@ -9,7 +9,7 @@ import { createApplicationRuntime } from '@carlinacms/core/application-runtime';
 import {
   dataSubjectRetentionCapability,
   dataSubjectRetentionParticipantCollection
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { BOOKING_COMMUNICATION_HANDLER_KEYS } from '@carlinacms/module-booking/server/communication-delivery';
 import {

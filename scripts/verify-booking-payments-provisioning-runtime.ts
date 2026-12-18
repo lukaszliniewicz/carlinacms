@@ -22,7 +22,7 @@ import { isSafeBookingPrivacyExportRecord } from '@carlinacms/module-booking/ser
 import type {
   DataSubjectIdentityResolution,
   DataSubjectRetentionAuditReferenceV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type { DurableJson } from '@carlinacms/sveltekit/server/durable-work';
 import type { PaymentsReconciliationDeliveryPayload } from '@carlinacms/module-payments/server/reconciliation-delivery';
 import type { PublicProtocolGuardPorts } from '@carlinacms/sveltekit/server/operations';

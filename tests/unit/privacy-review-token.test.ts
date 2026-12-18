@@ -9,7 +9,7 @@ import {
 import type {
   DataSubjectRetentionReviewTokenCarrierReferenceV2,
   TrustedDataSubjectRetentionReviewTokenCarrierV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import {
   dataSubjectRetentionAuditContextFromOperation,
   dataSubjectRetentionAuditContextFromWorker,

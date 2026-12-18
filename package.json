@@ -70,6 +70,7 @@
     "@carlinacms/agent": "workspace:0.10.0",
     "@carlinacms/cli": "workspace:0.10.0",
     "@carlinacms/core": "workspace:0.10.0",
+    "@carlinacms/domain-contracts": "workspace:0.10.0",
     "@carlinacms/integration-altcha": "workspace:0.10.0",
     "@carlinacms/integration-google-calendar": "workspace:0.10.0",
     "@carlinacms/integration-icalendar": "workspace:0.10.0",

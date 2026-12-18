@@ -3,7 +3,7 @@ import type {
   DataSubjectIdentityRequest,
   DataSubjectIdentityResolution,
   DataSubjectIdentityResolutionResult
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type { CrmDatabase } from './database';
 
 /** Server-only repository boundary for the CRM identity-family participant. */

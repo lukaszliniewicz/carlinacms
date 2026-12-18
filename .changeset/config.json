@@ -10,6 +10,7 @@
   "fixed": [
     [
       "@carlinacms/core",
+      "@carlinacms/domain-contracts",
       "@carlinacms/sveltekit",
       "@carlinacms/agent",
       "@carlinacms/media",

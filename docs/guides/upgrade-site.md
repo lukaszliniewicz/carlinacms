@@ -34,6 +34,41 @@ Use packed tarballs in a disposable consumer to rehearse an unpublished release.
 Production consumers must receive immutable registry packages; a rehearsal override
 is not their final lockfile or evidence of registry publication.
 
+## Moved imports
+
+When a release moves a module between packages, `upgrade` rewrites the site's
+imports. It reads every source file outside `node_modules`, build output and
+directories whose name starts with a dot, and changes static `import` and
+`export` declarations and `import('…').Name` type queries: a declaration whose
+names all moved gets its new specifier, and one that mixes moved and unmoved
+names is split in two. It matches text, not syntax, so a declaration quoted in
+a comment or a string changes too. When a rewritten import needs a package the
+site does not declare yet, `upgrade` adds it at the target version. The preview
+lists every rewrite with its file and line; `--apply` writes them with the
+package declarations and restores both if writing or installing fails.
+
+Each move applies to targets from the release that made it. A CLI knows only
+the moves up to its own release, so upgrading from an older CLI takes two runs:
+the first `upgrade --apply` installs the new train, and running
+`upgrade --to <version>` again uses the new CLI to preview its rewrites, then
+`--apply` writes them. Run the site's formatter on the rewritten files.
+
+What it cannot rewrite safely is reported as `! <file>:<line>` with the new
+home: namespace imports whose members moved, a bare `import()` or `vi.mock()`
+of a moved specifier, default imports and a declaration with comments between
+its braces. `--apply` then exits with status 1; a later run reports what still
+names a moved specifier, but not a namespace import it has already pointed at
+the new package, so change those before building.
+
+The release that introduces `@carlinacms/domain-contracts` moves these:
+
+| Old import | New import |
+| --- | --- |
+| `@carlinacms/core/private-domain-capabilities`, data-subject retention names | `@carlinacms/core/data-subject-retention` |
+| `@carlinacms/core/private-domain-capabilities`, every other name | `@carlinacms/domain-contracts` |
+| `@carlinacms/core/calendar-channel-capabilities` | `@carlinacms/domain-contracts/calendar-channel-capabilities` |
+| CRM, Booking, Payments and Calendar names from `@carlinacms/core` | `@carlinacms/domain-contracts` |
+
 ## Thin-mount synchronization
 
 Sites created before profile metadata existed should first run

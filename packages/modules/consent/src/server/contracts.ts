@@ -11,7 +11,7 @@ import type {
   DataSubjectRetentionParticipantRegistrationV2,
   DataSubjectRetentionParticipantV2,
   RetentionBlockerCode
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import type {
   ConsentCatalogueCode,
   ConsentChannelCode,

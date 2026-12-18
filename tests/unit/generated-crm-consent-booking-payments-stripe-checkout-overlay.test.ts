@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
-import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/private-domain-capabilities';
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { STRIPE_CHECKOUT_MINIMUM_PAYMENT_HOLD_DURATION_SECONDS } from '@carlinacms/integration-stripe-checkout/server';
 import { bookingPublicReservationRuntime } from '@carlinacms/module-booking/server/contribution';

@@ -185,7 +185,51 @@ describe('workspace package boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps modules dependent only on engine packages and external packages', () => {
+  it('keeps the domain contracts framework-independent and on core alone', async () => {
+    const contracts = packages.find(
+      (pkg) => pkg.name === '@carlinacms/domain-contracts'
+    );
+    expect(contracts?.role).toBe('contracts');
+    expect(
+      Object.keys({
+        ...(contracts!.manifest.dependencies ?? {}),
+        ...(contracts!.manifest.peerDependencies ?? {})
+      })
+    ).toEqual(['@carlinacms/core']);
+    const violations: string[] = [];
+    for (const file of await sourceFiles(
+      path.posix.join(contracts!.root, 'src')
+    )) {
+      const source = await readFile(file, 'utf8');
+      if (/from ['"](?:node:|@sveltejs\/kit|svelte(?:\/|['"]))/.test(source)) {
+        violations.push(path.relative(process.cwd(), file));
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps engine packages from declaring the domain contracts', () => {
+    const violations = packages
+      .filter((pkg) => pkg.role === 'engine')
+      .flatMap((pkg) =>
+        [
+          'dependencies',
+          'devDependencies',
+          'optionalDependencies',
+          'peerDependencies'
+        ]
+          .filter(
+            (section) =>
+              (pkg.manifest[section] as Record<string, unknown> | undefined)?.[
+                '@carlinacms/domain-contracts'
+              ] !== undefined
+          )
+          .map((section) => `${pkg.name} ${section}`)
+      );
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps modules dependent only on engine packages, the domain contracts and external packages', () => {
     const packageByName = new Map(packages.map((pkg) => [pkg.name, pkg]));
     const dependencySections = [
       'dependencies',
@@ -209,7 +253,10 @@ describe('workspace package boundaries', () => {
         for (const dependencyName of Object.keys(declared)) {
           if (!dependencyName.startsWith('@carlinacms/')) continue;
           const dependency = packageByName.get(dependencyName);
-          if (dependency?.role !== 'engine') {
+          if (
+            dependency?.role !== 'engine' &&
+            dependency?.role !== 'contracts'
+          ) {
             violations.push(`${pkg.name} ${section} -> ${dependencyName}`);
           }
         }

@@ -38,7 +38,7 @@ import { issueDataSubjectRetentionReviewTokenCarrierV2 } from '@carlinacms/svelt
 import {
   normalizeDataSubjectRetentionCompositionV2,
   type DataSubjectIdentityResolution
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const url = process.env.MIGRATION_TEST_DATABASE_URL?.trim();

@@ -7,6 +7,7 @@ export * from './calendar-channel-capabilities';
 export * from './cms-registry';
 export * from './content-types';
 export * from './core-module';
+export * from './data-subject-retention';
 export * from './editable-surfaces';
 export * from './editable-field-paths';
 export * from './mail-delivery';

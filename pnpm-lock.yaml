@@ -24,6 +24,9 @@ importers:
       '@carlinacms/core':
         specifier: workspace:0.10.0
         version: link:packages/cms-core
+      '@carlinacms/domain-contracts':
+        specifier: workspace:0.10.0
+        version: link:packages/domain-contracts
       '@carlinacms/integration-altcha':
         specifier: workspace:0.10.0
         version: link:packages/integration-altcha
@@ -378,6 +381,12 @@ importers:
       zod:
         specifier: 4.4.3
         version: 4.4.3
+
+  packages/domain-contracts:
+    dependencies:
+      '@carlinacms/core':
+        specifier: workspace:0.10.0
+        version: link:../cms-core
 
   packages/integration-altcha:
     dependencies:

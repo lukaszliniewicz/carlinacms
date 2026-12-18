@@ -1,6 +1,6 @@
 import { defineCapabilityRequirement } from '@carlinacms/core/capabilities';
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import {
-  dataSubjectRetentionParticipantCollection,
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
   paymentCollectionResolutionCapability,

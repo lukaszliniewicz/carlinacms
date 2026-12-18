@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
+import { privateDomainBounds } from '@carlinacms/core/private-domain-capabilities';
 import {
-  privateDomainBounds,
   validateDataSubjectIdentityResolution,
   type DataSubjectActionEvidenceV2,
   type DataSubjectExportRecord,
@@ -13,7 +13,7 @@ import {
   type DataSubjectRetentionParticipantExportRequestV2,
   type RetentionBlockerCode,
   type RetentionCompletionOutcome
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import {
   consentDocumentReceipts,

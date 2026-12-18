@@ -23,6 +23,7 @@ import { carlinaCmsCodeSplitting } from '../../packages/cms-sveltekit/src/vite.j
 const execute = promisify(execFile);
 const packageRoots = [
   'packages/cms-core',
+  'packages/domain-contracts',
   'packages/cms-sveltekit',
   'packages/cms-agent',
   'packages/cms-media',

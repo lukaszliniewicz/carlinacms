@@ -6,7 +6,7 @@ import type { OperationAudience } from '@carlinacms/core/cms-registry';
 import type {
   DataSubjectRetentionAuditReferenceV2,
   TrustedDataSubjectRetentionAuditContextV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 const trustedDataSubjectRetentionAuditContextsV2 = new WeakSet<object>();
 

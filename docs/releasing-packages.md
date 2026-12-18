@@ -19,7 +19,7 @@ Before the first release, a maintainer must:
 2. create the GitHub `package-release` environment and add required reviewers
    where the repository plan supports them. The publish workflow runs in
    this environment, and each package's trusted publisher names it;
-3. for each of the 19 publishable packages, configure npm trusted
+3. for each publishable package, configure npm trusted
    publishing on npmjs: open the package's settings, add a trusted
    publisher, choose GitHub Actions, and enter the GitHub owner
    `lukaszliniewicz`, the repository `carlinacms`, the workflow file
@@ -37,6 +37,47 @@ Before the first release, a maintainer must:
    trusted publisher. Every later version must come through the workflow;
    a hand-published later version would not carry the trusted-publishing
    provenance the release process relies on.
+
+## Adding a package to the train
+
+npm attaches a trusted publisher only to a package that already exists on the
+registry, a new trusted publisher must complete a successful publish within
+48 hours or it expires, and `npm trust` needs a maintainer's two-factor
+confirmation, which no token can give. So the first release that contains a
+new package needs a maintainer, once, shortly before the publish workflow is
+dispatched:
+
+1. Sign in on a machine with npm 11.15 or newer: `npm login`, then
+   `npm whoami --registry=https://registry.npmjs.org`. Run the remaining
+   commands from a directory whose `.npmrc` does not map `@carlinacms`.
+2. Create the package on the registry without publishing its code. In an
+   empty directory, write a `package.json` with only the package's `name`,
+   `"version": "0.0.1-bootstrap"`, `"license": "MIT"` and
+   `"publishConfig": { "access": "public" }`, then run
+   `npm stage publish --tag stage --registry=https://registry.npmjs.org`
+   (npm refuses a prerelease without a tag). For a package
+   that does not exist yet, npm creates a public placeholder version
+   `0.0.0-stage` and holds `0.0.1-bootstrap` for approval, unpublished.
+   Reject it (`npm stage list <name>`, then `npm stage reject <id>`); the
+   placeholder stays and is all the registry needs. Where staging is not
+   available, set the version to `0.0.0-stage` and run
+   `npm publish --tag stage --access public` instead.
+3. Connect the package to the workflow:
+   `npm trust github <name> --file publish-packages.yml --repo lukaszliniewicz/carlinacms --env package-release --allow-publish -y --registry=https://registry.npmjs.org`,
+   and confirm with the passkey. `npm trust list <name>` must then show
+   `publish-packages.yml`.
+4. Dispatch the publish workflow within 48 hours of step 3, so its first
+   publish validates the new trusted publisher. If the configuration expired
+   first, revoke it (`npm trust revoke <name> --id <id>`) and repeat step 3.
+   A run that fails on the new package has published the others already;
+   rerunning it after the fix skips them because their integrity matches.
+5. After the release, optionally deprecate the placeholder
+   (`npm deprecate <name>@0.0.0-stage "Placeholder; install a release version."`)
+   and set the package's publishing access to "Require two-factor
+   authentication and disallow tokens", which leaves trusted publishing
+   working.
+
+The package's real versions all come from the workflow, with provenance.
 
 No registry credential is committed or stored as a GitHub secret, and
 readers install exact versions from the public registry anonymously.

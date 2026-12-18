@@ -10,7 +10,7 @@ import type {
   DataSubjectRetentionParticipantRectificationRequestV2,
   DataSubjectRetentionParticipantRegistrationV2,
   DataSubjectRetentionParticipantV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 
 /**
  * Payments deliberately retain no direct data-subject reference in this

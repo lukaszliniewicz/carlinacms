@@ -81,9 +81,16 @@ export function dependencyConfig({ platform = false } = {}) {
       const forbidden = owners.filter(
         (target) =>
           target !== owner &&
+          // Engine packages never reach domain contracts, modules or
+          // integrations; modules reach the engine and the domain
+          // contracts; the domain contracts reach core alone.
           ((owner.role === 'engine' &&
-            ['module', 'integration', 'tooling'].includes(target.role)) ||
-            (owner.role === 'module' && target.role !== 'engine'))
+            ['contracts', 'module', 'integration', 'tooling'].includes(
+              target.role
+            )) ||
+            (owner.role === 'module' &&
+              !['engine', 'contracts'].includes(target.role)) ||
+            (owner.role === 'contracts' && target.name !== '@carlinacms/core'))
       );
       if (forbidden.length)
         rules.push({

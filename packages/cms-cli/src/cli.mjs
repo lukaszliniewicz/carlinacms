@@ -2,11 +2,13 @@
 
 import { createHash } from 'node:crypto';
 import {
+  chmod,
   cp,
   lstat,
   mkdir,
   readFile,
   readdir,
+  rename,
   rm,
   stat,
   writeFile
@@ -27,6 +29,11 @@ import {
   syncProfile
 } from './profile-manager.mjs';
 import { planSiteModuleEngineUpdate } from './site-module-engine.mjs';
+import {
+  importMovesForTarget,
+  planImportRewrites,
+  planSourceImportRewrites
+} from './import-rewrites.mjs';
 import {
   applyRecipes,
   loadRecipeCatalogue,
@@ -49,6 +56,23 @@ const SITE_MODULE_FILE = ['src', 'lib', 'site', 'module.ts'].join('/');
 const exactVersionPattern =
   /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const inspectProject = createProjectInspector({ packageDirectory });
+
+/**
+ * Replace a source file through a temporary sibling and a rename, so a
+ * failed write never leaves it half written, and keep its mode.
+ */
+async function replaceFile(target, payload) {
+  const temporary = `${target}.carlinacms-${process.pid}.tmp`;
+  const { mode } = await stat(target);
+  try {
+    await writeFile(temporary, payload, 'utf8');
+    await chmod(temporary, mode & 0o7777);
+    await rename(temporary, target);
+  } catch (cause) {
+    await rm(temporary, { force: true });
+    throw cause;
+  }
+}
 
 function parseArguments(values) {
   const positionals = [];
@@ -303,6 +327,27 @@ async function upgrade(flags) {
     from: dependency.declared,
     to: workspace ? `workspace:${target}` : target
   }));
+  // This CLI knows the import moves up to its own release; it applies those
+  // whose first release is the target or an earlier one.
+  const moves = importMovesForTarget(target);
+  const sourcePlan = moves.length
+    ? await planSourceImportRewrites(projectDirectory, moves)
+    : undefined;
+  const addedDependencies = new Set();
+  for (const name of sourcePlan?.importedPackages ?? []) {
+    if (dependencies.some((dependency) => dependency.name === name)) continue;
+    addedDependencies.add(name);
+    changes.push({
+      name,
+      declared: undefined,
+      section:
+        dependencies.find(
+          (dependency) => dependency.name === '@carlinacms/core'
+        )?.section ?? 'dependencies',
+      from: '(not declared)',
+      to: workspace ? `workspace:${target}` : target
+    });
+  }
   const fromVersions = Object.fromEntries(
     changes.map((change) => {
       const parsed = declaredVersion(change.from, true);
@@ -347,6 +392,21 @@ async function upgrade(flags) {
       `! ${SITE_MODULE_FILE} is missing; its engine compatibility cannot be updated automatically.`
     );
   }
+  const sourceFiles = sourcePlan?.files ?? [];
+  const manualChanges = sourceFiles.flatMap((file) =>
+    file.manual.map((item) => `${file.path}:${item.line} ${item.reason}`)
+  );
+  if (sourcePlan && sourceFiles.length === 0) {
+    console.log('= No moved imports in the site source.');
+  }
+  for (const file of sourceFiles) {
+    for (const rewrite of file.rewrites) {
+      console.log(
+        `→ ${file.path}:${rewrite.line} ${rewrite.from} -> ${rewrite.to.join(' + ')}`
+      );
+    }
+  }
+  for (const item of manualChanges) console.warn(`! ${item}`);
   console.log('Database migrations will not be executed by this command.');
 
   if (!isEnabled(flags, 'apply')) {
@@ -367,8 +427,45 @@ async function upgrade(flags) {
   }
 
   for (const change of changes) {
+    manifest[change.section] ??= {};
     manifest[change.section][change.name] = change.to;
+    if (addedDependencies.has(change.name)) {
+      manifest[change.section] = Object.fromEntries(
+        Object.entries(manifest[change.section]).sort(([left], [right]) =>
+          left.localeCompare(right)
+        )
+      );
+    }
   }
+  const rewrittenFiles = sourceFiles.filter((file) => file.changed);
+  // The site module may need both its engine range and a moved import.
+  const siteModuleRewrite = rewrittenFiles.find(
+    (file) => file.absolutePath === siteModulePath
+  );
+  if (siteModuleRewrite && siteModuleChange?.changed) {
+    siteModuleRewrite.payload = planImportRewrites(
+      siteModuleChange.payload,
+      moves
+    ).payload;
+  }
+  const writtenFiles = [];
+  const restoreDeclarations = async () => {
+    await writeFile(manifestPath, originalPayload, 'utf8');
+    if (siteModuleChange?.changed) {
+      await replaceFile(siteModulePath, originalSiteModulePayload);
+    }
+    const unrestored = [];
+    for (const file of writtenFiles) {
+      await replaceFile(file.absolutePath, file.original).catch(() =>
+        unrestored.push(file.path)
+      );
+    }
+    if (unrestored.length) {
+      throw new Error(
+        `These rewritten files could not be restored: ${unrestored.join(', ')}.`
+      );
+    }
+  };
   try {
     await writeFile(
       manifestPath,
@@ -376,13 +473,14 @@ async function upgrade(flags) {
       'utf8'
     );
     if (siteModuleChange?.changed) {
-      await writeFile(siteModulePath, siteModuleChange.payload, 'utf8');
+      await replaceFile(siteModulePath, siteModuleChange.payload);
+    }
+    for (const file of rewrittenFiles) {
+      await replaceFile(file.absolutePath, file.payload);
+      writtenFiles.push(file);
     }
   } catch (cause) {
-    await writeFile(manifestPath, originalPayload, 'utf8');
-    if (siteModuleChange?.changed) {
-      await writeFile(siteModulePath, originalSiteModulePayload, 'utf8');
-    }
+    await restoreDeclarations();
     throw new Error(
       `Upgrade declarations could not be written and were restored. ${
         cause instanceof Error ? cause.message : String(cause)
@@ -395,10 +493,7 @@ async function upgrade(flags) {
     try {
       await runCommand('pnpm', ['install'], projectDirectory);
     } catch (cause) {
-      await writeFile(manifestPath, originalPayload, 'utf8');
-      if (siteModuleChange?.changed) {
-        await writeFile(siteModulePath, originalSiteModulePayload, 'utf8');
-      }
+      await restoreDeclarations();
       throw new Error(
         `Dependency installation failed and upgrade declarations were restored. ${
           cause instanceof Error ? cause.message : String(cause)
@@ -419,6 +514,18 @@ async function upgrade(flags) {
   );
   printDoctorReport(report);
   console.log(`Wrote ${path.relative(projectDirectory, planPath)}.`);
+  if (rewrittenFiles.length) {
+    console.log(
+      `Rewrote imports in ${rewrittenFiles.length} source file(s); run the site's formatter on them.`
+    );
+  }
+  if (manualChanges.length) {
+    console.warn(
+      `${manualChanges.length} moved import(s) need a change by hand before the site builds:`
+    );
+    for (const item of manualChanges) console.warn(`! ${item}`);
+    process.exitCode = 1;
+  }
   if (!report.ok) process.exitCode = 1;
 }
 
@@ -1246,6 +1353,9 @@ Usage:
     --approve <digest>
 
 Safety:
+  upgrade also rewrites site imports of modules that moved between packages,
+  for a target at or after this CLI's own release; run it again after
+  installing a new train so the new CLI applies its moves.
   doctor and upgrade never mutate a database. migrate execute is a separate
   guarded action requiring an exact plan digest and database-bound backup
   receipt. users mutations run through the installation's audited maintenance

@@ -4,7 +4,9 @@ import { profileManifest } from '../helpers/profile-recipes';
 import { describe, expect, it, vi } from 'vitest';
 import {
   dataSubjectIdentityCapability,
-  dataSubjectRetentionParticipantCollection,
+  dataSubjectRetentionParticipantCollection
+} from '@carlinacms/core/data-subject-retention';
+import {
   outboundCommunicationTimelineCapability,
   partyDirectoryCapability
 } from '@carlinacms/core/private-domain-capabilities';

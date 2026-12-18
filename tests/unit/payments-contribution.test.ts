@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SQL } from 'drizzle-orm';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
 
+import { dataSubjectRetentionParticipantCollection } from '@carlinacms/core/data-subject-retention';
 import {
-  dataSubjectRetentionParticipantCollection,
   paymentCollectionResolutionCapability,
   paymentCollectionStopCapability,
   paymentCancellationCompletionCapability,

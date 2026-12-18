@@ -3,7 +3,7 @@ import {
   type DataSubjectRetentionReviewTokenCarrierReferenceV2,
   type TrustedDataSubjectRetentionAuditContextV2,
   type TrustedDataSubjectRetentionReviewTokenCarrierV2
-} from '@carlinacms/core/private-domain-capabilities';
+} from '@carlinacms/core/data-subject-retention';
 import { isTrustedDataSubjectRetentionAuditContextV2 } from './privacy-audit';
 
 /**
