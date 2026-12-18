@@ -434,6 +434,111 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(rewrite(plan.payload).changed).toBe(false);
   });
 
+  it('moves the engine config helpers by name before the catch-all', () => {
+    const engine = '@carlinacms/sveltekit/server';
+    const plan = rewrite(
+      [
+        `import { configuredOrigin, mcpResource } from '${engine}/api/mcp-config';`,
+        `import { mcpValidAudiences } from '${engine}/api/mcp-config';`,
+        `import { verifyMcpAccessToken } from '${engine}/api/oauth-resource';`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual).toEqual([]);
+    expect(plan.payload).toContain(
+      `import { configuredOrigin } from '@carlinacms/sveltekit/server/oauth-resource-config';`
+    );
+    expect(plan.payload).toContain(
+      `import { mcpResource } from '@carlinacms/agent/mcp-config';`
+    );
+    expect(plan.payload).toContain(
+      `import { agentResourceAudiences as mcpValidAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';`
+    );
+    expect(plan.payload).toContain(
+      `import { verifyAgentAccessToken as verifyMcpAccessToken } from '${engine}/api/oauth-resource';`
+    );
+    expect(rewrite(plan.payload).changed).toBe(false);
+  });
+
+  it('moves the editable-surface handlers out of the agent operations facade', () => {
+    const names = [
+      'handleListEditableSurfacesRest',
+      'handleReadEditableSurfaceRest',
+      'handleEditableSurfaceTranslationStatusRest',
+      'handleValidateEditableSurfaceRest',
+      'handleUpdateEditableSurfaceRest'
+    ];
+    const plan = rewrite(
+      `import { ${names.join(', ')}, createSourcePage } from '@carlinacms/agent/api-operations';\n`
+    );
+    expect(plan.manual).toEqual([]);
+    expect(plan.payload).toContain(
+      `from '@carlinacms/agent/editable-surface-rest';`
+    );
+    for (const name of names) expect(plan.payload).toContain(name);
+    expect(plan.payload).toContain(
+      `import { createSourcePage } from '@carlinacms/sveltekit/server/api/operations';`
+    );
+    expect(rewrite(plan.payload).changed).toBe(false);
+  });
+
+  it('splits the agent root into the modules that declare its names', () => {
+    const plan = rewrite(
+      `import { idSchema, createServerOperationRegistry, toolEnvelopeSchema, configuredOrigin, getAgentCapabilities, mcpValidAudiences } from '@carlinacms/agent';\n`
+    );
+    expect(plan.manual).toEqual([]);
+    expect(plan.payload).toBe(
+      [
+        `import { idSchema } from '@carlinacms/sveltekit/server/api/contracts';`,
+        `import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';`,
+        `import { toolEnvelopeSchema } from '@carlinacms/agent/mcp/tool-result';`,
+        'import {',
+        '  configuredOrigin,',
+        '  agentResourceAudiences as mcpValidAudiences',
+        `} from '@carlinacms/sveltekit/server/oauth-resource-config';`,
+        `import { getAgentCapabilities } from '@carlinacms/agent';`,
+        ''
+      ].join('\n')
+    );
+    expect(rewrite(plan.payload).changed).toBe(false);
+  });
+
+  it('keeps the old binding of a renamed helper and reports what it cannot alias', () => {
+    const aliased = rewrite(
+      [
+        `import { mcpValidAudiences } from '@carlinacms/agent/mcp-config';`,
+        `import { verifyMcpAccessToken } from '@carlinacms/agent/oauth-resource';`,
+        ''
+      ].join('\n')
+    );
+    expect(aliased.manual).toEqual([]);
+    expect(aliased.payload).toBe(
+      [
+        `import { agentResourceAudiences as mcpValidAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';`,
+        `import { verifyAgentAccessToken as verifyMcpAccessToken } from '@carlinacms/sveltekit/server/api/oauth-resource';`,
+        ''
+      ].join('\n')
+    );
+    expect(rewrite(aliased.payload).changed).toBe(false);
+
+    const reported = rewrite(
+      [
+        `import * as config from '@carlinacms/agent/mcp-config';`,
+        'config.mcpValidAudiences;',
+        `export * from '@carlinacms/agent/mcp-config';`,
+        `const { mcpValidAudiences } = await import('@carlinacms/agent/mcp-config');`,
+        ''
+      ].join('\n')
+    );
+    expect(reported.manual.map((item) => item.line)).toEqual([1, 3, 4]);
+    for (const item of reported.manual) {
+      expect(item.reason).toContain(
+        'mcpValidAudiences is now agentResourceAudiences'
+      );
+    }
+  });
+
+  // One TypeScript program per destination entry point: ~25 modules.
   it('moves every name to an entry point that exports it', async () => {
     const manifests = new Map<
       string,
@@ -482,40 +587,55 @@ describe('carlinacms upgrade import rewrites', () => {
         continue;
       }
       const names = (move as { names?: readonly string[] }).names;
+      const rename = (move as { rename?: Record<string, string> }).rename;
       if (!names) continue;
       if (!exportsOf.has(target!)) {
         exportsOf.set(target!, exportedNames(target!));
       }
       for (const name of names) {
-        if (!exportsOf.get(target!)!.has(name)) {
-          missing.push(`${move.to} does not export ${name}`);
+        const exported = rename?.[name] ?? name;
+        if (!exportsOf.get(target!)!.has(exported)) {
+          missing.push(
+            `${move.to} does not export ${exported}${rename?.[name] ? ` (was ${name})` : ''}`
+          );
         }
       }
     }
     expect(missing).toEqual([]);
-  });
+  }, 120_000);
 
   it('plans a site, skipping dependencies and dot directories', async () => {
     const site = await mkdtemp(path.join(tmpdir(), 'carlinacms-imports-'));
     try {
       const domainImport = `import { partyDirectoryCapability } from '${oldDomain}';\n`;
-      for (const relative of [
-        'src/lib/a.ts',
-        'src/routes/+page.svelte',
-        'node_modules/x/index.ts',
-        '.temp/copy.ts'
+      const discoveryImport = `import { openCodeDiscoveryResponse } from '@carlinacms/sveltekit/server/discovery';\n`;
+      for (const [relative, source] of [
+        ['src/lib/a.ts', domainImport],
+        ['src/routes/+page.svelte', domainImport],
+        ['src/routes/.well-known/opencode/+server.ts', discoveryImport],
+        ['node_modules/x/index.ts', domainImport],
+        ['.temp/copy.ts', domainImport],
+        ['.svelte-kit/output/client/app.js', discoveryImport]
       ]) {
         await mkdir(path.dirname(path.join(site, relative)), {
           recursive: true
         });
-        await writeFile(path.join(site, relative), domainImport);
+        await writeFile(path.join(site, relative), source);
       }
       const plan = await planSourceImportRewrites(site);
       expect(plan.files.map((file) => file.path)).toEqual([
         'src/lib/a.ts',
-        'src/routes/+page.svelte'
+        'src/routes/+page.svelte',
+        'src/routes/.well-known/opencode/+server.ts'
       ]);
       expect(plan.importedPackages).toContain(contracts);
+      expect(plan.importedPackages).toContain('@carlinacms/agent');
+      const discovery = plan.files.find(
+        (file) => file.path === 'src/routes/.well-known/opencode/+server.ts'
+      );
+      expect(discovery?.payload).toBe(
+        `import { openCodeDiscoveryResponse } from '@carlinacms/agent/discovery';\n`
+      );
     } finally {
       await rm(site, { recursive: true, force: true });
     }

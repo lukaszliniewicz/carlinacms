@@ -18,9 +18,11 @@ provider and the shared contracts stay in the engine, since every module
 defines its operations through them. `@carlinacms/agent` stops forwarding
 engine code under its own paths (`/auth`, `/scopes`, `/contracts`,
 `/agent-operations`, `/api-operations`, `/operations/context`,
-`/operations/registry`, `/operations/page-operations`), and its `/operations`
+`/operations/registry`, `/operations/page-operations`), its `/operations`
 entry point now holds only `authorizeRestOperation`, `operationApiScopes` and
-the OpenAPI functions. The engine and core no longer depend on
+the OpenAPI functions, and the bare root keeps only the package's own
+transport helpers instead of re-exporting the engine's contracts, operations
+and MCP configuration. The engine and core no longer depend on
 `@modelcontextprotocol/server`, and a dependency rule and a boundary test keep
 protocol modules out of them. `ContributionMcpRegistrar` now takes its server as
 `never` in the engine: a module's registrar declares `McpServer` itself, and
@@ -44,12 +46,16 @@ Media packages now depend on `@carlinacms/agent`.
 
 Site work, which `carlinacms upgrade` performs once the CLI of this release is
 installed (run `upgrade --to <version>` again after the first `--apply`): every
-moved or dropped specifier above is rewritten by name, a declaration that mixes
-destinations is split, and a site that now imports `@carlinacms/agent` gets it
-as an exact dependency. It reports, and leaves to the site, a `vi.mock()` of a
-moved specifier (a test that replaced `idempotentJson` mocks
-`@carlinacms/agent/rest-handler` now, or `runIdempotentOperation` in the engine's
-auth module), a namespace import whose members moved, a bare `import()`, and any
-direct use of the renamed helpers.
+moved or dropped specifier is rewritten by name, including imports under a
+site's `src/routes/.well-known` and the engine names the bare
+`@carlinacms/agent` root used to forward, a declaration that mixes destinations
+is split, and a site that now imports `@carlinacms/agent` gets it as an exact
+dependency. A renamed helper keeps the site's own binding as an alias
+(`import { agentResourceAudiences as mcpValidAudiences }`). It reports, and
+leaves to the site, a `vi.mock()` of a moved specifier (a test that replaced
+`idempotentJson` mocks `@carlinacms/agent/rest-handler` now, or
+`runIdempotentOperation` in the engine's auth module), a namespace import whose
+members moved, a bare `import()`, and a renamed helper used in a form that
+cannot carry an alias.
 
 Migration: None.
