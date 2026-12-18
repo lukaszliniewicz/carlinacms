@@ -79,7 +79,7 @@ export const crmCmsModule = {
   id: 'crm',
   label: 'CRM',
   version: '1.0.0',
-  engineVersion: '^0.9.0',
+  engineVersion: '^0.10.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   operations: [
     crmOperation('crm.party.list', 'query', 'List CRM party summaries.', {

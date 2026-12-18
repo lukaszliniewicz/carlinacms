@@ -1,5 +1,13 @@
 # @carlinacms/integration-turnstile
 
+## 0.10.0
+
+### Patch Changes
+
+- Updated dependencies [[`2749a58`](https://github.com/lukaszliniewicz/carlinacms/commit/2749a58f84093a63008be803635633703ddee3f5), [`abfc56e`](https://github.com/lukaszliniewicz/carlinacms/commit/abfc56e459d3cec02d94ffe9c03f5cf195feab30), [`f951eae`](https://github.com/lukaszliniewicz/carlinacms/commit/f951eaecbf4644851dd64f651f66f24556dcd203)]:
+  - @carlinacms/sveltekit@0.10.0
+  - @carlinacms/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

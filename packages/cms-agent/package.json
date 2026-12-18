@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/agent",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "REST, OpenAPI, MCP, and shared operation adapters for CarlinaCMS.",
   "type": "module",
   "sideEffects": false,
@@ -46,8 +46,8 @@
     "./mcp/*": "./src/mcp/*.ts"
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.9.0",
-    "@carlinacms/sveltekit": "workspace:0.9.0"
+    "@carlinacms/core": "workspace:0.10.0",
+    "@carlinacms/sveltekit": "workspace:0.10.0"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1"

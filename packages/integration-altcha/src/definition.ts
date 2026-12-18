@@ -8,7 +8,7 @@ export const altchaCmsModule = {
   id: 'altcha',
   label: 'ALTCHA proof of work',
   version: '1.0.0',
-  engineVersion: '^0.9.0',
+  engineVersion: '^0.10.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   operations: []
 } as const satisfies CmsModule;
