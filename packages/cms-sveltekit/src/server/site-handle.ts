@@ -284,9 +284,9 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
                   )
                   .replace('%dir%', 'ltr');
               }
-              defaultLocale ??= getDefaultSiteLocale();
               const locale =
-                requestEvent.locals.siteLocale ?? (await defaultLocale);
+                requestEvent.locals.siteLocale ??
+                (await (defaultLocale ??= getDefaultSiteLocale()));
               return html
                 .replace('%lang%', locale.code)
                 .replace('%dir%', locale.direction);

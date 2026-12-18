@@ -18,9 +18,10 @@ const fixture = vi.hoisted(() => {
     });
     return { where: () => Object.assign(locked, { limit: () => locked }) };
   };
+  const remove = vi.fn(() => ({ where: async () => [{ affectedRows: 1 }] }));
   const tx = {
     select: () => ({ from: query }),
-    delete: vi.fn(() => ({ where: async () => [{ affectedRows: 1 }] })),
+    delete: remove,
     insert: vi.fn(() => ({
       values: async (value: unknown) => {
         audit.push(value);
@@ -30,6 +31,7 @@ const fixture = vi.hoisted(() => {
   return {
     selected,
     audit,
+    txDelete: remove,
     locks,
     transaction: vi.fn(async (run: (value: typeof tx) => Promise<unknown>) =>
       run(tx)
@@ -171,6 +173,7 @@ describe('media deletion cleanup evidence', () => {
       status: 409,
       code: 'media.in_use'
     });
+    expect(fixture.txDelete).not.toHaveBeenCalled();
     expect(fixture.audit).toEqual([]);
     expect(fixture.remove).not.toHaveBeenCalled();
   });
@@ -184,6 +187,7 @@ describe('media deletion cleanup evidence', () => {
       status: 409,
       code: 'media.in_use'
     });
+    expect(fixture.txDelete).not.toHaveBeenCalled();
     expect(fixture.audit).toEqual([]);
     expect(fixture.remove).not.toHaveBeenCalled();
   });

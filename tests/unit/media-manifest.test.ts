@@ -105,7 +105,7 @@ const fixture = vi.hoisted(() => {
       },
       limit() {
         mode = 'limit';
-        return execute();
+        return Object.assign(execute(), { for: builder.for });
       },
       for() {
         mode = 'for';
@@ -770,6 +770,8 @@ describe('importUpload manifest metadata option', () => {
       duplicate: true
     });
     expect(fixture.state.storageWrites).toEqual([existing.storedFilename]);
+    // The write runs under the asset lock a deletion takes.
+    expect(fixture.state.lockedTables).toEqual(['media_assets']);
     expect(
       Buffer.from(
         fixture.state.storageFiles.get(existing.storedFilename)!

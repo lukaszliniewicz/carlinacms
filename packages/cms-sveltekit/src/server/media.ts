@@ -174,19 +174,32 @@ export async function importUpload(
   }
 
   const checksum = createHash('sha256').update(buffer).digest('hex');
-  const [duplicate] = await db
+  const [found] = await db
     .select()
     .from(mediaAssets)
     .where(eq(mediaAssets.checksum, checksum))
     .limit(1);
-  if (duplicate) {
+  let duplicate = found;
+  if (found && !(await storage.stat(found.storedFilename))) {
     // The row and the stored original recover independently. The bytes in hand
     // match the row's checksum, so a lost original is written back rather than
-    // reported as imported while it cannot be served.
-    if (!(await storage.stat(duplicate.storedFilename)))
-      await storage.write(duplicate.storedFilename, buffer, {
-        overwrite: true
-      });
+    // reported as imported while it cannot be served. The write holds the
+    // asset's lock, as a deletion does: a deletion that committed first leaves
+    // no row, and the file is imported as a new asset; one that follows waits
+    // and then cleans the restored file up with the rest.
+    [duplicate] = await db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select()
+        .from(mediaAssets)
+        .where(eq(mediaAssets.id, found.id))
+        .limit(1)
+        .for('update');
+      if (locked && !(await storage.stat(locked.storedFilename)))
+        await storage.write(locked.storedFilename, buffer, { overwrite: true });
+      return [locked];
+    });
+  }
+  if (duplicate) {
     const rows = await db
       .select()
       .from(mediaAssetLocalizations)

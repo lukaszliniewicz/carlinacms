@@ -35,10 +35,16 @@ type MediaInUseRefusal = Extract<MediaAdminResult<never>, { ok: false }>;
 /** Reads through the pool, or through the deletion's own transaction. */
 type MediaUseReader = Pick<NonNullable<typeof db>, 'select'>;
 
-/** The 409 refusal when a page, a module or a usage row still uses the asset. */
+/**
+ * The 409 refusal when a page, a module or a usage row still uses the asset.
+ * Modules answer through the pool, so the check under the deletion's own
+ * transaction leaves them out: a transaction that waited for a pooled
+ * connection could stall once concurrent deletions held them all.
+ */
 async function mediaAssetUses(
   reader: MediaUseReader,
-  id: string
+  id: string,
+  options: { modules: boolean }
 ): Promise<MediaInUseRefusal | null> {
   const [pageUse, moduleUse, recordedUse] = await Promise.all([
     reader
@@ -46,7 +52,7 @@ async function mediaAssetUses(
       .from(pages)
       .where(or(eq(pages.heroMediaId, id), eq(pages.socialMediaId, id)))
       .limit(1),
-    getServerApplicationRuntime().mediaUsages(id),
+    options.modules ? getServerApplicationRuntime().mediaUsages(id) : [],
     reader.select().from(mediaUsages).where(eq(mediaUsages.mediaId, id))
   ]);
   if (!pageUse.length && !moduleUse.length && !recordedUse.length) return null;
@@ -146,7 +152,7 @@ export async function deleteMediaAsset(
       code: 'media.changed_elsewhere',
       details: { currentLockVersion: asset.lockVersion }
     };
-  const inUse = await mediaAssetUses(db, id);
+  const inUse = await mediaAssetUses(db, id, { modules: true });
   if (inUse) return inUse;
   let usedUnderLock: MediaInUseRefusal | null = null;
   const storedFilenames = await db.transaction(async (tx) => {
@@ -170,7 +176,7 @@ export async function deleteMediaAsset(
     // commits its usage row, which the lock above waited for: reading again
     // now, in a snapshot that starts after the lock, sees every committed
     // link, and a save that follows must find the asset gone.
-    usedUnderLock = await mediaAssetUses(tx, id);
+    usedUnderLock = await mediaAssetUses(tx, id, { modules: false });
     if (usedUnderLock) return null;
     const filenames = [
       ...new Set([
