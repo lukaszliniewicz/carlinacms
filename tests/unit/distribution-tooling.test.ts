@@ -298,6 +298,33 @@ describe('CarlinaCMS distribution tooling', () => {
     }
   });
 
+  it('introduces every migration new to this train at the current package version', async () => {
+    // The distribution CI checkout has no release tags, so the previous
+    // release's migration ids come from this fixture, recorded from
+    // origin/main at 0.10.0. Refresh it from the new release tag when a train
+    // is published; until then a new entry must be introduced at the version
+    // it ships in.
+    const released = JSON.parse(
+      await readFile('tests/fixtures/released-migration-manifests.json', 'utf8')
+    ) as { release: string; owners: Record<string, readonly string[]> };
+    for (const root of await releaseTrainPackageRoots()) {
+      const item = await manifest(root);
+      const migrationPath = item.carlinacms?.migrationManifest;
+      if (!migrationPath) continue;
+      const migration = JSON.parse(
+        await readFile(path.join(root, migrationPath), 'utf8')
+      );
+      const known = new Set(released.owners[migration.owner] ?? []);
+      for (const entry of migration.migrations) {
+        if (known.has(entry.id)) continue;
+        expect(
+          entry.introducedIn,
+          `${entry.id} is new since ${released.release} and must be introduced in ${item.version}`
+        ).toBe(item.version);
+      }
+    }
+  });
+
   it('keeps the starter site-owned and exactly versioned', async () => {
     const templateRoot = 'packages/cms-cli/template/site';
     const template = await manifest(templateRoot);

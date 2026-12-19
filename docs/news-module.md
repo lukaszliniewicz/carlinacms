@@ -162,18 +162,45 @@ A News-free application:
 that registry validation, page operations, application runtime, and MCP
 composition work with only the core module selected.
 
-## Configuration storage compatibility
+## Configuration storage
 
-The current deployment still stores News settings in the historical
-`site_configuration.news_enabled` and `site_configuration.news_slug` columns.
-`packages/cms-sveltekit/src/server/db/schema/configuration.ts` maps those physical columns to
-neutral compatibility names. Only the module adapter in
-`packages/modules/news/src/server/configuration.ts` translates them into
-`NewsConfiguration`.
+News keeps its enabled flag and address in its own `news_configuration` row
+(`@carlinacms/module-news:0002`). The row is keyed like the site configuration
+it belongs to, and a missing row reads as the defaults (enabled, `/news`).
 
-This preserves deployed data without putting News fields back into core
-configuration types. A later expand-migrate-contract change can move these
-values to namespaced module storage without changing module consumers.
+This release reads the legacy `site_configuration.news_enabled` and
+`site_configuration.news_slug` columns rather than that row: the previous
+release writes only those columns, so a write it makes after the migration's
+copy (in the deploy window between migrating and switching code, after a
+supported code rollback, or from a seed) must stay visible, and reads keep
+working while `news_configuration` is absent. Every save through the module
+adapter writes both the legacy columns and the News row in the same transaction
+under the site configuration's `lockVersion`, so the row stays in step for the
+next train to re-sync and switch reads to it.
+
+`@carlinacms/module-news:0002` creates the table in InnoDB and copies the values
+that exist when it runs. Its preflight refuses a site whose
+`site_configuration.id` or `news_slug` uses a collation other than the database
+default, naming both collations and the `ALTER TABLE`/`ALTER DATABASE` remedy
+to align them, and a site that holds only one of the two legacy columns. Its
+postflight verifies the table's column types, lengths, nullability and the
+`enabled`/`slug` defaults, so a site-created table is accepted only when it can
+hold every valid setting. Its rollback drops the table when the legacy columns
+are present, without copying values back, and when they are gone it refuses to
+drop the only copy of non-default settings.
+
+An executor-applied installation bumps the News schema version from 2 to 3 in
+its `carlinacms.schema.json` and in `package.json`
+(`carlinacms.schema.owners`), then runs the reviewed plan; the executor applies
+the migration and no Drizzle regeneration is needed. A site-history
+installation creates and fills the table in its own migration, using the
+database default collation, and adopts `@carlinacms/module-news:0002` under the
+`@carlinacms/module-news` owner in `adoptedMigrations`.
+
+A seed or script that writes `legacyModuleEnabled` or `legacyModuleSlug`
+directly keeps working in this release, because those columns are what it
+reads; move it to the News service before the contract train that drops the
+columns, after which only `news_configuration` is read.
 
 ## Boundary rules
 

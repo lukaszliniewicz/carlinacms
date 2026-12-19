@@ -126,6 +126,14 @@ command:
 Release notes must describe site source, configuration, environment, protocol,
 and migration compatibility. Include `Migration: None` when applicable.
 
+When the train is versioned, a package migration new to it has its
+`introducedIn` set to the release version, because the distribution test
+requires an entry absent from `tests/fixtures/released-migration-manifests.json`
+to be introduced at its package's current version. After a train is published,
+refresh that fixture from the new release tag with each schema owner's migration
+ids, so the next train's entries are recognised as new; until then the recorded
+ids stay at the previous release.
+
 ## Verify artifacts
 
 Run:

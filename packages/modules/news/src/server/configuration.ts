@@ -20,6 +20,7 @@ import {
   defaultNewsConfiguration,
   readNewsConfiguration
 } from '../configuration';
+import { newsConfiguration } from './db-schema';
 import { NEWS_SLUG_PATTERN, normalizeNewsSlug } from '../paths';
 import type { NewsConfiguration } from '../types';
 
@@ -44,19 +45,35 @@ type NewsConfigurationResult =
 async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
   if (db) {
     try {
+      // The legacy columns are read in this release because the previous
+      // release writes only them; copying them into the News row once, in the
+      // migration, would leave a 0.10.0 write after the copy unread. This
+      // also keeps reads working while news_configuration is absent (a
+      // code-first deploy, or a migration rolled back before the code). One
+      // statement, so the settings and the lock version a save sends back
+      // always come from the same committed state. Every installation of this
+      // release has the legacy columns: the engine's site_configuration schema
+      // declares them until the contract train, which drops them only after
+      // reads have switched to the News row. The migration's columns-absent
+      // branches serve that later state.
       const [row] = await db
-        .select()
+        .select({
+          lockVersion: siteConfiguration.lockVersion,
+          enabled: siteConfiguration.legacyModuleEnabled,
+          slug: siteConfiguration.legacyModuleSlug
+        })
         .from(siteConfiguration)
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
-      if (row)
+      if (row) {
         return {
           ...readNewsConfiguration({
-            newsEnabled: row.legacyModuleEnabled,
-            newsSlug: row.legacyModuleSlug
+            newsEnabled: row.enabled,
+            newsSlug: row.slug
           }),
           lockVersion: row.lockVersion
         };
+      }
       if (!contentFallbackAllowed)
         throw new Error('The site configuration record is missing.');
     } catch (cause) {
@@ -73,9 +90,15 @@ export function getNewsConfiguration(): Promise<StoredNewsConfiguration> {
 }
 
 /**
- * The current deployment stores core and News settings in one legacy row.
- * This module-owned adapter is the only place that understands the News
- * columns; a future storage migration can replace it without changing callers.
+ * News keeps its enabled flag and address in its own `news_configuration`
+ * row, and saves write it together with the core settings under the site
+ * configuration's lock version.
+ *
+ * This release reads the legacy compatibility columns in `site_configuration`
+ * because the previous release writes only them; the News row is kept in step
+ * by every save so the next release can switch reads to it. The dual write
+ * stays in one transaction under the row lock, which also keeps a code
+ * rollback to the previous release correct.
  */
 export async function updateNewsConfiguration(
   input: Record<string, unknown>,
@@ -131,6 +154,10 @@ export async function updateNewsConfiguration(
         };
       }
 
+      // The locked row's legacy columns are the source of truth in this
+      // release: a value the previous release wrote after the migration's
+      // copy must survive a save that changes another setting, so read it
+      // here rather than from the News row this save is about to overwrite.
       const currentNews = readNewsConfiguration({
         newsEnabled: current.legacyModuleEnabled,
         newsSlug: current.legacyModuleSlug
@@ -179,6 +206,10 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
+          // The legacy columns stay for one release and are what this release
+          // reads; writing them with the News row in this transaction keeps a
+          // code rollback to the previous release correct and the News row in
+          // step for the next release's read switch.
           legacyModuleEnabled: newsEnabled,
           legacyModuleSlug: newsSlug,
           translationReviewPolicy,
@@ -201,6 +232,12 @@ export async function updateNewsConfiguration(
           details: { code: 'news.configuration_changed_elsewhere' }
         };
       }
+      await tx
+        .insert(newsConfiguration)
+        .values({ id: current.id, enabled: newsEnabled, slug: newsSlug })
+        .onDuplicateKeyUpdate({
+          set: { enabled: newsEnabled, slug: newsSlug, updatedAt: new Date() }
+        });
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,

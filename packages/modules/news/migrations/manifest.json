@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "owner": "@carlinacms/module-news",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "migrations": [
     {
       "id": "@carlinacms/module-news:0001",
@@ -31,6 +31,39 @@
         "postRollback": {
           "file": "migrations/0001-author-profiles.post-rollback.sql",
           "checksum": "68b313d3c87c3aca98a29edcc5c3347a570bc3cf8880edadd1e6e9433d61a919"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-news:0002",
+      "introducedIn": "0.10.0",
+      "checksum": "5dd5dd437f292e584b036361dc4c48f1f0d5ed9f5ee41eb757d0d189441ca134",
+      "file": "migrations/0002-news-configuration.sql",
+      "dependsOn": [
+        "@carlinacms/module-news:0001"
+      ],
+      "description": "Add the News configuration row (enabled flag and address), copied from the legacy site_configuration columns, which stay in place for one release.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0002-news-configuration.preflight.sql",
+          "checksum": "3b40861e3a7e5ddb656df5b771024ef1fd5f38734834879c4fe7befcf0b828cf"
+        },
+        "postflight": {
+          "file": "migrations/0002-news-configuration.postflight.sql",
+          "checksum": "b381b8f6d007bbcbd476aae7e975f1cce1e90b8a13129d941ffefb0fad62ae4a"
+        },
+        "rollback": {
+          "file": "migrations/0002-news-configuration.rollback.sql",
+          "checksum": "558eebf8f47fee31ae24ba352ccf325a072accd74fd148b536f307f9463d954f"
+        },
+        "postRollback": {
+          "file": "migrations/0002-news-configuration.post-rollback.sql",
+          "checksum": "754c11c7de5017a88fd0d5c1c39d52b2a1f1fa8643e84ed7a73f6658325a44f5"
         }
       }
     }
