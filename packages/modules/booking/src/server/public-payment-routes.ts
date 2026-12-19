@@ -41,10 +41,12 @@ import {
 import {
   assertBookingPublicExtraFields,
   mergeBookingPublicData,
-  readBookingPublicExtraFields,
+  parseBookingPublicExtraFields,
+  splitBookingPublicExtraFields,
   type BookingPaymentPageBranch,
   type BookingPaymentPageOptions,
   type BookingPaymentStartOptions,
+  type BookingPublicExtraFieldValues,
   type BookingPublicMergedData
 } from './public-route-options';
 
@@ -213,7 +215,15 @@ async function redirectToCollection(
       headers: { 'cache-control': 'no-store' }
     });
   }
-  options.beforeHostedRedirect?.(event);
+  try {
+    await options.beforeHostedRedirect?.(event);
+  } catch {
+    // The hosted checkout already exists; a failing hook must not keep the
+    // guest from it. One fixed line, the error is not read.
+    console.error(
+      '[carlinacms.booking.public] beforeHostedRedirect failed; redirecting anyway.'
+    );
+  }
   // The adapter validates the allowlisted Checkout origin; the route receives
   // the URL only as a stack-local value and never serializes it into a replay.
   redirect(303, handoff.url);
@@ -366,24 +376,12 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
 
     const form = await parsePublicProtocolFormBody(guarded);
     if (!form.ok) return noStore(form.response);
-    let extra: Awaited<ReturnType<typeof readBookingPublicExtraFields>>;
-    try {
-      extra = await readBookingPublicExtraFields(
-        form.value,
-        options.extraFields ?? [],
-        { event, runtime: runtime!, locale }
-      );
-    } catch {
-      // A site's parser threw: a temporary failure of the site lookup, so the
-      // same submission may retry under the released claim.
-      return noStore(
-        await retryPublicProtocolRequest(
-          guarded,
-          createPublicProtocolTransientFailure()
-        )
-      );
-    }
-    if (!extra || extra.entries.length !== 0 || !current) {
+    // Only the form's shape is checked before recovery; the site's parsers run
+    // once it is known that no earlier attempt committed, so a lookup that
+    // answers differently now cannot refuse a committed payment step.
+    const fields = options.extraFields ?? [];
+    const split = splitBookingPublicExtraFields(form.value, fields);
+    if (!split || split.entries.length !== 0 || !current) {
       return noStore(
         await completePublicProtocolRequest(guarded, { ok: false })
       );
@@ -435,6 +433,29 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       );
     }
 
+    let values: BookingPublicExtraFieldValues | undefined;
+    try {
+      values = await parseBookingPublicExtraFields(split, fields, {
+        event,
+        runtime: runtime!,
+        locale
+      });
+    } catch {
+      // A site's parser threw: a temporary failure of the site lookup, so the
+      // same submission may retry under the released claim.
+      return noStore(
+        await retryPublicProtocolRequest(
+          guarded,
+          createPublicProtocolTransientFailure()
+        )
+      );
+    }
+    if (!values) {
+      return noStore(
+        await completePublicProtocolRequest(guarded, { ok: false })
+      );
+    }
+
     const hosted = runtime!.payment.collectionSelection;
     let collection: BookingPaymentCollectionSelection | null | undefined;
     try {
@@ -443,7 +464,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
             event,
             runtime: runtime!,
             locale,
-            fields: extra.values,
+            fields: values,
             hosted,
             carrier: current.carrier
           })
@@ -468,7 +489,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
         await invokeGuardedPublicProtocolOperation<BookingPublicReservationPaymentResult>(
           guarded,
           {
-            entries: extra.entries,
+            entries: split.entries,
             carrier: current.carrier,
             collection
           }
@@ -579,21 +600,24 @@ export function createBookingPaymentPage<
           locale,
           payment
         });
-        const siteData: BookingPaymentPageSiteData<TPresentation> = {
-          locale,
-          action: null,
-          csrfToken: null,
-          idempotencyKey: null,
-          transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
-          presentation: options.presentation(locale, status)
-        };
-        if (siteView)
+        if (siteView) {
+          // Built only for a returned view, so `presentation` runs once and
+          // only for the branch the page shows.
+          const siteData: BookingPaymentPageSiteData<TPresentation> = {
+            locale,
+            action: null,
+            csrfToken: null,
+            idempotencyKey: null,
+            transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+            presentation: options.presentation(locale, status)
+          };
           return Object.freeze(
             mergeBookingPublicData(siteData, siteView)
           ) as BookingPublicMergedData<
             BookingPaymentPageSiteData<TPresentation>,
             NoInfer<TSiteView>
           >;
+        }
         const idempotencyKey = cookies.get(PAYMENT_CLAIM_COOKIE);
         if (
           status !== 'awaiting-payment' ||

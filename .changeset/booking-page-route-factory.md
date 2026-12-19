@@ -18,7 +18,10 @@ booking's cookie updates or redirect), `decorate` (view fields merged over the
 page data, and carried into the page's load type) and
 `availabilityHorizonDays`. The action table is typed as exactly the mounted
 flow's actions. Statuses, message keys, cookies, headers, redirect
-targets and guard policies are unchanged. The booking page route files of the
+targets and guard policies are unchanged, with one correction: a retried
+payment-details or confirmation request now checks for an earlier committed
+attempt before it runs the site's field parsers, so a parser that answers
+differently on the retry no longer refuses a step that already happened. The booking page route files of the
 Stripe Checkout, Booking with Consent and Payments recipes become calls of the
 factory and keep the pages, copy and layout.
 

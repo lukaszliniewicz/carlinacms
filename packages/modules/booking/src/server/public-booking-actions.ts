@@ -68,8 +68,12 @@ import {
 } from './public-booking-guard';
 import {
   bookingPublicExtraFieldsFor,
+  parseBookingPublicExtraFields,
   readBookingPublicExtraFields,
+  splitBookingPublicExtraFields,
+  type BookingPublicSubmittedExtraFields,
   type BookingPublicActionName,
+  type BookingPublicExtraField,
   type BookingPublicExtraFieldValues,
   type BookingPublicPageOptions,
   type BookingPublicRouteContext
@@ -207,6 +211,35 @@ async function reportSuccess(
   }
 }
 
+/**
+ * `afterSuccess` on a recovered path: the operation committed on an earlier
+ * attempt, so the request recovers whatever the site's parsers answer now.
+ * The hook still gets the parsed fields when they parse; when they no longer
+ * do, it is skipped and one fixed line is logged.
+ */
+async function reportRecoveredSuccess(
+  options: BookingPublicPageOptions,
+  context: BookingPublicRouteContext,
+  action: BookingPublicActionName,
+  fields: readonly BookingPublicExtraField[],
+  split: BookingPublicSubmittedExtraFields
+): Promise<void> {
+  if (!options.afterSuccess) return;
+  let values: BookingPublicExtraFieldValues | undefined;
+  try {
+    values = await parseBookingPublicExtraFields(split, fields, context);
+  } catch {
+    values = undefined;
+  }
+  if (values === undefined) {
+    console.error(
+      `[carlinacms.booking.public] afterSuccess skipped for ${action}: its fields no longer parse.`
+    );
+    return;
+  }
+  await reportSuccess(options, context, action, values);
+}
+
 export function bookingOfferAction(options: BookingPublicPageOptions) {
   const policy: BookingPublicFormPolicy = bookingPublicFormPolicy(
     options.extraFields ?? []
@@ -329,7 +362,6 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
     });
     if (!responseIsSafeSuccess(completed))
       return failure(completed, presentation);
-    await reportSuccess(options, context, 'offer', accepted[0]);
     let issuedToken: string;
     try {
       issuedToken = runtime.configuration.publicResume.issue(
@@ -344,6 +376,9 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
       runtime.configuration.publicResume.cookie
     );
     event.setHeaders({ 'cache-control': 'no-store' });
+    // The hook runs after the factory's own cookie and headers, so a header it
+    // sets cannot reserve one the redirect needs.
+    await reportSuccess(options, context, 'offer', accepted[0]);
     redirect(303, bookingPath(locale));
   };
 }
@@ -517,8 +552,8 @@ export function bookingSubmitAction(options: BookingPublicPageOptions) {
       durableHandoffProof: result.data.durableHandoffProof
     });
     if (responseIsSafeSuccess(completed)) {
-      await reportSuccess(options, context, 'submit', accepted[0]);
       event.setHeaders({ 'cache-control': 'no-store' });
+      await reportSuccess(options, context, 'submit', accepted[0]);
       redirect(303, `${bookingPath(locale)}?submitted=1`);
     }
     return failure(completed, presentation);
@@ -556,26 +591,23 @@ export function bookingPreparePaymentDetailsAction(
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
-    try {
-      accepted = await acceptedFields(
-        options,
-        'prepare-payment-details',
-        form.value,
-        context
-      );
-    } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
-    }
+    // Only the form's shape is checked before recovery; the site's parsers run
+    // once it is known that no earlier attempt committed, so a lookup that
+    // answers differently now cannot refuse a committed step.
+    const fields = bookingPublicExtraFieldsFor(
+      options.extraFields,
+      'prepare-payment-details'
+    );
+    const split = splitBookingPublicExtraFields(form.value, fields);
     const token = resumeTokenFromRequest(event.request, runtime);
-    if (accepted === undefined) {
+    if (split === undefined) {
       return failure(
         await completePublicProtocolRequest(guarded, { ok: false }),
         presentation
       );
     }
     if (
-      !routeLocaleMatches(accepted[1], locale) ||
+      !routeLocaleMatches(split.entries, locale) ||
       token === undefined ||
       token === null
     ) {
@@ -637,16 +669,30 @@ export function bookingPreparePaymentDetailsAction(
         }
       });
       if (responseIsSafeSuccess(completed)) {
-        await reportSuccess(
+        event.setHeaders({ 'cache-control': 'no-store' });
+        await reportRecoveredSuccess(
           options,
           context,
           'prepare-payment-details',
-          accepted[0]
+          fields,
+          split
         );
-        event.setHeaders({ 'cache-control': 'no-store' });
         redirect(303, paymentPath(locale));
       }
       return failure(completed, presentation);
+    }
+
+    let values: BookingPublicExtraFieldValues | undefined;
+    try {
+      values = await parseBookingPublicExtraFields(split, fields, context);
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
+    if (values === undefined) {
+      return failure(
+        await completePublicProtocolRequest(guarded, { ok: false }),
+        presentation
+      );
     }
 
     let result: BookingPublicReservationPreparePaymentDetailsResult;
@@ -654,7 +700,7 @@ export function bookingPreparePaymentDetailsAction(
       result =
         await invokeGuardedPublicProtocolOperation<BookingPublicReservationPreparePaymentDetailsResult>(
           guarded,
-          { entries: accepted[1], carrier }
+          { entries: split.entries, carrier }
         );
     } catch (cause) {
       if (isBookingPublicReservationTransientFailure(cause)) {
@@ -694,13 +740,8 @@ export function bookingPreparePaymentDetailsAction(
       durableHandoffProof: result.data.durableHandoffProof
     });
     if (responseIsSafeSuccess(completed)) {
-      await reportSuccess(
-        options,
-        context,
-        'prepare-payment-details',
-        accepted[0]
-      );
       event.setHeaders({ 'cache-control': 'no-store' });
+      await reportSuccess(options, context, 'prepare-payment-details', values);
       redirect(303, paymentPath(locale));
     }
     return failure(completed, presentation);
@@ -756,15 +797,13 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
-    try {
-      accepted = await acceptedFields(options, 'confirm', form.value, context);
-    } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
-    }
+    // As in prepare-payment-details: the form's shape before recovery, the
+    // site's parsers only once no earlier attempt committed.
+    const fields = bookingPublicExtraFieldsFor(options.extraFields, 'confirm');
+    const split = splitBookingPublicExtraFields(form.value, fields);
     if (
-      accepted === undefined ||
-      !routeLocaleMatches(accepted[1], locale) ||
+      split === undefined ||
+      !routeLocaleMatches(split.entries, locale) ||
       token === undefined ||
       token === null
     ) {
@@ -804,9 +843,15 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
         durableHandoffProof: proof
       });
       if (responseIsSafeSuccess(completed)) {
-        await reportSuccess(options, context, 'confirm', accepted[0]);
         clearResumeCookie(event.cookies, runtime);
         event.setHeaders({ 'cache-control': 'no-store' });
+        await reportRecoveredSuccess(
+          options,
+          context,
+          'confirm',
+          fields,
+          split
+        );
         redirect(303, `${bookingPath(locale)}?submitted=1`);
       }
       return failure(completed, presentation);
@@ -818,6 +863,19 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
         createPublicProtocolTransientFailure()
       );
       return failure(retried, presentation, retryIdempotencyKey);
+    }
+
+    let values: BookingPublicExtraFieldValues | undefined;
+    try {
+      values = await parseBookingPublicExtraFields(split, fields, context);
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
+    if (values === undefined) {
+      return failure(
+        await completePublicProtocolRequest(guarded, { ok: false }),
+        presentation
+      );
     }
 
     const active = await runtime.resume.resolvePublicReservationResume(
@@ -840,7 +898,7 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
       result =
         await invokeGuardedPublicProtocolOperation<BookingPublicReservationConfirmResult>(
           guarded,
-          { entries: accepted[1], carrier }
+          { entries: split.entries, carrier }
         );
     } catch (cause) {
       if (isBookingPublicReservationTransientFailure(cause)) {
@@ -878,9 +936,9 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
       durableHandoffProof: result.data.durableHandoffProof
     });
     if (responseIsSafeSuccess(completed)) {
-      await reportSuccess(options, context, 'confirm', accepted[0]);
       clearResumeCookie(event.cookies, runtime);
       event.setHeaders({ 'cache-control': 'no-store' });
+      await reportSuccess(options, context, 'confirm', values);
       redirect(303, `${bookingPath(locale)}?submitted=1`);
     }
     return failure(completed, presentation);

@@ -179,8 +179,8 @@ describe('Booking page: afterSuccess', () => {
     expect(context.event.params.locale).toBe('en');
     expect(context.event.request).toBe(posted.event.request);
     expect(context.runtime.configuration).toBe(config);
-    // The hook runs before the resume cookie and the redirect.
-    expect(writtenAtHook).toEqual([0]);
+    // The hook runs after the factory's resume cookie, before the redirect.
+    expect(writtenAtHook).toEqual([1]);
   });
 
   it('keeps the redirect and the cookies when the hook rejects', async () => {
@@ -211,6 +211,133 @@ describe('Booking page: afterSuccess', () => {
         '[carlinacms.booking.public] afterSuccess failed for offer.'
       );
       expect(JSON.stringify(logged.mock.calls)).not.toContain('card');
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('keeps the redirect when the hook sets a header the factory owns', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const afterSuccess = vi.fn((context: SuccessContext) => {
+        // SvelteKit refuses a second write of one header, as the harness does.
+        (
+          context.event as unknown as {
+            setHeaders(values: Record<string, string>): void;
+          }
+        ).setHeaders({ 'cache-control': 'private' });
+      });
+      const page = bookingPublicPage({
+        extraFields: [methodField(['offer'])],
+        afterSuccess
+      });
+      const { event, headers } = post(page, 'offer', [
+        ...offerFields('en'),
+        ['payment_method', 'card']
+      ]);
+      const result = await outcome(() => page.actions.offer(event));
+      expect(result).toEqual({
+        kind: 'redirect',
+        status: 303,
+        location: '/en/booking'
+      });
+      expect(headers['cache-control']).toBe('no-store');
+      expect(logged).toHaveBeenCalledWith(
+        '[carlinacms.booking.public] afterSuccess failed for offer.'
+      );
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('recovers prepare-payment-details before its fields parse, and skips the hook when they no longer do', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const afterSuccess = vi.fn((_context: SuccessContext) => undefined);
+      // The lookup answered on the committed attempt and refuses now.
+      const parse = vi.fn((_value: string) => undefined);
+      const page = bookingPublicPage({
+        extraFields: [
+          {
+            name: 'payment_method',
+            maxLength: 32,
+            actions: ['prepare-payment-details'],
+            parse
+          }
+        ],
+        afterSuccess
+      });
+      const resume = bookingResumeToken('recover-before-parse');
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        bookingOk({ carrier: carrier() })
+      );
+      state.paymentRepository.verifyPublicPaymentDetailsHandoff.mockResolvedValue(
+        true
+      );
+      const { event } = post(
+        page,
+        'prepare-payment-details',
+        [...detailsFields('en'), ['payment_method', 'card']],
+        { resume: resume.token }
+      );
+      const result = await outcome(() =>
+        page.actions['prepare-payment-details'](event)
+      );
+      expect(result).toEqual({
+        kind: 'redirect',
+        status: 303,
+        location: '/en/booking/payment'
+      });
+      // Parsed once, for the hook only, after the recovery answered.
+      expect(parse).toHaveBeenCalledOnce();
+      expect(afterSuccess).not.toHaveBeenCalled();
+      expect(logged).toHaveBeenCalledWith(
+        '[carlinacms.booking.public] afterSuccess skipped for prepare-payment-details: its fields no longer parse.'
+      );
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('recovers confirm when its fields parse throws on the retry', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const afterSuccess = vi.fn((_context: SuccessContext) => undefined);
+      const page = bookingPublicPage({
+        extraFields: [
+          {
+            name: 'payment_method',
+            maxLength: 32,
+            actions: ['confirm'],
+            parse: () => {
+              throw new Error('site lookup down');
+            }
+          }
+        ],
+        afterSuccess
+      });
+      const resume = bookingResumeToken('recover-confirm-before-parse');
+      state.resume.recoverPublicReservationResumeCompletion.mockResolvedValue(
+        bookingOk({
+          durableHandoffProof: {
+            id: PROOF_ID,
+            kind: BOOKING_PUBLIC_RESERVATION_HANDOFF_PROOF_KIND
+          }
+        })
+      );
+      const { event } = post(
+        page,
+        'confirm',
+        [...detailsFields('en'), ['payment_method', 'bank']],
+        { resume: resume.token }
+      );
+      const result = await outcome(() => page.actions.confirm(event));
+      expect(result).toEqual({
+        kind: 'redirect',
+        status: 303,
+        location: '/en/booking?submitted=1'
+      });
+      expect(afterSuccess).not.toHaveBeenCalled();
     } finally {
       logged.mockRestore();
     }

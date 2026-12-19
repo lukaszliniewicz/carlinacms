@@ -153,10 +153,12 @@ export interface BookingPublicPageOptions<
   readonly extraFields?: readonly BookingPublicExtraField[];
   /**
    * Runs after an action completed successfully, on the normal and the
-   * recovered path, before the redirect. Not on a replay or a failure. It is
-   * best effort and runs at most once per completed success: a rejected hook
-   * is logged without guest data and never turns the completed booking into
-   * an error or stops its cookie updates and redirect.
+   * recovered path, once the factory has set its own cookies and headers and
+   * immediately before the redirect. Not on a replay or a failure. It is best
+   * effort and runs at most once per completed success: a rejected hook is
+   * logged without guest data and never turns the completed booking into an
+   * error or stops its redirect. On a recovered path it gets the fields as
+   * they parse now, and is skipped when they no longer parse.
    */
   readonly afterSuccess?: (
     context: BookingPublicRouteContext & {
@@ -167,7 +169,11 @@ export interface BookingPublicPageOptions<
   /**
    * Runs at the end of `load`; its result is merged over the page data, so
    * it may add view fields or replace one. The result's type is the page's
-   * load data too, so a site's `+page.svelte` sees the fields it adds.
+   * load data too, so a site's `+page.svelte` sees the fields it adds; let
+   * TypeScript infer the factory's type arguments, since passing them
+   * explicitly leaves this hook's result type at its default. A hook that
+   * throws answers the page's 503, except SvelteKit's `redirect` and `error`,
+   * which pass through as they do from any `load`.
    */
   readonly decorate?: (
     context: BookingPublicRouteContext & {
@@ -204,8 +210,13 @@ export interface BookingPaymentStartOptions extends Omit<
   /**
    * Chooses the payment collection for this request, after recovery and
    * before the operation. `hosted` is the runtime's hosted selection, if it
-   * has one. `null` refuses the request. With this option, a runtime that has
-   * payment steps but no hosted selection is accepted.
+   * has one. Any other answer must be issued by
+   * `issueBookingPaymentCollectionSelection` or
+   * `issueBookingPaymentCollectionSelectionForPolicy`
+   * (`@carlinacms/module-booking/server/payment-collection`): the payment
+   * operation refuses a plain object with the same fields. `null` refuses the
+   * request. With this option, a runtime that has payment steps but no hosted
+   * selection is accepted.
    */
   readonly collectionFor?: (
     context: BookingPublicRouteContext & {
@@ -228,10 +239,11 @@ export interface BookingPaymentStartOptions extends Omit<
   }) => string | undefined;
   /**
    * Runs immediately before the 303 to a hosted collection URL, on the
-   * normal, replay and recovery paths alike. Not before a `handoffTarget`
-   * redirect.
+   * normal, replay and recovery paths alike, and is awaited. Not before a
+   * `handoffTarget` redirect. Best effort: the hosted checkout already exists,
+   * so a hook that throws is logged and the guest is still redirected.
    */
-  readonly beforeHostedRedirect?: (event: RequestEvent) => void;
+  readonly beforeHostedRedirect?: (event: RequestEvent) => void | Promise<void>;
 }
 
 /** The payment page's branches a `decorate` hook is called with. */
@@ -260,7 +272,8 @@ export interface BookingPaymentPageOptions<
    * Called once the payment resolves, before the hosted branches. A view it
    * returns is the page's answer, merged over the locale and empty transport
    * fields: the site renders a payment it collects itself. Its fields reach
-   * the page's load data too.
+   * the page's load data too. Like `decorate`, a hook that throws answers the
+   * page's 503, except SvelteKit's `redirect` and `error`, which pass through.
    */
   readonly siteCollectionView?: (
     context: BookingPublicRouteContext & {
@@ -311,6 +324,55 @@ export function assertBookingPublicExtraFields(
 type FormEntry = { readonly name: string; readonly value: string };
 
 /**
+ * The extra fields an action accepts, taken from the parsed form without
+ * running any site code: each declared field must be submitted exactly once.
+ * Returns the submitted values and the entries without them, or `undefined`
+ * to refuse the request.
+ */
+export type BookingPublicSubmittedExtraFields = Readonly<{
+  submitted: readonly (readonly [string, string])[];
+  entries: readonly FormEntry[];
+}>;
+
+export function splitBookingPublicExtraFields(
+  entries: readonly FormEntry[],
+  fields: readonly BookingPublicExtraField[]
+): BookingPublicSubmittedExtraFields | undefined {
+  const submitted: (readonly [string, string])[] = [];
+  for (const field of fields) {
+    const matching = entries.filter((entry) => entry.name === field.name);
+    if (matching.length !== 1) return undefined;
+    submitted.push(Object.freeze([field.name, matching[0]!.value] as const));
+  }
+  const names = new Set(fields.map((field) => field.name));
+  return Object.freeze({
+    submitted: Object.freeze(submitted),
+    entries: Object.freeze(entries.filter((entry) => !names.has(entry.name)))
+  });
+}
+
+/**
+ * Runs each declared field's `parse` on its submitted value. Returns the
+ * parsed values, or `undefined` when a parse refuses; a parse that throws
+ * propagates, so the caller can treat it as a temporary failure.
+ */
+export async function parseBookingPublicExtraFields(
+  split: BookingPublicSubmittedExtraFields,
+  fields: readonly BookingPublicExtraField[],
+  context: BookingPublicRouteContext
+): Promise<BookingPublicExtraFieldValues | undefined> {
+  const values: [string, unknown][] = [];
+  for (const [index, field] of fields.entries()) {
+    const parsed = await field.parse(split.submitted[index]![1], context);
+    if (parsed === undefined) return undefined;
+    values.push([field.name, parsed]);
+  }
+  // Every declared name is an own property, even one a plain assignment
+  // would treat as the record's prototype.
+  return Object.freeze(Object.fromEntries(values));
+}
+
+/**
  * Reads the extra fields an action accepts from the parsed form: each must
  * be submitted exactly once and parse. Returns the parsed values and the
  * entries without them, or `undefined` to refuse the request.
@@ -326,21 +388,11 @@ export async function readBookingPublicExtraFields(
     }>
   | undefined
 > {
-  const values: [string, unknown][] = [];
-  for (const field of fields) {
-    const submitted = entries.filter((entry) => entry.name === field.name);
-    if (submitted.length !== 1) return undefined;
-    const parsed = await field.parse(submitted[0]!.value, context);
-    if (parsed === undefined) return undefined;
-    values.push([field.name, parsed]);
-  }
-  const names = new Set(fields.map((field) => field.name));
-  return Object.freeze({
-    // Every declared name is an own property, even one a plain assignment
-    // would treat as the record's prototype.
-    values: Object.freeze(Object.fromEntries(values)),
-    entries: Object.freeze(entries.filter((entry) => !names.has(entry.name)))
-  });
+  const split = splitBookingPublicExtraFields(entries, fields);
+  if (!split) return undefined;
+  const values = await parseBookingPublicExtraFields(split, fields, context);
+  if (!values) return undefined;
+  return Object.freeze({ values, entries: split.entries });
 }
 
 /** The extra fields one booking page action accepts. */

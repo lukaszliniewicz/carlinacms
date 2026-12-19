@@ -434,7 +434,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       expect(factories.payment).not.toContain(
         'publicResume.issue(advanced.correlationId)'
       );
-      expect(factories.payment).toContain('extra.entries.length !== 0');
+      expect(factories.payment).toContain('split.entries.length !== 0');
       expect(factories.payment).toContain('redirect(303, handoff.url)');
       expect(factories.payment).not.toMatch(
         /searchParams|amountMinor|currency|providerAttempt|checkoutSession/i

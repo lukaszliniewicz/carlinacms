@@ -217,6 +217,23 @@ describe('payment start extra fields', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it('recovers a committed start before the site parses its fields', async () => {
+    awaitCarrier();
+    const handler = useHandler();
+    state.paymentRepository.verifyPublicPaymentResumeHandoff.mockResolvedValue(
+      true
+    );
+    // The lookup answered on the committed attempt and refuses now.
+    const parse = vi.fn((_value: string): string | undefined => undefined);
+    const { result } = await runStart(
+      startRoute({ extraFields: [extraField(parse)] }),
+      [['payment_method', 'bank']]
+    );
+    expect(result).toMatchObject({ kind: 'redirect', status: 303 });
+    expect(parse).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('releases the claim for retry when parse rejects', async () => {
     awaitCarrier();
     const handler = useHandler();
@@ -423,6 +440,45 @@ describe('payment start beforeHostedRedirect', () => {
       location: CHECKOUT_URL
     });
     expect(order).toEqual(['collect', 'before']);
+  });
+
+  it('awaits an async hook before the 303', async () => {
+    awaitCarrier();
+    useHandler();
+    proveHandoffAfterHandler();
+    const order: string[] = [];
+    const { result } = await runStart(
+      startRoute({
+        beforeHostedRedirect: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          order.push('hook finished');
+        }
+      })
+    );
+    expect(result).toMatchObject({ kind: 'redirect', status: 303 });
+    expect(order).toEqual(['hook finished']);
+  });
+
+  it('still redirects to the hosted checkout when the hook rejects', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      awaitCarrier();
+      useHandler();
+      proveHandoffAfterHandler();
+      const { result } = await runStart(
+        startRoute({
+          beforeHostedRedirect: async () => {
+            throw new Error('site cookie store down');
+          }
+        })
+      );
+      expect(result).toMatchObject({ kind: 'redirect', status: 303 });
+      expect(logged).toHaveBeenCalledWith(
+        '[carlinacms.booking.public] beforeHostedRedirect failed; redirecting anyway.'
+      );
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('runs on a replay', async () => {
@@ -677,6 +733,33 @@ describe('payment page siteCollectionView', () => {
       bankTransfer: { iban: 'GB00 TEST' },
       presentation: { title: 'bank', body: 'transfer' }
     });
+  });
+
+  it('builds the presentation once, for the branch the page shows', async () => {
+    awaitingPayment();
+    const built = vi.fn(presentation);
+    // No claim cookie: the page shows the needs-assistance branch.
+    pageData(
+      await runPage(
+        pageRoute({
+          presentation: built,
+          siteCollectionView: async () => undefined
+        }),
+        { [names.resume]: resume.token }
+      )
+    );
+    expect(built.mock.calls).toEqual([['en', 'needs-assistance']]);
+    built.mockClear();
+    pageData(
+      await runPage(
+        pageRoute({
+          presentation: built,
+          siteCollectionView: async () => undefined
+        }),
+        { [names.resume]: resume.token, [CLAIM_COOKIE]: CLAIM_KEY }
+      )
+    );
+    expect(built.mock.calls).toEqual([['en', 'awaiting-payment']]);
   });
 
   it('keeps the hosted branches when it returns undefined', async () => {

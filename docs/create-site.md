@@ -304,9 +304,18 @@ recipes wire it to Consent's `readPublishedDocumentVersion`), and the site's
 are the points a site extends the page at; a site that leaves them out gets the
 recipes' behaviour. The action table is typed as exactly the mounted flow's
 actions, and `decorate`'s fields are part of the page's load type, so a site's
-`+page.svelte` reads what its hook adds without a cast. `afterSuccess` is best
-effort: a hook that fails is logged without guest data and never blocks the
-completed booking's redirect.
+`+page.svelte` reads what its hook adds without a cast, provided TypeScript
+infers the factory's type arguments. `afterSuccess` and the payment start's
+`beforeHostedRedirect` are best effort: a hook that fails is logged without
+guest data and never blocks the completed step's redirect. A `decorate` or
+`siteCollectionView` that throws answers the page's 503; SvelteKit's `redirect`
+and `error` thrown from one pass through, as from any `load`. On a retried
+payment-details, confirmation or payment-start request, the factory checks for
+an earlier committed attempt before it runs the site's `extraFields` parsers,
+so a lookup that answers differently on the retry cannot refuse a step that
+already happened. A `collectionFor` answer other than `hosted` must be issued by
+`issueBookingPaymentCollectionSelection` or
+`issueBookingPaymentCollectionSelectionForPolicy`.
 
 The payment page's `decorate` receives the resolved review on its `prepared`
 branch (its `review` context field), and `siteCollectionView`'s fields are part

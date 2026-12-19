@@ -12,7 +12,10 @@ an upgrade. `@carlinacms/module-booking/server/public-routes` exports
 option types. A hook's fields are part of the page's load type, and the
 payment page's `decorate` receives the resolved review on its `prepared`
 branch, so a site need not resolve the resume token again. Statuses, headers,
-cookies, redirects and messages are unchanged.
+cookies, redirects and messages are unchanged, with one correction: a retried
+payment start now checks for an earlier committed attempt before it runs the
+site's field parsers, so a parser that answers differently on the retry no
+longer refuses a payment that was already prepared.
 The recipe's `[locale]/booking/payment/start/+server.ts` and
 `[locale]/booking/payment/+page.server.ts` shrink to calls of these factories.
 
