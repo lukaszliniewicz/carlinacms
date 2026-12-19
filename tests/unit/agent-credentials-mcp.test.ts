@@ -150,10 +150,8 @@ const fixture = vi.hoisted(() => {
 
 vi.mock('@carlinacms/sveltekit/server/db', () => ({ db: fixture.database }));
 
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { hashApiToken } from '@carlinacms/sveltekit/server/api/auth';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import {

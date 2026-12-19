@@ -12,7 +12,7 @@ import {
   DEFAULT_AGENT_SCOPES,
   SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
-import { mcpValidAudiences } from '@carlinacms/sveltekit/server/api/mcp-config';
+import { agentResourceAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';
 import { resolveCmsAuthSecretConfiguration } from '@carlinacms/sveltekit/server/auth-secrets';
 import { randomBytes } from 'node:crypto';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
@@ -96,7 +96,7 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         allowPublicClientPrelogin: true,
-        validAudiences: mcpValidAudiences(),
+        validAudiences: agentResourceAudiences(),
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']

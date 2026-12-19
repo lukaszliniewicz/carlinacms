@@ -11,10 +11,8 @@ import type { ConsentCatalogueAdminService } from '@carlinacms/module-consent/se
 import { createConsentCatalogueAdminOperationRegistrations } from '@carlinacms/module-consent/server/catalogue-admin-operations';
 import { consentMcpInputSchemas } from '@carlinacms/module-consent/server/mcp-schemas';
 import { registerConsentMcpOperations } from '@carlinacms/module-consent/server/mcp';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { DEFAULT_AGENT_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
   createServerOperationRegistry,

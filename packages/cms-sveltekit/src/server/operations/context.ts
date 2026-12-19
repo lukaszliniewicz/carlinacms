@@ -1,7 +1,5 @@
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import type { OperationAudience } from '@carlinacms/core/cms-registry';
 import type {
   DataSubjectRetentionAuditReferenceV2,

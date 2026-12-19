@@ -263,6 +263,46 @@ describe('workspace package boundaries', () => {
     expect(violations).toEqual([]);
   });
 
+  it('keeps the agent transport out of the engine and core', async () => {
+    // MCP, the REST handlers and OpenAPI generation live in
+    // `@carlinacms/agent`. The operation registry, its context and its policy
+    // stay in the engine.
+    const violations: string[] = [];
+    const transportName = /(?:^|[/\\-])(?:mcp|openapi)[^/\\]*\.[cm]?[jt]s$/i;
+    const transportImport =
+      /(?:from|import)\s*\(?\s*['"](?:@modelcontextprotocol\/|@carlinacms\/agent(?:\/|['"]))/;
+    for (const name of ['@carlinacms/core', '@carlinacms/sveltekit']) {
+      const pkg = packages.find((candidate) => candidate.name === name);
+      expect(pkg).toBeDefined();
+      for (const section of [
+        'dependencies',
+        'devDependencies',
+        'optionalDependencies',
+        'peerDependencies'
+      ]) {
+        const declared = pkg!.manifest[section] as
+          Record<string, unknown> | undefined;
+        for (const forbidden of [
+          '@carlinacms/agent',
+          '@modelcontextprotocol/server'
+        ]) {
+          if (declared?.[forbidden] !== undefined) {
+            violations.push(`${name} ${section} declares ${forbidden}`);
+          }
+        }
+      }
+      for (const file of await sourceFiles(path.posix.join(pkg!.root, 'src'))) {
+        const relative = path.relative(process.cwd(), file);
+        if (transportName.test(relative))
+          violations.push(`${relative} is named for a protocol`);
+        if (transportImport.test(await readFile(file, 'utf8'))) {
+          violations.push(`${relative} imports the transport`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
   it('keeps engine packages from declaring the domain contracts', () => {
     const violations = packages
       .filter((pkg) => pkg.role === 'engine')

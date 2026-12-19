@@ -1,6 +1,10 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  agentRootContractNames,
+  agentRootOAuthConfigNames,
+  agentRootOperationNames,
+  agentRootToolResultNames,
   dataSubjectRetentionNames,
   domainContractNames
 } from './moved-import-names.mjs';
@@ -8,6 +12,73 @@ import {
 const coreDomainCapabilities = '@carlinacms/core/private-domain-capabilities';
 /** The first release in which the domain contracts left core. */
 const domainContractsRelease = '0.11.0';
+/** The first release in which the agent transport left the engine. */
+const agentTransportRelease = '0.11.0';
+
+const engineApi = '@carlinacms/sveltekit/server/api';
+const agent = '@carlinacms/agent';
+const engineOAuthConfig = '@carlinacms/sveltekit/server/oauth-resource-config';
+
+/** Address and audience helpers, now read from the engine's config module. */
+const oauthConfigNames = Object.freeze([
+  'configuredOrigin',
+  'oauthIssuer',
+  'protectedResourceMetadataUrl'
+]);
+
+/** MCP tool-result names, now read from the agent package. */
+const toolResultNames = Object.freeze([
+  'toolErrorSchema',
+  'toolEnvelopeSchema',
+  'ToolEnvelope'
+]);
+
+/**
+ * Handlers that `@carlinacms/agent/api-operations` re-exported from the
+ * engine's editable-surface REST module, now at the agent's own module.
+ */
+const editableSurfaceRestNames = Object.freeze([
+  'handleListEditableSurfacesRest',
+  'handleReadEditableSurfaceRest',
+  'handleEditableSurfaceTranslationStatusRest',
+  'handleValidateEditableSurfaceRest',
+  'handleUpdateEditableSurfaceRest'
+]);
+
+/** Engine modules that moved to the agent package under the same name. */
+const transportModules = Object.freeze([
+  ['mcp-server', 'mcp-server'],
+  ['mcp-endpoint', 'mcp-endpoint'],
+  ['mcp-config', 'mcp-config'],
+  ['rest-handler', 'rest-handler'],
+  ['router', 'router'],
+  ['routes', 'routes'],
+  ['page-rest', 'page-rest'],
+  ['editable-surface-rest', 'editable-surface-rest'],
+  ['media-rest', 'media-rest'],
+  ['site-operation-rest', 'site-operation-rest'],
+  ['openapi', 'openapi'],
+  ['capabilities', 'capabilities'],
+  ['mcp/core-operation-registration', 'mcp/core-operation-registration'],
+  ['mcp/module-operation-registration', 'mcp/module-operation-registration'],
+  ['mcp/operation-registration', 'mcp/operation-registration'],
+  ['mcp/module-operations', 'mcp/module-operations'],
+  ['mcp/runtime', 'mcp/runtime'],
+  ['mcp/tool-result', 'mcp/tool-result'],
+  ['mcp/framework-tools', 'mcp/framework-tools']
+]);
+
+/**
+ * Names that `@carlinacms/agent/operations` keeps. Everything else it used to
+ * forward from the engine is now imported from the engine.
+ */
+const agentOperationNames = Object.freeze([
+  'authorizeRestOperation',
+  'operationApiScopes',
+  'createOpenApiDocument',
+  'findOpenApiOperationMetadata',
+  'openApiOperationMetadata'
+]);
 
 /**
  * Module moves that `carlinacms upgrade` applies to a site's source.
@@ -42,6 +113,203 @@ export const importMoves = Object.freeze([
     from: '@carlinacms/core',
     names: domainContractNames,
     to: '@carlinacms/domain-contracts'
+  }),
+  ...transportModules.map(([from, to]) =>
+    Object.freeze({
+      since: agentTransportRelease,
+      from: `${engineApi}/${from}`,
+      to: `${agent}/${to}`
+    })
+  ),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations/rest',
+    to: `${agent}/operations/rest`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations/openapi',
+    to: `${agent}/operations/openapi`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/operations',
+    names: agentOperationNames,
+    to: `${agent}/operations`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/collections',
+    names: ['createCollectionApiRoutes'],
+    to: `${agent}/collections/rest`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/collections',
+    names: ['registerCollectionMcpOperations'],
+    to: `${agent}/collections/mcp`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: '@carlinacms/sveltekit/server/discovery',
+    names: ['protectedResourceDiscoveryResponse', 'openCodeDiscoveryResponse'],
+    to: `${agent}/discovery`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/contracts`,
+    names: toolResultNames,
+    to: `${agent}/mcp/tool-result`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/auth`,
+    names: ['API_SCOPES', 'ApiScope'],
+    to: `${engineApi}/scopes`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/auth`,
+    names: ['idempotentJson'],
+    to: `${agent}/rest-handler`
+  }),
+  // The agent package used to forward engine code under its own paths, and
+  // `auth` and `contracts` also carried names that moved on from there.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/auth`,
+    names: ['idempotentJson'],
+    to: `${agent}/rest-handler`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/auth`,
+    names: ['API_SCOPES', 'ApiScope'],
+    to: `${engineApi}/scopes`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/contracts`,
+    names: toolResultNames,
+    to: `${agent}/mcp/tool-result`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/mcp-config`,
+    names: oauthConfigNames,
+    to: engineOAuthConfig
+  }),
+  // The engine's MCP config kept only the helpers that build its own
+  // metadata; its address and audience helpers moved to the OAuth module.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/mcp-config`,
+    names: oauthConfigNames,
+    to: engineOAuthConfig
+  }),
+  // Renamed helpers keep the site's binding as an alias, so its own
+  // references do not have to change.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/mcp-config`,
+    names: ['mcpValidAudiences'],
+    to: engineOAuthConfig,
+    rename: { mcpValidAudiences: 'agentResourceAudiences' }
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/mcp-config`,
+    names: ['mcpValidAudiences'],
+    to: engineOAuthConfig,
+    rename: { mcpValidAudiences: 'agentResourceAudiences' }
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${engineApi}/oauth-resource`,
+    names: ['verifyMcpAccessToken'],
+    to: `${engineApi}/oauth-resource`,
+    rename: { verifyMcpAccessToken: 'verifyAgentAccessToken' }
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/oauth-resource`,
+    names: ['verifyMcpAccessToken'],
+    to: `${engineApi}/oauth-resource`,
+    rename: { verifyMcpAccessToken: 'verifyAgentAccessToken' }
+  }),
+  ...[
+    ['auth', `${engineApi}/auth`],
+    ['scopes', `${engineApi}/scopes`],
+    ['contracts', `${engineApi}/contracts`],
+    ['agent-operations', `${engineApi}/agent-operations`],
+    ['api-operations', `${engineApi}/operations`],
+    ['block-input', `${engineApi}/block-input`],
+    ['oauth-resource', `${engineApi}/oauth-resource`],
+    ['operations/context', '@carlinacms/sveltekit/server/operation-context'],
+    ['operations/registry', '@carlinacms/sveltekit/server/operations/registry'],
+    [
+      'operations/page-operations',
+      '@carlinacms/sveltekit/server/operations/page-operations'
+    ]
+  ].map(([from, to]) =>
+    Object.freeze({
+      since: agentTransportRelease,
+      from: `${agent}/${from}`,
+      to
+    })
+  ),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/operations`,
+    names: agentOperationNames,
+    to: `${agent}/operations`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/operations`,
+    to: '@carlinacms/sveltekit/server/operations'
+  }),
+  // The facade also re-exported the editable-surface REST handlers, which
+  // live in the agent package's own module now.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: `${agent}/api-operations`,
+    names: editableSurfaceRestNames,
+    to: `${agent}/editable-surface-rest`
+  }),
+  // The bare `@carlinacms/agent` root no longer forwards the engine's
+  // contracts, operations or configuration; it keeps only its own transport
+  // helpers. Each name below has moved to the module that declares it.
+  Object.freeze({
+    since: agentTransportRelease,
+    from: agent,
+    names: agentRootContractNames,
+    to: `${engineApi}/contracts`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: agent,
+    names: agentRootOperationNames,
+    to: '@carlinacms/sveltekit/server/operations'
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: agent,
+    names: agentRootToolResultNames,
+    to: `${agent}/mcp/tool-result`
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: agent,
+    names: agentRootOAuthConfigNames,
+    to: engineOAuthConfig
+  }),
+  Object.freeze({
+    since: agentTransportRelease,
+    from: agent,
+    names: ['mcpValidAudiences'],
+    to: engineOAuthConfig,
+    rename: { mcpValidAudiences: 'agentResourceAudiences' }
   })
 ]);
 
@@ -53,25 +321,85 @@ function releaseParts(value) {
 }
 
 /**
- * Moves whose old core entry point is gone from `coreExports` (core's
- * package.json `exports`) but whose first release is later than `version`.
+ * The first file a conditional or array export target resolves to, or null
+ * when it blocks the subpath (a `null` target) or names no condition this
+ * check can read. Conditional objects are followed through `import` and then
+ * `default`, recursively.
+ */
+function resolveExportValue(value) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const target = resolveExportValue(entry);
+      if (target !== null) return target;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    for (const condition of ['import', 'default']) {
+      if (Object.hasOwn(value, condition)) {
+        return resolveExportValue(value[condition]);
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The file a package `exports` map gives a subpath, or null when it has none:
+ * the most specific matching pattern wins, as in Node, and a `null` target
+ * blocks the subpath rather than falling through to a broader pattern.
+ */
+export function resolveExportTarget(exportsField, subpath) {
+  const field = exportsField ?? {};
+  const key = subpath === '' ? '.' : `./${subpath}`;
+  if (Object.hasOwn(field, key)) return resolveExportValue(field[key]);
+  let best;
+  for (const [pattern, target] of Object.entries(field)) {
+    const star = pattern.indexOf('*');
+    if (star < 0) continue;
+    const prefix = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 1);
+    if (
+      !key.startsWith(prefix) ||
+      !key.endsWith(suffix) ||
+      key.length < prefix.length + suffix.length
+    ) {
+      continue;
+    }
+    if (
+      !best ||
+      prefix.length > best.prefix.length ||
+      (prefix.length === best.prefix.length &&
+        pattern.length > best.pattern.length)
+    ) {
+      best = { pattern, prefix, suffix, target };
+    }
+  }
+  if (!best) return null;
+  const target = resolveExportValue(best.target);
+  if (target === null) return null;
+  return target.replace(
+    '*',
+    key.slice(best.prefix.length, key.length - best.suffix.length)
+  );
+}
+
+/**
+ * Moves whose old entry point no longer resolves (`stillResolves` answers for
+ * one package specifier) but whose first release is later than `version`.
  * Releasing such a train would remove an import before `carlinacms upgrade`
  * rewrites it, so versioning refuses.
  */
 export function unreleasedImportMoves(
   version,
-  coreExports,
+  stillResolves,
   moves = importMoves
 ) {
   const released = new Set(importMovesForTarget(version, moves));
-  return moves.filter((move) => {
-    const subpath = move.from.match(/^@carlinacms\/core\/(.+)$/)?.[1];
-    return (
-      subpath !== undefined &&
-      !Object.hasOwn(coreExports, `./${subpath}`) &&
-      !released.has(move)
-    );
-  });
+  return moves.filter(
+    (move) => !released.has(move) && !stillResolves(move.from)
+  );
 }
 
 /** The moves an upgrade to `target` applies. */
@@ -104,6 +432,8 @@ const skippedDirectories = new Set([
   'coverage',
   'test-results'
 ]);
+/** Dot directories a site serves as routes, so their imports count too. */
+const servedDotDirectories = new Set(['.well-known']);
 const printWidth = 80;
 
 function escapeRegExp(value) {
@@ -128,7 +458,11 @@ function compileMoves(moves) {
   for (const move of moves) {
     const entry = bySpecifier.get(move.from) ?? { named: [], catchAll: null };
     if (move.names) {
-      entry.named.push({ names: new Set(move.names), to: move.to });
+      entry.named.push({
+        names: new Set(move.names),
+        to: move.to,
+        rename: move.rename
+      });
     } else if (!entry.catchAll) {
       entry.catchAll = move.to;
     }
@@ -137,11 +471,40 @@ function compileMoves(moves) {
   return bySpecifier;
 }
 
-function destinationFor(compiled, specifier, name) {
+function moveFor(compiled, name) {
   for (const move of compiled.named) {
-    if (move.names.has(name)) return move.to;
+    if (move.names.has(name)) return move;
   }
-  return compiled.catchAll ?? specifier;
+  return undefined;
+}
+
+function destinationFor(compiled, specifier, name) {
+  return moveFor(compiled, name)?.to ?? compiled.catchAll ?? specifier;
+}
+
+/** The name a moved export has now, when the move renamed it. */
+function renamedTo(compiled, name) {
+  return moveFor(compiled, name)?.rename?.[name];
+}
+
+/** `name` becomes `renamed as name`, keeping the site's own binding. */
+function aliasedEntry(entry, renamed) {
+  const typePrefix = entry.text.startsWith('type ') ? 'type ' : '';
+  const alias = entry.text.split(/\s+as\s+/)[1]?.trim() ?? entry.name;
+  return alias === renamed
+    ? `${typePrefix}${renamed}`
+    : `${typePrefix}${renamed} as ${alias}`;
+}
+
+/** ` (old is now new, …)` for the names a move renamed. */
+function renameNote(compiled, names) {
+  const renamed = names
+    .map((name) => [name, renamedTo(compiled, name)])
+    .filter(([, next]) => next);
+  if (!renamed.length) return '';
+  return ` (${renamed
+    .map(([name, next]) => `${name} is now ${next}`)
+    .join(', ')})`;
 }
 
 /** The source with comments and string literals blanked, offsets kept. */
@@ -149,6 +512,13 @@ function codeOnly(source) {
   return source.replace(
     /\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g,
     (text) => text.replace(/[^\n]/g, ' ')
+  );
+}
+
+/** The source with comments blanked, offsets and string literals kept. */
+function withoutComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (text) =>
+    text.replace(/[^\n]/g, ' ')
   );
 }
 
@@ -163,12 +533,13 @@ function namespaceMembers(source, binding) {
   ];
 }
 
-/** Names reachable from a namespace binding that moved elsewhere. */
+/** Names reachable from a namespace binding that moved or were renamed. */
 function movedNamespaceMembers(source, binding, compiled, specifier) {
   return namespaceMembers(source, binding).filter(
     (name) =>
+      renamedTo(compiled, name) !== undefined ||
       destinationFor(compiled, specifier, name) !==
-      (compiled.catchAll ?? specifier)
+        (compiled.catchAll ?? specifier)
   );
 }
 
@@ -177,8 +548,10 @@ const dynamicBinding =
 
 /**
  * The names a dynamic `import()` at `index` yields, when its result is
- * destructured or bound to a name used only as `name.member`; otherwise
- * undefined.
+ * destructured or bound to a name used only as `name.member`. Returns `null`
+ * for a destructuring whose names cannot be read, so the caller leaves it
+ * alone instead of guessing a destination; returns undefined when nothing is
+ * bound to the result.
  */
 function dynamicImportNames(source, index, end) {
   const declared = source
@@ -191,13 +564,21 @@ function dynamicImportNames(source, index, end) {
       ? undefined
       : namespaceMembers(source, pattern);
   }
-  const entries = pattern
+  const entries = withoutComments(pattern)
     .slice(1, -1)
     .split(',')
     .map((text) => text.trim())
     .filter(Boolean);
-  if (entries.some((entry) => entry.startsWith('...'))) return undefined;
-  return entries.map((entry) => entry.split(/[:=]/)[0].trim());
+  if (entries.some((entry) => entry.startsWith('...'))) return null;
+  const names = [];
+  for (const entry of entries) {
+    const name = entry.split(/[:=]/)[0].trim();
+    // A computed key or any other syntax this scan cannot read: the import
+    // must stay as it is rather than fall through to the module's catch-all.
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)) return null;
+    names.push(name);
+  }
+  return names;
 }
 
 /** Whether a namespace binding is used other than as `binding.member`. */
@@ -319,16 +700,29 @@ export function planImportRewrites(source, moves = importMoves) {
     if (clause.startsWith('{')) {
       const body = clause.slice(1, -1);
       if (/\/\/|\/\*/.test(body)) {
+        const plain = parseSpecifiers(withoutComments(body));
+        const renamed = plain
+          .map((entry) => [entry.name, renamedTo(compiled, entry.name)])
+          .filter(([, next]) => next);
+        if (renamed.length) {
+          report({
+            line,
+            reason: `split this ${keyword} from ${specifier} by hand (comments inside the braces, and ${renamed
+              .map(([name, next]) => `${name} is now ${next}`)
+              .join(', ')})`
+          });
+          continue;
+        }
         const targets = new Set(
-          parseSpecifiers(body.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')).map(
-            (entry) => destinationFor(compiled, specifier, entry.name)
-          )
+          plain.map((entry) => destinationFor(compiled, specifier, entry.name))
         );
         if (targets.size === 1) {
           const [target] = targets;
           if (target !== specifier) {
             edits.push({ start, end, payload: replaceSpecifier(target) });
             rewrites.push({ line, from: specifier, to: [target] });
+          } else {
+            reportedRanges.push([start, end]);
           }
         } else if (targets.size > 1) {
           report({
@@ -340,19 +734,45 @@ export function planImportRewrites(source, moves = importMoves) {
         }
         continue;
       }
-      const entries = parseSpecifiers(body);
+      const entries = parseSpecifiers(body).map((entry) => ({
+        ...entry,
+        target: destinationFor(compiled, specifier, entry.name),
+        renamed: renamedTo(compiled, entry.name)
+      }));
       const groups = new Map();
       for (const entry of entries) {
-        const target = destinationFor(compiled, specifier, entry.name);
-        const group = groups.get(target) ?? [];
-        group.push(entry.text);
-        groups.set(target, group);
+        const group = groups.get(entry.target) ?? [];
+        group.push(
+          entry.renamed ? aliasedEntry(entry, entry.renamed) : entry.text
+        );
+        groups.set(entry.target, group);
       }
       if (groups.size === 0) continue;
       if (groups.size === 1) {
         const [target] = groups.keys();
-        if (target === specifier) continue;
-        edits.push({ start, end, payload: replaceSpecifier(target) });
+        const renamed = entries.some((entry) => entry.renamed);
+        if (target === specifier && !renamed) {
+          // Every name stays: a specifier that is also a destination.
+          reportedRanges.push([start, end]);
+          continue;
+        }
+        edits.push({
+          start,
+          end,
+          payload: renamed
+            ? formatDeclaration({
+                eol,
+                indent,
+                keyword,
+                typeOnly: Boolean(typeKeyword),
+                entries: groups.get(target),
+                quote,
+                specifier: target,
+                semicolon: Boolean(semicolonText),
+                trailingComma: /,\s*$/.test(body)
+              })
+            : replaceSpecifier(target)
+        });
         rewrites.push({ line, from: specifier, to: [target] });
         continue;
       }
@@ -378,14 +798,20 @@ export function planImportRewrites(source, moves = importMoves) {
     }
 
     if (clause === '*') {
+      const renamed = compiled.named.flatMap((move) =>
+        Object.keys(move.rename ?? {})
+      );
+      const renameAdvice = renamed.length
+        ? `${renameNote(compiled, renamed)}; add an explicit re-export if consumers need the old name`
+        : '';
       if (!compiled.catchAll) {
         report({
           line,
-          reason: `export * from ${specifier} no longer includes ${[
+          reason: `${keyword} * from ${specifier} no longer includes ${[
             ...new Set(compiled.named.map((move) => move.to))
           ].join(
             ', '
-          )}; re-export those names explicitly if the site needs them`
+          )}; re-export those names explicitly if the site needs them${renameNote(compiled, renamed)}`
         });
         continue;
       }
@@ -403,6 +829,14 @@ export function planImportRewrites(source, moves = importMoves) {
         .join(`${eol}${indent}`);
       edits.push({ start, end, payload });
       rewrites.push({ line, from: specifier, to: targets });
+      if (renamed.length) {
+        report({
+          line,
+          reason: `${keyword} * from ${specifier} does not export ${renamed.join(
+            ', '
+          )} under the old ${renamed.length === 1 ? 'name' : 'names'}${renameAdvice}`
+        });
+      }
       continue;
     }
 
@@ -438,15 +872,22 @@ export function planImportRewrites(source, moves = importMoves) {
           reason: `the namespace ${binding} is used as a whole, but its names now come from ${newHomes(compiled)}; import them by name`
         });
       } else if (moved.length) {
+        const destinations = [
+          ...new Set(
+            moved.map((name) => destinationFor(compiled, specifier, name))
+          )
+        ];
+        const stayed =
+          destinations.length === 1 && destinations[0] === specifier;
         report({
           line,
-          reason: `${binding}.${moved.join(`, ${binding}.`)} moved; import ${
-            moved.length === 1 ? 'it' : 'them'
-          } from ${[
-            ...new Set(
-              moved.map((name) => destinationFor(compiled, specifier, name))
-            )
-          ].join(' or ')}`
+          reason: stayed
+            ? `${binding}.${moved.join(`, ${binding}.`)} ${
+                moved.length === 1 ? 'is' : 'are'
+              } renamed${renameNote(compiled, moved)}`
+            : `${binding}.${moved.join(`, ${binding}.`)} moved; import ${
+                moved.length === 1 ? 'it' : 'them'
+              } from ${destinations.join(' or ')}${renameNote(compiled, moved)}`
         });
       }
       continue;
@@ -490,6 +931,14 @@ export function planImportRewrites(source, moves = importMoves) {
     const names = member
       ? [member]
       : dynamicImportNames(source, match.index, match.index + whole.length);
+    if (names === null) {
+      reportedRanges.push([match.index, match.index + whole.length]);
+      manual.push({
+        line,
+        reason: `the names destructured from import(${quote}${specifier}${quote}) could not be read; check this import by hand`
+      });
+      continue;
+    }
     const targets = names
       ? [
           ...new Set(
@@ -497,6 +946,17 @@ export function planImportRewrites(source, moves = importMoves) {
           )
         ]
       : [];
+    const renamed = (names ?? []).filter((name) => renamedTo(compiled, name));
+    if (renamed.length) {
+      reportedRanges.push([match.index, match.index + whole.length]);
+      manual.push({
+        line,
+        reason: `${renamed.join(', ')} from import(${quote}${specifier}${quote}) ${
+          renamed.length === 1 ? 'has' : 'have'
+        } been renamed${renameNote(compiled, renamed)}; update this by hand`
+      });
+      continue;
+    }
     const target =
       targets.length === 1
         ? targets[0]
@@ -504,6 +964,9 @@ export function planImportRewrites(source, moves = importMoves) {
           ? (compiled.catchAll ?? specifier)
           : specifier;
     if (target === specifier) {
+      // The reference points at names that stay, so a later residue scan
+      // must not report the same string again.
+      reportedRanges.push([match.index, match.index + whole.length]);
       const moved = (names ?? []).filter(
         (name) => destinationFor(compiled, specifier, name) !== specifier
       );
@@ -535,7 +998,15 @@ export function planImportRewrites(source, moves = importMoves) {
   // Any other reference to a specifier that no longer exists, such as
   // vi.mock(), is reported where it stands in the original source.
   for (const [specifier, compiled] of compiledMoves) {
-    if (!compiled.catchAll) continue;
+    const renamed = compiled.named.flatMap((move) =>
+      Object.keys(move.rename ?? {})
+    );
+    const anyMoved =
+      Boolean(compiled.catchAll) ||
+      compiled.named.some(
+        (move) => move.to !== specifier || Object.keys(move.rename ?? {}).length
+      );
+    if (!anyMoved) continue;
     const residue = new RegExp(`(['"\`])${escapeRegExp(specifier)}\\1`, 'g');
     for (const match of source.matchAll(residue)) {
       if (
@@ -547,9 +1018,16 @@ export function planImportRewrites(source, moves = importMoves) {
         continue;
       }
       const line = lineAt(source, match.index);
+      const homes = newHomes(compiled);
       manual.push({
         line,
-        reason: `${specifier} has moved; change this reference to ${newHomes(compiled)}`
+        reason: compiled.catchAll
+          ? `${specifier} has moved; change this reference to ${homes}${renameNote(compiled, renamed)}`
+          : homes === specifier
+            ? `${specifier} no longer exports ${renamed
+                .map((name) => `${name} (now ${renamedTo(compiled, name)})`)
+                .join(', ')}; update this reference by hand`
+            : `${specifier} no longer provides the names this reference expects; change it to ${homes}${renameNote(compiled, renamed)}`
       });
     }
   }
@@ -583,7 +1061,10 @@ export function planImportRewrites(source, moves = importMoves) {
 async function collectSourceFiles(root, directory = root, files = []) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || skippedDirectories.has(entry.name)) {
+      if (
+        skippedDirectories.has(entry.name) ||
+        (entry.name.startsWith('.') && !servedDotDirectories.has(entry.name))
+      ) {
         continue;
       }
       await collectSourceFiles(root, path.join(directory, entry.name), files);
@@ -598,8 +1079,9 @@ async function collectSourceFiles(root, directory = root, files = []) {
 }
 
 /**
- * Plan import rewrites for every source file of a site. Directories whose
- * name starts with a dot, dependencies and build output are skipped.
+ * Plan import rewrites for every source file of a site. Dependencies, build
+ * output and dot directories are skipped, except for the dot directories a
+ * site serves as routes (`.well-known`).
  *
  * @param {string} projectDirectory
  * @param {Parameters<typeof planImportRewrites>[1]} [moves]

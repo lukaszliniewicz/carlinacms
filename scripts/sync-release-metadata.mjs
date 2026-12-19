@@ -1,7 +1,11 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { unreleasedImportMoves } from '../packages/cms-cli/src/import-rewrites.mjs';
+import {
+  importMoves,
+  resolveExportTarget,
+  unreleasedImportMoves
+} from '../packages/cms-cli/src/import-rewrites.mjs';
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -156,12 +160,33 @@ const replacements = [
   }))
 ];
 
-// A train that removes a moved core entry point must be the release from
-// which `carlinacms upgrade` rewrites it, or sites would lose the import.
-const coreManifest = packages.find(
-  ({ directory }) => directory === 'packages/cms-core'
-).manifest;
-const unreleasedMoves = unreleasedImportMoves(version, coreManifest.exports);
+// A train that removes a moved entry point must be the release from which
+// `carlinacms upgrade` rewrites it, or sites would lose the import.
+async function stillResolves(specifier) {
+  const entry = packages.find(
+    ({ manifest }) =>
+      specifier === manifest.name || specifier.startsWith(`${manifest.name}/`)
+  );
+  // A specifier of a package outside the train has nothing to check.
+  if (!entry) return true;
+  const target = resolveExportTarget(
+    entry.manifest.exports,
+    specifier.slice(entry.manifest.name.length + 1)
+  );
+  if (target === null) return false;
+  return readFile(path.join(repositoryRoot, entry.directory, target)).then(
+    () => true,
+    () => false
+  );
+}
+
+const resolvable = new Map();
+for (const move of importMoves) {
+  resolvable.set(move.from, await stillResolves(move.from));
+}
+const unreleasedMoves = unreleasedImportMoves(version, (specifier) =>
+  resolvable.get(specifier)
+);
 if (unreleasedMoves.length) {
   throw new Error(
     `Release ${version} removes ${[

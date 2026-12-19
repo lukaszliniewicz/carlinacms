@@ -9,8 +9,6 @@ export {
   collectionCatalogueEntry,
   createCollectionOperationRegistrations
 } from './operations';
-export { createCollectionApiRoutes } from './rest';
-export { registerCollectionMcpOperations } from './mcp';
 export {
   collectionRecordPath,
   createCollectionsRuntime,

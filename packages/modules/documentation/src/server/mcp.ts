@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
-import { toolEnvelopeSchema } from '@carlinacms/sveltekit/server/api/contracts';
+import { toolEnvelopeSchema } from '@carlinacms/agent/mcp/tool-result';
 import {
   mcpOperationToolName,
   registerMcpOperation

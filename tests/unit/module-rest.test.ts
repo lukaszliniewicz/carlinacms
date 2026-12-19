@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import {
   CMS_ENGINE_VERSION,
   createCmsRegistry,
@@ -13,15 +14,17 @@ import { peopleCmsModule } from '@carlinacms/module-people/definition';
 import { createPeopleApiRoutes } from '@carlinacms/module-people/server/rest';
 import { documentationCmsModule } from '@carlinacms/module-documentation/definition';
 import { createDocumentationApiRoutes } from '@carlinacms/module-documentation/server/rest';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { agentToolName } from '@carlinacms/core/site-definition';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
+import { invokeRestCommand } from '@carlinacms/agent/rest-handler';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import { createOpenApiDocument } from '@carlinacms/agent/operations';
-import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
+import {
+  createServerOperationRegistry,
+  type ServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations';
 import {
   createApiRouter,
   type ApiRoute,
@@ -122,49 +125,24 @@ vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
       };
       return { ok: true as const, credential };
     },
-    idempotentJson: async (
-      request: Request,
+    runIdempotentOperation: async (
       credential: ApiCredential,
-      rawBody: string,
-      perform: () => Promise<Response>
+      key: string | undefined,
+      fingerprint: string,
+      perform: () => Promise<{ status: number; body: unknown }>
     ) => {
-      const key = request.headers.get('idempotency-key');
-      if (!key) {
-        return errorResponse(
-          400,
-          'missing_idempotency_key',
-          'Send an Idempotency-Key header for every mutation.'
+      const stored = key
+        ? idempotentResponses.get(`${credential.id}\n${key}\n${fingerprint}`)
+        : undefined;
+      if (stored) return { ok: true as const, ...stored, replayed: true };
+      const result = await perform();
+      if (key) {
+        idempotentResponses.set(
+          `${credential.id}\n${key}\n${fingerprint}`,
+          result
         );
       }
-      const fingerprint = [
-        credential.id,
-        key,
-        request.method,
-        new URL(request.url).pathname,
-        rawBody
-      ].join('\n');
-      const stored = idempotentResponses.get(fingerprint);
-      if (stored) {
-        return Response.json(stored.body, {
-          status: stored.status,
-          headers: { 'idempotency-replayed': 'true' }
-        });
-      }
-      const response = await perform();
-      const body: unknown = await response
-        .clone()
-        .json()
-        .catch(() => ({
-          error: {
-            code: 'invalid_response',
-            message: 'Operation returned a non-JSON response.'
-          }
-        }));
-      idempotentResponses.set(fingerprint, {
-        status: response.status,
-        body
-      });
-      return Response.json(body, { status: response.status });
+      return { ok: true as const, ...result, replayed: false };
     }
   };
 });
@@ -334,6 +312,25 @@ for (const spec of moduleSpecs) {
       });
     });
 
+    it('refuses a mutation without an Idempotency-Key', async () => {
+      handlerCalls.set(spec.operationId, 0);
+      const response = await moduleRouter.PATCH(
+        apiEvent(spec.commandPath, {
+          method: 'PATCH',
+          headers: {
+            ...bearer('page-rest-valid'),
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify(spec.validBody)
+        })
+      );
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'missing_idempotency_key' }
+      });
+      expect(handlerCalls.get(spec.operationId) ?? 0).toBe(0);
+    });
+
     it('answers 200 for a query', async () => {
       const response = await moduleRouter.GET(
         apiEvent(spec.queryPath, {
@@ -374,6 +371,52 @@ for (const spec of moduleSpecs) {
     });
   });
 }
+
+describe('the REST command envelope', () => {
+  // `idempotency: 'none'` keeps the operation registry out of the way, so
+  // only the REST wrapper can refuse the request.
+  const registry = {
+    has: () => true,
+    get: () => ({
+      definition: {
+        policy: {
+          audiences: ['staff', 'api'],
+          scopes: ['content:write'],
+          idempotency: 'none'
+        }
+      }
+    })
+  } as unknown as ServerOperationRegistry;
+
+  it('refuses a command without an Idempotency-Key before it runs', async () => {
+    const invoke = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      data: { id: 'example-1' }
+    }));
+    const response = await invokeRestCommand(
+      apiEvent('v1/examples/example-1', {
+        method: 'PATCH',
+        headers: {
+          ...bearer('page-rest-valid'),
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ name: 'Changed' })
+      }),
+      registry,
+      'example.update',
+      z.object({ name: z.string() }),
+      (body) => body,
+      invoke,
+      'The example could not be updated.'
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'missing_idempotency_key' }
+    });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
 
 describe('moduleRoutes validation', () => {
   const emptyHandler = async () => new Response(null);

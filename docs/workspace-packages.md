@@ -55,9 +55,12 @@ installs it.
 - `@carlinacms/sveltekit` is the reusable SvelteKit UI and server foundation:
   generic renderers and editors, localization, SEO, authentication, core
   persistence, publication, navigation, and administration services.
-- `@carlinacms/agent` is the server-side agent/API facade. It gives consumers a
-  stable package boundary while the proven implementation remains physically
-  hosted by `cms-sveltekit`.
+- `@carlinacms/agent` is the agent transport: the MCP server, the REST handlers
+  and router, OpenAPI generation, and the discovery responses. It is built on
+  `@carlinacms/sveltekit` and never part of it. The operation registry, its
+  context and its policy, the API credentials and scopes, and the OAuth
+  provider stay in the engine, since every module defines its operations
+  through them.
 - `@carlinacms/media` exposes browser-safe media contracts at its root and
   server media services below `@carlinacms/media/server/*`.
 - `@carlinacms/cli` creates site-owned repositories, diagnoses package/schema

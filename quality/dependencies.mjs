@@ -102,6 +102,23 @@ export function dependencyConfig({ platform = false } = {}) {
           }
         });
     }
+    // The agent transport (MCP, REST handlers, OpenAPI) is built on the
+    // engine and never part of it: the engine and core stay free of the
+    // package and of the protocol SDK.
+    rules.push(
+      {
+        name: 'engine-never-imports-the-agent-transport',
+        severity: 'error',
+        from: { path: '^packages/(?:cms-core|cms-sveltekit)/src/' },
+        to: { path: '^packages/cms-agent/' }
+      },
+      {
+        name: 'engine-never-imports-the-mcp-sdk',
+        severity: 'error',
+        from: { path: '^packages/(?:cms-core|cms-sveltekit)/src/' },
+        to: { path: '(?:^|/)node_modules/@modelcontextprotocol/' }
+      }
+    );
     rules.push({
       name: 'packages-never-import-sites',
       severity: 'error',

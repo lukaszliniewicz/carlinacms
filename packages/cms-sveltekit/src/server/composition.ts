@@ -9,7 +9,6 @@ import {
 } from '@carlinacms/core/capabilities';
 import type { CmsRegistry } from '@carlinacms/core/cms-registry';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type { AdminContributedScreen } from './admin/router';
 import type { ApiCredential } from './api/auth';
 import {
@@ -85,11 +84,13 @@ export interface ContributionLazyContext<TServices> {
 
 /**
  * Registers one module's MCP tools on a server built for one credential. Each
- * tool goes through `registerMcpOperation`, which offers it only when the
- * credential holds that operation's role and scopes.
+ * tool goes through `registerMcpOperation` from `@carlinacms/agent`, which
+ * offers it only when the credential holds that operation's role and scopes.
+ * The engine never calls the server: the agent package owns its type, so a
+ * module's registrar declares `server: McpServer` itself.
  */
 export type ContributionMcpRegistrar = (
-  server: McpServer,
+  server: never,
   credential: ApiCredential,
   siteDefinition: SiteDefinition,
   registry: ServerOperationRegistry
@@ -224,7 +225,12 @@ export interface SiteComposition {
   readonly runtimes: readonly ApplicationModuleRuntime[];
   readonly adminScreens: readonly AdminContributedScreen[];
   /** Registers every contribution's MCP tools, in contribution order. */
-  registerMcpOperations: ContributionMcpRegistrar;
+  registerMcpOperations<TServer>(
+    server: TServer,
+    credential: ApiCredential,
+    siteDefinition: SiteDefinition,
+    registry: ServerOperationRegistry
+  ): void;
   collect<TEntry>(collection: CapabilityCollection<TEntry>): readonly TEntry[];
   services<TServices>(
     contribution: SiteContribution<unknown, TServices>
@@ -744,7 +750,7 @@ export function composeSite(options: SiteCompositionOptions): SiteComposition {
     adminScreens: Object.freeze(adminScreens),
     registerMcpOperations(server, credential, siteDefinition, registry) {
       for (const register of mcpRegistrars)
-        register(server, credential, siteDefinition, registry);
+        register(server as never, credential, siteDefinition, registry);
     },
     collect<TEntry>(
       collection: CapabilityCollection<TEntry>

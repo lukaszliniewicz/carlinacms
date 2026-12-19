@@ -104,7 +104,7 @@ async function loadEngine() {
     operationsModule,
     agentOperations,
     cms,
-    auth,
+    restHandler,
     serverCache
   ] = await Promise.all([
     import('@carlinacms/sveltekit/server/db'),
@@ -116,7 +116,7 @@ async function loadEngine() {
     import('@carlinacms/module-people/server/operations'),
     import('@carlinacms/sveltekit/server/operations'),
     import('@carlinacms/core/cms-registry'),
-    import('@carlinacms/sveltekit/server/api/auth'),
+    import('@carlinacms/agent/rest-handler'),
     import('@carlinacms/sveltekit/server/server-cache')
   ]);
   if (!database.pool) {
@@ -138,7 +138,7 @@ async function loadEngine() {
     operationContextFromEditor: agentOperations.operationContextFromEditor,
     createCmsRegistry: cms.createCmsRegistry,
     CMS_ENGINE_VERSION: cms.CMS_ENGINE_VERSION,
-    idempotentJson: auth.idempotentJson,
+    idempotentJson: restHandler.idempotentJson,
     invalidateServerCache: serverCache.invalidateServerCache
   };
 }

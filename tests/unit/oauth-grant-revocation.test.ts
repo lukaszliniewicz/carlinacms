@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@carlinacms/sveltekit/server/api/oauth-resource', () => ({
-  verifyMcpAccessToken: async () => state.token
+  verifyAgentAccessToken: async () => state.token
 }));
 
 vi.mock('@carlinacms/sveltekit/server/db', async () => {

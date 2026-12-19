@@ -11,10 +11,8 @@ import type { CalendarAdminService } from '@carlinacms/module-calendar/server/co
 import { createCalendarOperationRegistrations } from '@carlinacms/module-calendar/server/operations';
 import { calendarMcpInputSchemas } from '@carlinacms/module-calendar/server/mcp-schemas';
 import { registerCalendarMcpOperations } from '@carlinacms/module-calendar/server/mcp';
-import type {
-  ApiCredential,
-  ApiScope
-} from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { DEFAULT_AGENT_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import {
   createServerOperationRegistry,
