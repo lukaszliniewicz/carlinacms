@@ -196,14 +196,13 @@ async function reportSuccess(
 ) {
   try {
     await options.afterSuccess?.({ ...context, action, fields });
-  } catch (cause) {
+  } catch {
     // The booking is already complete and a replay will not run the hook
-    // again, so its failure is logged and never turned into an error. One line,
-    // fixed metadata only: no exception, request, guest or form data.
+    // again, so its failure is logged and never turned into an error. One line
+    // of fixed text: the exception is not read at all, since its fields come
+    // from the site's code and could carry guest data or throw themselves.
     console.error(
-      `[carlinacms.booking.public] afterSuccess failed for ${action}: ${
-        cause instanceof Error ? cause.name : typeof cause
-      }`
+      `[carlinacms.booking.public] afterSuccess failed for ${action}.`
     );
   }
 }

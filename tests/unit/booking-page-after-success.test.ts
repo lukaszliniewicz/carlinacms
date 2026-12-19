@@ -206,9 +206,9 @@ describe('Booking page: afterSuccess', () => {
       expect(afterSuccess).toHaveBeenCalledOnce();
       // The completed booking still gets its cookie and its redirect.
       expect(written.map((cookie) => cookie.name)).toEqual([names.resume]);
-      // One fixed line: the module, the action and the error's name.
+      // One fixed line: the module and the action; the error is not read.
       expect(logged).toHaveBeenCalledWith(
-        '[carlinacms.booking.public] afterSuccess failed for offer: RangeError'
+        '[carlinacms.booking.public] afterSuccess failed for offer.'
       );
       expect(JSON.stringify(logged.mock.calls)).not.toContain('card');
     } finally {

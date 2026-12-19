@@ -4,6 +4,7 @@ import {
   createBookingPaymentPage,
   createBookingPublicPage
 } from '@carlinacms/module-booking/server/public-routes';
+import type { BookingPublicMergedData } from '@carlinacms/module-booking/server/public-route-options';
 import * as site from '../support/recipe-routes/site';
 
 // The type step of `pnpm quality:static` (tsconfig.quality.json) checks this
@@ -105,5 +106,27 @@ describe('booking route factory types', () => {
     void paymentPage.actions.submit;
     // @ts-expect-error - the request flow has no prepare-payment-details action
     void requestPage.actions['prepare-payment-details'];
+  });
+
+  it('keeps the route type for a field a hook may leave out', () => {
+    type Base = { locale: string; stage: 'offer' };
+    type Optional = BookingPublicMergedData<Base, { locale?: number }>;
+    expectType<Optional['locale']>('en');
+    expectType<Optional['locale']>(1);
+    type Required = BookingPublicMergedData<Base, { locale: number }>;
+    expectType<Required['locale']>(1);
+    // @ts-expect-error a field the hook always returns replaces the route's type
+    expectType<Required['locale']>('en');
+    type Added = BookingPublicMergedData<Base, { extra?: boolean }>;
+    expectType<Added['extra']>(undefined);
+    expectType<Added['stage']>('offer');
+    type Either = BookingPublicMergedData<
+      Base,
+      { locale: number } | { other: true }
+    >;
+    expectType<Either>({ locale: 1, stage: 'offer' });
+    expectType<Either>({ locale: 'en', stage: 'offer', other: true });
+    // @ts-expect-error each member of a union of hook results merges on its own
+    expectType<Either>({ locale: 'en', stage: 'offer' });
   });
 });

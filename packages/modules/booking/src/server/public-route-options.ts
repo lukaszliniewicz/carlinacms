@@ -83,25 +83,47 @@ export interface BookingPublicExtraField<Value = unknown> {
 /** The extra fields' parsed values, by field name. */
 export type BookingPublicExtraFieldValues = Readonly<Record<string, unknown>>;
 
+/** The keys a hook's result may leave out. */
+type BookingPublicOptionalKeys<T> = {
+  [K in keyof T]-?: Record<never, never> extends Pick<T, K> ? K : never;
+}[keyof T];
+
+type BookingPublicMergedOne<TData, TExtra> = Omit<TData, keyof TExtra> & {
+  [K in Exclude<keyof TExtra, BookingPublicOptionalKeys<TExtra>>]: TExtra[K];
+} & {
+  [K in BookingPublicOptionalKeys<TExtra> & keyof TData]: TData[K] | TExtra[K];
+} & {
+  [K in Exclude<BookingPublicOptionalKeys<TExtra>, keyof TData>]?: TExtra[K];
+};
+
 /**
  * The route data with a hook's fields merged over it, as the runtime merge
- * does: a field the hook returns replaces the route's field of that name. With
- * no fields the data type is unchanged.
+ * does: a field the hook always returns replaces the route's field of that
+ * name, and a field it may leave out keeps the route's type beside its own.
+ * Each member of a union of data or of hook results is merged on its own.
+ * With no fields the data type is unchanged.
  */
 export type BookingPublicMergedData<
   TData,
   TExtra extends Record<string, unknown>
 > = TData extends unknown
-  ? keyof TExtra extends never
-    ? TData
-    : Omit<TData, keyof TExtra> & TExtra
+  ? TExtra extends unknown
+    ? keyof TExtra extends never
+      ? TData
+      : BookingPublicMergedOne<TData, TExtra>
+    : never
   : never;
 
 export function mergeBookingPublicData<
   TData extends object,
   TExtra extends Record<string, unknown>
 >(data: TData, extra: TExtra): BookingPublicMergedData<TData, TExtra> {
-  return { ...data, ...extra } as BookingPublicMergedData<TData, TExtra>;
+  // The conditional type cannot be checked against a spread of type
+  // parameters; the tests in booking-route-factory-types pin what it means.
+  return { ...data, ...extra } as unknown as BookingPublicMergedData<
+    TData,
+    TExtra
+  >;
 }
 
 /** The booking page's `load` stages a `decorate` hook is called with. */
