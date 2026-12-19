@@ -104,6 +104,15 @@ const referenceScheduleMigration = async () => {
 };
 
 const files = {
+  newsConfiguration: {
+    preflight: await newsMigration('0002-news-configuration.preflight.sql'),
+    apply: await newsMigration('0002-news-configuration.sql'),
+    postflight: await newsMigration('0002-news-configuration.postflight.sql'),
+    rollback: await newsMigration('0002-news-configuration.rollback.sql'),
+    postRollback: await newsMigration(
+      '0002-news-configuration.post-rollback.sql'
+    )
+  },
   people: {
     preflight: await peopleMigration(
       '0001-team-locale-order-index.preflight.sql'
@@ -367,6 +376,8 @@ async function clearFixture() {
     DROP TABLE IF EXISTS crm_contact_points;
     DROP TABLE IF EXISTS crm_party_names;
     DROP TABLE IF EXISTS crm_parties;
+    DROP TABLE IF EXISTS news_configuration;
+    DROP TABLE IF EXISTS site_configuration;
     DROP TABLE IF EXISTS news_author_localizations;
     DROP TABLE IF EXISTS news_authors;
     DROP TABLE IF EXISTS content_entries;
@@ -443,6 +454,25 @@ async function expectCollectionsRollbackRefused(label) {
   throw new Error(`${label} unexpectedly succeeded.`);
 }
 
+async function expectNewsRollbackRefused(label) {
+  try {
+    await connection.query(files.newsConfiguration.rollback);
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    if (!/news_0002_rollback_guard/iu.test(message)) {
+      throw new Error(
+        `${label} failed without the guarded rollback check: ${message}`,
+        { cause: error }
+      );
+    }
+    await connection.query(
+      'DROP TEMPORARY TABLE IF EXISTS news_0002_rollback_guard'
+    );
+    return;
+  }
+  throw new Error(`${label} unexpectedly succeeded.`);
+}
+
 async function assertCollectionsTablesPresent(label, expected) {
   const [tables] = await connection.query(`
     SELECT table_name
@@ -504,6 +534,30 @@ const newsVersionOneShape = `
   CREATE TABLE content_entries (
     page_group_id VARCHAR(36) NOT NULL PRIMARY KEY,
     author_name VARCHAR(180) NULL
+  );
+`;
+
+// The site-owned configuration row as the deployments created it: the legacy
+// News columns sit beside the core settings.
+const legacySiteConfigurationShape = `
+  CREATE TABLE site_configuration (
+    id VARCHAR(32) NOT NULL PRIMARY KEY,
+    primary_locale VARCHAR(35) NOT NULL DEFAULT 'en',
+    news_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    news_slug VARCHAR(180) NOT NULL DEFAULT 'news',
+    translation_review_policy VARCHAR(16) NOT NULL DEFAULT 'advisory',
+    lock_version INT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`;
+
+// A site history that never had the legacy News columns, or a later train
+// after they were dropped.
+const droppedLegacySiteConfigurationShape = `
+  CREATE TABLE site_configuration (
+    id VARCHAR(32) NOT NULL PRIMARY KEY,
+    primary_locale VARCHAR(35) NOT NULL DEFAULT 'en'
   );
 `;
 
@@ -3126,6 +3180,226 @@ try {
     'Schedule reference-site adoption postflight'
   );
   await clearFixture();
+
+  // News configuration: the values move out of site_configuration without
+  // loss while the legacy columns stay for one release. The rollback copies
+  // them back, and refuses to drop the only copy of custom values when those
+  // columns are gone.
+  const readNews = async (sql) => {
+    const [rows] = await connection.query(sql);
+    return JSON.stringify(rows);
+  };
+  const expectRows = async (sql, expected, label) => {
+    const actual = await readNews(sql);
+    if (actual !== JSON.stringify(expected)) {
+      throw new Error(
+        `${label} returned ${actual}; expected ${JSON.stringify(expected)}.`
+      );
+    }
+  };
+  const newsRow =
+    'SELECT id, enabled, slug FROM news_configuration ORDER BY id';
+  const legacyRow =
+    'SELECT id, news_enabled, news_slug FROM site_configuration ORDER BY id';
+  const newsTableCount =
+    "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'news_configuration'";
+
+  // Columns present: copy, verify, and roll back to the legacy columns.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 0, 'journal')"
+  );
+  await check(
+    files.newsConfiguration.preflight,
+    1,
+    'News configuration preflight'
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await check(
+    files.newsConfiguration.postflight,
+    1,
+    'News configuration postflight'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News configuration copy'
+  );
+  await check(
+    files.newsConfiguration.preflight,
+    0,
+    'News configuration preflight on a repeat'
+  );
+  await connection.query(
+    "UPDATE site_configuration SET news_slug = 'drifted' WHERE id = 'site'"
+  );
+  await check(
+    files.newsConfiguration.postflight,
+    0,
+    'News configuration postflight with a value it does not hold'
+  );
+  await connection.query(
+    "UPDATE site_configuration SET news_slug = 'journal' WHERE id = 'site'"
+  );
+  await check(
+    files.newsConfiguration.postflight,
+    1,
+    'News configuration postflight after restoring the value'
+  );
+  await connection.query(files.newsConfiguration.rollback);
+  await check(
+    files.newsConfiguration.postRollback,
+    1,
+    'News configuration rollback'
+  );
+  await expectRows(
+    legacyRow,
+    [{ id: 'site', news_enabled: 0, news_slug: 'journal' }],
+    'Legacy columns restored from News configuration'
+  );
+
+  await clearFixture();
+
+  // The upsert relies on a primary key on id.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query('ALTER TABLE news_configuration DROP PRIMARY KEY');
+  await check(
+    files.newsConfiguration.postflight,
+    0,
+    'News postflight without the primary key'
+  );
+
+  await clearFixture();
+
+  // Columns absent with default values: the rollback drops the table.
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query(
+    "INSERT INTO news_configuration (id, enabled, slug) VALUES ('site', 1, 'news')"
+  );
+  await connection.query(files.newsConfiguration.rollback);
+  await check(
+    files.newsConfiguration.postRollback,
+    1,
+    'News rollback with default values'
+  );
+  await expectRows(
+    newsTableCount,
+    [{ total: 0 }],
+    'News table dropped over default values'
+  );
+
+  await clearFixture();
+
+  // Columns absent with custom values: the rollback refuses and keeps them.
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query(
+    "INSERT INTO news_configuration (id, enabled, slug) VALUES ('site', 0, 'journal')"
+  );
+  await expectNewsRollbackRefused(
+    'News rollback without the legacy columns and custom values'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News configuration kept by the refused rollback'
+  );
+
+  await clearFixture();
+
+  // A site_configuration collation other than the database default would make
+  // every comparison fail with ER_CANT_AGGREGATE_2COLLATIONS; refuse before
+  // creating anything and name both collations.
+  const [databaseCollationRows] = await connection.query(
+    'SELECT default_collation_name AS name FROM information_schema.schemata WHERE schema_name = DATABASE()'
+  );
+  const databaseCollation = String(databaseCollationRows[0].name);
+  const mismatchCollation =
+    databaseCollation === 'latin1_swedish_ci'
+      ? 'utf8mb4_general_ci'
+      : 'latin1_swedish_ci';
+  const mismatchCharset = mismatchCollation.startsWith('latin1')
+    ? 'latin1'
+    : 'utf8mb4';
+  await connection.query(`
+    CREATE TABLE site_configuration (
+      id VARCHAR(32) CHARACTER SET ${mismatchCharset} COLLATE ${mismatchCollation} NOT NULL PRIMARY KEY,
+      primary_locale VARCHAR(35) NOT NULL DEFAULT 'en',
+      news_enabled TINYINT(1) NOT NULL DEFAULT 1,
+      news_slug VARCHAR(180) NOT NULL DEFAULT 'news'
+    ) ENGINE=InnoDB
+  `);
+  const collationMessage = await check(
+    files.newsConfiguration.preflight,
+    0,
+    'News preflight with a different site collation'
+  );
+  for (const expected of [mismatchCollation, databaseCollation]) {
+    if (!collationMessage.includes(expected)) {
+      throw new Error(
+        `News preflight did not name ${expected} in its refusal: ${collationMessage}`
+      );
+    }
+  }
+  await expectRows(
+    newsTableCount,
+    [{ total: 0 }],
+    'News table not created by the refused preflight'
+  );
+
+  await clearFixture();
+
+  // Default values copy as they are: no special handling is needed.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query("INSERT INTO site_configuration (id) VALUES ('site')");
+  await check(
+    files.newsConfiguration.preflight,
+    1,
+    'Default legacy columns preflight'
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await check(
+    files.newsConfiguration.postflight,
+    1,
+    'Default legacy columns postflight'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 1, slug: 'news' }],
+    'News configuration for default values'
+  );
+
+  await clearFixture();
+
+  // A configuration table with no row has nothing to copy.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await check(
+    files.newsConfiguration.postflight,
+    1,
+    'News postflight with no site row'
+  );
+  await expectRows(newsRow, [], 'News configuration with no site row');
+
+  await clearFixture();
+
+  // Site-history adoption: an installation whose own migration already
+  // created the table without the legacy columns passes the postflight and
+  // rejects a replay.
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await check(
+    files.newsConfiguration.preflight,
+    0,
+    'News configuration adoption preflight'
+  );
+  await check(
+    files.newsConfiguration.postflight,
+    1,
+    'News configuration adoption postflight'
+  );
 
   completed = true;
   console.log(

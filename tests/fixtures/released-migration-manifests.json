@@ -1,0 +1,75 @@
+{
+  "release": "0.10.0",
+  "note": "Migration ids in each schema owner manifest at the 0.10.0 release (origin/main). The distribution CI checkout has no release-tag history, so tests compare new entries with this record. Refresh it from the new release tag when publishing a train.",
+  "owners": {
+    "@carlinacms/sveltekit": [
+      "@carlinacms/sveltekit:0001",
+      "@carlinacms/sveltekit:0002",
+      "@carlinacms/sveltekit:0003",
+      "@carlinacms/sveltekit:0004",
+      "@carlinacms/sveltekit:0005",
+      "@carlinacms/sveltekit:0006",
+      "@carlinacms/sveltekit:0007",
+      "@carlinacms/sveltekit:0008",
+      "@carlinacms/sveltekit:0009"
+    ],
+    "@carlinacms/integration-altcha": ["@carlinacms/integration-altcha:0001"],
+    "@carlinacms/module-booking": [
+      "@carlinacms/module-booking:0001",
+      "@carlinacms/module-booking:0002",
+      "@carlinacms/module-booking:0003",
+      "@carlinacms/module-booking:0004",
+      "@carlinacms/module-booking:0005",
+      "@carlinacms/module-booking:0006",
+      "@carlinacms/module-booking:0007",
+      "@carlinacms/module-booking:0008",
+      "@carlinacms/module-booking:0009",
+      "@carlinacms/module-booking:0010",
+      "@carlinacms/module-booking:0011",
+      "@carlinacms/module-booking:0012",
+      "@carlinacms/module-booking:0013",
+      "@carlinacms/module-booking:0014",
+      "@carlinacms/module-booking:0015",
+      "@carlinacms/module-booking:0016",
+      "@carlinacms/module-booking:0017",
+      "@carlinacms/module-booking:0018",
+      "@carlinacms/module-booking:0019",
+      "@carlinacms/module-booking:0020",
+      "@carlinacms/module-booking:0021",
+      "@carlinacms/module-booking:0022",
+      "@carlinacms/module-booking:0023"
+    ],
+    "@carlinacms/module-calendar": [
+      "@carlinacms/module-calendar:0001",
+      "@carlinacms/module-calendar:0002"
+    ],
+    "@carlinacms/module-consent": [
+      "@carlinacms/module-consent:0001",
+      "@carlinacms/module-consent:0002",
+      "@carlinacms/module-consent:0003",
+      "@carlinacms/module-consent:0004",
+      "@carlinacms/module-consent:0005",
+      "@carlinacms/module-consent:0006",
+      "@carlinacms/module-consent:0007",
+      "@carlinacms/module-consent:0008"
+    ],
+    "@carlinacms/module-crm": [
+      "@carlinacms/module-crm:0001",
+      "@carlinacms/module-crm:0002",
+      "@carlinacms/module-crm:0003",
+      "@carlinacms/module-crm:0004",
+      "@carlinacms/module-crm:0005",
+      "@carlinacms/module-crm:0006"
+    ],
+    "@carlinacms/module-documentation": [
+      "@carlinacms/module-documentation:0001"
+    ],
+    "@carlinacms/module-news": ["@carlinacms/module-news:0001"],
+    "@carlinacms/module-payments": [
+      "@carlinacms/module-payments:0001",
+      "@carlinacms/module-payments:0002",
+      "@carlinacms/module-payments:0003"
+    ],
+    "@carlinacms/module-people": ["@carlinacms/module-people:0001"]
+  }
+}

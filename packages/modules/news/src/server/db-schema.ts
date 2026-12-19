@@ -16,6 +16,17 @@ import {
   timestamps
 } from '@carlinacms/sveltekit/server/db/schema/core';
 
+/**
+ * News's own settings, one row keyed like the site configuration it belongs
+ * to. A missing row reads as the defaults.
+ */
+export const newsConfiguration = mysqlTable('news_configuration', {
+  id: varchar('id', { length: 32 }).primaryKey(),
+  enabled: boolean('enabled').notNull().default(true),
+  slug: varchar('slug', { length: 180 }).notNull().default('news'),
+  ...timestamps
+});
+
 /** Stable News-owned author identity, optionally attached to an auth user. */
 export const newsAuthors = mysqlTable(
   'news_authors',

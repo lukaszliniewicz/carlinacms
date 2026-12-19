@@ -20,6 +20,7 @@ import {
   defaultNewsConfiguration,
   readNewsConfiguration
 } from '../configuration';
+import { newsConfiguration } from './db-schema';
 import { NEWS_SLUG_PATTERN, normalizeNewsSlug } from '../paths';
 import type { NewsConfiguration } from '../types';
 
@@ -49,14 +50,19 @@ async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
         .from(siteConfiguration)
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
-      if (row)
+      if (row) {
+        const [news] = await db
+          .select()
+          .from(newsConfiguration)
+          .where(eq(newsConfiguration.id, 'site'))
+          .limit(1);
         return {
-          ...readNewsConfiguration({
-            newsEnabled: row.legacyModuleEnabled,
-            newsSlug: row.legacyModuleSlug
-          }),
+          ...readNewsConfiguration(
+            news && { newsEnabled: news.enabled, newsSlug: news.slug }
+          ),
           lockVersion: row.lockVersion
         };
+      }
       if (!contentFallbackAllowed)
         throw new Error('The site configuration record is missing.');
     } catch (cause) {
@@ -73,9 +79,10 @@ export function getNewsConfiguration(): Promise<StoredNewsConfiguration> {
 }
 
 /**
- * The current deployment stores core and News settings in one legacy row.
- * This module-owned adapter is the only place that understands the News
- * columns; a future storage migration can replace it without changing callers.
+ * News keeps its settings in its own `news_configuration` row. The REST and
+ * MCP contract still saves them together with the core settings under the
+ * site configuration's lock version, so this writes the News row, the core
+ * settings and the legacy compatibility columns in one transaction.
  */
 export async function updateNewsConfiguration(
   input: Record<string, unknown>,
@@ -131,10 +138,17 @@ export async function updateNewsConfiguration(
         };
       }
 
-      const currentNews = readNewsConfiguration({
-        newsEnabled: current.legacyModuleEnabled,
-        newsSlug: current.legacyModuleSlug
-      });
+      const [storedNews] = await tx
+        .select()
+        .from(newsConfiguration)
+        .where(eq(newsConfiguration.id, current.id))
+        .limit(1);
+      const currentNews = readNewsConfiguration(
+        storedNews && {
+          newsEnabled: storedNews.enabled,
+          newsSlug: storedNews.slug
+        }
+      );
       const requestedSlug =
         input.newsSlug === undefined
           ? currentNews.slug
@@ -179,6 +193,8 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
+          // The legacy columns stay for one release; writing both in this
+          // transaction keeps a code rollback to the previous release correct.
           legacyModuleEnabled: newsEnabled,
           legacyModuleSlug: newsSlug,
           translationReviewPolicy,
@@ -201,6 +217,12 @@ export async function updateNewsConfiguration(
           details: { code: 'news.configuration_changed_elsewhere' }
         };
       }
+      await tx
+        .insert(newsConfiguration)
+        .values({ id: current.id, enabled: newsEnabled, slug: newsSlug })
+        .onDuplicateKeyUpdate({
+          set: { enabled: newsEnabled, slug: newsSlug, updatedAt: new Date() }
+        });
       await tx.insert(auditEvents).values({
         id: randomUUID(),
         actorId: actor.userId,
