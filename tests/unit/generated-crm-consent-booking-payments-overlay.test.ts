@@ -280,7 +280,7 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
       );
       expect(compactCode(pageFactory)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
+          "bookingPublicReservationRuntime( bookingPublicServices( options, 'Booking is temporarily unavailable.' ), locale )"
         )
       );
       await expect(

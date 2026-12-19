@@ -144,7 +144,7 @@ describe('generated public Booking route', () => {
       // and submit's own. Nothing asks for the locale-free base runtime.
       expect(compactCode(sources.page)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
+          "bookingPublicReservationRuntime( bookingPublicServices( options, 'Booking is temporarily unavailable.' ), locale )"
         )
       );
       expect(compactCode(sources.actions)).toContain(
@@ -299,7 +299,7 @@ describe('generated public Booking route', () => {
       );
       expect(compactCode(sources.page)).toContain(
         compactCode(
-          'bookingAbuseProtection(options.composition.services(options.contribution))'
+          "bookingAbuseProtection(bookingPublicServices(options, 'Booking is temporarily unavailable.'))"
         )
       );
       expect(compactCode(sources.page)).toContain(

@@ -450,13 +450,27 @@ describe('payment page load', () => {
   });
 
   describe('when a service fails', () => {
+    it('answers 503 and logs the configuration cause once when the composition services throw', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { header } = resumeCookie();
+        state.servicesFailure = new Error('down');
+        const { result } = await load('en', header);
+        expect(result).toEqual({
+          kind: 'error',
+          status: 503,
+          message: 'Payment is temporarily unavailable.'
+        });
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(logged.mock.calls[0]![0]).toBe(
+          '[carlinacms.booking.public] configuration unavailable: down'
+        );
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
     it.each([
-      [
-        'the composition services throw',
-        () => {
-          state.servicesFailure = new Error('down');
-        }
-      ],
       [
         'the payment repository throws',
         () => {

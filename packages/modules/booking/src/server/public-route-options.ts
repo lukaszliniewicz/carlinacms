@@ -1,4 +1,4 @@
-import type { RequestEvent } from '@sveltejs/kit';
+import { error, type RequestEvent } from '@sveltejs/kit';
 import type {
   SiteComposition,
   SiteContribution
@@ -124,6 +124,31 @@ export function mergeBookingPublicData<
     TData,
     TExtra
   >;
+}
+
+/**
+ * Reads the selected Booking contribution's services, answering 503 with the
+ * route's message and logging the cause once when the site configuration is
+ * invalid. Configuration messages name settings, never their values, so the
+ * message is safe to log.
+ */
+export function bookingPublicServices<TServices>(
+  site: {
+    readonly composition: Pick<SiteComposition, 'services'>;
+    readonly contribution: SiteContribution<unknown, TServices>;
+  },
+  unavailableMessage: string
+): TServices {
+  try {
+    return site.composition.services(site.contribution);
+  } catch (cause) {
+    console.error(
+      `[carlinacms.booking.public] configuration unavailable: ${
+        cause instanceof Error ? cause.message : 'unknown error'
+      }`
+    );
+    throw error(503, unavailableMessage);
+  }
 }
 
 /** The booking page's `load` stages a `decorate` hook is called with. */

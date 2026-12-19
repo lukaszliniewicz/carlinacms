@@ -167,6 +167,18 @@ describe('Privacy settings page', () => {
     });
   });
 
+  it('answers 503 when the Consent configuration fails', async () => {
+    holder.enabled = true;
+    state.servicesFailure = new Error('configuration exploded');
+    const result = await outcome(() => settings.load(settingsEvent().event));
+    expect(result).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Consent is temporarily unavailable.'
+    });
+    expect(preferenceService.readPublicCatalogue).not.toHaveBeenCalled();
+  });
+
   it('issues the subject and CSRF cookies and the form for a first visit', async () => {
     holder.enabled = true;
     preferenceService.readPublicCatalogue.mockResolvedValue(catalogue());
@@ -359,6 +371,18 @@ describe('Privacy document page', () => {
       status: 503,
       message: 'Legal document storage is unavailable.'
     });
+  });
+
+  it('answers 503 when the Consent configuration fails', async () => {
+    state.servicesFailure = new Error('configuration exploded');
+    expect(await read()).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Consent is temporarily unavailable.'
+    });
+    expect(
+      state.consentEvidence.readPublishedDocumentVersion
+    ).not.toHaveBeenCalled();
   });
 
   it('answers 404 when the store returns another document, version or locale', async () => {

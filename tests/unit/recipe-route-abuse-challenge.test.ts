@@ -133,9 +133,18 @@ describe('Booking abuse challenge route', () => {
     expect(state.abuseProvider.issueChallenge).not.toHaveBeenCalled();
   });
 
-  it('answers 503 when the composition cannot be read', async () => {
-    state.servicesFailure = new Error('composition unavailable');
-    expectRejected(await respond(challenge('en')), 503);
+  it('answers 503 and logs once when the composition cannot be read', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      state.servicesFailure = new Error('composition unavailable');
+      expectRejected(await respond(challenge('en')), 503);
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(logged.mock.calls[0]![0]).toBe(
+        '[carlinacms.booking.public] configuration unavailable: composition unavailable'
+      );
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('answers 503 when the locale lookup fails', async () => {

@@ -89,6 +89,26 @@ export const defaultConsentLocaleMessages: Record<
     'consent.preferences.unavailable':
       'Ustawienia prywatności są obecnie niedostępne.',
     'consent.preferences.policyLink': 'Informacje o prywatności'
+  },
+  de: {
+    'consent.preferences.title': 'Datenschutzeinstellungen',
+    'consent.preferences.description':
+      'Wählen Sie aus, welche optionalen Funktionen aktiviert werden dürfen.',
+    'consent.preferences.necessary.legend': 'Notwendige Speicherung',
+    'consent.preferences.necessary.label': 'Immer aktiv',
+    'consent.preferences.necessary.description':
+      'Erforderlich für den grundlegenden Betrieb der Website.',
+    'consent.preferences.optional.legend': 'Optionale Funktionen',
+    'consent.preferences.purposeNotice': 'Zweckhinweis lesen',
+    'consent.preferences.save': 'Auswahl speichern',
+    'consent.preferences.necessaryOnly': 'Nur notwendige verwenden',
+    'consent.preferences.links': 'Datenschutzhinweise',
+    'consent.preferences.necessaryOnlyConfigured':
+      'Diese Website verwendet derzeit nur notwendige Speicherung.',
+    'consent.preferences.saved': 'Ihre Datenschutzauswahl wurde gespeichert.',
+    'consent.preferences.unavailable':
+      'Datenschutzeinstellungen sind derzeit nicht verfügbar.',
+    'consent.preferences.policyLink': 'Datenschutzhinweise'
   }
 };
 

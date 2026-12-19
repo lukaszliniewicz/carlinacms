@@ -46,6 +46,7 @@ import {
 } from './public-reservation-resume';
 import {
   assertBookingPublicExtraFields,
+  bookingPublicServices,
   mergeBookingPublicData,
   parseBookingPublicExtraFields,
   splitBookingPublicExtraFields,
@@ -588,7 +589,10 @@ export function createBookingPaymentPage<
     let runtime: BookingPublicReservationRuntime;
     try {
       if (!(await getSiteLocale(locale))) throw error(404, 'Not found.');
-      const services = options.composition.services(options.contribution);
+      const services = bookingPublicServices(
+        options,
+        'Payment is temporarily unavailable.'
+      );
       runtime = bookingPublicReservationRuntime(services);
       const abuse = bookingAbuseProtection(services);
       const resume = protectedResumeToken(request, runtime);

@@ -113,6 +113,21 @@ const files = {
       '0002-news-configuration.post-rollback.sql'
     )
   },
+  newsConfigurationResync: {
+    preflight: await newsMigration(
+      '0003-news-configuration-resync.preflight.sql'
+    ),
+    apply: await newsMigration('0003-news-configuration-resync.sql'),
+    postflight: await newsMigration(
+      '0003-news-configuration-resync.postflight.sql'
+    ),
+    rollback: await newsMigration(
+      '0003-news-configuration-resync.rollback.sql'
+    ),
+    postRollback: await newsMigration(
+      '0003-news-configuration-resync.post-rollback.sql'
+    )
+  },
   people: {
     preflight: await peopleMigration(
       '0001-team-locale-order-index.preflight.sql'
@@ -3518,6 +3533,110 @@ try {
     files.newsConfiguration.postflight,
     1,
     'News configuration adoption postflight'
+  );
+
+  await clearFixture();
+
+  // News configuration re-sync (0003): a write that reached the legacy
+  // columns alone while the previous release served must reach the News row,
+  // now that this release reads it.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin')"
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query(
+    "UPDATE site_configuration SET news_enabled = 0, news_slug = 'journal' WHERE id = 'site'"
+  );
+  await check(
+    files.newsConfigurationResync.preflight,
+    1,
+    'News re-sync preflight'
+  );
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync postflight'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News re-sync copied a column-only write over the row'
+  );
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync postflight on a repeat'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News re-sync repeat'
+  );
+  await connection.query(
+    "UPDATE news_configuration SET slug = 'drifted' WHERE id = 'site'"
+  );
+  await check(
+    files.newsConfigurationResync.postflight,
+    0,
+    'News re-sync postflight with a value the row does not hold'
+  );
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync after the row drifted'
+  );
+  await connection.query('DELETE FROM news_configuration');
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync with no News row yet'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News re-sync created the missing row'
+  );
+  await connection.query(files.newsConfigurationResync.rollback);
+  await check(
+    files.newsConfigurationResync.postRollback,
+    1,
+    'News re-sync rollback'
+  );
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync re-apply'
+  );
+
+  await clearFixture();
+
+  // A later train without the legacy columns has nothing to re-sync.
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query(
+    "INSERT INTO news_configuration (id, enabled, slug) VALUES ('site', 0, 'journal')"
+  );
+  await check(
+    files.newsConfigurationResync.preflight,
+    1,
+    'News re-sync preflight without the legacy columns'
+  );
+  await connection.query(files.newsConfigurationResync.apply);
+  await check(
+    files.newsConfigurationResync.postflight,
+    1,
+    'News re-sync postflight without the legacy columns'
+  );
+  await expectRows(
+    newsRow,
+    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    'News row kept without the legacy columns'
   );
 
   completed = true;

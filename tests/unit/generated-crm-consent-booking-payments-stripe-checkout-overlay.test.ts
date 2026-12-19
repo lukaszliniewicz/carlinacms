@@ -312,7 +312,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       );
       expect(compactCode(bookingPageFactory)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
+          "bookingPublicReservationRuntime( bookingPublicServices( options, 'Booking is temporarily unavailable.' ), locale )"
         )
       );
       expect(bookingPageFactory).toContain("'provide-payment-details'");

@@ -164,9 +164,18 @@ describe('Booking page load', () => {
       return written;
     }
 
-    it('answers 503 when the composition services throw', async () => {
-      state.servicesFailure = new Error('composition failed');
-      await expectUnavailable();
+    it('answers 503 and logs the configuration cause once when the composition services throw', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        state.servicesFailure = new Error('composition failed');
+        await expectUnavailable();
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(logged.mock.calls[0]![0]).toBe(
+          '[carlinacms.booking.public] configuration unavailable: composition failed'
+        );
+      } finally {
+        logged.mockRestore();
+      }
     });
 
     it('answers 503 when the Booking runtime throws', async () => {

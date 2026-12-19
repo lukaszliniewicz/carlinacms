@@ -8,12 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
 // The News configuration against a real, freshly migrated schema: the
-// defaults before a News row exists, the legacy columns a code rollback (or a
-// write from the previous release) relies on as this release's source of
-// truth, the write under the shared site lock, the stale refusal, the
+// defaults before a News row exists, the read switch from the legacy columns
+// to the News row, the re-sync migration that carries a column-only write
+// over, the write under the shared site lock, the stale refusal, the
 // single-row upsert, the legacy compatibility columns kept in step, the
 // rollback of both writes when the shared transaction fails after the News
-// write, and reads while the News table is absent.
+// write, and the default fallback while the News table is absent.
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -97,6 +97,12 @@ async function rows<T>(sql: string, values: unknown[] = []): Promise<T[]> {
   return result as T[];
 }
 
+async function applyNewsMigration(name: string): Promise<void> {
+  await fixture.query(
+    await readFile(path.join(newsMigrationsFolder, name), 'utf8')
+  );
+}
+
 type StoredNews = { id: string; enabled: boolean; slug: string };
 
 /** MySQL and MariaDB both return the boolean column as 0 or 1. */
@@ -154,7 +160,7 @@ beforeAll(async () => {
     uri: testDatabaseUrl,
     connectionLimit: 2,
     timezone: 'Z',
-    // The News migration is applied as its real multi-statement SQL file.
+    // The News migrations are applied as their real multi-statement SQL files.
     multipleStatements: true
   });
   openPools.push(fixture);
@@ -169,13 +175,9 @@ beforeAll(async () => {
   await migrate(drizzle({ client: fixture }), { migrationsFolder });
   // The engine's migrations do not create the News table and keep the legacy
   // columns, but no site configuration row exists yet, so the module's own
-  // migration creates the table and copies nothing.
-  await fixture.query(
-    await readFile(
-      path.join(newsMigrationsFolder, '0002-news-configuration.sql'),
-      'utf8'
-    )
-  );
+  // migrations create the table and copy nothing.
+  await applyNewsMigration('0002-news-configuration.sql');
+  await applyNewsMigration('0003-news-configuration-resync.sql');
   engine = await loadEngine();
   if (engine.pool) openPools.push(engine.pool);
   await engine.ensureSiteBaseline();
@@ -196,22 +198,30 @@ describe('News configuration', () => {
     });
   });
 
-  it('reads a settings write the previous release made to the legacy columns', async () => {
+  it('does not read a legacy-only write until 0003 re-syncs it', async () => {
     await writeLegacyNews(false, 'journal');
-    // The News row is still missing: only the legacy columns hold the write.
+    // The News row is still missing: only the legacy columns hold the write,
+    // and this release reads the row, so it is not visible yet.
     expect(await newsRows()).toEqual([]);
+    await expect(engine.getNewsConfiguration()).resolves.toEqual({
+      enabled: true,
+      slug: 'news',
+      lockVersion: 2
+    });
+    await applyNewsMigration('0003-news-configuration-resync.sql');
+    engine.invalidateNewsCache();
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: false,
       slug: 'journal',
       lockVersion: 2
     });
+    expect(await newsRows()).toEqual([
+      { id: 'site', enabled: false, slug: 'journal' }
+    ]);
   });
 
-  it('keeps the legacy-written settings when a save changes only the review policy', async () => {
+  it('keeps the stored settings when a save changes only the review policy', async () => {
     const before = await engine.getNewsConfiguration();
-    // The released 0.10.0 adapter sends the review policy together with the
-    // News settings, but a caller may change only one of them. The values the
-    // previous release wrote must reach both stores rather than the defaults.
     const updated = await engine.updateNewsConfiguration(
       {
         lockVersion: before.lockVersion,
@@ -341,24 +351,26 @@ describe('News configuration', () => {
     await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
   });
 
-  it('reads the legacy columns while the News table is absent', async () => {
+  it('falls back to the defaults while the News table is absent', async () => {
     const before = await engine.getNewsConfiguration();
     // A code-first deploy serves before the migration runs, and a rollback can
-    // drop the table before the previous release's code is back. Reads must
-    // not depend on the table existing.
+    // drop the table before the previous release's code is back. The
+    // development content fallback answers the defaults, never another source.
     await fixture.query('DROP TABLE news_configuration');
     engine.invalidateNewsCache();
-    await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
-    // Restore the table the way the migration creates it, so the suite leaves
+    await expect(engine.getNewsConfiguration()).resolves.toEqual({
+      enabled: true,
+      slug: 'news',
+      lockVersion: 1
+    });
+    // Restore the table the way the migrations create it, so the suite leaves
     // a complete schema behind.
-    await fixture.query(
-      await readFile(
-        path.join(newsMigrationsFolder, '0002-news-configuration.sql'),
-        'utf8'
-      )
-    );
+    await applyNewsMigration('0002-news-configuration.sql');
+    await applyNewsMigration('0003-news-configuration-resync.sql');
+    engine.invalidateNewsCache();
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: true, slug: 'updates' }
     ]);
+    await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
   });
 });

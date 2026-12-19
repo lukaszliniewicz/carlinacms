@@ -428,7 +428,12 @@ export function composeSite(options: SiteCompositionOptions): SiteComposition {
 
   function configure(): void {
     const outcome = configurationOutcomeValue();
-    if (outcome.error) throw outcome.error;
+    // The outcome stays cached, but each caller gets its own Error: rethrowing
+    // the cached instance would give every later caller the first caller's
+    // stack. The cached failure is kept as the cause.
+    if (outcome.error) {
+      throw new Error(outcome.error.message, { cause: outcome.error });
+    }
   }
 
   function storedConfiguration(id: string): unknown {
