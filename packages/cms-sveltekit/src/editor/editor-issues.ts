@@ -402,6 +402,41 @@ export const structuredFieldAnchor = (
     ? `${structuredSurfaceAnchor(surfaceId)}.values.${item.collectionPath}[${item.itemId}].${fieldPath}`
     : `${structuredSurfaceAnchor(surfaceId)}.values.${fieldPath}`;
 
+/** How the editor names a field, and a collection field's items. */
+export interface IssueFieldWording {
+  readonly label: string;
+  readonly itemLabel?: string;
+  readonly itemFields?: readonly {
+    readonly path: string;
+    readonly label: string;
+  }[];
+}
+
+/**
+ * The label an issue placed at `anchor` names, in the editor's wording: the
+ * field's own label for an issue on the field or one of its parts, and for an
+ * issue on one of a collection's items (`anchor[…]`) that item field's label,
+ * or the item label when the issue concerns the item itself.
+ */
+export function issueFieldLabel(
+  path: string,
+  anchor: string,
+  wording: IssueFieldWording
+): string | undefined {
+  if (path === anchor || path.startsWith(`${anchor}.`)) return wording.label;
+  if (!path.startsWith(`${anchor}[`)) return undefined;
+  const item = /^\[[^\]]*\](?:\.(.+))?$/u.exec(path.slice(anchor.length));
+  if (!item) return undefined;
+  const child = item[1];
+  const field = child
+    ? wording.itemFields?.find(
+        (candidate) =>
+          child === candidate.path || child.startsWith(`${candidate.path}.`)
+      )
+    : undefined;
+  return field?.label ?? wording.itemLabel;
+}
+
 /** Whether an issue path is the anchor itself or lies inside it. */
 export const issuePathWithin = (path: string, anchor: string) =>
   path === anchor ||

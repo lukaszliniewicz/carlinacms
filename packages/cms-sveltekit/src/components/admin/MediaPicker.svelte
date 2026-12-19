@@ -535,7 +535,14 @@
             <button
               class="media-picker-choice"
               type="button"
-              onclick={() => onchoose(asset)}
+              onclick={() => {
+                // A choice made after a failed upload or load ends that error.
+                if (messageIsError) {
+                  message = '';
+                  messageIsError = false;
+                }
+                onchoose(asset);
+              }}
               aria-label={allowMultiple
                 ? t('addAsset', { filename: asset.filename })
                 : t('useAsset', { filename: asset.filename })}

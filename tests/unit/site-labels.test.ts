@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { issueFieldLabel } from '@carlinacms/sveltekit/editor/editor-issues';
 import { flushSync, mount, unmount } from 'svelte';
 import { page } from '$app/state';
 import {
@@ -106,6 +107,16 @@ describe('site labels in the interface language', () => {
     expect(polish.description).toBe('The words above the page content.');
   });
 
+  it('gives a translated description even without a default one', () => {
+    const field = {
+      ...surface.fields[0]!,
+      description: undefined,
+      descriptions: { de: 'Hilfetext' }
+    };
+    expect(localizeSiteLabels(field, 'de').description).toBe('Hilfetext');
+    expect(localizeSiteLabels(field, 'en').description).toBeUndefined();
+  });
+
   it('leaves the declared definition as it was', () => {
     localizeSiteLabels(surface, 'de');
     expect(surface.label).toBe('Introduction');
@@ -123,6 +134,24 @@ describe('site labels in the interface language', () => {
         fields: [{ ...surface.fields[0]!, labels: { German: 'Überschrift' } }]
       })
     ).toThrow(/invalid translated labels/);
+  });
+});
+
+describe('the label an issue names', () => {
+  it('names the collection, its item or the item field the issue concerns', () => {
+    const wording = {
+      label: 'Karten',
+      itemLabel: 'Karte',
+      itemFields: [{ path: 'title', label: 'Titel' }]
+    };
+    expect(issueFieldLabel('a.cards', 'a.cards', wording)).toBe('Karten');
+    expect(issueFieldLabel('a.cards.order', 'a.cards', wording)).toBe('Karten');
+    expect(issueFieldLabel('a.cards[2].title', 'a.cards', wording)).toBe(
+      'Titel'
+    );
+    expect(issueFieldLabel('a.cards[2].id', 'a.cards', wording)).toBe('Karte');
+    expect(issueFieldLabel('a.cards[2]', 'a.cards', wording)).toBe('Karte');
+    expect(issueFieldLabel('a.cardsx', 'a.cards', wording)).toBeUndefined();
   });
 });
 
@@ -190,6 +219,30 @@ describe('a data block summary', () => {
         text: '<p>Fish &amp; chips&nbsp;&#8211; today</p>'
       })
     ).toBe('Fish & chips – today');
+  });
+
+  it('decodes every character reference and survives malformed ones', () => {
+    expect(
+      dataBlockSummary(block, {
+        text: '<p>Caf&eacute; &copy; 2026</p><p>&#1114112; &#xD800;</p>'
+      })
+    ).toBe('Café © 2026 \uFFFD \uFFFD');
+  });
+
+  it('strips tags without a DOM parser, in linear time', () => {
+    vi.stubGlobal('DOMParser', undefined);
+    try {
+      expect(
+        dataBlockSummary(block, {
+          text: '<p>Fish &amp; chips</p><p>&#1114112; &#xD800;</p>'
+        })
+      ).toBe('Fish & chips &#1114112; &#xD800;');
+      const started = performance.now();
+      dataBlockSummary(block, { text: `<p>Start ${'<'.repeat(40_000)}</p>` });
+      expect(performance.now() - started).toBeLessThan(500);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('shows the text values as they are without a definition', () => {
@@ -263,7 +316,7 @@ describe('the structured surface editor in German', () => {
     expect(text).toContain('Dieses Feld ist erforderlich: Überschrift.');
     // An issue on a collection item names the item, never the collection.
     expect(text).toContain(
-      'Dieser Eintrag benötigt eine dauerhafte Kennung: Card.'
+      'Dieser Eintrag benötigt eine dauerhafte Kennung: Karte.'
     );
   });
 });

@@ -1,5 +1,7 @@
 import type { DataBlockDefinition } from '@carlinacms/core/data-blocks';
 
+const blockElements = 'p, div, br, li, h1, h2, h3, h4, h5, h6, blockquote';
+
 const entities: Readonly<Record<string, string>> = {
   amp: '&',
   lt: '<',
@@ -9,18 +11,40 @@ const entities: Readonly<Record<string, string>> = {
   nbsp: ' '
 };
 
+function character(code: number, reference: string) {
+  return Number.isInteger(code) &&
+    code > 0 &&
+    code <= 0x10ffff &&
+    (code < 0xd800 || code > 0xdfff)
+    ? String.fromCodePoint(code)
+    : reference;
+}
+
+/**
+ * Rich text as one line of visible text. In the browser the value is parsed
+ * into an inert document, which decodes every character reference and runs
+ * no scripts; elsewhere tags are stripped and the common references decoded.
+ */
 function plainText(html: string) {
+  if (typeof DOMParser !== 'undefined') {
+    const { body } = new DOMParser().parseFromString(html, 'text/html');
+    // A block ends its words, so neighbouring blocks do not run together.
+    for (const element of body.querySelectorAll(blockElements)) {
+      element.after(' ');
+    }
+    return (body.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
   return html
-    .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|blockquote)\b[^>]*>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
+    .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|blockquote)\b[^<>]*>/gi, ' ')
+    .replace(/<[^<>]*>/g, '')
     .replace(
-      /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi,
-      (match, decimal, hex, name) =>
+      /&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{1,8}));/gi,
+      (reference, decimal, hex, name) =>
         decimal
-          ? String.fromCodePoint(Number(decimal))
+          ? character(Number(decimal), reference)
           : hex
-            ? String.fromCodePoint(parseInt(hex, 16))
-            : (entities[name.toLowerCase()] ?? match)
+            ? character(parseInt(hex, 16), reference)
+            : (entities[name.toLowerCase()] ?? reference)
     )
     .replace(/\s+/g, ' ')
     .trim();

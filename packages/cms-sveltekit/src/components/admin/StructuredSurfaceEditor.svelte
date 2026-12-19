@@ -22,9 +22,11 @@
     type StructuredEditorRole
   } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import {
+    issueFieldLabel,
     placeIssues,
     structuredFieldAnchor,
-    structuredSurfaceAnchor
+    structuredSurfaceAnchor,
+    type IssueFieldWording
   } from '@carlinacms/sveltekit/editor/editor-issues';
   import {
     serverCode,
@@ -93,11 +95,20 @@
   );
   // The label each field anchor shows, so an issue shown there names its
   // field in the interface language rather than the server's default.
-  const anchorLabels = $derived(
-    new Map(
+  const anchorWording = $derived(
+    new Map<string, IssueFieldWording>(
       surfaces.flatMap((surface) =>
         surface.fields.flatMap((field) => [
-          [structuredFieldAnchor(surface.id, field.path), field.label] as const,
+          [
+            structuredFieldAnchor(surface.id, field.path),
+            field.kind === 'collection'
+              ? {
+                  label: field.label,
+                  itemLabel: field.itemLabel,
+                  itemFields: field.fields
+                }
+              : { label: field.label }
+          ] as const,
           ...(field.kind === 'collection'
             ? structuredCollectionItems(value, surface.id, field.path).flatMap(
                 (item) =>
@@ -108,7 +119,7 @@
                           collectionPath: field.path,
                           itemId: item.id
                         }),
-                        itemField.label
+                        { label: itemField.label }
                       ] as const
                   )
               )
@@ -122,12 +133,12 @@
     anchor?: string
   ) => {
     const params = serverTextParts(issue).params;
-    // Only an issue on the field itself or one of its parts names it; one on
-    // a collection item (`[…]`) names the item.
-    const ownField =
-      anchor !== undefined &&
-      (issue.path === anchor || issue.path.startsWith(`${anchor}.`));
-    const label = ownField ? anchorLabels.get(anchor) : undefined;
+    const wording =
+      anchor === undefined ? undefined : anchorWording.get(anchor);
+    const label =
+      anchor && wording
+        ? issueFieldLabel(issue.path, anchor, wording)
+        : undefined;
     return serverText({
       message: issue.message,
       code: serverCode('content', issue.code),

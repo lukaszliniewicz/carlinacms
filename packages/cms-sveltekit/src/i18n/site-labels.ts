@@ -45,7 +45,13 @@ export function localizeSiteLabels<T>(value: T, language: string): T {
         : entry;
   }
   for (const [defaultKey, translationsKey] of translatedKeys) {
-    if (typeof value[defaultKey] !== 'string') continue;
+    // Translations may stand without a default (a description is optional),
+    // but never replace a default that is not text.
+    if (
+      value[defaultKey] !== undefined &&
+      typeof value[defaultKey] !== 'string'
+    )
+      continue;
     const translated = translation(value[translationsKey], language);
     if (translated) localized[defaultKey] = translated;
   }
