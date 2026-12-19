@@ -9,7 +9,7 @@ import {
   BOOKING_CANCELLATION_CONTRACT,
   type createBookingCancellationService
 } from './cancellation-requests';
-import { withBookingDurableEffectHeartbeat } from './repository-internals/durable-effect-heartbeat';
+import { withLeaseHeartbeat } from '@carlinacms/sveltekit/server/lease-heartbeat';
 export const BOOKING_CANCELLATION_HANDLER_KEY = `${BOOKING_CANCELLATION_OWNER}:${BOOKING_CANCELLATION_TOPIC}`;
 export function createBookingCancellationHandlerRegistry(
   service: Pick<
@@ -42,7 +42,7 @@ export function createBookingCancellationHandlerRegistry(
     )
       throw new DurableWorkHandlerError('handler_failed');
     const id = payload.cancellationId;
-    const result = await withBookingDurableEffectHeartbeat(context, () =>
+    const result = await withLeaseHeartbeat(context, () =>
       service.advanceCancellation(id)
     );
     if (

@@ -42,7 +42,7 @@ import {
   type DurableOutboxJob
 } from '@carlinacms/sveltekit/server/durable-work';
 import type { BookingDatabase } from './database';
-import { isRetryableBookingTransactionError } from './repository';
+import { retryBookingTransaction } from './repository';
 import {
   canonicalizeBookingPrivacyRequest,
   isSafeBookingPaymentPrivacyExport,
@@ -65,7 +65,6 @@ type BookingTransaction = Parameters<
   Parameters<BookingDatabase['transaction']>[0]
 >[0];
 type PrivacyActionRow = typeof bookingPrivacyActions.$inferSelect;
-const MAX_TRANSACTION_ATTEMPTS = 3;
 const MAX_TEXT = privateDomainBounds.exportJsonStringCharacters;
 const SHA256 = /^[a-f0-9]{64}$/u;
 // eslint-disable-next-line no-control-regex -- Deliberate input/protocol byte grammar; reviewed in docs/static-debt-exceptions.md.
@@ -1280,20 +1279,8 @@ async function exportRows(
   }
 }
 
-async function retry<T>(operation: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (
-        attempt + 1 < MAX_TRANSACTION_ATTEMPTS &&
-        isRetryableBookingTransactionError(error, { allowDuplicateRace: true })
-      )
-        continue;
-      throw error;
-    }
-  }
-  throw new Error('Booking privacy transaction retry bound was exhausted.');
+function retry<T>(operation: () => Promise<T>): Promise<T> {
+  return retryBookingTransaction(operation, { allowDuplicateRace: true });
 }
 
 function validateIntakeState(

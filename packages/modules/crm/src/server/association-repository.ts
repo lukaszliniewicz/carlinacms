@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
 import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import {
@@ -29,7 +30,6 @@ import type { CrmDatabase } from './database';
 import { isRetryableCrmTransactionError } from './repository';
 
 type CrmTransaction = Parameters<Parameters<CrmDatabase['transaction']>[0]>[0];
-const MAX_TRANSACTION_ATTEMPTS = 3;
 const MAX_PROJECTED_DRIFT_TAG_KEYS = 32;
 const MAX_PROJECTED_DRIFT_RELATIONSHIP_TYPES = 64;
 
@@ -798,58 +798,33 @@ export function createCrmAssociationRepository(options: {
 }): CrmAssociationRepository {
   const { database } = options;
   async function replaceTags(request: CrmAssociationTagReplaceRequest) {
-    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-      try {
-        return await replaceTagsOnce(database, request);
-      } catch (error) {
-        if (
-          (isRetryableCrmTransactionError(error) ||
-            isDuplicateKeyError(error)) &&
-          attempt + 1 < MAX_TRANSACTION_ATTEMPTS
-        )
-          continue;
-        throw error;
-      }
-    }
-    throw new Error('CRM tag replacement retry exhausted.');
+    return retryTransaction(() => replaceTagsOnce(database, request), {
+      isRetryable: (error) =>
+        isRetryableCrmTransactionError(error) || isDuplicateKeyError(error)
+    });
   }
   async function replaceRelationships(
     request: CrmAssociationRelationshipsReplaceRequest
   ) {
-    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-      try {
-        return await replaceRelationshipsOnce(database, request);
-      } catch (error) {
-        if (
-          (error instanceof AssociationRetry ||
-            isRetryableCrmTransactionError(error)) &&
-          attempt + 1 < MAX_TRANSACTION_ATTEMPTS
-        )
-          continue;
-        throw error;
-      }
-    }
-    throw new Error('CRM relationship replacement retry exhausted.');
+    return retryTransaction(() => replaceRelationshipsOnce(database, request), {
+      isRetryable: (error) =>
+        error instanceof AssociationRetry ||
+        isRetryableCrmTransactionError(error)
+    });
   }
   async function read(
     partyId: string,
     locale: string,
     catalog: CrmAssociationCatalog
   ) {
-    for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-      try {
-        return await readOnce(database, partyId, locale, catalog);
-      } catch (error) {
-        if (
-          (error instanceof AssociationRetry ||
-            isRetryableCrmTransactionError(error)) &&
-          attempt + 1 < MAX_TRANSACTION_ATTEMPTS
-        )
-          continue;
-        throw error;
+    return retryTransaction(
+      () => readOnce(database, partyId, locale, catalog),
+      {
+        isRetryable: (error) =>
+          error instanceof AssociationRetry ||
+          isRetryableCrmTransactionError(error)
       }
-    }
-    throw new Error('CRM association read retry exhausted.');
+    );
   }
   return { read, replaceTags, replaceRelationships };
 }

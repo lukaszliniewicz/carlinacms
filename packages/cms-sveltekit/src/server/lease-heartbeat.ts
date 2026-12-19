@@ -2,20 +2,42 @@ import {
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,
   type DurableWorkHandlerContext
-} from '@carlinacms/sveltekit/server/durable-work';
+} from './durable-work';
+
 function validDate(value: unknown): value is Date {
   return value instanceof Date && Number.isFinite(value.getTime());
 }
+
 function safeFailure(): DurableWorkHandlerError {
   return new DurableWorkHandlerError('handler_failed');
 }
-export async function withBookingDurableEffectHeartbeat<T>(
+
+export interface LeaseHeartbeatOptions {
+  /**
+   * The current time in milliseconds. Pass a trusted clock when the handler
+   * already has one; it decides how much of the lease remains and therefore
+   * the renewal interval. Defaults to `Date.now`.
+   */
+  readonly now?: () => number;
+}
+
+/**
+ * Keep a claimed durable-work job fenced while a slow effect runs. The lease
+ * is renewed once immediately and then at a conservative fraction of the time
+ * that remained when the effect started. A renewal failure is surfaced only
+ * after the effect settles, so an effect that cannot be cancelled is never
+ * abandoned unobserved; a lost lease is rethrown as itself and any other
+ * renewal failure becomes a `handler_failed`.
+ */
+export async function withLeaseHeartbeat<T>(
   context: DurableWorkHandlerContext,
-  effect: () => Promise<T>
+  effect: () => Promise<T>,
+  options: LeaseHeartbeatOptions = {}
 ): Promise<T> {
+  const now = options.now ?? (() => Date.now());
   if (!validDate(context.job.leaseExpiresAt))
     throw new DurableWorkLeaseLostError();
-  const remainingMs = context.job.leaseExpiresAt.getTime() - Date.now();
+  const remainingMs = context.job.leaseExpiresAt.getTime() - now();
   if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) {
     throw new DurableWorkLeaseLostError();
   }

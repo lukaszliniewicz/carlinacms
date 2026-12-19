@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import {
+  tokenPattern,
+  utcTimestampPattern,
+  uuidV4CaseInsensitive
+} from '@carlinacms/agent/mcp/schemas';
+import {
   PAYMENTS_MAX_CORRELATION_ID,
   PAYMENTS_MAX_IDEMPOTENCY_KEY,
   PAYMENTS_MAX_MINOR,
@@ -10,17 +15,12 @@ import {
 // Mirrors the service validators in service.ts: UUIDv4 ids, the token
 // grammar and length caps, positive safe-integer minor amounts and
 // three-letter currency codes.
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
-const UTC_TIMESTAMP =
-  /^(?:[1-9]\d{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/u;
+const id = z.string().regex(uuidV4CaseInsensitive);
 
 function token(maximum: number) {
-  return z.string().min(1).max(maximum).regex(TOKEN);
+  return z.string().min(1).max(maximum).regex(tokenPattern);
 }
 
-const id = z.string().regex(UUID_V4);
 const requestId = token(PAYMENTS_MAX_IDEMPOTENCY_KEY);
 const correlationId = token(PAYMENTS_MAX_CORRELATION_ID);
 const providerKey = token(64);
@@ -28,7 +28,7 @@ const providerKey = token(64);
 // 31 February would become 3 March on conversion.
 const utcTimestamp = z
   .string()
-  .regex(UTC_TIMESTAMP)
+  .regex(utcTimestampPattern)
   .refine((value) => {
     const parsed = new Date(value);
     return (

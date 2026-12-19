@@ -1,14 +1,14 @@
 import { createHmac } from 'node:crypto';
+import { createConfigurationReader } from '@carlinacms/sveltekit/server/configuration';
 import type { CrmLookupProtector } from './contracts';
 import type { CrmPrivacyRectificationFingerprintProtector } from './privacy-contracts';
 import { parseCrmPhoneCountryCode } from './normalizers';
 
+const configuration = createConfigurationReader('CRM');
+const { required, decodeKey, isPlainObject } = configuration;
+const configurationError: (message: string) => never = configuration.fail;
 const KEY_ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/u;
-const BASE64URL = /^[A-Za-z0-9_-]+$/u;
-const MINIMUM_KEY_BYTES = 32;
-const MAXIMUM_KEY_BYTES = 64;
 const MAX_LOOKUP_KEYS = 4;
-const MAX_ENVIRONMENT_VALUE_LENGTH = 4096;
 
 interface LookupKey {
   readonly id: string;
@@ -19,47 +19,6 @@ export interface CrmConfiguration {
   readonly defaultPhoneCountry: ReturnType<typeof parseCrmPhoneCountryCode>;
   readonly lookupProtector: CrmLookupProtector;
   readonly rectificationFingerprintProtector: CrmPrivacyRectificationFingerprintProtector;
-}
-
-function configurationError(message: string): never {
-  throw new Error(`CRM configuration is invalid: ${message}`);
-}
-
-function required(
-  source: Readonly<Record<string, string | undefined>>,
-  name: string
-): string {
-  const value = source[name];
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > MAX_ENVIRONMENT_VALUE_LENGTH ||
-    value.trim() !== value
-  ) {
-    configurationError(`${name} must be configured.`);
-  }
-  return value;
-}
-
-function decodeKey(value: unknown, name: string): Buffer {
-  if (typeof value !== 'string' || !BASE64URL.test(value)) {
-    configurationError(`${name} must be unpadded base64url.`);
-  }
-  const decoded = Buffer.from(value, 'base64url');
-  if (
-    decoded.length < MINIMUM_KEY_BYTES ||
-    decoded.length > MAXIMUM_KEY_BYTES ||
-    decoded.toString('base64url') !== value
-  ) {
-    configurationError(
-      `${name} must encode ${MINIMUM_KEY_BYTES}-${MAXIMUM_KEY_BYTES} random bytes.`
-    );
-  }
-  return decoded;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function parseLookupKeys(

@@ -1,5 +1,6 @@
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 import type {
   PaymentsBeginCollectionInput,
   PaymentsCancelObligationInput,
@@ -63,42 +64,19 @@ function validActorId(value: unknown): value is string {
 }
 
 function paymentsActor(context: OperationContext): PaymentsStaffActor {
-  const denied = (): never => {
-    throw new Error(
-      'Payments administration requires an authenticated administrator.'
-    );
+  const { surface, userId, credentialId, operatorAttested } =
+    adminOperationActor(context, {
+      message:
+        'Payments administration requires an authenticated administrator.',
+      validUserId: validActorId,
+      validCredentialId: validActorId
+    });
+  return {
+    surface,
+    actorId: userId,
+    ...(credentialId ? { credentialId } : {}),
+    ...(operatorAttested ? { operatorAttested } : {})
   };
-  if (
-    !context ||
-    typeof context !== 'object' ||
-    !context.principal ||
-    typeof context.principal !== 'object'
-  ) {
-    return denied();
-  }
-  const { surface, principal } = context;
-  if (surface === 'admin' && principal.kind === 'staff') {
-    if (principal.isAdmin === true && validActorId(principal.userId)) {
-      return { surface: 'admin', actorId: principal.userId };
-    }
-    return denied();
-  }
-  if (surface === 'mcp' && principal.kind === 'api') {
-    if (principal.isAdmin === true && validActorId(principal.userId)) {
-      return {
-        surface: 'mcp',
-        actorId: principal.userId,
-        ...(validActorId(principal.credentialId)
-          ? { credentialId: principal.credentialId }
-          : {}),
-        ...('operatorAttested' in context && context.operatorAttested === true
-          ? { operatorAttested: true as const }
-          : {})
-      };
-    }
-    return denied();
-  }
-  return denied();
 }
 
 /**

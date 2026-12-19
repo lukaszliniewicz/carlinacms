@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
+import {
+  parseDatabaseUtcTimestamp,
+  selectDatabaseUtcNow
+} from '@carlinacms/sveltekit/server/db/database-time';
+import { someDatabaseErrorLayer } from '@carlinacms/sveltekit/server/db/errors';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 
 import type {
@@ -68,7 +74,6 @@ type PaymentsTransaction = Parameters<
   Parameters<PaymentsDatabase['transaction']>[0]
 >[0];
 
-const MAX_TRANSACTION_ATTEMPTS = 3;
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SHA256 = /^[0-9a-f]{64}$/u;
@@ -85,49 +90,28 @@ class PaymentsPersistenceInvariantError extends Error {
   }
 }
 
-interface PaymentsDatabaseErrorLayer {
-  readonly code?: unknown;
-  readonly errno?: unknown;
-  readonly sqlState?: unknown;
-  readonly sqlstate?: unknown;
-  readonly message?: unknown;
-  readonly sqlMessage?: unknown;
-  readonly cause?: unknown;
-}
-
 export interface PaymentsRetryOptions {
   /** Only enable this for a transaction whose unique collision is its audit receipt. */
   readonly allowKnownIdempotentRace?: boolean;
 }
 
-function someErrorLayer(
-  error: unknown,
-  predicate: (candidate: PaymentsDatabaseErrorLayer) => boolean
-): boolean {
-  let current = error;
-  for (
-    let depth = 0;
-    depth < 4 && current && typeof current === 'object';
-    depth += 1
-  ) {
-    const candidate = current as PaymentsDatabaseErrorLayer;
-    if (predicate(candidate)) return true;
-    if (!candidate.cause || candidate.cause === current) return false;
-    current = candidate.cause;
-  }
-  return false;
-}
+/** The caught error and at most three causes below it are examined. */
+const CAUSE_DEPTH = 4;
 
 function duplicateAuditRace(error: unknown): boolean {
-  return someErrorLayer(error, (candidate) => {
-    if (candidate.code !== 'ER_DUP_ENTRY' && candidate.errno !== 1062)
-      return false;
-    const detail = `${String(candidate.message ?? '')} ${String(candidate.sqlMessage ?? '')}`;
-    return (
-      detail.includes('payments_audits_request_unique') ||
-      detail.includes('payments_transition_audits.request_id')
-    );
-  });
+  return someDatabaseErrorLayer(
+    error,
+    (candidate) => {
+      if (candidate.code !== 'ER_DUP_ENTRY' && candidate.errno !== 1062)
+        return false;
+      const detail = `${String(candidate.message ?? '')} ${String(candidate.sqlMessage ?? '')}`;
+      return (
+        detail.includes('payments_audits_request_unique') ||
+        detail.includes('payments_transition_audits.request_id')
+      );
+    },
+    CAUSE_DEPTH
+  );
 }
 
 /** Cross-engine transient classifier. Constraint errors are never retried by default. */
@@ -136,7 +120,7 @@ export function isRetryablePaymentsTransactionError(
   options: PaymentsRetryOptions = {}
 ): boolean {
   return (
-    someErrorLayer(
+    someDatabaseErrorLayer(
       error,
       (candidate) =>
         candidate.code === 'ER_LOCK_DEADLOCK' ||
@@ -146,30 +130,20 @@ export function isRetryablePaymentsTransactionError(
         candidate.errno === 1205 ||
         candidate.errno === 1020 ||
         candidate.sqlState === '40001' ||
-        candidate.sqlstate === '40001'
+        candidate.sqlstate === '40001',
+      CAUSE_DEPTH
     ) ||
     (options.allowKnownIdempotentRace === true && duplicateAuditRace(error))
   );
 }
 
-async function retry<T>(
+function retry<T>(
   work: () => Promise<T>,
   options: PaymentsRetryOptions = {}
 ): Promise<T> {
-  let last: unknown;
-  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-    try {
-      return await work();
-    } catch (error) {
-      last = error;
-      if (
-        !isRetryablePaymentsTransactionError(error, options) ||
-        attempt + 1 === MAX_TRANSACTION_ATTEMPTS
-      )
-        throw error;
-    }
-  }
-  throw last;
+  return retryTransaction(work, {
+    isRetryable: (error) => isRetryablePaymentsTransactionError(error, options)
+  });
 }
 
 function validId(value: unknown): value is string {
@@ -200,27 +174,14 @@ function date(value: unknown): Date | null {
     ? value
     : null;
 }
-function databaseTimestamp(value: unknown): Date {
-  if (value instanceof Date && Number.isFinite(value.getTime()))
-    return new Date(value.getTime());
-  if (typeof value === 'string') {
-    const match =
-      /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/u.exec(
-        value
-      );
-    if (match) {
-      const parsed = new Date(
-        `${match[1]}T${match[2]}.${(match[3] ?? '').padEnd(3, '0').slice(0, 3)}Z`
-      );
-      if (Number.isFinite(parsed.getTime())) return parsed;
-    }
-  }
-  throw new Error('Payments database returned an invalid UTC timestamp.');
-}
 async function databaseNow(tx: PaymentsTransaction): Promise<Date> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  const rows = (result as unknown as [Array<{ now: unknown }>, unknown])[0];
-  return databaseTimestamp(rows?.[0]?.now);
+  return databaseTimestamp(await selectDatabaseUtcNow(tx));
+}
+function databaseTimestamp(value: unknown): Date {
+  const parsed = parseDatabaseUtcTimestamp(value);
+  if (!parsed)
+    throw new Error('Payments database returned an invalid UTC timestamp.');
+  return parsed;
 }
 function exactDate(
   left: Date | null | undefined,

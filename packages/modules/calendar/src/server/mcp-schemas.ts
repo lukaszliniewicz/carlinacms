@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { idempotencyKeySchema } from '@carlinacms/sveltekit/server/api/contracts';
+import { opaqueString, tokenPattern } from '@carlinacms/agent/mcp/schemas';
 
-const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 const IANA_TIMEZONES = new Set(
   typeof Intl.supportedValuesOf === 'function'
     ? Intl.supportedValuesOf('timeZone')
@@ -15,28 +15,10 @@ const idempotencyKey = idempotencyKeySchema.refine((value) =>
 );
 
 function token(maximum: number) {
-  return z.string().min(1).max(maximum).regex(TOKEN);
+  return z.string().min(1).max(maximum).regex(tokenPattern);
 }
 
-function bounded(maximum: number) {
-  return z
-    .string()
-    .min(1)
-    .max(maximum)
-    .refine(
-      (value) => value.trim() === value && !containsControlCharacters(value)
-    );
-}
-
-function containsControlCharacters(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return true;
-  }
-  return false;
-}
-
-const timezone = bounded(64).refine(
+const timezone = opaqueString(64).refine(
   (value) =>
     IANA_TIMEZONES.has(value) &&
     Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions()
@@ -59,7 +41,7 @@ export const calendarMcpInputSchemas = {
   }),
   'calendar.connection.update': z.strictObject({
     connectionId,
-    label: bounded(255),
+    label: opaqueString(255),
     direction,
     timezone,
     stalenessThresholdSeconds: z.number().int().min(300).max(2_592_000),

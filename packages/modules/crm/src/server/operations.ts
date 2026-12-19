@@ -1,5 +1,6 @@
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 import type {
   CrmAdminCandidateRequest,
   CrmAdminInteractionInput,
@@ -13,29 +14,10 @@ import type {
 import type { CrmAdminService } from './admin-service';
 
 function crmAdminActor(context: OperationContext) {
-  const principal = context.principal;
-  if (
-    !(
-      (context.surface === 'admin' && principal.kind === 'staff') ||
-      (context.surface === 'mcp' && principal.kind === 'api')
-    ) ||
-    !principal.isAdmin
-  ) {
-    throw new Error(
+  return adminOperationActor(context, {
+    message:
       'CRM administration requires an authenticated administrator on the admin surface or through MCP.'
-    );
-  }
-  return {
-    userId: principal.userId,
-    ipAddress: principal.ipAddress,
-    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const),
-    ...(principal.kind === 'api'
-      ? { credentialId: principal.credentialId }
-      : {}),
-    ...(context.surface === 'mcp' && context.operatorAttested
-      ? { operatorAttested: true as const }
-      : {})
-  };
+  });
 }
 
 /**

@@ -28,6 +28,7 @@ import {
 } from './db-schema';
 import type { BookingDatabase } from './database';
 import { retryBookingTransaction } from './repository';
+import { selectDatabaseUtcNow } from '@carlinacms/sveltekit/server/db/database-time';
 import {
   BOOKING_PAYMENT_HOLD_MAXIMUM_SECONDS,
   BOOKING_PAYMENT_HOLD_MINIMUM_SECONDS,
@@ -440,9 +441,7 @@ function nowValue(value: unknown): Date {
 }
 
 async function dbNow(tx: Tx): Promise<Date> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  const rows = (result as unknown as [Array<{ now: unknown }>, unknown])[0];
-  return nowValue(rows?.[0]?.now);
+  return nowValue(await selectDatabaseUtcNow(tx));
 }
 
 function opaque(value: unknown, maximum = 128): value is string {

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   normalizePaymentCancellationInspectionRequest,
   normalizePaymentCancellationInspectionSnapshot,
@@ -7,6 +7,10 @@ import {
   type PaymentCancellationInspectionRequest,
   type PaymentCancellationInspectionResult
 } from '@carlinacms/domain-contracts';
+import {
+  parseDatabaseUtcTimestamp,
+  selectDatabaseUtcNow
+} from '@carlinacms/sveltekit/server/db/database-time';
 import type { PaymentsDatabase } from './database';
 import {
   paymentsCollectionAttempts,
@@ -81,21 +85,11 @@ function safeCorrelation(value: unknown): string {
     return 'invalid-correlation';
   }
 }
-function databaseTimestamp(value: unknown): Date | null {
-  if (validDate(value)) return value;
-  if (typeof value !== 'string') return null;
-  const match =
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/u.exec(value);
-  if (!match) return null;
-  const parsed = new Date(
-    `${match[1]}T${match[2]}.${(match[3] ?? '').padEnd(3, '0').slice(0, 3)}Z`
-  );
-  return validDate(parsed) ? parsed : null;
-}
 async function observedAt(tx: PaymentsTransaction): Promise<string | null> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  const rows = (result as unknown as [Array<{ now: unknown }>, unknown])[0];
-  return databaseTimestamp(rows?.[0]?.now)?.toISOString() ?? null;
+  return (
+    parseDatabaseUtcTimestamp(await selectDatabaseUtcNow(tx))?.toISOString() ??
+    null
+  );
 }
 
 /** Trusted server read port. The result reports ledger evidence, not provider completion. */

@@ -1,5 +1,6 @@
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 
 import type { CalendarConfiguredChannelService } from './configured-channels';
 import type { CalendarConfiguredChannelPresentation } from '../types';
@@ -33,39 +34,24 @@ const CODE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u;
 const CONNECTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
 
 function calendarAdminActor(context: OperationContext): CalendarAdminActor {
-  try {
-    if (
-      !context ||
-      typeof context !== 'object' ||
-      !(
-        (context.surface === 'admin' && context.principal?.kind === 'staff') ||
-        (context.surface === 'mcp' && context.principal?.kind === 'api')
-      ) ||
-      context.principal.isAdmin !== true ||
-      typeof context.principal.userId !== 'string' ||
-      context.principal.userId.length === 0 ||
-      context.principal.userId.length > 128 ||
-      context.principal.userId.trim() !== context.principal.userId
-    ) {
-      throw new Error();
-    }
-    return {
-      surface: context.surface === 'mcp' ? 'mcp' : 'admin',
-      actorId: context.principal.userId,
-      ...(context.principal.kind === 'api' &&
-      typeof context.principal.credentialId === 'string' &&
-      context.principal.credentialId.length > 0
-        ? { credentialId: context.principal.credentialId }
-        : {}),
-      ...('operatorAttested' in context && context.operatorAttested === true
-        ? { operatorAttested: true as const }
-        : {})
-    };
-  } catch {
-    throw new Error(
-      'Calendar administration requires an authenticated administrator.'
-    );
-  }
+  const { surface, userId, credentialId, operatorAttested } =
+    adminOperationActor(context, {
+      message:
+        'Calendar administration requires an authenticated administrator.',
+      validUserId: (value) =>
+        typeof value === 'string' &&
+        value.length > 0 &&
+        value.length <= 128 &&
+        value.trim() === value,
+      validCredentialId: (value) =>
+        typeof value === 'string' && value.length > 0
+    });
+  return {
+    surface,
+    actorId: userId,
+    ...(credentialId ? { credentialId } : {}),
+    ...(operatorAttested ? { operatorAttested } : {})
+  };
 }
 
 function operationRequestId(context: OperationContext): string {

@@ -7,6 +7,7 @@ import {
   crmParties
 } from './db-schema';
 import type { CrmDatabase } from './database';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 import { isRetryableCrmTransactionError } from './repository';
 import type {
   CrmOutboundCommunicationTimelineContext,
@@ -395,18 +396,13 @@ export function createCrmOutboundCommunicationTimelineRepository(
 ): CrmOutboundCommunicationTimelineRepository {
   return {
     async recordAccepted(request, context) {
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          return await recordAcceptedOnce(database, request, context);
-        } catch (error) {
-          if (error instanceof CommunicationTimelineRetry && attempt < 2)
-            continue;
-          if (isRetryableCrmTransactionError(error) && attempt < 2) continue;
-          throw error;
+      return retryTransaction(
+        () => recordAcceptedOnce(database, request, context),
+        {
+          isRetryable: (error) =>
+            error instanceof CommunicationTimelineRetry ||
+            isRetryableCrmTransactionError(error)
         }
-      }
-      throw new Error(
-        'CRM communication timeline transaction retry exhausted.'
       );
     }
   };

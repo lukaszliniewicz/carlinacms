@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gt, lt } from 'drizzle-orm';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
+import { someDatabaseErrorLayer } from '@carlinacms/sveltekit/server/db/errors';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 
 import type {
   CalendarActor,
@@ -28,77 +30,52 @@ type CalendarTransaction = Parameters<
   Parameters<CalendarDatabase['transaction']>[0]
 >[0];
 
-const MAX_TRANSACTION_ATTEMPTS = 3;
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
 const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 const HASH = /^[a-f0-9]{64}$/u;
 const CIVIL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
-interface DatabaseErrorLayer {
-  readonly code?: unknown;
-  readonly errno?: unknown;
-  readonly sqlState?: unknown;
-  readonly sqlstate?: unknown;
-  readonly message?: unknown;
-  readonly sqlMessage?: unknown;
-  readonly cause?: unknown;
-}
-
-function someErrorLayer(
-  error: unknown,
-  predicate: (candidate: DatabaseErrorLayer) => boolean
-): boolean {
-  let current = error;
-  for (
-    let depth = 0;
-    depth < 4 && current && typeof current === 'object';
-    depth += 1
-  ) {
-    const candidate = current as DatabaseErrorLayer;
-    if (predicate(candidate)) return true;
-    if (!candidate.cause || candidate.cause === current) return false;
-    current = candidate.cause;
-  }
-  return false;
-}
+/** The caught error and at most three causes below it are examined. */
+const CAUSE_DEPTH = 4;
 
 function retryable(error: unknown): boolean {
-  return someErrorLayer(error, (candidate) => {
-    const state = candidate.sqlState ?? candidate.sqlstate;
-    return (
-      candidate.code === 'ER_LOCK_DEADLOCK' ||
-      candidate.code === 'ER_LOCK_WAIT_TIMEOUT' ||
-      candidate.errno === 1205 ||
-      candidate.errno === 1213 ||
-      state === '40001'
-    );
-  });
+  return someDatabaseErrorLayer(
+    error,
+    (candidate) => {
+      const state = candidate.sqlState ?? candidate.sqlstate;
+      return (
+        candidate.code === 'ER_LOCK_DEADLOCK' ||
+        candidate.code === 'ER_LOCK_WAIT_TIMEOUT' ||
+        candidate.errno === 1205 ||
+        candidate.errno === 1213 ||
+        state === '40001'
+      );
+    },
+    CAUSE_DEPTH
+  );
 }
 
 function receiptRace(error: unknown): boolean {
-  return someErrorLayer(error, (candidate) => {
-    if (candidate.code !== 'ER_DUP_ENTRY' && candidate.errno !== 1062)
-      return false;
-    const detail = `${String(candidate.message ?? '')} ${String(candidate.sqlMessage ?? '')}`;
-    return (
-      detail.includes('calendar_command_receipts.PRIMARY') ||
-      detail.includes('calendar_command_receipts.request_id')
-    );
-  });
+  return someDatabaseErrorLayer(
+    error,
+    (candidate) => {
+      if (candidate.code !== 'ER_DUP_ENTRY' && candidate.errno !== 1062)
+        return false;
+      const detail = `${String(candidate.message ?? '')} ${String(candidate.sqlMessage ?? '')}`;
+      return (
+        detail.includes('calendar_command_receipts.PRIMARY') ||
+        detail.includes('calendar_command_receipts.request_id')
+      );
+    },
+    CAUSE_DEPTH
+  );
 }
 
-async function retry<T>(work: () => Promise<T>, command = false): Promise<T> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await work();
-    } catch (error) {
-      if (
-        attempt + 1 >= MAX_TRANSACTION_ATTEMPTS ||
-        (!retryable(error) && !(command && receiptRace(error)))
-      )
-        throw error;
-    }
-  }
+function retry<T>(work: () => Promise<T>, command = false): Promise<T> {
+  return retryTransaction(work, {
+    isRetryable: retryable,
+    ...(command ? { isRetryableRace: receiptRace } : {})
+  });
 }
 
 function iso(value: Date): string {

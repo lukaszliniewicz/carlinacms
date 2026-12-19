@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   normalizePaymentCollectionStopProof,
   normalizePaymentCollectionStopRequest,
@@ -9,6 +9,10 @@ import {
   type PaymentCollectionStopResult
 } from '@carlinacms/domain-contracts';
 
+import {
+  parseDatabaseUtcTimestamp,
+  selectDatabaseUtcNow
+} from '@carlinacms/sveltekit/server/db/database-time';
 import type { PaymentsDatabase } from './database';
 import { paymentsObligations, paymentsTransitionAudits } from './db-schema';
 
@@ -30,21 +34,8 @@ function failure(code: StopFailure): PaymentCollectionStopResult {
 function validDate(value: unknown): value is Date {
   return value instanceof Date && Number.isFinite(value.getTime());
 }
-function timestamp(value: unknown): Date | null {
-  if (validDate(value)) return value;
-  if (typeof value !== 'string') return null;
-  const match =
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/u.exec(value);
-  if (!match) return null;
-  const parsed = new Date(
-    `${match[1]}T${match[2]}.${(match[3] ?? '').padEnd(3, '0').slice(0, 3)}Z`
-  );
-  return validDate(parsed) ? parsed : null;
-}
 async function databaseNow(tx: PaymentsTransaction): Promise<Date | null> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  const rows = (result as unknown as [Array<{ now: unknown }>, unknown])[0];
-  return timestamp(rows?.[0]?.now);
+  return parseDatabaseUtcTimestamp(await selectDatabaseUtcNow(tx));
 }
 function ledgerValid(row: typeof paymentsObligations.$inferSelect): boolean {
   const amount = row.amountMinor,
@@ -192,11 +183,11 @@ export function createPaymentsCollectionStopProvider(options: {
 
           let stoppedAt: Date | null;
           if (receipts.length) {
-            stoppedAt = timestamp(receipts[0]?.occurredAt);
+            stoppedAt = parseDatabaseUtcTimestamp(receipts[0]?.occurredAt);
             if (!stoppedAt) return failure('unavailable');
             for (const [index, receipt] of receipts.entries()) {
               const binding = normalized.bindings[index]!;
-              const at = timestamp(receipt.occurredAt);
+              const at = parseDatabaseUtcTimestamp(receipt.occurredAt);
               if (
                 !at ||
                 at.getTime() !== stoppedAt.getTime() ||

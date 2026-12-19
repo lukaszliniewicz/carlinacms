@@ -1,4 +1,4 @@
-import { withBookingDurableEffectHeartbeat } from './repository-internals/durable-effect-heartbeat';
+import { withLeaseHeartbeat } from '@carlinacms/sveltekit/server/lease-heartbeat';
 import {
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,
@@ -166,7 +166,7 @@ export function createBookingPaymentProvisioningHandler(
       >
     >;
     try {
-      outcome = await withBookingDurableEffectHeartbeat(context, () =>
+      outcome = await withLeaseHeartbeat(context, () =>
         repository.provisionAndBindObligation(itemId)
       );
     } catch (error) {

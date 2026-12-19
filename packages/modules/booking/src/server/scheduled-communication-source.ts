@@ -1,4 +1,5 @@
-import { sql, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { selectDatabaseUtcNow } from '@carlinacms/sveltekit/server/db/database-time';
 import {
   bookingQuotes,
   bookingReservationGuestSnapshots,
@@ -34,10 +35,7 @@ export class BookingScheduledSourceInvalidError extends Error {
 }
 
 export async function databaseNow(tx: ScheduledTx): Promise<Date> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  const raw = (
-    result as unknown as [Array<{ now: Date | string }>, unknown]
-  )[0]?.[0]?.now;
+  const raw = await selectDatabaseUtcNow(tx);
   const value =
     raw instanceof Date ? raw : new Date(`${String(raw).replace(' ', 'T')}Z`);
   if (!Number.isFinite(value.getTime()))

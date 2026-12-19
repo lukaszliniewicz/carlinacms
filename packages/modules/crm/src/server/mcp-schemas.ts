@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
 import { idempotencyKeySchema } from '@carlinacms/sveltekit/server/api/contracts';
+import {
+  containsControlCharacters,
+  opaqueString
+} from '@carlinacms/agent/mcp/schemas';
 import { CRM_ASSOCIATION_KEY_PATTERN } from './association-contracts';
 
 const PARTY_ID_MAX = 36;
@@ -19,25 +23,6 @@ const RELATIONSHIP_MAX = 64;
 const INTERACTION_TITLE_MAX = 255;
 const INTERACTION_BODY_MAX = 12_000;
 const INTERACTION_BODY_BYTES_MAX = 60_000;
-
-function containsControlCharacters(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return true;
-  }
-  return false;
-}
-
-/** Mirrors the service's opaque-token grammar for party and cursor ids. */
-function opaqueString(maximum: number) {
-  return z
-    .string()
-    .min(1)
-    .max(maximum)
-    .refine(
-      (value) => value.trim() === value && !containsControlCharacters(value)
-    );
-}
 
 const partyId = opaqueString(PARTY_ID_MAX);
 const lockVersion = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
