@@ -184,9 +184,20 @@ export function describeAdmissionLoad(suite: AdmissionLoadSuite): void {
         ok: false,
         error: String((settled.error as Error)?.message ?? settled.error)
       };
-    return settled.value.ok
+    if (!settled.value.ok) return { ok: false, code: settled.value.code };
+    // The envelope stores a refused publication as an answer too, so a call
+    // counts as published only when the publication itself succeeded.
+    const publication = settled.value.body as {
+      ok?: boolean;
+      status?: number;
+      body?: { code?: string };
+    };
+    return publication.ok === true
       ? { ok: true }
-      : { ok: false, code: settled.value.code };
+      : {
+          ok: false,
+          code: `publication ${publication.body?.code ?? publication.status ?? 'refused'}`
+        };
   }
 
   async function load(

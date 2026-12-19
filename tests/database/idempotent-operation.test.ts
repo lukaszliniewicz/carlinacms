@@ -233,10 +233,15 @@ describe('runIdempotentOperation', () => {
     );
     const settled = vi.fn();
     void repeat.then(settled);
-    // Long enough for the repeat to have settled if nothing held it back.
-    await sleep(400);
-    expect(settled).not.toHaveBeenCalled();
-    gate.resolve();
+    try {
+      // Long enough for the repeat to have settled if nothing held it back.
+      await sleep(400);
+      expect(settled).not.toHaveBeenCalled();
+    } finally {
+      // Let the first operation finish even when the assertion failed, so its
+      // transaction cannot block the cleanup after this test.
+      gate.resolve();
+    }
 
     const [firstResult, repeatResult] = await Promise.all([first, repeat]);
     expect(performed).toBe(1);
@@ -310,13 +315,16 @@ describe('runIdempotentOperation', () => {
       perform
     );
     await entered.promise;
-    await storeReceipt({
-      idempotencyKey: input.key,
-      requestHash: input.storedRequestHash,
-      statusCode: 201,
-      body: { performed: 1 }
-    });
-    stored.resolve();
+    try {
+      await storeReceipt({
+        idempotencyKey: input.key,
+        requestHash: input.storedRequestHash,
+        statusCode: 201,
+        body: { performed: 1 }
+      });
+    } finally {
+      stored.resolve();
+    }
     const result = await pending;
     expect(markerInserted).toBe(true);
     // The loser's write in the envelope's transaction is gone.

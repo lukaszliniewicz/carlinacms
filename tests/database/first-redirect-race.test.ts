@@ -187,7 +187,9 @@ async function untilPublicationIsStalled(
         `The publication ended before the stall: ${JSON.stringify(settled)}`
       );
     const [stalled] = await rows(
-      "SELECT id FROM information_schema.processlist WHERE state = 'User sleep'"
+      // Only this test's database: another suite sleeping on the same server
+      // must not count as this publication's stall.
+      "SELECT id FROM information_schema.processlist WHERE state = 'User sleep' AND db = DATABASE()"
     );
     if (stalled) return;
     await sleep(50);

@@ -143,6 +143,8 @@ describe('withNamedLockTransaction', () => {
   });
 
   it('releases it after a commit and after a rollback', async () => {
+    // The probe table is shared; start from empty whatever ran before.
+    await fixture.query('DELETE FROM named_lock_probe');
     await lock.withNamedLockTransaction(name, async (tx) => {
       await tx.execute(
         sql`INSERT INTO named_lock_probe (note) VALUES ('kept')`
