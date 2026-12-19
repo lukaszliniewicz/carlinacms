@@ -1177,6 +1177,7 @@ describe('People team service MariaDB behaviour', () => {
     expect(result).toEqual({
       ok: false,
       status: 409,
+      code: 'record.translation_exists',
       message: 'That team translation was created concurrently.'
     });
     expect(
@@ -1313,13 +1314,13 @@ describe('People team service MariaDB behaviour', () => {
         members: number;
         revisions: number;
         usages: number;
-        groups: number;
+        member_groups: number;
       }>(
         `SELECT
           (SELECT COUNT(*) FROM team_members WHERE id = ?) members,
           (SELECT COUNT(*) FROM revisions WHERE entity_id = ?) revisions,
           (SELECT COUNT(*) FROM media_usages WHERE owner_id = ?) usages,
-          (SELECT COUNT(*) FROM team_member_groups WHERE id = ?) groups`,
+          (SELECT COUNT(*) FROM team_member_groups WHERE id = ?) member_groups`,
         [
           translation.member.id,
           translation.member.id,
@@ -1327,7 +1328,7 @@ describe('People team service MariaDB behaviour', () => {
           source.translationGroupId ?? ''
         ]
       )
-    ).toEqual({ members: 0, revisions: 0, usages: 0, groups: 1 });
+    ).toEqual({ members: 0, revisions: 0, usages: 0, member_groups: 1 });
 
     await expect(
       engine.service.deleteTeamMember(source.id, 2, adminActor)
@@ -1337,16 +1338,16 @@ describe('People team service MariaDB behaviour', () => {
         members: number;
         revisions: number;
         usages: number;
-        groups: number;
+        member_groups: number;
       }>(
         `SELECT
           (SELECT COUNT(*) FROM team_members WHERE id = ?) members,
           (SELECT COUNT(*) FROM revisions WHERE entity_id = ?) revisions,
           (SELECT COUNT(*) FROM media_usages WHERE owner_id = ?) usages,
-          (SELECT COUNT(*) FROM team_member_groups WHERE id = ?) groups`,
+          (SELECT COUNT(*) FROM team_member_groups WHERE id = ?) member_groups`,
         [source.id, source.id, source.id, source.translationGroupId ?? '']
       )
-    ).toEqual({ members: 0, revisions: 0, usages: 0, groups: 0 });
+    ).toEqual({ members: 0, revisions: 0, usages: 0, member_groups: 0 });
   });
 
   it('the published list overlays the publication snapshot, strips editorial keys, and omits a never-published draft', async () => {

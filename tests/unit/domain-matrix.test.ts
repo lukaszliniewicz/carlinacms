@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createVerifierEnvironment,
   createVerifierSchemaName,
+  DATABASE_ENGINES,
+  databaseEngineForVersion,
   DOMAIN_VERIFIERS,
   DOMAIN_VERIFIER_GROUPS,
   listVerifierRuns,
@@ -38,6 +40,40 @@ describe('database domain matrix safety', () => {
       ).toEqual(commands);
     }
     expect(selectDomainVerifiers(undefined)).toEqual(DOMAIN_VERIFIERS);
+  });
+
+  it('runs the MariaDB-only integration suites only on MariaDB', () => {
+    const commands = (group: string, engine: string) =>
+      selectDomainVerifiers(group, engine).map(
+        (verifier: { command: string }) => verifier.command
+      );
+
+    expect(commands('privacy', 'mariadb')).toContain('crm:verify:mariadb');
+    expect(commands('privacy', 'mysql')).not.toContain('crm:verify:mariadb');
+    expect(commands('privacy', 'mysql')).toContain(
+      'crm-booking:verify:runtime'
+    );
+    expect(commands('content', 'mariadb')).toContain('people:verify:mariadb');
+    expect(commands('content', 'mysql')).toContain('people:verify:mariadb');
+    expect(commands('content', 'mysql')).toContain('content:verify:database');
+  });
+
+  it('lists only known engines and rejects an unknown one', () => {
+    for (const verifier of DOMAIN_VERIFIERS) {
+      if (!verifier.engines) continue;
+      expect(verifier.engines.length).toBeGreaterThan(0);
+      for (const engine of verifier.engines)
+        expect(DATABASE_ENGINES).toContain(engine);
+    }
+    expect(() => selectDomainVerifiers('privacy', 'sqlite')).toThrow(
+      'The database engine must be one of'
+    );
+  });
+
+  it('recognises the reported server version', () => {
+    expect(databaseEngineForVersion('11.8.10-MariaDB-ubu2404')).toBe('mariadb');
+    expect(databaseEngineForVersion('8.4.13')).toBe('mysql');
+    expect(() => databaseEngineForVersion('')).toThrow('did not report');
   });
 
   it('gives every content database test file a schema of its own', async () => {
