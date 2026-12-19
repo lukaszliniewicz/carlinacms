@@ -51,11 +51,11 @@
         },
         "preflight": {
           "file": "migrations/0002-news-configuration.preflight.sql",
-          "checksum": "5624389bce63cf3382425a0e9bb63f49e8adad9b196a74131aebcdec40d1bdbd"
+          "checksum": "3b40861e3a7e5ddb656df5b771024ef1fd5f38734834879c4fe7befcf0b828cf"
         },
         "postflight": {
           "file": "migrations/0002-news-configuration.postflight.sql",
-          "checksum": "13baa5c12b7df5c1b7c76208fa30f038ead4be2372db971d1fbddf119ca4b2fa"
+          "checksum": "b381b8f6d007bbcbd476aae7e975f1cce1e90b8a13129d941ffefb0fad62ae4a"
         },
         "rollback": {
           "file": "migrations/0002-news-configuration.rollback.sql",

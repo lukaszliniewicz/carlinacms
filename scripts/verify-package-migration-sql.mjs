@@ -3450,6 +3450,26 @@ try {
 
   await clearFixture();
 
+  for (const column of ['created_at', 'updated_at']) {
+    await connection.query(droppedLegacySiteConfigurationShape);
+    await connection.query(`
+      CREATE TABLE news_configuration (
+        id VARCHAR(32) NOT NULL,
+        enabled BOOLEAN NOT NULL DEFAULT TRUE,
+        slug VARCHAR(180) NOT NULL DEFAULT 'news',
+        created_at DATETIME NOT NULL${column === 'created_at' ? '' : ' DEFAULT CURRENT_TIMESTAMP'},
+        updated_at DATETIME NOT NULL${column === 'updated_at' ? '' : ' DEFAULT CURRENT_TIMESTAMP'},
+        CONSTRAINT news_configuration_pk PRIMARY KEY (id)
+      ) ENGINE=InnoDB
+    `);
+    await check(
+      files.newsConfiguration.postflight,
+      0,
+      `News postflight with a site-created ${column} column without its default`
+    );
+    await clearFixture();
+  }
+
   // Default values copy as they are: no special handling is needed.
   await connection.query(legacySiteConfigurationShape);
   await connection.query("INSERT INTO site_configuration (id) VALUES ('site')");

@@ -38,7 +38,9 @@ SET @news_column_count := (
 -- address), no nullable column, and the defaults a missing row falls back to.
 -- MariaDB and MySQL both report BOOLEAN as tinyint(1); MariaDB keeps the
 -- quotes around a string default and MySQL drops them, so compare the
--- unquoted value.
+-- unquoted value. The timestamps need their CURRENT_TIMESTAMP defaults (MySQL
+-- reports CURRENT_TIMESTAMP, MariaDB current_timestamp()), because a save
+-- inserts the row without them.
 SET @news_shape_violations := (
   SELECT COUNT(*) FROM information_schema.columns
    WHERE table_schema = DATABASE()
@@ -58,8 +60,14 @@ SET @news_shape_violations := (
            LOWER(data_type) = 'varchar'
            AND character_maximum_length = 180
            AND LOWER(TRIM(BOTH '''' FROM COALESCE(column_default, ''))) = 'news'
-         WHEN 'created_at' THEN LOWER(data_type) = 'datetime'
-         WHEN 'updated_at' THEN LOWER(data_type) = 'datetime'
+         WHEN 'created_at' THEN
+           LOWER(data_type) = 'datetime'
+           AND LOWER(COALESCE(column_default, ''))
+             IN ('current_timestamp', 'current_timestamp()')
+         WHEN 'updated_at' THEN
+           LOWER(data_type) = 'datetime'
+           AND LOWER(COALESCE(column_default, ''))
+             IN ('current_timestamp', 'current_timestamp()')
          ELSE FALSE
        END
      )

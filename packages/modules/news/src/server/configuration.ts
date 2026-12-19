@@ -51,7 +51,11 @@ async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
       // also keeps reads working while news_configuration is absent (a
       // code-first deploy, or a migration rolled back before the code). One
       // statement, so the settings and the lock version a save sends back
-      // always come from the same committed state.
+      // always come from the same committed state. Every installation of this
+      // release has the legacy columns: the engine's site_configuration schema
+      // declares them until the contract train, which drops them only after
+      // reads have switched to the News row. The migration's columns-absent
+      // branches serve that later state.
       const [row] = await db
         .select({
           lockVersion: siteConfiguration.lockVersion,

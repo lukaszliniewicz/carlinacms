@@ -117,10 +117,8 @@ SELECT
         '; align them (for example ALTER TABLE site_configuration CONVERT TO CHARACTER SET ',
         COALESCE(@news_database_charset, 'the table charset'),
         ' COLLATE ', COALESCE(@news_database_collation, 'the default collation'),
-        ', or ALTER DATABASE ', DATABASE(),
-        ' CHARACTER SET ', COALESCE(@news_database_charset, 'the database charset'),
-        ' COLLATE ', COALESCE(@news_database_collation, 'the default collation'),
-        ') before migrating News configuration.'
+        ', or ALTER DATABASE ', DATABASE(), ' COLLATE ', @news_site_id_collation,
+        ' to make the table''s collation the default) before migrating News configuration.'
       )
     WHEN
       @news_site_table_exists <> 0
@@ -132,10 +130,8 @@ SELECT
         '; align them (for example ALTER TABLE site_configuration CONVERT TO CHARACTER SET ',
         COALESCE(@news_database_charset, 'the table charset'),
         ' COLLATE ', COALESCE(@news_database_collation, 'the default collation'),
-        ', or ALTER DATABASE ', DATABASE(),
-        ' CHARACTER SET ', COALESCE(@news_database_charset, 'the database charset'),
-        ' COLLATE ', COALESCE(@news_database_collation, 'the default collation'),
-        ') before migrating News configuration.'
+        ', or ALTER DATABASE ', DATABASE(), ' COLLATE ', @news_site_slug_collation,
+        ' to make the table''s collation the default) before migrating News configuration.'
       )
     ELSE 'ready'
   END AS message;
