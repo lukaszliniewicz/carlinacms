@@ -450,7 +450,9 @@ function renamedTo(compiled, name) {
 function aliasedEntry(entry, renamed) {
   const typePrefix = entry.text.startsWith('type ') ? 'type ' : '';
   const alias = entry.text.split(/\s+as\s+/)[1]?.trim() ?? entry.name;
-  return `${typePrefix}${renamed} as ${alias}`;
+  return alias === renamed
+    ? `${typePrefix}${renamed}`
+    : `${typePrefix}${renamed} as ${alias}`;
 }
 
 /** ` (old is now new, …)` for the names a move renamed. */
@@ -483,12 +485,13 @@ function namespaceMembers(source, binding) {
   ];
 }
 
-/** Names reachable from a namespace binding that moved elsewhere. */
+/** Names reachable from a namespace binding that moved or were renamed. */
 function movedNamespaceMembers(source, binding, compiled, specifier) {
   return namespaceMembers(source, binding).filter(
     (name) =>
+      renamedTo(compiled, name) !== undefined ||
       destinationFor(compiled, specifier, name) !==
-      (compiled.catchAll ?? specifier)
+        (compiled.catchAll ?? specifier)
   );
 }
 
@@ -742,25 +745,17 @@ export function planImportRewrites(source, moves = importMoves) {
       const renamed = compiled.named.flatMap((move) =>
         Object.keys(move.rename ?? {})
       );
-      if (renamed.length) {
-        report({
-          line,
-          reason: `${keyword} * from ${specifier} no longer exports ${renamed.join(
-            ', '
-          )}${renameNote(compiled, renamed)}; re-export ${
-            renamed.length === 1 ? 'it' : 'them'
-          } explicitly by hand`
-        });
-        continue;
-      }
+      const renameAdvice = renamed.length
+        ? `${renameNote(compiled, renamed)}; add an explicit re-export if consumers need the old name`
+        : '';
       if (!compiled.catchAll) {
         report({
           line,
-          reason: `export * from ${specifier} no longer includes ${[
+          reason: `${keyword} * from ${specifier} no longer includes ${[
             ...new Set(compiled.named.map((move) => move.to))
           ].join(
             ', '
-          )}; re-export those names explicitly if the site needs them`
+          )}; re-export those names explicitly if the site needs them${renameNote(compiled, renamed)}`
         });
         continue;
       }
@@ -778,6 +773,14 @@ export function planImportRewrites(source, moves = importMoves) {
         .join(`${eol}${indent}`);
       edits.push({ start, end, payload });
       rewrites.push({ line, from: specifier, to: targets });
+      if (renamed.length) {
+        report({
+          line,
+          reason: `${keyword} * from ${specifier} does not export ${renamed.join(
+            ', '
+          )} under the old ${renamed.length === 1 ? 'name' : 'names'}${renameAdvice}`
+        });
+      }
       continue;
     }
 
@@ -813,15 +816,22 @@ export function planImportRewrites(source, moves = importMoves) {
           reason: `the namespace ${binding} is used as a whole, but its names now come from ${newHomes(compiled)}; import them by name`
         });
       } else if (moved.length) {
+        const destinations = [
+          ...new Set(
+            moved.map((name) => destinationFor(compiled, specifier, name))
+          )
+        ];
+        const stayed =
+          destinations.length === 1 && destinations[0] === specifier;
         report({
           line,
-          reason: `${binding}.${moved.join(`, ${binding}.`)} moved; import ${
-            moved.length === 1 ? 'it' : 'them'
-          } from ${[
-            ...new Set(
-              moved.map((name) => destinationFor(compiled, specifier, name))
-            )
-          ].join(' or ')}${renameNote(compiled, moved)}`
+          reason: stayed
+            ? `${binding}.${moved.join(`, ${binding}.`)} ${
+                moved.length === 1 ? 'is' : 'are'
+              } renamed${renameNote(compiled, moved)}`
+            : `${binding}.${moved.join(`, ${binding}.`)} moved; import ${
+                moved.length === 1 ? 'it' : 'them'
+              } from ${destinations.join(' or ')}${renameNote(compiled, moved)}`
         });
       }
       continue;
@@ -890,6 +900,9 @@ export function planImportRewrites(source, moves = importMoves) {
           ? (compiled.catchAll ?? specifier)
           : specifier;
     if (target === specifier) {
+      // The reference points at names that stay, so a later residue scan
+      // must not report the same string again.
+      reportedRanges.push([match.index, match.index + whole.length]);
       const moved = (names ?? []).filter(
         (name) => destinationFor(compiled, specifier, name) !== specifier
       );
@@ -921,7 +934,15 @@ export function planImportRewrites(source, moves = importMoves) {
   // Any other reference to a specifier that no longer exists, such as
   // vi.mock(), is reported where it stands in the original source.
   for (const [specifier, compiled] of compiledMoves) {
-    if (!compiled.catchAll) continue;
+    const renamed = compiled.named.flatMap((move) =>
+      Object.keys(move.rename ?? {})
+    );
+    const anyMoved =
+      Boolean(compiled.catchAll) ||
+      compiled.named.some(
+        (move) => move.to !== specifier || Object.keys(move.rename ?? {}).length
+      );
+    if (!anyMoved) continue;
     const residue = new RegExp(`(['"\`])${escapeRegExp(specifier)}\\1`, 'g');
     for (const match of source.matchAll(residue)) {
       if (
@@ -933,9 +954,16 @@ export function planImportRewrites(source, moves = importMoves) {
         continue;
       }
       const line = lineAt(source, match.index);
+      const homes = newHomes(compiled);
       manual.push({
         line,
-        reason: `${specifier} has moved; change this reference to ${newHomes(compiled)}`
+        reason: compiled.catchAll
+          ? `${specifier} has moved; change this reference to ${homes}${renameNote(compiled, renamed)}`
+          : homes === specifier
+            ? `${specifier} no longer exports ${renamed
+                .map((name) => `${name} (now ${renamedTo(compiled, name)})`)
+                .join(', ')}; update this reference by hand`
+            : `${specifier} no longer provides the names this reference expects; change it to ${homes}${renameNote(compiled, renamed)}`
       });
     }
   }

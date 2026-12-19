@@ -538,6 +538,96 @@ describe('carlinacms upgrade import rewrites', () => {
     }
   });
 
+  it('reports a renamed helper reached through a namespace', () => {
+    const plan = rewrite(
+      [
+        `import * as agentOauth from '@carlinacms/agent/oauth-resource';`,
+        'agentOauth.verifyMcpAccessToken(token);',
+        `import * as engineOauth from '@carlinacms/sveltekit/server/api/oauth-resource';`,
+        'engineOauth.verifyMcpAccessToken(token);',
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([1, 3]);
+    for (const item of plan.manual) {
+      expect(item.reason).toContain(
+        'verifyMcpAccessToken is now verifyAgentAccessToken'
+      );
+    }
+    expect(plan.payload).toContain(
+      `import * as agentOauth from '@carlinacms/sveltekit/server/api/oauth-resource';`
+    );
+  });
+
+  it('keeps spreading a star export while reporting a renamed name', () => {
+    const config = rewrite(
+      `export * from '@carlinacms/sveltekit/server/api/mcp-config';\n`
+    );
+    expect(config.payload).toBe(
+      `export * from '@carlinacms/sveltekit/server/oauth-resource-config';\nexport * from '@carlinacms/agent/mcp-config';\n`
+    );
+    expect(config.manual).toHaveLength(1);
+    expect(config.manual[0].reason).toContain(
+      'mcpValidAudiences is now agentResourceAudiences'
+    );
+
+    const root = rewrite(`export * from '@carlinacms/agent';\n`);
+    expect(root.payload).toBe(`export * from '@carlinacms/agent';\n`);
+    expect(root.manual).toHaveLength(1);
+    const reason = root.manual[0].reason;
+    for (const home of [
+      '@carlinacms/sveltekit/server/api/contracts',
+      '@carlinacms/sveltekit/server/operations',
+      '@carlinacms/agent/mcp/tool-result',
+      '@carlinacms/sveltekit/server/oauth-resource-config'
+    ]) {
+      expect(reason).toContain(home);
+    }
+    expect(reason).toContain('mcpValidAudiences is now agentResourceAudiences');
+  });
+
+  it('reports a reference to any moved specifier, including named-only moves', () => {
+    const plan = rewrite(
+      [
+        `vi.mock('@carlinacms/sveltekit/server/api/auth');`,
+        `vi.mock('@carlinacms/sveltekit/server/discovery');`,
+        `vi.mock('@carlinacms/agent');`,
+        `vi.mock('@carlinacms/sveltekit/server/api/oauth-resource');`,
+        `vi.mock('@carlinacms/sveltekit/server/db');`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([1, 2, 3, 4]);
+    expect(plan.manual[0].reason).toContain(
+      '@carlinacms/sveltekit/server/api/auth no longer provides the names this reference expects'
+    );
+    expect(plan.manual[0].reason).toContain(
+      '@carlinacms/sveltekit/server/api/scopes'
+    );
+    expect(plan.manual[1].reason).toContain('@carlinacms/agent/discovery');
+    expect(plan.manual[2].reason).toContain(
+      '@carlinacms/sveltekit/server/api/contracts'
+    );
+    expect(plan.manual[2].reason).toContain(
+      'mcpValidAudiences is now agentResourceAudiences'
+    );
+    expect(plan.manual[3].reason).toContain(
+      'verifyMcpAccessToken (now verifyAgentAccessToken)'
+    );
+    expect(plan.payload).toContain(
+      `vi.mock('@carlinacms/sveltekit/server/db');`
+    );
+  });
+
+  it('does not alias a renamed helper to the name the site already uses', () => {
+    const plan = rewrite(
+      `import { mcpValidAudiences as agentResourceAudiences } from '@carlinacms/agent/mcp-config';\n`
+    );
+    expect(plan.payload).toBe(
+      `import { agentResourceAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';\n`
+    );
+  });
+
   // One TypeScript program per destination entry point: ~25 modules.
   it('moves every name to an entry point that exports it', async () => {
     const manifests = new Map<

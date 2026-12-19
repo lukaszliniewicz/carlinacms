@@ -46,16 +46,18 @@ Media packages now depend on `@carlinacms/agent`.
 
 Site work, which `carlinacms upgrade` performs once the CLI of this release is
 installed (run `upgrade --to <version>` again after the first `--apply`): every
-moved or dropped specifier is rewritten by name, including imports under a
-site's `src/routes/.well-known` and the engine names the bare
-`@carlinacms/agent` root used to forward, a declaration that mixes destinations
-is split, and a site that now imports `@carlinacms/agent` gets it as an exact
-dependency. A renamed helper keeps the site's own binding as an alias
+moved or dropped import is rewritten by name where its declaration can carry
+the change, including imports under a site's `src/routes/.well-known` and the
+engine names the bare `@carlinacms/agent` root used to forward; a declaration
+that mixes destinations is split, and a site that now imports
+`@carlinacms/agent` gets it as an exact dependency. A renamed helper keeps the
+site's local name, importing the new export under it when the two differ
 (`import { agentResourceAudiences as mcpValidAudiences }`). It reports, and
-leaves to the site, a `vi.mock()` of a moved specifier (a test that replaced
-`idempotentJson` mocks `@carlinacms/agent/rest-handler` now, or
-`runIdempotentOperation` in the engine's auth module), a namespace import whose
-members moved, a bare `import()`, and a renamed helper used in a form that
-cannot carry an alias.
+leaves to the site, a `vi.mock()` or other quoted reference to a moved
+specifier (a test that replaced `idempotentJson` mocks
+`@carlinacms/agent/rest-handler` now, or `runIdempotentOperation` in the engine's
+auth module), a namespace import whose members moved or were renamed, an
+`export *` that cannot keep a renamed name under its old name, a bare
+`import()`, and a renamed helper used in a form that cannot carry an alias.
 
 Migration: None.
