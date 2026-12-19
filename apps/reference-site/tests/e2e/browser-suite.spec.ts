@@ -683,6 +683,21 @@ test.describe.serial('browser suite', () => {
       await page
         .getByRole('textbox', { name: 'Label above the heading', exact: true })
         .click();
+      const heroScroll = await page.locator('.hero').evaluate((element) => {
+        const overflowing = element.scrollWidth > element.clientWidth;
+        element.scrollLeft = 100;
+        const scrolled = element.scrollLeft;
+        element.scrollLeft = 0;
+        return { overflowing, scrolled };
+      });
+      expect(
+        heroScroll.overflowing,
+        'the hero decoration overflows its box'
+      ).toBe(true);
+      expect(
+        heroScroll.scrolled,
+        'focusing a hero field cannot scroll the hero'
+      ).toBe(0);
       const counter = page.locator('.cms-edit-counter');
       await expect(counter).toBeVisible();
       const counterReport = await page.evaluate(() => {
@@ -782,6 +797,96 @@ test.describe.serial('browser suite', () => {
         'dialog input text meets 4.5:1 in the dark theme'
       ).toBeGreaterThanOrEqual(4.5);
     });
+  });
+
+  test('dark theme: public page text keeps AA contrast', async ({
+    browser
+  }) => {
+    const context = await browser.newContext({ colorScheme: 'dark' });
+    try {
+      const page = await context.newPage();
+      const pairs = [
+        ['/en/features', '.feature-card:nth-child(1) p'],
+        ['/en/features', '.feature-card:nth-child(1) .feature-number'],
+        ['/en/features', '.feature-card:nth-child(2) h2'],
+        ['/en/features', '.feature-card:nth-child(2) p'],
+        ['/en/features', '.feature-card:nth-child(3) h2'],
+        ['/en/features', '.feature-card:nth-child(3) p'],
+        ['/en/features', '.call-to-action h2'],
+        ['/en/features', '.call-to-action p'],
+        ['/en/features', '.call-to-action a'],
+        ['/en', '.body-copy p'],
+        ['/en', '.site-footer p'],
+        ['/en', '.language-nav a'],
+        ['/en/privacy', '.body-copy p']
+      ] as const;
+      for (const [route, selector] of pairs) {
+        await page.goto(route);
+        const ratio = await page.evaluate((target) => {
+          const element = document.querySelector(target);
+          if (!element) return null;
+          const parse = (value: string) => {
+            const match = /rgba?\(([^)]+)\)/u.exec(value);
+            if (!match) return null;
+            const [red, green, blue, alpha = 1] = match[1]
+              .split(/[ ,/]+/u)
+              .filter(Boolean)
+              .map(Number);
+            return { red, green, blue, alpha };
+          };
+          const foreground = parse(getComputedStyle(element).color);
+          if (!foreground) return null;
+          const layers: NonNullable<ReturnType<typeof parse>>[] = [];
+          for (
+            let node: Element | null = element;
+            node;
+            node = node.parentElement
+          ) {
+            const layer = parse(getComputedStyle(node).backgroundColor);
+            if (layer && layer.alpha > 0) layers.push(layer);
+            if (layer && layer.alpha >= 1) break;
+          }
+          const composite = (
+            top: NonNullable<ReturnType<typeof parse>>,
+            bottom: { red: number; green: number; blue: number }
+          ) => ({
+            red: top.red * top.alpha + bottom.red * (1 - top.alpha),
+            green: top.green * top.alpha + bottom.green * (1 - top.alpha),
+            blue: top.blue * top.alpha + bottom.blue * (1 - top.alpha)
+          });
+          let solid = { red: 255, green: 255, blue: 255 };
+          for (const layer of layers.reverse()) solid = composite(layer, solid);
+          const text = composite(foreground, solid);
+          const luminance = (color: typeof solid) => {
+            const linear = (channel: number) => {
+              const value = channel / 255;
+              return value <= 0.04045
+                ? value / 12.92
+                : ((value + 0.055) / 1.055) ** 2.4;
+            };
+            return (
+              0.2126 * linear(color.red) +
+              0.7152 * linear(color.green) +
+              0.0722 * linear(color.blue)
+            );
+          };
+          const [lighter, darker] = [luminance(text), luminance(solid)].sort(
+            (left, right) => right - left
+          );
+          return (lighter + 0.05) / (darker + 0.05);
+        }, selector);
+        expect(
+          ratio,
+          `${selector} has a solid background on ${route}`
+        ).not.toBeNull();
+        expect(
+          ratio!,
+          `${selector} meets AA on ${route} in the dark theme`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    } finally {
+      await context.close();
+    }
   });
 
   test('empty body shows a placeholder until text is typed', async ({
@@ -886,13 +991,9 @@ test.describe.serial('browser suite', () => {
       await expect(
         page.getByLabel('Page heading', { exact: true })
       ).toBeVisible();
-      const eyebrowText = 'Calm label from the browser suite';
-      const saved = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'PATCH' &&
-          (response.request().postData() ?? '').includes(eyebrowText),
-        { timeout: 30_000 }
-      );
+
+      // The hero renders the page-introduction surface's label, so the
+      // core page field is not offered a second time.
       await editingToolbar(page)
         .getByRole('button', { name: /More fields/u })
         .click();
@@ -900,31 +1001,33 @@ test.describe.serial('browser suite', () => {
         name: 'More fields',
         exact: true
       });
-      const input = panel.getByLabel('Label above the heading', {
-        exact: true
-      });
-      await expect(input).toBeVisible();
-      await input.fill(eyebrowText);
+      await expect(
+        panel.getByLabel('Label above the heading', { exact: true })
+      ).toHaveCount(0);
       await panel.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(panel).toBeHidden();
-      // Autosave may already have sent it; the save button makes it certain.
-      await editingToolbar(page)
-        .getByRole('button', { name: 'Save draft', exact: true })
-        .click();
+
+      const eyebrowText = 'Calm label from the browser suite';
+      const saved = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          (response.request().postData() ?? '').includes(eyebrowText),
+        { timeout: 30_000 }
+      );
+      const eyebrow = page.locator('.hero .eyebrow').getByRole('textbox', {
+        name: 'Label above the heading',
+        exact: true
+      });
+      await eyebrow.click();
+      await eyebrow.fill(eyebrowText);
+      await page.getByLabel('Page heading', { exact: true }).click();
       const response = await saved;
       expect(response.ok(), 'the save carrying the eyebrow succeeded').toBe(
         true
       );
 
       await page.reload();
-      await editingToolbar(page)
-        .getByRole('button', { name: /More fields/u })
-        .click();
-      await expect(
-        page
-          .getByRole('complementary', { name: 'More fields', exact: true })
-          .getByLabel('Label above the heading', { exact: true })
-      ).toHaveValue(eyebrowText);
+      await expect(page.locator('.hero .eyebrow')).toContainText(eyebrowText);
     });
   });
 

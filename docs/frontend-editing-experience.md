@@ -317,6 +317,11 @@ Avoid these implementation patterns:
 - using a site-wide `button`, `input`, or heading selector to style editor
   controls;
 - placing the editor in a container with a fixed desktop width;
+- hiding the overflow of a decorated container instead of clipping it:
+  `overflow: hidden` makes the container scrollable, so focusing a field
+  inside scrolls its decoration into view and clips the heading beside it;
+  `overflow: clip` keeps the decoration contained without creating a
+  scroll container;
 - making modal content itself the document scroll container;
 - duplicating CarlinaCMS components in the site to change their appearance;
 - patching installed package files instead of improving the shared package.

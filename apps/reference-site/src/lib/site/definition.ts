@@ -65,7 +65,9 @@ export const northstarSiteDefinition = {
       'color.border',
       'color.primary',
       'color.accent',
+      'color.accent-contrast',
       'color.focus',
+      'color.danger',
       'typography.body-font',
       'shape.radius-medium'
     ],
