@@ -19,6 +19,7 @@
     useInterfaceText,
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import StructuredSurfaceEditor from './StructuredSurfaceEditor.svelte';
   import { collectionsText } from './collections.text';
 
@@ -34,7 +35,9 @@
   const serverText = useServerText();
   const format = useInterfaceFormat();
 
-  const surface = $derived(data.collection.surface);
+  const surface = $derived(
+    localizeSiteLabels(data.collection.surface, currentInterfaceLanguage())
+  );
   const labels = $derived(
     data.collection.labels?.[currentInterfaceLanguage()] ?? {
       label: data.collection.label,

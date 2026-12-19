@@ -106,16 +106,20 @@
         : mimeType?.startsWith('image/') || !mimeType
           ? 'image'
           : 'document';
-  const choose = (asset: MediaPickerAsset) =>
+  const choose = (asset: MediaPickerAsset) => {
+    // A description belongs to its image: a different image brings the
+    // library's description, or none, for the editor to write.
+    const same = asset.id === value.mediaId;
     onchange({
       mediaId: asset.id,
       src: asset.src,
       mediaKind: kindOf(asset.mimeType),
       focalX: asset.focalX,
       focalY: asset.focalY,
-      // A description already written stays; otherwise the library's own.
-      alt: value.alt || asset.localizations[media.locale] || ''
+      alt: same ? value.alt : (asset.localizations[media.locale] ?? ''),
+      ...(same ? {} : { decorative: false })
     });
+  };
   let chooseButton = $state<HTMLButtonElement>();
   const remove = async () => {
     if (onremove) onremove();

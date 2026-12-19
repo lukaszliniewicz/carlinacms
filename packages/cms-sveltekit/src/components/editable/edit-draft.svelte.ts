@@ -655,16 +655,25 @@ export class EditDraft {
     }
     return issues.structured
       .filter((issue) => issuePathWithin(issue.path, field.anchor))
-      .map((issue) =>
-        translateServerText(
+      .map((issue) => {
+        const params = serverTextParts(issue).params;
+        // An issue on this field or one of its parts names the field as the
+        // editor sees it; an issue on a collection item names its own field.
+        const ownField =
+          issue.path === field.anchor ||
+          issue.path.startsWith(`${field.anchor}.`);
+        return translateServerText(
           {
             message: issue.message,
             code: serverCode('content', issue.code),
-            params: serverTextParts(issue).params
+            params:
+              ownField && params?.label !== undefined
+                ? { ...params, label: field.label }
+                : params
           },
           currentInterfaceLanguage()
-        )
-      );
+        );
+      });
   }
 
   /** Records that a primitive shows this field; returns the release. */

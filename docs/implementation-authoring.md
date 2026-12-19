@@ -55,16 +55,27 @@ export const homeCopy = {
   moduleId: 'example',
   schemaVersion: 1,
   label: 'Home copy',
+  labels: { de: 'Text der Startseite' },
   description: 'Editable copy rendered by the site-owned home page.',
   appliesTo: { contentTypeId: 'page', pageKinds: ['home'] },
   fields: [{
     path: 'heading', kind: 'text', label: 'Heading', required: true,
+    labels: { de: 'Überschrift', pl: 'Nagłówek' },
     maxLength: 140, localization: 'localized',
     capabilities: { value: true, visibility: false, order: false, count: false },
     permissions: { read: 'public', write: 'editor' }
   }]
 } satisfies EditableSurfaceDefinition;
 ```
+
+Editors read `label` and `description`; agents read them too, together with
+`agentGuidance`, which the editor never shows. To give editors the site's
+wording in another interface language, add translations beside the default, as
+`labels` does above: `labels` and `descriptions` on the surface and on each
+field, `itemLabels` on a collection field and `labels` on an enum option, each
+keyed by language code. The editor uses the translation for its interface
+language, then the one for the language without its region (`de` for `de-AT`),
+then the default. Validation and agent responses keep the default wording.
 
 Register it in the owning module's `editableSurfaces`. Read canonical
 `structuredContent` with the exported helpers and provide a code-owned fallback

@@ -17,8 +17,10 @@ export const mediaServerText = defineInterfaceText({
       'The file was removed from the media library, but some stored files remain. An administrator must retry the cleanup.',
     'media.choose_file': 'Choose a file to upload.',
     'media.already_exists': 'This file already exists in the media library.',
-    'media.upload_accepted':
-      'Upload accepted. The resized versions are being prepared.',
+    'media.upload_accepted': 'File uploaded.',
+    'media.openverse_imported': 'Image added from Openverse.',
+    'media.openverse_already_exists':
+      'This Openverse image is already in the media library.',
     'media.deleted': 'This file was deleted: {label}.'
   },
   pl: {
@@ -34,8 +36,10 @@ export const mediaServerText = defineInterfaceText({
       'Plik usunięto z biblioteki mediów, ale część zapisanych plików pozostała. Administrator musi ponowić czyszczenie.',
     'media.choose_file': 'Wybierz plik do przesłania.',
     'media.already_exists': 'Ten plik już istnieje w bibliotece mediów.',
-    'media.upload_accepted':
-      'Przyjęto przesłany plik. Trwa przygotowywanie wersji w innych rozmiarach.',
+    'media.upload_accepted': 'Przesłano plik.',
+    'media.openverse_imported': 'Dodano obraz z Openverse.',
+    'media.openverse_already_exists':
+      'Ten obraz z Openverse jest już w bibliotece mediów.',
     'media.deleted': 'Usunięto ten plik: {label}.'
   },
   de: {
@@ -51,8 +55,10 @@ export const mediaServerText = defineInterfaceText({
       'Der Eintrag wurde aus der Mediathek gelöscht, aber einige gespeicherte Dateien sind geblieben. Ein Administrator muss die Bereinigung erneut ausführen.',
     'media.choose_file': 'Wählen Sie eine Datei zum Hochladen.',
     'media.already_exists': 'Diese Datei existiert bereits in der Mediathek.',
-    'media.upload_accepted':
-      'Der Upload wurde angenommen. Die skalierten Versionen werden vorbereitet.',
+    'media.upload_accepted': 'Datei hochgeladen.',
+    'media.openverse_imported': 'Bild aus Openverse hinzugefügt.',
+    'media.openverse_already_exists':
+      'Dieses Openverse-Bild ist bereits in der Mediathek.',
     'media.deleted': 'Diese Datei wurde gelöscht: {label}.'
   }
 });

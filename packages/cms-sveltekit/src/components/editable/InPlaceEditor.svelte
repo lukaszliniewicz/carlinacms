@@ -40,7 +40,11 @@
     frontendTranslationHref
   } from '@carlinacms/sveltekit/editor/translation-view';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
-  import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import {
+    currentInterfaceLanguage,
+    useInterfaceText
+  } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import InlineEditorToolbar from '../InlineEditorToolbar.svelte';
   import TargetLocaleSelector from '../TargetLocaleSelector.svelte';
   import DraftConflictNotice from '../admin/DraftConflictNotice.svelte';
@@ -105,11 +109,17 @@
   const initialPage = untrack(() => page);
   const initialSource = untrack(() => alternate);
 
+  // Site wording in the interface language the editor opened in. The edit
+  // view has no language menu, so the language cannot change while it is open.
+  const surfaces = untrack(() =>
+    localizeSiteLabels(editableSurfaces, currentInterfaceLanguage())
+  );
+
   let session: DraftSession | null = null;
   const draft = new EditDraft(
     untrack(() => ({
       page: initialPage,
-      surfaces: editableSurfaces,
+      surfaces,
       profile: editorProfile,
       role: isAdmin ? ('admin' as const) : ('editor' as const),
       locale,
@@ -117,7 +127,9 @@
       locales,
       managedBlock,
       managedBlockRenderer,
-      dataBlocks,
+      dataBlocks:
+        dataBlocks &&
+        localizeSiteLabels(dataBlocks, currentInterfaceLanguage()),
       changed: () => {
         if (session && !session.disposed) session.markChanged();
       },
@@ -396,7 +408,7 @@
       unsaved={editing.unsavedChanges}
       busy={editing.busy}
       lockVersion={editing.lockVersion}
-      surfaces={editableSurfaces}
+      {surfaces}
       hold={() => editing.hold()}
       ondone={draftReplaced}
       onclose={() => (historyOpen = false)}
@@ -473,7 +485,7 @@
   pending={editing.pending}
   message={editing.status === 'error' ? editing.message : savedMessage}
   exitHref={currentPath}
-  fullEditorHref={adminEditorHref(translationTarget ?? page, false)}
+  fullEditorHref={adminEditorHref(page, false)}
   {alternateHref}
   translationHref={frontendTranslationHref(translationTarget)}
   paletteOpen={draft.paletteOpen}

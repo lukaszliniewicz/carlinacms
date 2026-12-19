@@ -20,11 +20,13 @@
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import {
     useInterfaceFormat,
-    useInterfaceText
+    useInterfaceText,
+    useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import { mediaPickerText } from './media-picker.text';
 
   const t = useInterfaceText(mediaPickerText);
+  const serverText = useServerText();
   const common = useInterfaceText(commonText);
   const format = useInterfaceFormat();
 
@@ -125,6 +127,7 @@
   let nextCursor = $state<string | null>(null);
   let uploading = $state(false);
   let message = $state('');
+  let messageIsError = $state(false);
   let editing = $state<MediaPickerAsset | null>(null);
   let fileInput = $state<HTMLInputElement>();
   let source = $state<'library' | 'openverse'>(
@@ -211,6 +214,7 @@
       nextCursor = data.nextCursor ?? null;
     } catch (cause) {
       message = cause instanceof Error ? cause.message : t('couldNotLoadMedia');
+      messageIsError = true;
     } finally {
       loading = false;
       loadingMore = false;
@@ -222,6 +226,7 @@
     if (!file) return;
     uploading = true;
     message = '';
+    messageIsError = false;
     try {
       const body = new FormData();
       body.set('file', file);
@@ -230,15 +235,22 @@
         body
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message ?? t('uploadFailed'));
+      if (!response.ok) {
+        throw new Error(
+          data.message
+            ? serverText({ message: data.message, code: data.code })
+            : t('uploadFailed')
+        );
+      }
       assets = [
         data.asset,
         ...assets.filter((asset) => asset.id !== data.asset.id)
       ];
-      message = data.message;
+      message = serverText({ message: data.message, code: data.code });
       if (fileInput) fileInput.value = '';
     } catch (cause) {
       message = cause instanceof Error ? cause.message : t('uploadFailed');
+      messageIsError = true;
     } finally {
       uploading = false;
     }
@@ -404,9 +416,10 @@
         data.asset,
         ...assets.filter((asset) => asset.id !== data.asset.id)
       ];
-      message = data.message;
+      message = serverText({ message: data.message, code: data.code });
+      messageIsError = false;
       if (mode === 'picker') source = 'library';
-      else openverseMessage = data.message;
+      else openverseMessage = message;
       onchoose(data.asset);
     } catch (cause) {
       openverseMessage =
@@ -426,6 +439,7 @@
       item.id === asset.id ? { ...item, ...asset } : item
     );
     message = t('mediaDetailsSaved');
+    messageIsError = false;
     editing = null;
   };
 
@@ -477,7 +491,12 @@
       </label>
       <span>{uploadGuidance}</span>
     </div>
-    <p class="form-status" aria-live="polite">{message}</p>
+    <p
+      class={['form-status', messageIsError && 'form-status-error']}
+      aria-live="polite"
+    >
+      {message}
+    </p>
 
     <form
       class="openverse-search media-library-search"

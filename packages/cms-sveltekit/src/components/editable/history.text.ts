@@ -26,6 +26,8 @@ export const historyText = defineInterfaceText({
     publishedVersions: 'Published versions',
     loadingVersions: 'Loading versions…',
     noVersionsYet: 'None yet. Publishing the page adds one.',
+    noVersionsKept:
+      'None kept. The page was published before its versions were recorded; the next publication keeps one.',
     preview: 'Preview',
     previewVersion: 'Preview version {number}',
     restore: 'Restore',
@@ -71,6 +73,8 @@ export const historyText = defineInterfaceText({
     publishedVersions: 'Opublikowane wersje',
     loadingVersions: 'Wczytywanie wersji…',
     noVersionsYet: 'Brak wersji. Opublikowanie strony doda pierwszą.',
+    noVersionsKept:
+      'Brak zapisanych wersji. Stronę opublikowano, zanim zaczęto zapisywać jej wersje; następna publikacja zapisze pierwszą.',
     preview: 'Podgląd',
     previewVersion: 'Podgląd wersji {number}',
     restore: 'Przywróć',
@@ -118,6 +122,8 @@ export const historyText = defineInterfaceText({
     loadingVersions: 'Versionen werden geladen …',
     noVersionsYet:
       'Noch keine. Wenn Sie die Seite veröffentlichen, wird eine hinzugefügt.',
+    noVersionsKept:
+      'Keine gespeichert. Die Seite wurde veröffentlicht, bevor ihre Versionen aufgezeichnet wurden; die nächste Veröffentlichung speichert eine.',
     preview: 'Vorschau',
     previewVersion: 'Vorschau von Version {number}',
     restore: 'Wiederherstellen',

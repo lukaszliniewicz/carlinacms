@@ -402,7 +402,17 @@ body:has(.inline-editor-toolbar) {
   min-height: 10rem;
 }
 
-.ProseMirror > *:first-child {
+/* ProseMirror needs its text to keep spaces and wrap, wherever it edits. */
+.ProseMirror {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* The editor panels trim their first and last margins; text edited in place
+   keeps the site's spacing. */
+:where(.full-editor-surface, .translation-editor-surface)
+  .ProseMirror
+  > *:first-child {
   margin-top: 0;
 }
 
@@ -416,7 +426,9 @@ body:has(.inline-editor-toolbar) {
   font-style: italic;
 }
 
-.ProseMirror > *:last-child {
+:where(.full-editor-surface, .translation-editor-surface)
+  .ProseMirror
+  > *:last-child {
   margin-bottom: 0;
 }
 
@@ -613,7 +625,7 @@ body:has(.inline-editor-toolbar) {
 
 .element-palette > header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem;
@@ -1351,22 +1363,37 @@ body:has(.inline-editor-toolbar) {
   cursor: pointer;
 }
 
+/* A notice takes a row above the controls, which keep their own layout. */
 .inline-editor-toolbar:has(.inline-editor-notice) {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: fit-content(14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1rem;
 }
 
 .inline-editor-notice {
-  flex: 1 1 100%;
+  grid-column: 1 / -1;
 }
 
 .inline-editor-toolbar .inline-editor-notice .draft-conflict {
   margin: 0;
 }
 
+/* Compact, so the page and the field an issue names stay in view. */
 .inline-editor-toolbar .inline-editor-notice .editor-issues {
-  max-height: 40vh;
+  max-height: min(25vh, 9rem);
   margin: 0;
+  padding: 0.55rem 0.75rem;
   overflow: auto;
+  font-size: 0.88rem;
+}
+
+.inline-editor-toolbar .inline-editor-notice .editor-issues h2 {
+  font-size: inherit;
+}
+
+.inline-editor-toolbar .inline-editor-notice .editor-issues ul {
+  margin-top: 0.25rem;
 }
 
 .inline-editor-notice .editor-issues + .editor-issues {
@@ -1749,8 +1776,18 @@ body:has(.editor-dialog[open]) {
   white-space: nowrap;
 }
 
+/* The picker's own status line; a site's `.form-status` must not colour it. */
+.media-picker .form-status {
+  color: var(--cms-admin-muted);
+}
+
 .media-picker .form-status:empty {
   display: none;
+}
+
+.media-picker .form-status-error {
+  color: var(--cms-admin-danger);
+  font-weight: 650;
 }
 
 .media-picker-grid,
@@ -2361,6 +2398,10 @@ body:has(.editor-dialog[open]) {
   .inline-editor-toolbar {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .inline-editor-toolbar:has(.inline-editor-notice) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .inline-editor-toolbar {

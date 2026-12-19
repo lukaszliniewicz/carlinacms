@@ -30,6 +30,14 @@ export interface EditableFieldPermissions {
   readonly write: EditableWriteRole;
 }
 
+/**
+ * Wording an editor reads, in other interface languages, by language code
+ * (`de`, `pl`). The plain `label` or `description` beside it is the default
+ * and what agents read; an entry here replaces it when the editor's
+ * interface language matches.
+ */
+export type EditorTextTranslations = Readonly<Record<string, string>>;
+
 interface EditableFieldDefinitionBase {
   /**
    * Stable path relative to its surface or enclosing collection item.
@@ -38,7 +46,9 @@ interface EditableFieldDefinitionBase {
   readonly path: string;
   readonly kind: EditableFieldKind;
   readonly label: string;
+  readonly labels?: EditorTextTranslations;
   readonly description?: string;
+  readonly descriptions?: EditorTextTranslations;
   readonly required?: boolean;
   readonly localization: EditableLocalizationMode;
   readonly capabilities: EditableFieldCapabilities;
@@ -91,6 +101,7 @@ export interface EditableBooleanFieldDefinition extends EditableFieldDefinitionB
 export interface EditableEnumOption {
   readonly value: string;
   readonly label: string;
+  readonly labels?: EditorTextTranslations;
 }
 
 export interface EditableEnumFieldDefinition extends EditableFieldDefinitionBase {
@@ -122,6 +133,7 @@ export interface EditableCollectionFieldDefinition extends EditableFieldDefiniti
   readonly minItems?: number;
   readonly maxItems?: number;
   readonly itemLabel: string;
+  readonly itemLabels?: EditorTextTranslations;
   readonly fields: readonly EditableCollectionItemFieldDefinition[];
 }
 
@@ -139,7 +151,9 @@ export interface EditableSurfaceDefinition {
   readonly moduleId: string;
   readonly schemaVersion: number;
   readonly label: string;
+  readonly labels?: EditorTextTranslations;
   readonly description: string;
+  readonly descriptions?: EditorTextTranslations;
   readonly appliesTo: EditableSurfaceApplicability;
   readonly fields: readonly EditableFieldDefinition[];
   readonly translationGuidance?: string;
@@ -302,6 +316,19 @@ export interface StructuredContentValidationOptions {
 }
 
 const identifierPattern = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
+const languageCodePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+/** Absent, or language codes each naming non-empty wording. */
+function validTranslations(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value).every(
+    ([language, text]) =>
+      languageCodePattern.test(language) &&
+      typeof text === 'string' &&
+      Boolean(text.trim())
+  );
+}
 const fieldPathPattern = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/;
 const itemIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 const fieldKinds = new Set<EditableFieldKind>([
@@ -872,6 +899,13 @@ function validateFieldDefinition(
   if (typeof field.label !== 'string' || !field.label.trim()) {
     throw new Error(`${label} needs a label.`);
   }
+  if (
+    !validTranslations(field.labels) ||
+    !validTranslations(field.descriptions) ||
+    (field.kind === 'collection' && !validTranslations(field.itemLabels))
+  ) {
+    throw new Error(`${label} has invalid translated labels.`);
+  }
   validateCapabilities(field, label);
   if (
     field.localization === 'code-owned' &&
@@ -990,7 +1024,8 @@ function validateFieldDefinition(
           typeof option.value !== 'string' ||
           typeof option.label !== 'string' ||
           !option.value.trim() ||
-          !option.label.trim()
+          !option.label.trim() ||
+          !validTranslations(option.labels)
       ) ||
       new Set(field.options.map((option) => option.value)).size !==
         field.options.length
@@ -1094,6 +1129,14 @@ export function validateEditableSurfaceDefinition(
   ) {
     throw new Error(
       `Editable surface "${surface.id}" needs a label and description.`
+    );
+  }
+  if (
+    !validTranslations(surface.labels) ||
+    !validTranslations(surface.descriptions)
+  ) {
+    throw new Error(
+      `Editable surface "${surface.id}" has invalid translated labels.`
     );
   }
   if (

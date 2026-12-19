@@ -35,21 +35,16 @@
     useInterfaceText,
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import StructuredFieldControl from './StructuredFieldControl.svelte';
   import { structuredContentText } from './structured-content.text';
 
   const t = useInterfaceText(structuredContentText);
   const serverText = useServerText();
-  const issueText = (issue: StructuredContentValidationIssue) =>
-    serverText({
-      message: issue.message,
-      code: serverCode('content', issue.code),
-      params: serverTextParts(issue).params
-    });
   const format = useInterfaceFormat();
 
   const {
-    surfaces,
+    surfaces: declaredSurfaces,
     value,
     role = 'editor',
     locale = 'en',
@@ -71,6 +66,9 @@
     onchange: (value: StructuredContentPayload) => void;
   } = $props();
 
+  const surfaces = $derived(
+    localizeSiteLabels(declaredSurfaces, format.language)
+  );
   const instanceId = $props.id();
   // Every place an issue can be shown, from the surface down to one field of
   // one collection item. An issue is shown at the most specific of them.
@@ -93,6 +91,45 @@
       ])
     ])
   );
+  // The label each field anchor shows, so an issue shown there names its
+  // field in the interface language rather than the server's default.
+  const anchorLabels = $derived(
+    new Map(
+      surfaces.flatMap((surface) =>
+        surface.fields.flatMap((field) => [
+          [structuredFieldAnchor(surface.id, field.path), field.label] as const,
+          ...(field.kind === 'collection'
+            ? structuredCollectionItems(value, surface.id, field.path).flatMap(
+                (item) =>
+                  field.fields.map(
+                    (itemField) =>
+                      [
+                        structuredFieldAnchor(surface.id, itemField.path, {
+                          collectionPath: field.path,
+                          itemId: item.id
+                        }),
+                        itemField.label
+                      ] as const
+                  )
+              )
+            : [])
+        ])
+      )
+    )
+  );
+  const issueText = (
+    issue: StructuredContentValidationIssue,
+    anchor?: string
+  ) => {
+    const params = serverTextParts(issue).params;
+    const label = anchor ? anchorLabels.get(anchor) : undefined;
+    return serverText({
+      message: issue.message,
+      code: serverCode('content', issue.code),
+      params:
+        label && params?.label !== undefined ? { ...params, label } : params
+    });
+  };
   const placement = $derived(placeIssues(issues, anchors));
   const messageIds = $derived(
     new Map(anchors.map((anchor, index) => [anchor, `${instanceId}-${index}`]))
@@ -146,7 +183,7 @@
     <div class="structured-issues" id={messageIds.get(anchor)}>
       {#each found as issue, index (index)}
         <p class:structured-issue-warning={issue.severity === 'warning'}>
-          {issueText(issue)}
+          {issueText(issue, anchor)}
         </p>
       {/each}
     </div>
@@ -180,9 +217,6 @@
         </div>
       </header>
       {@render issueMessages(structuredSurfaceAnchor(surface.id))}
-      {#if surface.agentGuidance}
-        <p class="structured-guidance">{surface.agentGuidance}</p>
-      {/if}
       <div class="structured-fields">
         {#each surface.fields as field (field.path)}
           {#if field.kind === 'collection'}
@@ -455,12 +489,6 @@
   .structured-collection legend small {
     font-size: 0.72rem;
     opacity: 0.66;
-  }
-  .structured-guidance {
-    background: color-mix(in srgb, currentColor 7%, transparent);
-    border-radius: 0.5rem;
-    font-size: 0.85rem;
-    padding: 0.65rem 0.75rem;
   }
   .structured-field {
     display: grid;

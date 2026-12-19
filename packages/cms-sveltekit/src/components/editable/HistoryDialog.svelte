@@ -276,7 +276,9 @@
     {:else if loadProblem}
       <p class="history-problem" role="alert">{loadProblem}</p>
     {:else if !revisions.length}
-      <p class="history-note">{t('noVersionsYet')}</p>
+      <p class="history-note">
+        {published ? t('noVersionsKept') : t('noVersionsYet')}
+      </p>
     {:else}
       <ol class="history-list">
         {#each revisions as revision (revision.id)}
