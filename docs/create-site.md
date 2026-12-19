@@ -302,7 +302,16 @@ readers, a `legalDocuments` port that reads one published document (the
 recipes wire it to Consent's `readPublishedDocumentVersion`), and the site's
 `flow`. `extraFields`, `afterSuccess`, `decorate` and `availabilityHorizonDays`
 are the points a site extends the page at; a site that leaves them out gets the
-recipes' behaviour.
+recipes' behaviour. The action table is typed as exactly the mounted flow's
+actions, and `decorate`'s fields are part of the page's load type, so a site's
+`+page.svelte` reads what its hook adds without a cast. `afterSuccess` is best
+effort: a hook that fails is logged without guest data and never blocks the
+completed booking's redirect.
+
+The payment page's `decorate` receives the resolved review on its `prepared`
+branch (its `review` context field), and `siteCollectionView`'s fields are part
+of the page's load type too; a site shows the review's commercial terms there
+without resolving the resume token a second time.
 
 The engine's administration mount serves sign-in, two-factor verification,
 password recovery, the temporary-password change and OAuth consent for MCP

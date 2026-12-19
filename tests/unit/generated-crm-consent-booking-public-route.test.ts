@@ -213,9 +213,13 @@ describe('generated public Booking route', () => {
       );
       expect(page).toContain('evidence.readPublishedDocumentVersion');
       // Every configured document is checked before the page issues a token.
-      expect(
-        sources.page.indexOf('publishedBookingLegalDocuments(')
-      ).toBeLessThan(sources.page.indexOf('publicCsrfProtector.issue()'));
+      const legalCheck = sources.page.indexOf(
+        'publishedBookingLegalDocuments('
+      );
+      const csrfIssue = sources.page.indexOf('publicCsrfProtector.issue()');
+      expect(legalCheck).toBeGreaterThan(-1);
+      expect(csrfIssue).toBeGreaterThan(-1);
+      expect(legalCheck).toBeLessThan(csrfIssue);
       expect(compactCode(sources.guard)).toContain(
         compactCode('document.locale !== locale')
       );
@@ -402,33 +406,46 @@ describe('generated public Booking route', () => {
       const confirmStart = sources.actions.indexOf(
         'export function bookingConfirmAction('
       );
+      expect(sharedStart).toBeGreaterThan(-1);
+      expect(submitStart).toBeGreaterThan(sharedStart);
+      expect(confirmStart).toBeGreaterThan(submitStart);
       const sharedSource = compactCode(
         sources.actions.slice(sharedStart, submitStart)
       );
-      expect(
-        sharedSource.indexOf(compactCode('configuredBookingActionLocale('))
-      ).toBeLessThan(sharedSource.indexOf(compactCode('publicBookingGuard(')));
+      const sharedLocale = sharedSource.indexOf(
+        compactCode('configuredBookingActionLocale(')
+      );
+      const sharedGuard = sharedSource.indexOf(
+        compactCode('publicBookingGuard(')
+      );
+      expect(sharedLocale).toBeGreaterThan(-1);
+      expect(sharedGuard).toBeGreaterThan(-1);
+      expect(sharedLocale).toBeLessThan(sharedGuard);
       const submitSource = compactCode(
         sources.actions.slice(submitStart, confirmStart)
       );
-      expect(
-        submitSource.indexOf(compactCode('configuredBookingActionLocale('))
-      ).toBeLessThan(
-        submitSource.indexOf(compactCode('guardPublicProtocolRequest('))
+      const submitLocale = submitSource.indexOf(
+        compactCode('configuredBookingActionLocale(')
       );
-      expect(
-        compactCode(sources.actions).indexOf(
-          compactCode(
-            'recoverPublicReservationResumeCompletion(token, locale, guarded.correlationId'
-          )
-        )
-      ).toBeLessThan(
-        compactCode(sources.actions).indexOf(
-          compactCode(
-            'invokeGuardedPublicProtocolOperation<BookingPublicReservationConfirmResult>'
-          )
+      const submitGuard = submitSource.indexOf(
+        compactCode('guardPublicProtocolRequest(')
+      );
+      expect(submitLocale).toBeGreaterThan(-1);
+      expect(submitGuard).toBeGreaterThan(-1);
+      expect(submitLocale).toBeLessThan(submitGuard);
+      const recoveryCheck = compactCode(sources.actions).indexOf(
+        compactCode(
+          'recoverPublicReservationResumeCompletion(token, locale, guarded.correlationId'
         )
       );
+      const confirmInvocation = compactCode(sources.actions).indexOf(
+        compactCode(
+          'invokeGuardedPublicProtocolOperation<BookingPublicReservationConfirmResult>'
+        )
+      );
+      expect(recoveryCheck).toBeGreaterThan(-1);
+      expect(confirmInvocation).toBeGreaterThan(-1);
+      expect(recoveryCheck).toBeLessThan(confirmInvocation);
       expect(compactCode(sources.form)).toContain(
         compactCode('return genericActionFailure(429, presentation)')
       );
@@ -491,10 +508,11 @@ describe('generated public Booking route', () => {
       expect(form).not.toContain('publicResume');
       expect(form).not.toContain('carrier');
 
-      const loadSource = sources.page.slice(
-        sources.page.indexOf('const load ='),
-        sources.page.indexOf('return {')
-      );
+      const loadStart = sources.page.indexOf('const load =');
+      const loadEnd = sources.page.indexOf('return {');
+      expect(loadStart).toBeGreaterThan(-1);
+      expect(loadEnd).toBeGreaterThan(loadStart);
+      const loadSource = sources.page.slice(loadStart, loadEnd);
       expect(compactCode(loadSource)).toContain(
         compactCode('resolvePublicReservationResume(token, locale)')
       );

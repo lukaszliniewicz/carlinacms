@@ -183,6 +183,39 @@ describe('Booking page: afterSuccess', () => {
     expect(writtenAtHook).toEqual([0]);
   });
 
+  it('keeps the redirect and the cookies when the hook rejects', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const afterSuccess = vi.fn(async () => {
+        throw new RangeError('site hook failed');
+      });
+      const page = bookingPublicPage({
+        extraFields: [methodField(['offer'])],
+        afterSuccess
+      });
+      const { event, written } = post(page, 'offer', [
+        ...offerFields('en'),
+        ['payment_method', 'card']
+      ]);
+      const result = await outcome(() => page.actions.offer(event));
+      expect(result).toEqual({
+        kind: 'redirect',
+        status: 303,
+        location: '/en/booking'
+      });
+      expect(afterSuccess).toHaveBeenCalledOnce();
+      // The completed booking still gets its cookie and its redirect.
+      expect(written.map((cookie) => cookie.name)).toEqual([names.resume]);
+      // One fixed line: the module, the action and the error's name.
+      expect(logged).toHaveBeenCalledWith(
+        '[carlinacms.booking.public] afterSuccess failed for offer: RangeError'
+      );
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('card');
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it('runs on the prepare-payment-details recovered path', async () => {
     const afterSuccess = vi.fn((_context: SuccessContext) => undefined);
     const page = bookingPublicPage({

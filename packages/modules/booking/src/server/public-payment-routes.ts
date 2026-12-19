@@ -30,6 +30,7 @@ import type { BookingPaymentCollectionSelection } from './payment-collection';
 import type { BookingPublicReservationPaymentResult } from './public-operation';
 import { isBookingPublicPaymentTransientFailure } from './public-payment-coordinator';
 import { projectBookingPublicReservationResumeReview } from './public-reservation-coordinator';
+import type { BookingPublicReservationResumeReview } from './public-reservation-coordinator';
 import {
   createBookingPublicReservationPaymentHandoffProof,
   issueBookingPublicReservationResumeCarrier,
@@ -38,10 +39,13 @@ import {
   type BookingPublicReservationResumeCarrier
 } from './public-reservation-resume';
 import {
+  assertBookingPublicExtraFields,
+  mergeBookingPublicData,
   readBookingPublicExtraFields,
   type BookingPaymentPageBranch,
   type BookingPaymentPageOptions,
-  type BookingPaymentStartOptions
+  type BookingPaymentStartOptions,
+  type BookingPublicMergedData
 } from './public-route-options';
 
 /**
@@ -81,6 +85,16 @@ function hasHostedPaymentSteps(
 ): runtime is BookingPublicHostedPaymentRuntime {
   return runtime.payment?.collectionSelection !== undefined;
 }
+
+/** The payment page's own fields before a site collection view is merged. */
+type BookingPaymentPageSiteData<TPresentation> = {
+  readonly locale: string;
+  readonly action: null;
+  readonly csrfToken: null;
+  readonly idempotencyKey: null;
+  readonly transportFields: typeof BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS;
+  readonly presentation: TPresentation;
+};
 
 function noStore(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -212,6 +226,7 @@ async function redirectToCollection(
  * HttpOnly Booking resume cookie and server capability boundary.
  */
 export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
+  assertBookingPublicExtraFields(options.extraFields ?? []);
   return async function POST(event: RequestEvent): Promise<Response> {
     const locale = event.params.locale;
     if (typeof locale !== 'string' || !LOCALE.test(locale)) {
@@ -351,11 +366,23 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
 
     const form = await parsePublicProtocolFormBody(guarded);
     if (!form.ok) return noStore(form.response);
-    const extra = await readBookingPublicExtraFields(
-      form.value,
-      options.extraFields ?? [],
-      { event, runtime: runtime!, locale }
-    );
+    let extra: Awaited<ReturnType<typeof readBookingPublicExtraFields>>;
+    try {
+      extra = await readBookingPublicExtraFields(
+        form.value,
+        options.extraFields ?? [],
+        { event, runtime: runtime!, locale }
+      );
+    } catch {
+      // A site's parser threw: a temporary failure of the site lookup, so the
+      // same submission may retry under the released claim.
+      return noStore(
+        await retryPublicProtocolRequest(
+          guarded,
+          createPublicProtocolTransientFailure()
+        )
+      );
+    }
     if (!extra || extra.entries.length !== 0 || !current) {
       return noStore(
         await completePublicProtocolRequest(guarded, { ok: false })
@@ -409,16 +436,27 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     }
 
     const hosted = runtime!.payment.collectionSelection;
-    const collection = options.collectionFor
-      ? await options.collectionFor({
-          event,
-          runtime: runtime!,
-          locale,
-          fields: extra.values,
-          hosted,
-          carrier: current.carrier
-        })
-      : hosted;
+    let collection: BookingPaymentCollectionSelection | null | undefined;
+    try {
+      collection = options.collectionFor
+        ? await options.collectionFor({
+            event,
+            runtime: runtime!,
+            locale,
+            fields: extra.values,
+            hosted,
+            carrier: current.carrier
+          })
+        : hosted;
+    } catch {
+      // The site's choice threw: a temporary failure, retry the submission.
+      return noStore(
+        await retryPublicProtocolRequest(
+          guarded,
+          createPublicProtocolTransientFailure()
+        )
+      );
+    }
     if (!collection)
       return noStore(
         await completePublicProtocolRequest(guarded, { ok: false })
@@ -489,8 +527,10 @@ export type BookingPaymentPagePresentationStatus =
  * payment page passes its own function.
  */
 export interface BookingPaymentPageFactoryOptions<
-  TPresentation
-> extends BookingPaymentPageOptions {
+  TPresentation,
+  TDecorate extends Record<string, unknown> = Record<never, never>,
+  TSiteView extends Record<string, unknown> = never
+> extends BookingPaymentPageOptions<TDecorate, TSiteView> {
   readonly presentation: (
     locale: string,
     status: BookingPaymentPagePresentationStatus
@@ -502,8 +542,12 @@ export interface BookingPaymentPageFactoryOptions<
  * details submission from becoming a payment command. Only standard
  * CSRF/idempotency transport reaches the payment start.
  */
-export function createBookingPaymentPage<TPresentation>(
-  options: BookingPaymentPageFactoryOptions<TPresentation>
+export function createBookingPaymentPage<
+  TPresentation,
+  TDecorate extends Record<string, unknown> = Record<never, never>,
+  TSiteView extends Record<string, unknown> = never
+>(
+  options: BookingPaymentPageFactoryOptions<TPresentation, TDecorate, TSiteView>
 ) {
   return async function load(event: RequestEvent) {
     const { cookies, params, request, setHeaders } = event;
@@ -535,16 +579,21 @@ export function createBookingPaymentPage<TPresentation>(
           locale,
           payment
         });
+        const siteData: BookingPaymentPageSiteData<TPresentation> = {
+          locale,
+          action: null,
+          csrfToken: null,
+          idempotencyKey: null,
+          transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+          presentation: options.presentation(locale, status)
+        };
         if (siteView)
-          return Object.freeze({
-            locale,
-            action: null,
-            csrfToken: null,
-            idempotencyKey: null,
-            transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
-            presentation: options.presentation(locale, status),
-            ...siteView
-          });
+          return Object.freeze(
+            mergeBookingPublicData(siteData, siteView)
+          ) as BookingPublicMergedData<
+            BookingPaymentPageSiteData<TPresentation>,
+            NoInfer<TSiteView>
+          >;
         const idempotencyKey = cookies.get(PAYMENT_CLAIM_COOKIE);
         if (
           status !== 'awaiting-payment' ||
@@ -552,7 +601,7 @@ export function createBookingPaymentPage<TPresentation>(
           typeof idempotencyKey !== 'string' ||
           !IDEMPOTENCY_KEY.test(idempotencyKey)
         ) {
-          return view(
+          return await view(
             event,
             runtime,
             locale,
@@ -575,7 +624,7 @@ export function createBookingPaymentPage<TPresentation>(
           runtime.configuration.publicCsrfProtector.cookieOptions();
         const csrfToken = runtime.configuration.publicCsrfProtector.issue();
         cookies.set(csrfCookie.name, csrfToken, csrfCookie);
-        return view(
+        return await view(
           event,
           runtime,
           locale,
@@ -641,7 +690,7 @@ export function createBookingPaymentPage<TPresentation>(
         sameSite: 'lax',
         maxAge: runtime.configuration.publicResume.ttlSeconds
       });
-      return view(
+      return await view(
         event,
         runtime,
         locale,
@@ -659,7 +708,8 @@ export function createBookingPaymentPage<TPresentation>(
           abuseFallbackHref: abuse.fallbackHref(locale),
           presentation: options.presentation(locale, 'ready')
         },
-        options
+        options,
+        review
       );
     } catch (cause) {
       if (isHttpError(cause)) throw cause;
@@ -670,19 +720,30 @@ export function createBookingPaymentPage<TPresentation>(
 
 /**
  * Calls the site's `decorate` hook, if any, with the branch's view and merges
- * its result over it.
+ * its result over it. The merge's type is the branch data with the hook's
+ * fields, so the page's load data carries them.
  */
-async function view<T extends Record<string, unknown>>(
+async function view<
+  TData extends Record<string, unknown>,
+  TDecorate extends Record<string, unknown>
+>(
   event: RequestEvent,
   runtime: BookingPublicReservationRuntime,
   locale: string,
   branch: BookingPaymentPageBranch,
-  data: T,
-  options: BookingPaymentPageOptions
-): Promise<Readonly<T & Record<string, unknown>>> {
-  if (!options.decorate) return Object.freeze(data);
-  return Object.freeze({
-    ...data,
-    ...(await options.decorate({ event, runtime, locale, branch, data }))
-  });
+  data: TData,
+  options: Pick<BookingPaymentPageOptions<TDecorate>, 'decorate'>,
+  review?: BookingPublicReservationResumeReview
+): Promise<BookingPublicMergedData<TData, NoInfer<TDecorate>>> {
+  if (!options.decorate)
+    return Object.freeze(data) as BookingPublicMergedData<
+      TData,
+      NoInfer<TDecorate>
+    >;
+  return Object.freeze(
+    mergeBookingPublicData(
+      data,
+      await options.decorate({ event, runtime, locale, branch, data, review })
+    )
+  ) as BookingPublicMergedData<TData, NoInfer<TDecorate>>;
 }

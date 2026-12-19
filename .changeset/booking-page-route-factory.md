@@ -12,9 +12,12 @@ and its action table for the site's `flow`: `'payment'` mounts `offer`,
 and `confirm`. The factory also takes the site's `legalDocuments` port, which
 reads one published document (the recipes wire it to Consent), and the options
 a site may extend the page with: `extraFields` (a form field the site owns, such
-as a payment method), `afterSuccess` (for example a preference cookie),
-`decorate` (view fields merged over the page data) and
-`availabilityHorizonDays`. Statuses, message keys, cookies, headers, redirect
+as a payment method), `afterSuccess` (for example a preference cookie; it is
+best effort, so a failing hook is logged and never blocks the completed
+booking's cookie updates or redirect), `decorate` (view fields merged over the
+page data, and carried into the page's load type) and
+`availabilityHorizonDays`. The action table is typed as exactly the mounted
+flow's actions. Statuses, message keys, cookies, headers, redirect
 targets and guard policies are unchanged. The booking page route files of the
 Stripe Checkout, Booking with Consent and Payments recipes become calls of the
 factory and keep the pages, copy and layout.

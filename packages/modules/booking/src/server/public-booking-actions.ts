@@ -49,7 +49,8 @@ import {
   reportPublicActionUnavailable,
   responseIsSafeSuccess,
   routeLocaleMatches,
-  type BookingPublicFormPolicy
+  type BookingPublicFormPolicy,
+  type BookingPublicPresentation
 } from './public-booking-form';
 import {
   bookingPath,
@@ -165,13 +166,46 @@ async function acceptedFields(
     : ([accepted.values, accepted.entries] as const);
 }
 
+/**
+ * A site callback that threw is a temporary failure of its lookup, not a
+ * refusal: release the claim through the protocol's retry path and keep the
+ * browser's key, as the actions do for a transient operation failure. A
+ * callback that returns `undefined` refuses and is handled by the caller.
+ */
+async function retryAfterCallbackFailure(
+  guarded: Extract<
+    Awaited<ReturnType<typeof publicBookingGuard>>,
+    { readonly ok: true }
+  >,
+  failure: ReturnType<typeof bookingPublicProtocolFailure>,
+  presentation: BookingPublicPresentation
+) {
+  const retryIdempotencyKey = publicProtocolBrowserRetryKey(guarded);
+  const retried = await retryPublicProtocolRequest(
+    guarded,
+    createPublicProtocolTransientFailure()
+  );
+  return failure(retried, presentation, retryIdempotencyKey);
+}
+
 async function reportSuccess(
   options: BookingPublicPageOptions,
   context: BookingPublicRouteContext,
   action: BookingPublicActionName,
   fields: BookingPublicExtraFieldValues
 ) {
-  await options.afterSuccess?.({ ...context, action, fields });
+  try {
+    await options.afterSuccess?.({ ...context, action, fields });
+  } catch (cause) {
+    // The booking is already complete and a replay will not run the hook
+    // again, so its failure is logged and never turned into an error. One line,
+    // fixed metadata only: no exception, request, guest or form data.
+    console.error(
+      `[carlinacms.booking.public] afterSuccess failed for ${action}: ${
+        cause instanceof Error ? cause.name : typeof cause
+      }`
+    );
+  }
 }
 
 export function bookingOfferAction(options: BookingPublicPageOptions) {
@@ -221,12 +255,12 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    const accepted = await acceptedFields(
-      options,
-      'offer',
-      form.value,
-      context
-    );
+    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
+    try {
+      accepted = await acceptedFields(options, 'offer', form.value, context);
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
     if (accepted === undefined || !routeLocaleMatches(accepted[1], locale)) {
       return failure(
         await completePublicProtocolRequest(guarded, { ok: false }),
@@ -423,12 +457,12 @@ export function bookingSubmitAction(options: BookingPublicPageOptions) {
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    const accepted = await acceptedFields(
-      options,
-      'submit',
-      form.value,
-      context
-    );
+    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
+    try {
+      accepted = await acceptedFields(options, 'submit', form.value, context);
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
     if (accepted === undefined || !routeLocaleMatches(accepted[1], locale)) {
       return failure(
         await completePublicProtocolRequest(guarded, { ok: false }),
@@ -523,12 +557,17 @@ export function bookingPreparePaymentDetailsAction(
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    const accepted = await acceptedFields(
-      options,
-      'prepare-payment-details',
-      form.value,
-      context
-    );
+    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
+    try {
+      accepted = await acceptedFields(
+        options,
+        'prepare-payment-details',
+        form.value,
+        context
+      );
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
     const token = resumeTokenFromRequest(event.request, runtime);
     if (accepted === undefined) {
       return failure(
@@ -718,12 +757,12 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
     if (!form.ok) return failure(form.response);
     const presentation = preservedFormPresentation(form.value, policy.bounds);
     const context = actionContext(event, runtime, locale);
-    const accepted = await acceptedFields(
-      options,
-      'confirm',
-      form.value,
-      context
-    );
+    let accepted: Awaited<ReturnType<typeof acceptedFields>>;
+    try {
+      accepted = await acceptedFields(options, 'confirm', form.value, context);
+    } catch {
+      return retryAfterCallbackFailure(guarded, failure, presentation);
+    }
     if (
       accepted === undefined ||
       !routeLocaleMatches(accepted[1], locale) ||

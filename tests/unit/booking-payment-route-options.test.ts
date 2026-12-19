@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID } from '@carlinacms/module-booking/public';
+import {
+  BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+  BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID
+} from '@carlinacms/module-booking/public';
 import type { BookingPaymentCollectionSelection } from '@carlinacms/module-booking/server/payment-collection';
 import { createBookingPublicReservationPaymentHandoffProof } from '@carlinacms/module-booking/server/public-reservation-resume';
 import {
@@ -7,7 +10,10 @@ import {
   createBookingPaymentStart
 } from '@carlinacms/module-booking/server/public-routes';
 import * as site from '../support/recipe-routes/site';
-import { resetGuardPorts } from '../support/recipe-routes/guard-ports';
+import {
+  claimStatuses,
+  resetGuardPorts
+} from '../support/recipe-routes/guard-ports';
 import {
   bookingCookieNames,
   bookingCsrfToken,
@@ -120,10 +126,11 @@ function proveHandoffAfterHandler() {
 function extraField(
   parse: (value: string) => string | undefined | Promise<string | undefined> = (
     value
-  ) => value
+  ) => value,
+  name = 'payment_method'
 ) {
   return {
-    name: 'payment_method',
+    name,
     maxLength: 32,
     actions: ['prepare-payment-details'] as const,
     parse
@@ -209,6 +216,50 @@ describe('payment start extra fields', () => {
     expect(response(result).status).toBe(422);
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it('releases the claim for retry when parse rejects', async () => {
+    awaitCarrier();
+    const handler = useHandler();
+    const parse = vi
+      .fn<(value: string) => Promise<string>>()
+      .mockRejectedValueOnce(new Error('site lookup down'))
+      .mockResolvedValue('bank');
+    const route = startRoute({ extraFields: [extraField(parse)] });
+    const { result } = await runStart(route, [['payment_method', 'bank']]);
+    const res = response(result);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('retry-after')).toBeTruthy();
+    expect(claimStatuses()).toEqual(['retryable']);
+    expect(handler).not.toHaveBeenCalled();
+
+    // The same submission is processed again once the lookup answers.
+    proveHandoffAfterHandler();
+    const retried = await runStart(route, [['payment_method', 'bank']]);
+    expect(retried.result.kind).toBe('redirect');
+    expect(handler).toHaveBeenCalledOnce();
+  });
+});
+
+describe('payment start extra field declarations', () => {
+  it('throws when created with a duplicate name', () => {
+    expect(() =>
+      startRoute({ extraFields: [extraField(), extraField()] })
+    ).toThrowError(TypeError);
+  });
+
+  it('throws when created with a name the start form reserves', () => {
+    expect(() =>
+      startRoute({
+        extraFields: [
+          extraField(
+            undefined,
+            BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS.csrf
+          )
+        ]
+      })
+    ).toThrowError(TypeError);
+  });
 });
 
 describe('payment start collectionFor', () => {
@@ -244,6 +295,24 @@ describe('payment start collectionFor', () => {
       startRoute({ collectionFor: async () => null })
     );
     expect(response(result).status).toBe(422);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('releases the claim for retry when it rejects', async () => {
+    awaitCarrier();
+    const handler = useHandler();
+    const { result } = await runStart(
+      startRoute({
+        collectionFor: async () => {
+          throw new Error('site collection lookup down');
+        }
+      })
+    );
+    const res = response(result);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('retry-after')).toBeTruthy();
+    expect(claimStatuses()).toEqual(['retryable']);
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -501,7 +570,11 @@ describe('payment page decorate', () => {
         runtime: expect.objectContaining({ configuration: expect.anything() }),
         locale: 'en',
         branch,
-        data: expect.any(Object)
+        data: expect.any(Object),
+        review:
+          branch === 'prepared'
+            ? expect.objectContaining({ nextAction: 'begin-payment' })
+            : undefined
       });
       expect(data).toMatchObject({ added: branch, action: 'replaced' });
     }
@@ -518,6 +591,62 @@ describe('payment page decorate', () => {
     expect(data).not.toHaveProperty('added');
     expect(data.action).toBe('/en/booking/payment/start');
     expect(data.presentation).toEqual(presentation('en', 'awaiting-payment'));
+  });
+
+  it.each([
+    [
+      'awaiting-payment',
+      () => {
+        awaitingPayment();
+        return { [names.resume]: resume.token, [CLAIM_COOKIE]: CLAIM_KEY };
+      }
+    ],
+    [
+      'needs-assistance',
+      () => {
+        awaitingPayment();
+        return { [names.resume]: resume.token };
+      }
+    ],
+    [
+      'prepared',
+      () => {
+        preparedResume();
+        return { [names.resume]: resume.token };
+      }
+    ]
+  ] as const)(
+    'answers 503 when decorate rejects on the %s branch',
+    async (branch, prepare) => {
+      const cookies = prepare();
+      const decorate = vi.fn(async () => {
+        throw new Error(`site decorate failed on ${branch}`);
+      });
+      const result = await runPage(pageRoute({ decorate }), cookies);
+      expect(result).toEqual({
+        kind: 'error',
+        status: 503,
+        message: 'Payment is temporarily unavailable.'
+      });
+      expect(decorate).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('answers 503 when siteCollectionView rejects', async () => {
+    awaitingPayment();
+    const siteCollectionView = vi.fn(async () => {
+      throw new Error('site collection view failed');
+    });
+    const result = await runPage(pageRoute({ siteCollectionView }), {
+      [names.resume]: resume.token,
+      [CLAIM_COOKIE]: CLAIM_KEY
+    });
+    expect(result).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Payment is temporarily unavailable.'
+    });
+    expect(siteCollectionView).toHaveBeenCalledOnce();
   });
 });
 

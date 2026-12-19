@@ -35,6 +35,9 @@ import {
 import { projectBookingPublicReservationResumeReview } from './public-reservation-coordinator';
 import {
   assertBookingPublicExtraFields,
+  mergeBookingPublicData,
+  type BookingPublicFlow,
+  type BookingPublicMergedData,
   type BookingPublicPageOptions,
   type BookingPublicPageStage
 } from './public-route-options';
@@ -55,6 +58,12 @@ type BookingRequestPageActions = {
   readonly confirm: ReturnType<typeof bookingConfirmAction>;
 };
 
+/** Exactly the action table of the flow the site mounted. */
+type BookingPublicPageActionTable<TFlow extends BookingPublicFlow> =
+  TFlow extends 'payment'
+    ? BookingPaymentPageActions
+    : BookingRequestPageActions;
+
 /**
  * `GET /[locale]/booking`: the offer form or the review of the flow the guest
  * already holds, with the action table of the site's flow. The guards, the
@@ -64,7 +73,10 @@ type BookingRequestPageActions = {
  * GET is a read-only resume projection; it never materializes or changes a
  * flow.
  */
-export function createBookingPublicPage(options: BookingPublicPageOptions) {
+export function createBookingPublicPage<
+  TFlow extends BookingPublicFlow,
+  TDecorate extends Record<string, unknown> = Record<never, never>
+>(options: BookingPublicPageOptions<TFlow, TDecorate>) {
   assertBookingPublicExtraFields(options.extraFields ?? []);
 
   const load = async (event: RequestEvent) => {
@@ -216,11 +228,13 @@ export function createBookingPublicPage(options: BookingPublicPageOptions) {
               stage,
               data
             });
-      // The site's hook may add view fields or replace one; the page's own
-      // fields keep the types the recipe page is compiled against.
-      return decorated === undefined
-        ? data
-        : ({ ...data, ...decorated } as typeof data);
+      // The site's hook may add view fields or replace one; the returned type
+      // is the page data with the hook's fields merged over it. A hook that has
+      // fields always returns them, so the merge is the answer; with no fields
+      // the data type is unchanged.
+      return (
+        decorated === undefined ? data : mergeBookingPublicData(data, decorated)
+      ) as BookingPublicMergedData<typeof data, NoInfer<TDecorate>>;
     } catch (cause) {
       if (isRedirect(cause)) throw cause;
       throw error(503, 'Booking is temporarily unavailable.');
@@ -229,7 +243,7 @@ export function createBookingPublicPage(options: BookingPublicPageOptions) {
 
   // Named action tables, not fresh literal unions: `Actions` is a record, and
   // the absent action of the other flow must not appear as `undefined`.
-  const actions: BookingPaymentPageActions | BookingRequestPageActions =
+  const actions = (
     options.flow === 'payment'
       ? {
           offer: bookingOfferAction(options),
@@ -241,6 +255,7 @@ export function createBookingPublicPage(options: BookingPublicPageOptions) {
           offer: bookingOfferAction(options),
           submit: bookingSubmitAction(options),
           confirm: bookingConfirmAction(options)
-        };
+        }
+  ) as BookingPublicPageActionTable<TFlow>;
   return { load, actions };
 }

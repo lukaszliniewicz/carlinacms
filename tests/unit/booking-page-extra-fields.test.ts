@@ -5,7 +5,11 @@ import {
   BOOKING_PUBLIC_RESERVATION_OFFER_OPERATION_ID
 } from '@carlinacms/module-booking/public';
 import type { BookingPublicExtraField } from '@carlinacms/module-booking/server/public-routes';
-import { resetGuardPorts } from '../support/recipe-routes/guard-ports';
+import { readBookingPublicExtraFields } from '@carlinacms/module-booking/server/public-route-options';
+import {
+  claimStatuses,
+  resetGuardPorts
+} from '../support/recipe-routes/guard-ports';
 import {
   bookingCookieNames,
   bookingCsrfToken,
@@ -57,6 +61,7 @@ vi.mock(
 const OFFER_OPERATION = BOOKING_PUBLIC_RESERVATION_OFFER_OPERATION_ID;
 const FIELD = 'payment_method';
 const PROOF_ID = '10000000-0000-4000-8000-000000000009';
+const KEY = '9d1b7f0c-8e59-4b73-9f0b-5c3e0a1d2e44';
 const names = bookingCookieNames();
 const config = bookingConfigurations.en!;
 
@@ -186,6 +191,44 @@ describe('Booking page: extraFields', () => {
       values: { arrival: '2027-07-01', departure: '2027-07-05' }
     });
     expect(offerHandler).not.toHaveBeenCalled();
+  });
+
+  it('answers a transient failure with the retry key when parse rejects, and retries', async () => {
+    const parse = vi
+      .fn<(value: string) => Promise<string>>()
+      .mockRejectedValueOnce(new Error('site lookup down'))
+      .mockResolvedValue('card');
+    const page = bookingPublicPage({ extraFields: [extraField({ parse })] });
+    const first = await submitOffer(page, { key: KEY });
+    expect(failure(first.result, 503)).toMatchObject({
+      success: false,
+      formError: 'temporary',
+      retryIdempotencyKey: KEY
+    });
+    expect(first.written).toEqual([]);
+    expect(claimStatuses()).toEqual(['retryable']);
+    expect(offerHandler).not.toHaveBeenCalled();
+
+    // The same submission under the same key is processed again.
+    const second = await submitOffer(page, { key: KEY });
+    expect(second.result).toEqual({
+      kind: 'redirect',
+      status: 303,
+      location: '/en/booking'
+    });
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
+
+  it('stores a declared name as an own property of the parsed record', async () => {
+    const accepted = await readBookingPublicExtraFields(
+      [{ name: '__proto__', value: 'submitted' }],
+      [extraField({ name: '__proto__', parse: () => 'parsed' })],
+      { event: {} as never, runtime: {} as never, locale: 'en' }
+    );
+    expect(accepted).toBeDefined();
+    expect(Object.hasOwn(accepted!.values, '__proto__')).toBe(true);
+    expect(accepted!.values['__proto__']).toBe('parsed');
+    expect(accepted!.entries).toEqual([]);
   });
 
   it('strips the field from the locale match and from the operation', async () => {
@@ -321,6 +364,12 @@ describe('Booking page: extraFields', () => {
     [
       'a legal field prefix',
       () => [extraField({ name: 'legal.terms.evidence' })]
+    ],
+    ['the record prototype', () => [extraField({ name: '__proto__' })]],
+    ['the record constructor', () => [extraField({ name: 'constructor' })]],
+    [
+      'the record prototype property',
+      () => [extraField({ name: 'prototype' })]
     ],
     ['the same name twice', () => [extraField(), extraField()]],
     ['a zero bound', () => [extraField({ maxLength: 0 })]]

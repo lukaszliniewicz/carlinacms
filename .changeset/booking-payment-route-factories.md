@@ -9,7 +9,10 @@ an upgrade. `@carlinacms/module-booking/server/public-routes` exports
 `createBookingPaymentStart` (with `extraFields`, `collectionFor`,
 `handoffTarget` and `beforeHostedRedirect`) and `createBookingPaymentPage`
 (with `decorate`, `siteCollectionView` and the site's `presentation`), and their
-option types. Statuses, headers, cookies, redirects and messages are unchanged.
+option types. A hook's fields are part of the page's load type, and the
+payment page's `decorate` receives the resolved review on its `prepared`
+branch, so a site need not resolve the resume token again. Statuses, headers,
+cookies, redirects and messages are unchanged.
 The recipe's `[locale]/booking/payment/start/+server.ts` and
 `[locale]/booking/payment/+page.server.ts` shrink to calls of these factories.
 

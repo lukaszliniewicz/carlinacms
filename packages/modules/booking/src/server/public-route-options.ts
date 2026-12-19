@@ -15,6 +15,7 @@ import type {
 import type { BookingPaymentCollectionSelection } from './payment-collection';
 import type { BookingPublicPaymentTokenResolution } from './payment-domain';
 import type { BookingPublicPaymentCoordinator } from './public-payment-coordinator';
+import type { BookingPublicReservationResumeReview } from './public-reservation-coordinator';
 import type { BookingPublicReservationResumeCarrier } from './public-reservation-resume';
 
 /**
@@ -38,6 +39,9 @@ export interface BookingPublicFlowSite {
 /** The booking page's actions. */
 export type BookingPublicActionName =
   'offer' | 'submit' | 'prepare-payment-details' | 'confirm';
+
+/** The two guest flows a booking page mounts. */
+export type BookingPublicFlow = 'payment' | 'request';
 
 /** What a site hook learns about the request it runs in. */
 export interface BookingPublicRouteContext {
@@ -79,16 +83,40 @@ export interface BookingPublicExtraField<Value = unknown> {
 /** The extra fields' parsed values, by field name. */
 export type BookingPublicExtraFieldValues = Readonly<Record<string, unknown>>;
 
+/**
+ * The route data with a hook's fields merged over it, as the runtime merge
+ * does: a field the hook returns replaces the route's field of that name. With
+ * no fields the data type is unchanged.
+ */
+export type BookingPublicMergedData<
+  TData,
+  TExtra extends Record<string, unknown>
+> = TData extends unknown
+  ? keyof TExtra extends never
+    ? TData
+    : Omit<TData, keyof TExtra> & TExtra
+  : never;
+
+export function mergeBookingPublicData<
+  TData extends object,
+  TExtra extends Record<string, unknown>
+>(data: TData, extra: TExtra): BookingPublicMergedData<TData, TExtra> {
+  return { ...data, ...extra } as BookingPublicMergedData<TData, TExtra>;
+}
+
 /** The booking page's `load` stages a `decorate` hook is called with. */
 export type BookingPublicPageStage = 'offer' | 'review';
 
-export interface BookingPublicPageOptions extends BookingPublicFlowSite {
+export interface BookingPublicPageOptions<
+  TFlow extends BookingPublicFlow = BookingPublicFlow,
+  TDecorate extends Record<string, unknown> = Record<never, never>
+> extends BookingPublicFlowSite {
   /**
    * `payment`: offer, then payment details, then the hosted payment
    * (`offer`, `prepare-payment-details`, `confirm`). `request`: offer, then a
    * reservation request without payment (`offer`, `submit`, `confirm`).
    */
-  readonly flow: 'payment' | 'request';
+  readonly flow: TFlow;
   /**
    * Reads one published legal document. The page refuses to take bookings
    * while a document the Booking policy names is not published in exactly the
@@ -103,7 +131,10 @@ export interface BookingPublicPageOptions extends BookingPublicFlowSite {
   readonly extraFields?: readonly BookingPublicExtraField[];
   /**
    * Runs after an action completed successfully, on the normal and the
-   * recovered path, before the redirect. Not on a replay or a failure.
+   * recovered path, before the redirect. Not on a replay or a failure. It is
+   * best effort and runs at most once per completed success: a rejected hook
+   * is logged without guest data and never turns the completed booking into
+   * an error or stops its cookie updates and redirect.
    */
   readonly afterSuccess?: (
     context: BookingPublicRouteContext & {
@@ -113,14 +144,15 @@ export interface BookingPublicPageOptions extends BookingPublicFlowSite {
   ) => void | Promise<void>;
   /**
    * Runs at the end of `load`; its result is merged over the page data, so
-   * it may add view fields or replace one.
+   * it may add view fields or replace one. The result's type is the page's
+   * load data too, so a site's `+page.svelte` sees the fields it adds.
    */
   readonly decorate?: (
     context: BookingPublicRouteContext & {
       readonly stage: BookingPublicPageStage;
       readonly data: Readonly<Record<string, unknown>>;
     }
-  ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  ) => TDecorate | Promise<TDecorate>;
 }
 
 export interface BookingLegalDocument {
@@ -184,29 +216,46 @@ export interface BookingPaymentStartOptions extends Omit<
 export type BookingPaymentPageBranch =
   'awaiting-payment' | 'needs-assistance' | 'prepared';
 
-export interface BookingPaymentPageOptions extends BookingPublicFlowSite {
-  /** As on the booking page, with the branch in place of the stage. */
+export interface BookingPaymentPageOptions<
+  TDecorate extends Record<string, unknown> = Record<never, never>,
+  TSiteView extends Record<string, unknown> = never
+> extends BookingPublicFlowSite {
+  /**
+   * As on the booking page, with the branch in place of the stage. `review` is
+   * the resolved resume review when the page has one: on the `prepared`
+   * branch it carries the commercial terms the page is about to pay for, so a
+   * hook need not resolve the resume token again. It is `undefined` on the
+   * other branches.
+   */
   readonly decorate?: (
     context: BookingPublicRouteContext & {
       readonly branch: BookingPaymentPageBranch;
       readonly data: Readonly<Record<string, unknown>>;
+      readonly review: BookingPublicReservationResumeReview | undefined;
     }
-  ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  ) => TDecorate | Promise<TDecorate>;
   /**
    * Called once the payment resolves, before the hosted branches. A view it
    * returns is the page's answer, merged over the locale and empty transport
-   * fields: the site renders a payment it collects itself.
+   * fields: the site renders a payment it collects itself. Its fields reach
+   * the page's load data too.
    */
   readonly siteCollectionView?: (
     context: BookingPublicRouteContext & {
       readonly payment: BookingPublicPaymentTokenResolution;
     }
-  ) => Promise<Record<string, unknown> | undefined>;
+  ) => Promise<TSiteView | undefined>;
 }
 
 const reservedFieldNames: ReadonlySet<string> = new Set([
   ...Object.values(BOOKING_PUBLIC_RESERVATION_FORM_FIELDS),
-  ...Object.values(BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS)
+  ...Object.values(BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS),
+  // Assigning these on a plain record would not create an own property (or
+  // would replace the record's prototype), so a declared field could never
+  // behave like any other key.
+  '__proto__',
+  'constructor',
+  'prototype'
 ]);
 
 /**
@@ -255,17 +304,19 @@ export async function readBookingPublicExtraFields(
     }>
   | undefined
 > {
-  const values: Record<string, unknown> = {};
+  const values: [string, unknown][] = [];
   for (const field of fields) {
     const submitted = entries.filter((entry) => entry.name === field.name);
     if (submitted.length !== 1) return undefined;
     const parsed = await field.parse(submitted[0]!.value, context);
     if (parsed === undefined) return undefined;
-    values[field.name] = parsed;
+    values.push([field.name, parsed]);
   }
   const names = new Set(fields.map((field) => field.name));
   return Object.freeze({
-    values: Object.freeze(values),
+    // Every declared name is an own property, even one a plain assignment
+    // would treat as the record's prototype.
+    values: Object.freeze(Object.fromEntries(values)),
     entries: Object.freeze(entries.filter((entry) => !names.has(entry.name)))
   });
 }
