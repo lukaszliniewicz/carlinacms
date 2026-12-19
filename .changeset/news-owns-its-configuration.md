@@ -17,7 +17,12 @@ the engine drops them in a later train, after the observation period.
 `newsConfiguration` is added to
 `@carlinacms/module-news/server/db-schema`.
 
-Migration: take a fresh, verified database backup first.
+Migration: take a fresh, verified database backup first. The migration's
+preflight refuses, before it creates anything, when `site_configuration.id` or
+`site_configuration.news_slug` uses a collation other than the database
+default, and names both; align them before migrating. Its rollback copies the
+values back while the legacy columns exist, and refuses to drop the table when
+they are gone and the row holds anything but the defaults.
 
 An executor-applied installation bumps the News schema version from 2 to 3 in
 its `carlinacms.schema.json` and in `package.json`
