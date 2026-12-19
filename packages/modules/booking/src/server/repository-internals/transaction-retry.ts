@@ -1,7 +1,7 @@
 import { someDatabaseErrorLayer } from '@carlinacms/sveltekit/server/db/errors';
 import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 
-/** Driver failures sit at most four layers below the caught error. */
+/** The caught error and at most three causes below it are examined. */
 const CAUSE_DEPTH = 4;
 
 export interface BookingRetryOptions {

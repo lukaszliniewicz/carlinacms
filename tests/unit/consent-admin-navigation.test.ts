@@ -4,7 +4,7 @@ import { consentCatalogueAdminRuntime } from '@carlinacms/module-consent/server/
 describe('Consent admin navigation', () => {
   it('contributes the private Consent catalogue entry', async () => {
     await expect(
-      consentCatalogueAdminRuntime.adminNavigation?.()
+      consentCatalogueAdminRuntime.adminNavigation()
     ).resolves.toEqual([
       {
         id: 'consent.admin.navigation',

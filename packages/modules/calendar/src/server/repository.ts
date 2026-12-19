@@ -35,7 +35,7 @@ const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 const HASH = /^[a-f0-9]{64}$/u;
 const CIVIL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
-/** Driver failures sit at most four layers below the caught error. */
+/** The caught error and at most three causes below it are examined. */
 const CAUSE_DEPTH = 4;
 
 function retryable(error: unknown): boolean {

@@ -56,7 +56,7 @@ function failure<T>(
   };
 }
 
-/** Driver failures sit at most four layers below the caught error. */
+/** The caught error and at most three causes below it are examined. */
 const CAUSE_DEPTH = 4;
 
 /**

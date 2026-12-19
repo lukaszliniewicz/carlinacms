@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createPaymentsRepository } from '@carlinacms/module-payments/server/repository';
+import {
+  createPaymentsRepository,
+  isRetryablePaymentsTransactionError
+} from '@carlinacms/module-payments/server/repository';
 import type { PaymentsDatabase } from '@carlinacms/module-payments/server/database';
 import type { PaymentsTransitionAudit } from '@carlinacms/module-payments/server/contracts';
 
@@ -75,5 +78,19 @@ describe('payments transaction retry', () => {
       repositoryWith(transaction).createObligation(input, audit)
     ).resolves.toEqual({ kind: 'applied' });
     expect(transaction).toHaveBeenCalledTimes(3);
+  });
+
+  it('looks at the caught error and at most three causes below it', () => {
+    const deadlock = { code: 'ER_LOCK_DEADLOCK' };
+    expect(
+      isRetryablePaymentsTransactionError({
+        cause: { cause: { cause: deadlock } }
+      })
+    ).toBe(true);
+    expect(
+      isRetryablePaymentsTransactionError({
+        cause: { cause: { cause: { cause: deadlock } } }
+      })
+    ).toBe(false);
   });
 });

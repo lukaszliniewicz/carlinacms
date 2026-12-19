@@ -27,7 +27,7 @@ export interface LeaseHeartbeatOptions {
  * that remained when the effect started. A renewal failure is surfaced only
  * after the effect settles, so an effect that cannot be cancelled is never
  * abandoned unobserved; a lost lease is rethrown as itself and any other
- * renewal failure becomes a non-retryable `handler_failed`.
+ * renewal failure becomes a `handler_failed`.
  */
 export async function withLeaseHeartbeat<T>(
   context: DurableWorkHandlerContext,
