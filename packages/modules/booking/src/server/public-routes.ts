@@ -264,3 +264,15 @@ export function createBookingPaymentReturnRedirect(
     }
   };
 }
+
+export {
+  createBookingPaymentPage,
+  createBookingPaymentStart,
+  type BookingPaymentPageFactoryOptions,
+  type BookingPaymentPagePresentationStatus
+} from './public-payment-routes';
+export type {
+  BookingPaymentPageBranch,
+  BookingPaymentPageOptions,
+  BookingPaymentStartOptions
+} from './public-route-options';
