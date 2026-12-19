@@ -842,6 +842,15 @@ test.describe.serial('browser suite', () => {
             node;
             node = node.parentElement
           ) {
+            // A background image paints above its element's colour and this
+            // check cannot measure it. The page's own glow is confined to the
+            // header corner, which the navigation test measures.
+            if (
+              node !== document.body &&
+              node !== document.documentElement &&
+              getComputedStyle(node).backgroundImage !== 'none'
+            )
+              return null;
             const layer = parse(getComputedStyle(node).backgroundColor);
             if (layer && layer.alpha > 0) layers.push(layer);
             if (layer && layer.alpha >= 1) break;
@@ -877,7 +886,7 @@ test.describe.serial('browser suite', () => {
         }, selector);
         expect(
           ratio,
-          `${selector} has a solid background on ${route}`
+          `${selector} has a measurable background on ${route}`
         ).not.toBeNull();
         expect(
           ratio!,
