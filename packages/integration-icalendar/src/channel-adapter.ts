@@ -136,7 +136,8 @@ export function createICalendarChannelAdapter(
                   ? { lastModified: prior.lastModified }
                   : {})
               }
-            : undefined
+            : undefined,
+          { ...(context.signal ? { signal: context.signal } : {}) }
         );
         await context.checkpoint();
         if (result.kind === 'not-modified') {

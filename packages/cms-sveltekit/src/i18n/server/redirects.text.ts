@@ -16,7 +16,7 @@ export const redirectsServerText = defineInterfaceText({
       'This source address already has a redirect: {path}.',
     'redirects.loop': 'This redirect would create a loop.',
     'redirects.source_live_page':
-      'A live page answers at {path}, and this redirect would hide it. Change the page address in the page editor instead.',
+      'A live page answers at {path}, and this redirect would hide it. The same goes for the address written with a trailing slash or with percent-encoded characters, even on a site that redirects those spellings itself. Change the page address in the page editor instead.',
     'redirects.not_found': 'This redirect was not found.',
     'redirects.changed_elsewhere':
       'This redirect changed elsewhere. Read it again before saving.',
@@ -35,7 +35,7 @@ export const redirectsServerText = defineInterfaceText({
       'Ten adres źródłowy ma już przekierowanie: {path}.',
     'redirects.loop': 'To przekierowanie utworzyłoby pętlę.',
     'redirects.source_live_page':
-      'Pod adresem {path} działa opublikowana strona, którą to przekierowanie by zasłoniło. Zmień zamiast tego adres strony w edytorze strony.',
+      'Pod adresem {path} działa opublikowana strona, którą to przekierowanie by zasłoniło. Dotyczy to także adresu zapisanego z ukośnikiem na końcu lub ze znakami zakodowanymi procentowo, nawet gdy serwis sam przekierowuje takie zapisy. Zmień zamiast tego adres strony w edytorze strony.',
     'redirects.not_found': 'Nie znaleziono tego przekierowania.',
     'redirects.changed_elsewhere':
       'To przekierowanie zmieniono w innym miejscu. Wczytaj je ponownie przed zapisaniem.',
@@ -55,7 +55,7 @@ export const redirectsServerText = defineInterfaceText({
       'Für diese Quelladresse besteht bereits eine Weiterleitung: {path}.',
     'redirects.loop': 'Diese Weiterleitung würde eine Schleife erzeugen.',
     'redirects.source_live_page':
-      'Unter {path} ist eine veröffentlichte Seite erreichbar, die diese Weiterleitung verdecken würde. Ändern Sie stattdessen die Adresse der Seite im Seiteneditor.',
+      'Unter {path} ist eine veröffentlichte Seite erreichbar, die diese Weiterleitung verdecken würde. Das gilt auch für die Adresse mit abschließendem Schrägstrich oder mit prozentkodierten Zeichen, selbst wenn die Website solche Schreibweisen selbst umleitet. Ändern Sie stattdessen die Adresse der Seite im Seiteneditor.',
     'redirects.not_found': 'Diese Weiterleitung wurde nicht gefunden.',
     'redirects.changed_elsewhere':
       'Diese Weiterleitung wurde an anderer Stelle geändert. Laden Sie sie vor dem Speichern erneut.',

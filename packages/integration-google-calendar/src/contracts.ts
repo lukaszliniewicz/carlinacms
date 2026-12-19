@@ -197,17 +197,29 @@ export interface GoogleCalendarApiClientConfig {
   readonly clock?: { readonly now: () => Date };
 }
 
+/** What a call made on behalf of a durable job may be told about it. */
+export interface GoogleCalendarProviderCallContext {
+  /** Aborts when the worker shuts down; the call then fails as unavailable. */
+  readonly signal?: AbortSignal;
+}
+
+export interface GoogleCalendarExecutionContext extends GoogleCalendarProviderCallContext {
+  readonly checkpoint: () => Promise<void>;
+}
+
 export interface GoogleCalendarApiClient {
   verifyTarget(): Promise<GoogleCalendarTarget>;
   sync(
     request: GoogleCalendarSyncRequest,
-    context?: { readonly checkpoint: () => Promise<void> }
+    context?: GoogleCalendarExecutionContext
   ): Promise<GoogleCalendarSyncResult>;
   publish(
-    request: GoogleCalendarPublicationRequest
+    request: GoogleCalendarPublicationRequest,
+    context?: GoogleCalendarProviderCallContext
   ): Promise<GoogleCalendarPublicationResult>;
   cancelPublication(
-    request: GoogleCalendarPublicationCancellationRequest
+    request: GoogleCalendarPublicationCancellationRequest,
+    context?: GoogleCalendarProviderCallContext
   ): Promise<GoogleCalendarPublicationResult>;
   createWatch(
     request: GoogleCalendarWatchRequest

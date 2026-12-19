@@ -20,6 +20,7 @@ import {
   computeConsentContentHash,
   type ConsentCatalogueAdminActor,
   type ConsentCatalogueAdminRepository,
+  type ConsentCatalogueChanged,
   type ConsentCatalogueDocumentInput,
   type ConsentCataloguePublishRequest,
   type ConsentCatalogueRepository,
@@ -41,6 +42,9 @@ import {
 } from './contracts';
 
 type Transaction = Parameters<Parameters<ConsentDatabase['transaction']>[0]>[0];
+const CONSENT_CATALOGUE_CHANGED: ConsentCatalogueChanged = Object.freeze({
+  outcome: 'changed'
+});
 
 function now(): Date {
   return new Date();
@@ -693,12 +697,13 @@ export function createConsentCatalogueRepository(options: {
             );
             return created;
           }
-          if (
-            existing.id !== input.id ||
-            existing.code !== input.code ||
-            input.expectedLockVersion !== existing.lockVersion
-          )
+          if (existing.id !== input.id || existing.code !== input.code)
             return null;
+          // A create is not an update: the row already exists, so there is
+          // nothing to retry. The caller asked for a new document.
+          if (input.expectedLockVersion === undefined) return null;
+          if (input.expectedLockVersion !== existing.lockVersion)
+            return CONSENT_CATALOGUE_CHANGED;
           const updated = await tx
             .update(consentDocuments)
             .set({
@@ -743,11 +748,7 @@ export function createConsentCatalogueRepository(options: {
         inTransaction(async (tx) => {
           const docs = await selectedDocument(tx, input.documentId, true);
           const parent = docs[0];
-          if (
-            !parent ||
-            parent.lockVersion !== input.expectedDocumentLockVersion
-          )
-            return null;
+          if (!parent) return null;
           const duplicate = await tx
             .select()
             .from(consentDocumentVersions)
@@ -760,6 +761,8 @@ export function createConsentCatalogueRepository(options: {
             .limit(1)
             .for('update');
           if (duplicate[0]) return null;
+          if (parent.lockVersion !== input.expectedDocumentLockVersion)
+            return CONSENT_CATALOGUE_CHANGED;
           const current = clock();
           const parentUpdated = await tx
             .update(consentDocuments)
@@ -863,11 +866,12 @@ export function createConsentCatalogueRepository(options: {
               updatedAt: current
             });
           } else {
-            if (
-              existing.id !== input.id ||
-              existing.lockVersion !== input.expectedLockVersion
-            )
-              return null;
+            if (existing.id !== input.id) return null;
+            // A create of a localization that already exists is refused, not
+            // sent back as a changed record to retry.
+            if (input.expectedLockVersion === undefined) return null;
+            if (existing.lockVersion !== input.expectedLockVersion)
+              return CONSENT_CATALOGUE_CHANGED;
             const updated = await tx
               .update(consentDocumentLocalizations)
               .set({
@@ -950,12 +954,7 @@ export function createConsentCatalogueRepository(options: {
           if (!currentDocument) return null;
           const versions = await selectedVersion(tx, request.versionId, true);
           const currentVersion = versions[0];
-          if (
-            !currentVersion ||
-            currentVersion.state !== 'draft' ||
-            currentVersion.lockVersion !== request.expectedLockVersion
-          )
-            return null;
+          if (!currentVersion || currentVersion.state !== 'draft') return null;
           if (currentVersion.documentId !== currentDocument.id) return null;
           const current = clock();
           if (
@@ -991,6 +990,10 @@ export function createConsentCatalogueRepository(options: {
             )
               return null;
           }
+          // Only a request that would otherwise be accepted can be a stale
+          // version: another refusal stays null, as the contract requires.
+          if (currentVersion.lockVersion !== request.expectedLockVersion)
+            return CONSENT_CATALOGUE_CHANGED;
           const updated = await tx
             .update(consentDocumentVersions)
             .set({
@@ -1050,13 +1053,11 @@ export function createConsentCatalogueRepository(options: {
           if (!currentDocument) return null;
           const versions = await selectedVersion(tx, request.versionId, true);
           const currentVersion = versions[0];
-          if (
-            !currentVersion ||
-            currentVersion.state !== 'published' ||
-            currentVersion.lockVersion !== request.expectedLockVersion
-          )
+          if (!currentVersion || currentVersion.state !== 'published')
             return null;
           if (currentVersion.documentId !== currentDocument.id) return null;
+          if (currentVersion.lockVersion !== request.expectedLockVersion)
+            return CONSENT_CATALOGUE_CHANGED;
           const current = clock();
           const updated = await tx
             .update(consentDocumentVersions)
@@ -1136,12 +1137,12 @@ export function createConsentCatalogueRepository(options: {
               updatedAt: current
             });
           } else {
-            if (
-              existing.id !== input.id ||
-              existing.code !== input.code ||
-              existing.lockVersion !== input.expectedLockVersion
-            )
+            if (existing.id !== input.id || existing.code !== input.code)
               return null;
+            // As with documents: a create cannot overwrite an existing row.
+            if (input.expectedLockVersion === undefined) return null;
+            if (existing.lockVersion !== input.expectedLockVersion)
+              return CONSENT_CATALOGUE_CHANGED;
             const updated = await tx
               .update(consentPurposes)
               .set({

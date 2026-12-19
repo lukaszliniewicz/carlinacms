@@ -922,7 +922,7 @@ try {
   );
   assert.equal(replacementConflict.ok, false);
   if (!replacementConflict.ok)
-    assert.equal(replacementConflict.code, 'conflict');
+    assert.equal(replacementConflict.code, 'booking.changed_elsewhere');
   const preview = await service.previewPricingPlan(
     {
       planId: draft.data.id,
@@ -1037,7 +1037,8 @@ try {
     actor
   );
   assert.equal(stalePolicyReplace.ok, false);
-  if (!stalePolicyReplace.ok) assert.equal(stalePolicyReplace.code, 'conflict');
+  if (!stalePolicyReplace.ok)
+    assert.equal(stalePolicyReplace.code, 'booking.changed_elsewhere');
   const publishedPolicy = await service.publishReservationPolicy(
     {
       policyId: policyDraft.data.id,
@@ -1387,7 +1388,8 @@ try {
     actor
   );
   assert.equal(staleHoldExtension.ok, false);
-  if (!staleHoldExtension.ok) assert.equal(staleHoldExtension.code, 'conflict');
+  if (!staleHoldExtension.ok)
+    assert.equal(staleHoldExtension.code, 'booking.changed_elsewhere');
   const holdRead = await service.readHold({ holdId: hold.data.id }, actor);
   assert.equal(holdRead.ok, true);
   if (holdRead.ok) {
@@ -1841,8 +1843,9 @@ try {
   assert.deepEqual(staleIntakeConfirmation, {
     ok: false,
     status: 409,
-    code: 'conflict',
-    message: 'Booking request conflicts with current state.'
+    code: 'booking.changed_elsewhere',
+    message:
+      'Booking record changed after it was read. Read it again before retrying.'
   });
   const allowedHoldExtension = await service.extendHold(
     {
@@ -2916,7 +2919,9 @@ try {
     ]);
     assert.equal(replaceRace.filter((item) => item.ok).length, 1);
     assert.equal(
-      replaceRace.filter((item) => !item.ok && item.code === 'conflict').length,
+      replaceRace.filter(
+        (item) => !item.ok && item.code === 'booking.changed_elsewhere'
+      ).length,
       1
     );
 

@@ -150,6 +150,20 @@ describe('mail delivery contract', () => {
     });
   });
 
+  it('does not start a send once the worker has signalled shutdown', async () => {
+    const transport = { sendMail: vi.fn(async () => ({ accepted: ['x'] })) };
+    const delivery = createSmtpMailDelivery('fallback@example.test', {
+      transport
+    });
+    const shutdown = new AbortController();
+    shutdown.abort();
+
+    await expect(
+      delivery.sendTransactional(request, { signal: shutdown.signal })
+    ).rejects.toMatchObject({ outcome: 'retryable' });
+    expect(transport.sendMail).not.toHaveBeenCalled();
+  });
+
   it('retains the legacy SMTP send result and does not add transactional headers', async () => {
     const transport = {
       sendMail: vi.fn(async () => ({ accepted: ['recipient@example.test'] }))

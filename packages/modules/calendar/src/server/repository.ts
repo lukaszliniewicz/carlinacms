@@ -713,12 +713,10 @@ export function createCalendarRepository(
             }
             const current = await lockedConnection(tx, input.connectionId);
             if (!current) return { kind: 'not-found' } as const;
-            if (
-              current.state === 'revoked' ||
-              current.lockVersion !== input.lockVersion
-            ) {
+            if (current.state === 'revoked')
               return { kind: 'conflict' } as const;
-            }
+            if (current.lockVersion !== input.lockVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarConnections)
               .set({
@@ -778,12 +776,10 @@ export function createCalendarRepository(
             }
             const current = await lockedConnection(tx, input.connectionId);
             if (!current) return { kind: 'not-found' } as const;
-            if (
-              current.state === 'revoked' ||
-              current.state === input.state ||
-              current.lockVersion !== input.lockVersion
-            )
+            if (current.state === 'revoked' || current.state === input.state)
               return { kind: 'conflict' } as const;
+            if (current.lockVersion !== input.lockVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarConnections)
               .set({
@@ -987,12 +983,10 @@ export function createCalendarRepository(
             const parent = await lockedConnection(tx, input.connectionId);
             const current = await lockedSync(tx, input.connectionId);
             if (!parent || !current) return { kind: 'not-found' } as const;
-            if (
-              parent.state !== 'active' ||
-              current.status === 'running' ||
-              current.lockVersion !== input.expectedVersion
-            )
+            if (parent.state !== 'active' || current.status === 'running')
               return { kind: 'conflict' } as const;
+            if (current.lockVersion !== input.expectedVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarSyncStates)
               .set({
@@ -1055,12 +1049,10 @@ export function createCalendarRepository(
             }
             const current = await lockedSync(tx, input.connectionId);
             if (!current) return { kind: 'not-found' } as const;
-            if (
-              current.status !== 'running' ||
-              current.lockVersion !== input.expectedVersion
-            ) {
+            if (current.status !== 'running')
               return { kind: 'conflict' } as const;
-            }
+            if (current.lockVersion !== input.expectedVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarSyncStates)
               .set({
@@ -1129,12 +1121,10 @@ export function createCalendarRepository(
             }
             const current = await lockedSync(tx, input.connectionId);
             if (!current) return { kind: 'not-found' } as const;
-            if (
-              current.status !== 'running' ||
-              current.lockVersion !== input.expectedVersion
-            ) {
+            if (current.status !== 'running')
               return { kind: 'conflict' } as const;
-            }
+            if (current.lockVersion !== input.expectedVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarSyncStates)
               .set({
@@ -1395,11 +1385,10 @@ export function createCalendarRepository(
             }
             const current = await lockedEvent(tx, input.eventId);
             if (!current) return { kind: 'not-found' } as const;
-            if (
-              !['pending', 'error'].includes(current.constraintDeliveryState) ||
-              current.lockVersion !== input.expectedVersion
-            )
+            if (!['pending', 'error'].includes(current.constraintDeliveryState))
               return { kind: 'conflict' } as const;
+            if (current.lockVersion !== input.expectedVersion)
+              return { kind: 'changed' } as const;
             await tx
               .update(calendarEvents)
               .set({

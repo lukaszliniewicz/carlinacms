@@ -39,6 +39,10 @@ import {
   moduleOwnedPageKinds
 } from '@carlinacms/sveltekit/server/content/page-kinds';
 import { readPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
+import {
+  redirectGuardBusyFailure,
+  redirectGuardBusyResponse
+} from './guard-busy';
 
 type InvokePageOperation = <TId extends keyof PageOperationContract>(
   id: TId,
@@ -535,6 +539,8 @@ export function createAdminPageEditorActions(
           ? result.body
           : fail(result.status, { ...result.body, values: raw });
       } catch (cause) {
+        const busy = redirectGuardBusyFailure(cause, { values: raw });
+        if (busy) return busy;
         if (cause instanceof OperationInvocationError) {
           return fail(cause.status, {
             success: false,
@@ -550,15 +556,24 @@ export function createAdminPageEditorActions(
       const form = await event.request.formData();
       const posted = await postedEditorPage(event, form, 'changeSlug');
       if ('refused' in posted) return posted.refused;
-      const result = await invoke(
-        'page.change-slug',
-        {
-          pageId: posted.current.id,
-          slug: String(form.get('slug') ?? ''),
-          lockVersion: posted.lockVersion
-        },
-        operationContextFromEditor(access, event.getClientAddress())
-      );
+      let result;
+      try {
+        result = await invoke(
+          'page.change-slug',
+          {
+            pageId: posted.current.id,
+            slug: String(form.get('slug') ?? ''),
+            lockVersion: posted.lockVersion
+          },
+          operationContextFromEditor(access, event.getClientAddress())
+        );
+      } catch (cause) {
+        const busy = redirectGuardBusyFailure(cause, {
+          publishing: 'changeSlug'
+        });
+        if (busy) return busy;
+        throw cause;
+      }
       if (!result.ok) return publishingFailure('changeSlug', result);
       const query = posted.current.sourcePageId ? '?translation=1' : '';
       redirect(
@@ -739,6 +754,8 @@ export function createAdminPageDraftHandler(registry: ServerOperationRegistry) {
       );
       return json(result.body, { status: result.status });
     } catch (cause) {
+      const busy = redirectGuardBusyResponse(cause);
+      if (busy) return busy;
       if (cause instanceof OperationInvocationError) {
         return json(
           { success: false, message: cause.message },
@@ -827,6 +844,8 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
             );
       return json(result.body, { status: result.status });
     } catch (cause) {
+      const busy = redirectGuardBusyResponse(cause);
+      if (busy) return busy;
       if (cause instanceof OperationInvocationError) {
         return json(
           { success: false, message: cause.message },

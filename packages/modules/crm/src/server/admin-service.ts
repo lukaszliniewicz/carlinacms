@@ -1,8 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type {
-  PartyDirectoryResult,
-  UpsertPartyBySourceKeyResult
-} from '@carlinacms/domain-contracts';
+import type { CrmPartyUpsertResult } from './contracts';
 import {
   CRM_MANUAL_SOURCE,
   type CrmAdminActor,
@@ -467,9 +464,7 @@ function normalizeInteractionInput(input: CrmAdminInteractionInput): {
   return { title, body };
 }
 
-function mapDirectoryResult(
-  result: PartyDirectoryResult<UpsertPartyBySourceKeyResult>
-): CrmAdminResult<{
+function mapDirectoryResult(result: CrmPartyUpsertResult): CrmAdminResult<{
   partyId: string;
   version: number;
   outcome: 'created' | 'updated' | 'unchanged';
@@ -487,10 +482,16 @@ function mapDirectoryResult(
     return failure(400, 'The CRM record is not valid.');
   if (result.error.code === 'not-found')
     return failure(404, 'CRM record not found.');
+  if (result.error.code === 'conflict' && result.error.reason === 'changed')
+    return failure(
+      409,
+      'This record changed after it was read. Reload it before saving.',
+      'crm.record_changed'
+    );
   if (result.error.code === 'conflict')
     return failure(
       409,
-      'This record changed or is not editable. Reload it before saving.',
+      'This record is not editable or conflicts with another record.',
       'crm.record_conflict'
     );
   return failure(503, 'CRM is temporarily unavailable.');

@@ -39,7 +39,12 @@ const transient = [
   'record.group_changed',
   'record.list_changed',
   'documentation.changed_elsewhere',
-  'crm.party_changed'
+  'crm.party_changed',
+  'crm.record_changed',
+  'booking.changed_elsewhere',
+  'calendar.changed_elsewhere',
+  'consent.changed_elsewhere',
+  'payments.changed_elsewhere'
 ];
 
 // Refusals that repeat however often the same call is sent.
@@ -69,6 +74,7 @@ const permanent = [
   'record.has_translations',
   'record.not_published',
   'crm.note_request_conflict',
+  'crm.record_conflict',
   'crm.record_not_editable'
 ];
 
@@ -118,10 +124,16 @@ describe('MCP retry hints', () => {
     expect(
       failure(503, 'Not enabled.', undefined, 'disabled').error?.retryable
     ).toBe(false);
-    expect(
-      failure(503, 'No database.', undefined, 'page.database_not_configured')
-        .error?.retryable
-    ).toBe(false);
+    // Every service answers a missing database with a code ending so, whether
+    // its own or the shared one, and no resend can clear it.
+    for (const code of [
+      'page.database_not_configured',
+      'database_not_configured'
+    ])
+      expect(
+        failure(503, 'No database.', undefined, code).error?.retryable,
+        code
+      ).toBe(false);
     for (const status of [400, 403, 404, 422])
       expect(failure(status, 'No.').error?.retryable, String(status)).toBe(
         false

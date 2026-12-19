@@ -19,6 +19,7 @@ import {
 } from '@carlinacms/sveltekit/server/redirect-validation';
 import { moduleOwnedPageKinds } from './page-kinds';
 import { pendingPageSchedule } from './page-schedules';
+import { redirectGuardedTransaction } from './redirect-lock';
 
 export const pageSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const maximumSlugLength = 180;
@@ -224,284 +225,287 @@ export async function changePageSlug(
     );
   const registry = getConfiguredCmsRegistry();
   try {
-    return await db.transaction(async (tx): Promise<PageSlugResult> => {
-      const [page] = await tx
-        .select()
-        .from(pages)
-        .where(eq(pages.id, pageId))
-        .limit(1)
-        .for('update');
-      if (!page) return failure(404, 'page.not_found', 'Page not found.');
-      if (page.lockVersion !== input.lockVersion)
-        return failure(
-          409,
-          'page.changed_elsewhere',
-          'This page changed elsewhere. Read it again before changing its address.',
-          undefined,
-          { currentLockVersion: page.lockVersion }
-        );
-      if (page.kind === 'home' || !page.slug)
-        return failure(
-          409,
-          'page.home_slug_fixed',
-          'The home page address cannot change.'
-        );
-      if (moduleOwnedPageKinds(registry).has(page.kind))
-        return failure(
-          409,
-          'page.change_slug_kind_unsupported',
-          'This kind of content changes its address from its own screen.'
-        );
-      if (page.slug === slug)
-        return failure(
-          400,
-          'page.slug_unchanged',
-          'The page already uses this address.'
-        );
-      const [pageOwner, publicationOwner] = await Promise.all([
-        tx
-          .select({ id: pages.id })
+    return await redirectGuardedTransaction(
+      true,
+      async (tx): Promise<PageSlugResult> => {
+        const [page] = await tx
+          .select()
           .from(pages)
-          .where(
-            and(
-              eq(pages.locale, page.locale),
-              eq(pages.slug, slug),
-              ne(pages.id, page.id)
-            )
-          )
-          .limit(1),
-        tx
-          .select({ id: pagePublications.id })
-          .from(pagePublications)
-          .where(
-            and(
-              eq(pagePublications.locale, page.locale),
-              eq(pagePublications.slug, slug),
-              ne(pagePublications.pageId, page.id)
-            )
-          )
+          .where(eq(pages.id, pageId))
           .limit(1)
-      ]);
-      if (pageOwner.length || publicationOwner.length) return slugTaken();
-
-      const oldPath = pagePath(page.locale, page.slug);
-      const newPath = pagePath(page.locale, slug);
-      const collection = collectionRouteForSlug(slug);
-      if (collection)
-        return failure(
-          409,
-          'page.slug_collection_route',
-          'A collection publishes its records under this address. Choose another address.',
-          slugCollectionRouteDetails(newPath, collection).params
-        );
-      // The redirect writers lock the whole table, and so does this change,
-      // after the page row: no redirect can appear between these checks and
-      // the writes below.
-      const existing = await tx
-        .select()
-        .from(redirects)
-        .orderBy(asc(redirects.id))
-        .for('update');
-      // Compared in SQL, under the column's collation, as routing finds it.
-      const redirectFrom = async (path: string) =>
-        (
-          await tx
-            .select()
-            .from(redirects)
-            .where(eq(redirects.fromPath, path))
+          .for('update');
+        if (!page) return failure(404, 'page.not_found', 'Page not found.');
+        if (page.lockVersion !== input.lockVersion)
+          return failure(
+            409,
+            'page.changed_elsewhere',
+            'This page changed elsewhere. Read it again before changing its address.',
+            undefined,
+            { currentLockVersion: page.lockVersion }
+          );
+        if (page.kind === 'home' || !page.slug)
+          return failure(
+            409,
+            'page.home_slug_fixed',
+            'The home page address cannot change.'
+          );
+        if (moduleOwnedPageKinds(registry).has(page.kind))
+          return failure(
+            409,
+            'page.change_slug_kind_unsupported',
+            'This kind of content changes its address from its own screen.'
+          );
+        if (page.slug === slug)
+          return failure(
+            400,
+            'page.slug_unchanged',
+            'The page already uses this address.'
+          );
+        const [pageOwner, publicationOwner] = await Promise.all([
+          tx
+            .select({ id: pages.id })
+            .from(pages)
+            .where(
+              and(
+                eq(pages.locale, page.locale),
+                eq(pages.slug, slug),
+                ne(pages.id, page.id)
+              )
+            )
+            .limit(1),
+          tx
+            .select({ id: pagePublications.id })
+            .from(pagePublications)
+            .where(
+              and(
+                eq(pagePublications.locale, page.locale),
+                eq(pagePublications.slug, slug),
+                ne(pagePublications.pageId, page.id)
+              )
+            )
             .limit(1)
-        )[0];
-      const claim = await redirectFrom(newPath);
-      // An active redirect from the new address would hide the page there.
-      // One that leads back to this page's address (a rename undone) gives
-      // way; one that leads elsewhere keeps someone else's old links working.
-      if (claim?.active && claim.toPath !== oldPath)
-        return failure(
-          409,
-          'page.slug_redirected',
-          'A redirect already leaves from this address. Remove it on the redirects screen first.',
-          { path: newPath }
-        );
-      // Another spelling of the new address would hide the page as well;
-      // only the redirect this page left behind gives way, above.
-      const spelling = redirectSpelling(
-        existing.filter((entry) => entry.active && entry.id !== claim?.id),
-        newPath
-      );
-      if (spelling)
-        return failure(
-          409,
-          'page.slug_redirected',
-          'A redirect already leaves from this address. Remove it on the redirects screen first.',
-          { path: spelling.fromPath }
-        );
+        ]);
+        if (pageOwner.length || publicationOwner.length) return slugTaken();
 
-      const now = new Date();
-      const nextVersion = page.lockVersion + 1;
-      const saved = await tx
-        .update(pages)
-        // A seed run must not move the page back to its seeded address.
-        .set({
-          slug,
-          lockVersion: nextVersion,
-          editedSinceSeed: true,
-          updatedAt: now
-        })
-        .where(
-          and(eq(pages.id, page.id), eq(pages.lockVersion, page.lockVersion))
+        const oldPath = pagePath(page.locale, page.slug);
+        const newPath = pagePath(page.locale, slug);
+        const collection = collectionRouteForSlug(slug);
+        if (collection)
+          return failure(
+            409,
+            'page.slug_collection_route',
+            'A collection publishes its records under this address. Choose another address.',
+            slugCollectionRouteDetails(newPath, collection).params
+          );
+        // The redirect writers lock the whole table, and so does this change,
+        // after the page row: no redirect can appear between these checks and
+        // the writes below.
+        const existing = await tx
+          .select()
+          .from(redirects)
+          .orderBy(asc(redirects.id))
+          .for('update');
+        // Compared in SQL, under the column's collation, as routing finds it.
+        const redirectFrom = async (path: string) =>
+          (
+            await tx
+              .select()
+              .from(redirects)
+              .where(eq(redirects.fromPath, path))
+              .limit(1)
+          )[0];
+        const claim = await redirectFrom(newPath);
+        // An active redirect from the new address would hide the page there.
+        // One that leads back to this page's address (a rename undone) gives
+        // way; one that leads elsewhere keeps someone else's old links working.
+        if (claim?.active && claim.toPath !== oldPath)
+          return failure(
+            409,
+            'page.slug_redirected',
+            'A redirect already leaves from this address. Remove it on the redirects screen first.',
+            { path: newPath }
+          );
+        // Another spelling of the new address would hide the page as well;
+        // only the redirect this page left behind gives way, above.
+        const spelling = redirectSpelling(
+          existing.filter((entry) => entry.active && entry.id !== claim?.id),
+          newPath
         );
-      if (affectedRowCount(saved) !== 1)
-        return failure(
-          409,
-          'page.changed_elsewhere',
-          'This page changed elsewhere. Read it again before changing its address.'
-        );
+        if (spelling)
+          return failure(
+            409,
+            'page.slug_redirected',
+            'A redirect already leaves from this address. Remove it on the redirects screen first.',
+            { path: spelling.fromPath }
+          );
 
-      const [publication] = await tx
-        .select()
-        .from(pagePublications)
-        .where(eq(pagePublications.pageId, page.id))
-        .limit(1)
-        .for('update');
-      if (publication) {
-        const snapshot = {
-          ...fromJsonColumn<Record<string, unknown>>(publication.snapshot),
-          slug
-        };
-        await tx
-          .update(pagePublications)
-          .set({ slug, snapshot })
-          .where(eq(pagePublications.id, publication.id));
-      }
-
-      // A pending schedule of the current draft stays current: the worker
-      // would otherwise read the version bump as a newer draft.
-      const [pending] = await tx
-        .select({
-          id: pagePublicationSchedules.id,
-          snapshot: pagePublicationSchedules.snapshot
-        })
-        .from(pagePublicationSchedules)
-        .where(pendingPageSchedule(page.id))
-        .limit(1)
-        .for('update');
-      const pendingSnapshot = pending
-        ? fromJsonColumn<Record<string, unknown>>(pending.snapshot)
-        : undefined;
-      if (pending && pendingSnapshot?.lockVersion === page.lockVersion)
-        await tx
-          .update(pagePublicationSchedules)
+        const now = new Date();
+        const nextVersion = page.lockVersion + 1;
+        const saved = await tx
+          .update(pages)
+          // A seed run must not move the page back to its seeded address.
           .set({
-            snapshot: { ...pendingSnapshot, slug, lockVersion: nextVersion },
+            slug,
+            lockVersion: nextVersion,
+            editedSinceSeed: true,
             updatedAt: now
           })
-          .where(eq(pagePublicationSchedules.id, pending.id));
+          .where(
+            and(eq(pages.id, page.id), eq(pages.lockVersion, page.lockVersion))
+          );
+        if (affectedRowCount(saved) !== 1)
+          return failure(
+            409,
+            'page.changed_elsewhere',
+            'This page changed elsewhere. Read it again before changing its address.'
+          );
 
-      if (claim?.toPath === oldPath)
-        await tx.delete(redirects).where(eq(redirects.id, claim.id));
-      // Links that already led to the old address reach the page in one hop.
-      const retargeted = existing.filter(
-        (entry) => entry.toPath === oldPath && entry.id !== claim?.id
-      );
-      for (const entry of retargeted) {
-        await tx
-          .update(redirects)
-          .set({
-            toPath: newPath,
-            lockVersion: entry.lockVersion + 1,
-            updatedAt: now
+        const [publication] = await tx
+          .select()
+          .from(pagePublications)
+          .where(eq(pagePublications.pageId, page.id))
+          .limit(1)
+          .for('update');
+        if (publication) {
+          const snapshot = {
+            ...fromJsonColumn<Record<string, unknown>>(publication.snapshot),
+            slug
+          };
+          await tx
+            .update(pagePublications)
+            .set({ slug, snapshot })
+            .where(eq(pagePublications.id, publication.id));
+        }
+
+        // A pending schedule of the current draft stays current: the worker
+        // would otherwise read the version bump as a newer draft.
+        const [pending] = await tx
+          .select({
+            id: pagePublicationSchedules.id,
+            snapshot: pagePublicationSchedules.snapshot
           })
-          .where(eq(redirects.id, entry.id));
-      }
-      // A page nobody could visit leaves no links behind to keep working.
-      let redirect: PageSlugChange['redirect'] = null;
-      if (publication) {
-        redirect = { fromPath: oldPath, toPath: newPath };
-        const previous = await redirectFrom(oldPath);
-        if (previous) {
+          .from(pagePublicationSchedules)
+          .where(pendingPageSchedule(page.id))
+          .limit(1)
+          .for('update');
+        const pendingSnapshot = pending
+          ? fromJsonColumn<Record<string, unknown>>(pending.snapshot)
+          : undefined;
+        if (pending && pendingSnapshot?.lockVersion === page.lockVersion)
+          await tx
+            .update(pagePublicationSchedules)
+            .set({
+              snapshot: { ...pendingSnapshot, slug, lockVersion: nextVersion },
+              updatedAt: now
+            })
+            .where(eq(pagePublicationSchedules.id, pending.id));
+
+        if (claim?.toPath === oldPath)
+          await tx.delete(redirects).where(eq(redirects.id, claim.id));
+        // Links that already led to the old address reach the page in one hop.
+        const retargeted = existing.filter(
+          (entry) => entry.toPath === oldPath && entry.id !== claim?.id
+        );
+        for (const entry of retargeted) {
           await tx
             .update(redirects)
             .set({
               toPath: newPath,
-              statusCode: 308,
-              active: true,
-              lockVersion: previous.lockVersion + 1,
+              lockVersion: entry.lockVersion + 1,
               updatedAt: now
             })
-            .where(eq(redirects.id, previous.id));
-        } else {
-          await tx.insert(redirects).values({
-            id: randomUUID(),
-            fromPath: oldPath,
-            toPath: newPath,
-            statusCode: 308,
-            active: true,
-            lockVersion: 1,
-            createdBy: actor.userId
-          });
+            .where(eq(redirects.id, entry.id));
         }
-      }
+        // A page nobody could visit leaves no links behind to keep working.
+        let redirect: PageSlugChange['redirect'] = null;
+        if (publication) {
+          redirect = { fromPath: oldPath, toPath: newPath };
+          const previous = await redirectFrom(oldPath);
+          if (previous) {
+            await tx
+              .update(redirects)
+              .set({
+                toPath: newPath,
+                statusCode: 308,
+                active: true,
+                lockVersion: previous.lockVersion + 1,
+                updatedAt: now
+              })
+              .where(eq(redirects.id, previous.id));
+          } else {
+            await tx.insert(redirects).values({
+              id: randomUUID(),
+              fromPath: oldPath,
+              toPath: newPath,
+              statusCode: 308,
+              active: true,
+              lockVersion: 1,
+              createdBy: actor.userId
+            });
+          }
+        }
 
-      const links = await tx
-        .select({
-          id: navigationItems.id,
-          lockVersion: navigationItems.lockVersion
-        })
-        .from(navigationItems)
-        .where(
-          and(
-            eq(navigationItems.locale, page.locale),
-            eq(navigationItems.href, oldPath),
-            eq(navigationItems.external, false)
-          )
-        )
-        .for('update');
-      for (const link of links) {
-        await tx
-          .update(navigationItems)
-          .set({
-            href: newPath,
-            lockVersion: link.lockVersion + 1,
-            editedSinceSeed: true,
-            updatedAt: now
+        const links = await tx
+          .select({
+            id: navigationItems.id,
+            lockVersion: navigationItems.lockVersion
           })
-          .where(eq(navigationItems.id, link.id));
-      }
-
-      await tx.insert(auditEvents).values({
-        id: randomUUID(),
-        actorId: actor.userId,
-        action: 'page.change-slug',
-        entityType: 'page',
-        entityId: page.id,
-        payload: {
-          locale: page.locale,
-          fromSlug: page.slug,
-          toSlug: slug,
-          redirectCreated: Boolean(redirect),
-          redirectsRetargeted: retargeted.length,
-          navigationItemsUpdated: links.length,
-          surface: actor.surface,
-          apiKeyId: actor.apiKeyId
-        },
-        ipAddress: actor.ipAddress
-      });
-      return {
-        ok: true,
-        status: 200,
-        data: {
-          pageId: page.id,
-          locale: page.locale,
-          slug,
-          path: newPath,
-          previousPath: oldPath,
-          lockVersion: nextVersion,
-          redirect,
-          redirectsRetargeted: retargeted.length,
-          navigationItemsUpdated: links.length
+          .from(navigationItems)
+          .where(
+            and(
+              eq(navigationItems.locale, page.locale),
+              eq(navigationItems.href, oldPath),
+              eq(navigationItems.external, false)
+            )
+          )
+          .for('update');
+        for (const link of links) {
+          await tx
+            .update(navigationItems)
+            .set({
+              href: newPath,
+              lockVersion: link.lockVersion + 1,
+              editedSinceSeed: true,
+              updatedAt: now
+            })
+            .where(eq(navigationItems.id, link.id));
         }
-      };
-    });
+
+        await tx.insert(auditEvents).values({
+          id: randomUUID(),
+          actorId: actor.userId,
+          action: 'page.change-slug',
+          entityType: 'page',
+          entityId: page.id,
+          payload: {
+            locale: page.locale,
+            fromSlug: page.slug,
+            toSlug: slug,
+            redirectCreated: Boolean(redirect),
+            redirectsRetargeted: retargeted.length,
+            navigationItemsUpdated: links.length,
+            surface: actor.surface,
+            apiKeyId: actor.apiKeyId
+          },
+          ipAddress: actor.ipAddress
+        });
+        return {
+          ok: true,
+          status: 200,
+          data: {
+            pageId: page.id,
+            locale: page.locale,
+            slug,
+            path: newPath,
+            previousPath: oldPath,
+            lockVersion: nextVersion,
+            redirect,
+            redirectsRetargeted: retargeted.length,
+            navigationItemsUpdated: links.length
+          }
+        };
+      }
+    );
   } catch (cause) {
     if (isDuplicateKeyError(cause)) return slugTaken();
     throw cause;

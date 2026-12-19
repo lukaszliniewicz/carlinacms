@@ -125,13 +125,14 @@ const registry = createCmsRegistry({
 
 async function loadEngine() {
   await import('$lib/site/application');
-  const [database, baseline, records, operations, publicReads] =
+  const [database, baseline, records, operations, publicReads, auth] =
     await Promise.all([
       import('@carlinacms/sveltekit/server/db'),
       import('@carlinacms/sveltekit/server/site-baseline'),
       import('@carlinacms/sveltekit/server/collections/records'),
       import('@carlinacms/sveltekit/server/collections/operations'),
-      import('@carlinacms/sveltekit/server/collections/public')
+      import('@carlinacms/sveltekit/server/collections/public'),
+      import('@carlinacms/sveltekit/server/api/auth')
     ]);
   return {
     pool: database.pool,
@@ -144,7 +145,8 @@ async function loadEngine() {
     ),
     loadCollectionList: publicReads.loadCollectionList,
     loadCollectionRecord: publicReads.loadCollectionRecord,
-    runtime: publicReads.createCollectionsRuntime(registry)
+    runtime: publicReads.createCollectionsRuntime(registry),
+    runIdempotentOperation: auth.runIdempotentOperation
   };
 }
 
@@ -757,5 +759,71 @@ describe('collections', () => {
       expect(values).not.toHaveProperty('summary');
       expect(values).not.toHaveProperty('cover');
     }
+  });
+
+  it('answers busy or a conflict, never a server error, when an API save meets a record changed since the request began', async () => {
+    const record = data<Post>(
+      await faqStore().create(
+        { values: { question: 'Why?', answer: 'Because.' } },
+        actor('admin')
+      )
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let entered!: () => void;
+    const inside = new Promise<void>((resolve) => (entered = resolve));
+    // The envelope's first read (its idempotency lookup) fixes its snapshot;
+    // the direct save then commits a newer version of the same record before
+    // the envelope's save reaches it.
+    const enveloped = engine.runIdempotentOperation(
+      { id: 'collections-envelope-credential' } as never,
+      'collections-envelope-0001',
+      'PATCH\n/faqs',
+      async () => {
+        entered();
+        await gate;
+        const result = await faqStore().save(
+          record.id,
+          {
+            lockVersion: record.lockVersion,
+            values: { question: 'Through the API', answer: 'x' }
+          },
+          'save',
+          actor('admin')
+        );
+        return {
+          status: result.ok ? 200 : Number(result.status),
+          body: result
+        };
+      }
+    );
+    await inside;
+    try {
+      expect(
+        await faqStore().save(
+          record.id,
+          {
+            lockVersion: record.lockVersion,
+            values: { question: 'Direct', answer: 'y' }
+          },
+          'save',
+          actor('admin')
+        )
+      ).toMatchObject({ ok: true });
+    } finally {
+      // Let the envelope finish even when the direct save failed.
+      release();
+    }
+    // MariaDB refuses the envelope's write as a changed record and the
+    // envelope answers busy; MySQL's locking read sees the new version and
+    // the store answers its own conflict.
+    const outcome = await enveloped;
+    if (outcome.ok) expect(outcome.status).toBe(409);
+    else expect(outcome).toMatchObject({ status: 503, code: 'busy' });
+    expect(
+      data<Post & { values: { question: string } }>(
+        await faqStore().get(record.id)
+      ).values.question
+    ).toBe('Direct');
   });
 });

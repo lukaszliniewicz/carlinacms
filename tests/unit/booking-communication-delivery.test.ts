@@ -293,6 +293,66 @@ describe('Booking communication durable delivery handler', () => {
     expect(repo.crm).toHaveLength(1);
   });
 
+  it("hands the job's shutdown signal to the mail provider call", async () => {
+    const shutdown = new AbortController();
+    const mail = mailDelivery(async () => ({ acceptedAt: NOW }));
+    const { handler } = handlerFor(
+      { kind: 'send', dispatch: snapshot() },
+      mail,
+      crmTimeline()
+    );
+
+    await handler({ ...context(), signal: shutdown.signal });
+
+    expect(mail.sendTransactional).toHaveBeenCalledWith(expect.anything(), {
+      signal: shutdown.signal
+    });
+  });
+
+  it('treats a shutdown seen before submission as retryable, not uncertain', async () => {
+    const shutdown = new AbortController();
+    shutdown.abort();
+    const mail = mailDelivery(async () => {
+      throw new DOMException('Aborted', 'AbortError');
+    });
+    const { handler, repo } = handlerFor(
+      { kind: 'send', dispatch: snapshot() },
+      mail,
+      crmTimeline()
+    );
+
+    await expect(
+      handler({ ...context(), signal: shutdown.signal })
+    ).rejects.toMatchObject({ retryable: true });
+    expect(repo.failures).toMatchObject([{ failureCode: 'retryable' }]);
+    // Nothing was handed to the provider, so the adapter was not called.
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it('treats a shutdown during the first lease renewal as retryable, without calling the provider', async () => {
+    const shutdown = new AbortController();
+    const mail = mailDelivery(async () => {
+      throw new DOMException('Aborted', 'AbortError');
+    });
+    const { handler, repo } = handlerFor(
+      { kind: 'send', dispatch: snapshot() },
+      mail,
+      crmTimeline()
+    );
+    const ctx = context();
+    // The shutdown arrives after the check before submission, while the
+    // heartbeat renews the lease for the first time.
+    ctx.renewLease.mockImplementationOnce(async () => {
+      shutdown.abort();
+    });
+
+    await expect(
+      handler({ ...ctx, signal: shutdown.signal })
+    ).rejects.toMatchObject({ retryable: true });
+    expect(repo.failures).toMatchObject([{ failureCode: 'retryable' }]);
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
   it('forwards an optional HTML alternative with the persisted plain text', async () => {
     const html = '<!doctype html><html><body><p>Hello</p></body></html>';
     const dispatch = { ...snapshot(), html };

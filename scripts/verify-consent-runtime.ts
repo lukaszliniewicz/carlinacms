@@ -809,6 +809,25 @@ try {
     ).ok,
     true
   );
+  const repeatedDocumentCreate = await catalogueAdmin.writeDocument(
+    {
+      id: 'admin-privacy-document',
+      code: 'admin-privacy-notice' as never,
+      kind: 'privacy-notice',
+      enabled: true
+    },
+    catalogueAdminActor
+  );
+  assert.equal(
+    repeatedDocumentCreate.ok,
+    false,
+    'a create of an existing catalogue document must be refused'
+  );
+  assert.equal(
+    repeatedDocumentCreate.ok === false && repeatedDocumentCreate.code,
+    'conflict',
+    'a repeated create is a refusal, not a stale version to retry'
+  );
   assert.equal(
     (
       await catalogueAdmin.createDraftVersion(
@@ -838,6 +857,27 @@ try {
       )
     ).ok,
     true
+  );
+  const repeatedLocalizationCreate =
+    await catalogueAdmin.writeDraftLocalization(
+      'admin-privacy-version',
+      {
+        id: 'admin-privacy-localization-pl',
+        locale: 'pl',
+        title: 'Druga treść.',
+        bodyHtml: '<p>Druga treść.</p>'
+      },
+      catalogueAdminActor
+    );
+  assert.equal(
+    repeatedLocalizationCreate.ok,
+    false,
+    'a create of an existing localization must be refused'
+  );
+  assert.equal(
+    repeatedLocalizationCreate.ok === false && repeatedLocalizationCreate.code,
+    'conflict',
+    'a repeated localization create is a refusal, not a stale version'
   );
   assert.equal(
     (
@@ -890,21 +930,21 @@ try {
   assert.equal(serializedCatalogueAudit.includes('Prywatność testowa'), false);
   assert.equal(serializedCatalogueAudit.includes('contentHash'), false);
   assert.equal(serializedCatalogueAudit.includes('should-not-persist'), false);
+  const staleAdminWrite = await catalogueAdmin.writeDocument(
+    {
+      id: 'admin-privacy-document',
+      code: 'admin-privacy-notice' as never,
+      kind: 'privacy-notice',
+      enabled: false,
+      expectedLockVersion: 1
+    },
+    catalogueAdminActor
+  );
+  assert.equal(staleAdminWrite.ok, false, 'a stale admin write must conflict');
   assert.equal(
-    (
-      await catalogueAdmin.writeDocument(
-        {
-          id: 'admin-privacy-document',
-          code: 'admin-privacy-notice' as never,
-          kind: 'privacy-notice',
-          enabled: false,
-          expectedLockVersion: 1
-        },
-        catalogueAdminActor
-      )
-    ).ok,
-    false,
-    'a stale admin write must conflict'
+    staleAdminWrite.ok === false && staleAdminWrite.code,
+    'consent.changed_elsewhere',
+    'a stale admin write says the record changed, not a bare conflict'
   );
   const [auditCountAfterStaleRows] = await pool.query(
     "SELECT COUNT(*) AS count FROM audit_events WHERE action LIKE 'consent.%'"
@@ -961,6 +1001,33 @@ try {
     rolledBackDocumentRows,
     [{ kind: 'other', enabled: 1, lock_version: 3 }],
     'an audit failure must roll back the catalogue update in the same transaction'
+  );
+  const purposeInput = {
+    id: 'runtime-purpose',
+    code: 'runtime-purpose' as never,
+    categoryCode: 'required' as never,
+    policyCode: 'runtime-policy' as never,
+    labelMessageKey: 'consent.purpose.runtime',
+    active: true,
+    sortOrder: 10
+  };
+  assert.notEqual(
+    await preferenceRepository.writePurpose(purposeInput, catalogueAdminActor),
+    null,
+    'a first-time purpose create must write the purpose'
+  );
+  assert.equal(
+    await preferenceRepository.writePurpose(purposeInput, catalogueAdminActor),
+    null,
+    'a create of an existing purpose is refused, not reported as changed'
+  );
+  const [purposeAfterCreate] = await pool.query(
+    "SELECT lock_version, sort_order FROM consent_purposes WHERE id = 'runtime-purpose'"
+  );
+  assert.deepEqual(
+    purposeAfterCreate,
+    [{ lock_version: 1, sort_order: 10 }],
+    'a refused purpose create must not overwrite the stored purpose'
   );
 
   for (const suffix of ['000', '499', '500', '999'] as const) {
@@ -2098,6 +2165,16 @@ try {
     ).ok,
     true
   );
+  const staleBind = await evidence.bindSubject({
+    subjectId: 'consent-subject-rp',
+    partyId: 'party-restricted-projection',
+    expectedLockVersion: 9
+  });
+  assert.equal(
+    staleBind.ok === false && staleBind.code,
+    'consent.changed_elsewhere',
+    'binding at a stale version says the subject changed'
+  );
   assert.equal(
     (
       await evidence.bindSubject({
@@ -2107,6 +2184,16 @@ try {
       })
     ).ok,
     true
+  );
+  const rebind = await evidence.bindSubject({
+    subjectId: 'consent-subject-rp',
+    partyId: 'party-another',
+    expectedLockVersion: 2
+  });
+  assert.equal(
+    rebind.ok === false && rebind.code,
+    'conflict',
+    'a subject bound to another party is a refusal, not a stale version'
   );
   assert.equal(
     (

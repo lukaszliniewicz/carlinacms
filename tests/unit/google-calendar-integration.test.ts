@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   GOOGLE_CALENDAR_LIST_READ_SCOPE,
@@ -9,6 +9,7 @@ import {
   GoogleCalendarIntegrationError,
   createGoogleCalendarApiClient,
   createGoogleCalendarOAuthClient,
+  createGoogleCalendarPublicationAdapter,
   googleCalendarCmsModule,
   googleCalendarWatchTokenHash,
   isVerifiedGoogleCalendarNotification,
@@ -96,6 +97,161 @@ describe('Google Calendar integration', () => {
         GOOGLE_CALENDAR_LIST_READ_SCOPE
       ])
     );
+  });
+
+  it('cancels a slow provider request when the worker signals shutdown', async () => {
+    const shutdown = new AbortController();
+    const seen: AbortSignal[] = [];
+    const client = createGoogleCalendarApiClient({
+      calendarId,
+      permissionProfile: 'shared',
+      accessTokenProvider: tokenProvider,
+      publicationSummary: 'Seaside Villa — unavailable',
+      // The client's own timeout is far away; only the shutdown can end it.
+      timeoutMilliseconds: 60_000,
+      fetch: (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          const signal = init!.signal!;
+          seen.push(signal);
+          signal.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          );
+        })
+    });
+    const syncing = client.sync(
+      { mode: 'full', timeMin: '2026-08-01T00:00:00.000Z' },
+      { checkpoint: async () => undefined, signal: shutdown.signal }
+    );
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    shutdown.abort();
+    await expect(syncing).rejects.toMatchObject({ retryable: true });
+    const secondShutdown = new AbortController();
+    const publishing = client.publish(
+      {
+        publicationKey: 'a'.repeat(64),
+        sourceRevision: 1,
+        state: 'active',
+        startDate: '2026-09-10',
+        endDate: '2026-09-12'
+      },
+      { signal: secondShutdown.signal }
+    );
+    await vi.waitFor(() => expect(seen).toHaveLength(2));
+    expect(seen[1]!.aborted).toBe(false);
+    // The second request saw a signal of its own, which can be cancelled
+    // without touching the first: end it and wait, so no request outlives
+    // the test.
+    secondShutdown.abort();
+    await expect(publishing).rejects.toMatchObject({ retryable: true });
+  });
+
+  it('stops waiting for a token provider that never settles when the worker stops', async () => {
+    const shutdown = new AbortController();
+    const providerFetch = vi.fn(async () =>
+      json({ kind: 'calendar#calendarList', items: [] })
+    );
+    const client = createGoogleCalendarApiClient({
+      calendarId,
+      permissionProfile: 'shared',
+      accessTokenProvider: {
+        getAccessToken: () => new Promise<string>(() => undefined)
+      },
+      publicationSummary: 'Seaside Villa — unavailable',
+      timeoutMilliseconds: 60_000,
+      fetch: providerFetch
+    });
+    const syncing = client.sync(
+      { mode: 'full', timeMin: '2026-08-01T00:00:00.000Z' },
+      { checkpoint: async () => undefined, signal: shutdown.signal }
+    );
+    // The client is waiting for the token; nothing reached the provider.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(providerFetch).not.toHaveBeenCalled();
+    shutdown.abort();
+    await expect(syncing).rejects.toMatchObject({ retryable: true });
+    expect(providerFetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps cancellation retryable while a 403 body is being read', async () => {
+    const shutdown = new AbortController();
+    const seen: AbortSignal[] = [];
+    const client = createGoogleCalendarApiClient({
+      calendarId,
+      permissionProfile: 'shared',
+      accessTokenProvider: tokenProvider,
+      publicationSummary: 'Seaside Villa — unavailable',
+      timeoutMilliseconds: 60_000,
+      fetch: async (_input, init) => {
+        const signal = init!.signal!;
+        seen.push(signal);
+        // A complete-looking 403 whose body never ends: only cancelling the
+        // request ends the read, and that is not evidence about permission.
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"error":'));
+            signal.addEventListener('abort', () =>
+              controller.error(new DOMException('Aborted', 'AbortError'))
+            );
+          }
+        });
+        return new Response(body, {
+          status: 403,
+          headers: { 'content-type': 'application/json' }
+        });
+      }
+    });
+    const syncing = client.sync(
+      { mode: 'full', timeMin: '2026-08-01T00:00:00.000Z' },
+      { checkpoint: async () => undefined, signal: shutdown.signal }
+    );
+    await vi.waitFor(() => expect(seen).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    shutdown.abort();
+    await expect(syncing).rejects.toMatchObject({ retryable: true });
+  });
+
+  it('passes the job signal from the publication adapter to the provider client', async () => {
+    const shutdown = new AbortController();
+    const client = {
+      publish: vi.fn(async () => ({
+        kind: 'created' as const,
+        providerEventReference: 'event12345',
+        evidenceHash: 'a'.repeat(64)
+      })),
+      cancelPublication: vi.fn(async () => ({
+        kind: 'cancelled' as const,
+        providerEventReference: 'event12345',
+        evidenceHash: 'b'.repeat(64)
+      }))
+    };
+    const adapter = createGoogleCalendarPublicationAdapter(client as never);
+    const context = {
+      checkpoint: async () => undefined,
+      signal: shutdown.signal
+    };
+    await adapter.publish(
+      {
+        publicationKey: 'a'.repeat(64),
+        sourceRevision: 1,
+        startDate: '2026-09-10',
+        endDate: '2026-09-12'
+      } as never,
+      context
+    );
+    await adapter.cancel(
+      {
+        publicationKeyHash: 'a'.repeat(64),
+        sourceRevision: 2,
+        providerEventReference: 'event12345'
+      } as never,
+      context
+    );
+    expect(client.publish).toHaveBeenCalledWith(expect.anything(), {
+      signal: shutdown.signal
+    });
+    expect(client.cancelPublication).toHaveBeenCalledWith(expect.anything(), {
+      signal: shutdown.signal
+    });
   });
 
   it('verifies the exact configured target and required writer role without exposing its ID', async () => {

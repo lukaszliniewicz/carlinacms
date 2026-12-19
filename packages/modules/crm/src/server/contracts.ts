@@ -1,5 +1,6 @@
 import type {
   PartyCandidate,
+  PartyDirectoryError,
   PartyCanonicalResolution,
   PartyDirectoryContract,
   PartyDirectoryResult,
@@ -163,6 +164,23 @@ export interface CrmExactCandidateLookup {
   readonly limit: number;
 }
 
+/**
+ * The directory contract's failure, with the one distinction CRM's own
+ * administration needs and the contract's vocabulary lacks: a `conflict` that
+ * is the party's version having moved after the caller read it. The party
+ * directory service removes `reason`, so the contract's callers never see it.
+ */
+export interface CrmPartyDirectoryError extends PartyDirectoryError {
+  readonly reason?: 'changed';
+}
+
+export type CrmPartyUpsertResult =
+  | Extract<
+      PartyDirectoryResult<UpsertPartyBySourceKeyResult>,
+      { readonly ok: true }
+    >
+  | { readonly ok: false; readonly error: CrmPartyDirectoryError };
+
 export interface CrmPartyDirectoryRepository {
   resolveCanonicalParty(
     request: ResolvePartyRequest
@@ -176,7 +194,7 @@ export interface CrmPartyDirectoryRepository {
   upsertBySourceKey(
     snapshot: CrmNormalizedPartySnapshot,
     context: CrmWriteContext
-  ): Promise<PartyDirectoryResult<UpsertPartyBySourceKeyResult>>;
+  ): Promise<CrmPartyUpsertResult>;
 }
 
 export interface CrmWriteContext {

@@ -172,6 +172,7 @@ export type BookingResult<T> =
         | 'forbidden'
         | 'not-found'
         | 'conflict'
+        | 'booking.changed_elsewhere'
         | 'unavailable';
       readonly message: string;
     };
@@ -906,6 +907,14 @@ export type BookingMutation<T> =
     }
   | {
       readonly kind: 'not-found' | 'conflict' | 'unavailable';
+    }
+  | {
+      /**
+       * The record's version moved after the caller read it, while its state
+       * still allowed the change. Reading again and resending can succeed,
+       * unlike a `conflict`, which a refused state repeats.
+       */
+      readonly kind: 'changed';
     };
 
 export interface BookingAdminService {

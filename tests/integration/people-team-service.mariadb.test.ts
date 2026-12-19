@@ -1465,6 +1465,7 @@ describe('People team service MariaDB behaviour', () => {
       await expect(unconfigured.listTeamMembers()).resolves.toEqual({
         ok: false,
         status: 503,
+        code: 'database_not_configured',
         message: 'The database is not configured.'
       });
     } finally {

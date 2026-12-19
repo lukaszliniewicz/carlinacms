@@ -164,6 +164,55 @@ describe('iCalendar availability integration', () => {
     }
   });
 
+  it('cancels a slow feed request when the worker signals shutdown', async () => {
+    const shutdown = new AbortController();
+    const client = createICalendarFeedClient({
+      feedUrl: 'https://calendar.example.test/private/token.ics',
+      allowedOrigins: ['https://calendar.example.test'],
+      // The client's own timeout is far away; only the shutdown can end it.
+      timeoutMilliseconds: 60_000,
+      fetch: (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          );
+        })
+    });
+    const reading = client.read(undefined, { signal: shutdown.signal });
+    shutdown.abort();
+    await expect(reading).rejects.toMatchObject({ retryable: true });
+  });
+
+  it('classifies an abort after the headers as a retryable feed timeout', async () => {
+    const client = createICalendarFeedClient({
+      feedUrl: 'https://calendar.example.test/private/token.ics',
+      allowedOrigins: ['https://calendar.example.test'],
+      fetch: vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode('BEGIN:VCALENDAR\r\n')
+              );
+            },
+            pull(controller) {
+              controller.error(
+                new DOMException('The client went away.', 'AbortError')
+              );
+            }
+          }),
+          { status: 200, headers: { 'content-type': 'text/calendar' } }
+        )
+      )
+    });
+    // The body read rejects with the raw abort reason; direct callers must
+    // still receive the feed client's typed, retryable answer.
+    await expect(client.read()).rejects.toMatchObject({
+      code: 'timeout',
+      retryable: true
+    });
+  });
+
   it('sends conditional requests and handles a bounded snapshot and 304', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

@@ -77,7 +77,14 @@ export interface ICalendarFeedReadRequest {
 export interface ICalendarFeedClient {
   /** Binds conditional cursors to the local interpretation of a provider feed. */
   readonly snapshotProfile?: 'airbnb-reservations-v1';
-  read(request?: ICalendarFeedReadRequest): Promise<ICalendarFeedReadResult>;
+  /**
+   * Read the feed. `options.signal` aborts the request when a worker shuts
+   * down, in addition to the client's own timeout.
+   */
+  read(
+    request?: ICalendarFeedReadRequest,
+    options?: { readonly signal?: AbortSignal }
+  ): Promise<ICalendarFeedReadResult>;
 }
 
 export interface ICalendarFeedClientConfig {

@@ -165,6 +165,7 @@ export type CalendarResult<T> =
           | 'invalid-input'
           | 'not-found'
           | 'conflict'
+          | 'calendar.changed_elsewhere'
           | 'unavailable'
           | 'calendar.connection.configuration_mismatch';
         readonly field?: string;
@@ -180,7 +181,15 @@ export type CalendarRepositoryResult<T> =
       readonly created: boolean;
       readonly replayed: boolean;
     }
-  | { readonly kind: 'not-found' | 'conflict' | 'unavailable' };
+  | { readonly kind: 'not-found' | 'conflict' | 'unavailable' }
+  | {
+      /**
+       * The record's version moved after the caller read it, while its state
+       * still allowed the change. Reading again and resending can succeed,
+       * unlike a `conflict`, which a refused state repeats.
+       */
+      readonly kind: 'changed';
+    };
 
 export interface CalendarSyncStateRecord extends CalendarSyncStateSummary {
   readonly cursor?: CalendarProtectedValue;

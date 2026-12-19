@@ -13,6 +13,7 @@ import {
 import { contentEntries, newsAuthors } from './db-schema';
 import { mapDbPage } from '@carlinacms/sveltekit/server/content/repository';
 import { validateForPublish } from '@carlinacms/sveltekit/server/content/validation';
+import { staleScheduleVersion } from '@carlinacms/sveltekit/server/content/page-schedule-service';
 import { createArticleDraft } from './article-writer';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 import type {
@@ -34,10 +35,6 @@ type ArticleResult<T> =
       details?: Record<string, unknown>;
     };
 
-type ArticleTransaction = Parameters<
-  Parameters<NonNullable<typeof db>['transaction']>[0]
->[0];
-
 const conflictResult = (
   code: string,
   message: string,
@@ -50,31 +47,15 @@ const conflictResult = (
   details: { code, ...details }
 });
 
-/**
- * Refuses a schedule or cancellation made from a stale read: every
- * scheduling, cancellation and publication raises the version, so a
- * publisher holding an older one would undo someone else's decision.
- * Callers hold the article page lock; the schedule row is locked here.
- */
-async function staleScheduleVersion(
-  tx: ArticleTransaction,
-  pageId: string,
-  expected: number
-): Promise<ArticleResult<never> | undefined> {
-  const [row] = await tx
-    .select({ version: pagePublicationSchedules.version })
-    .from(pagePublicationSchedules)
-    .where(eq(pagePublicationSchedules.pageId, pageId))
-    .limit(1)
-    .for('update');
-  const current = row?.version ?? 0;
-  if (current === expected) return undefined;
-  return conflictResult(
+/** The conflict for a schedule or cancellation made from a stale read. */
+const scheduleChanged = (stale: {
+  readonly currentScheduleVersion: number;
+}): ArticleResult<never> =>
+  conflictResult(
     'page.schedule_changed_elsewhere',
     'The scheduled publication changed elsewhere. Read the article again before scheduling or cancelling.',
-    { currentScheduleVersion: current }
+    { currentScheduleVersion: stale.currentScheduleVersion }
   );
-}
 
 export async function listArticles(): Promise<
   ArticleResult<Array<Record<string, unknown>>>
@@ -83,7 +64,8 @@ export async function listArticles(): Promise<
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   const articlePages = await db
     .select()
@@ -184,7 +166,8 @@ export async function updateArticleMetadata(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   const lockVersion = Number(input.lockVersion);
   return db.transaction(
@@ -316,7 +299,8 @@ export async function archiveArticle(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   if (!(actor.canPublish ?? actor.isAdmin))
     return {
@@ -431,7 +415,8 @@ export async function unpublishArticle(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   if (!(actor.canPublish ?? actor.isAdmin))
     return {
@@ -515,7 +500,8 @@ export async function scheduleArticle(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   if (!(actor.canPublish ?? actor.isAdmin))
     return {
@@ -557,7 +543,7 @@ export async function scheduleArticle(
         page.id,
         scheduleVersion
       );
-      if (scheduleConflict) return scheduleConflict;
+      if (scheduleConflict) return scheduleChanged(scheduleConflict);
       const [entry] = await tx
         .select()
         .from(contentEntries)
@@ -712,7 +698,8 @@ export async function cancelArticleSchedule(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   if (!(actor.canPublish ?? actor.isAdmin))
     return {
@@ -743,7 +730,7 @@ export async function cancelArticleSchedule(
         page.id,
         scheduleVersion
       );
-      if (scheduleConflict) return scheduleConflict;
+      if (scheduleConflict) return scheduleChanged(scheduleConflict);
       const now = new Date();
       const cancelled = await tx
         .update(pagePublicationSchedules)

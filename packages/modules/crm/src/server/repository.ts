@@ -6,8 +6,7 @@ import {
   type PartyDirectoryResult,
   type PartySnapshot,
   type ReadPartySnapshotRequest,
-  type ResolvePartyRequest,
-  type UpsertPartyBySourceKeyResult
+  type ResolvePartyRequest
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
@@ -26,6 +25,7 @@ import type {
   CrmExactCandidateLookup,
   CrmNormalizedPartySnapshot,
   CrmPartyDirectoryRepository,
+  CrmPartyUpsertResult,
   CrmRepositoryOptions,
   CrmWriteContext
 } from './contracts';
@@ -58,6 +58,23 @@ function failure<T>(
 
 /** The caught error and at most three causes below it are examined. */
 const CAUSE_DEPTH = 4;
+
+/**
+ * A conflict because the party's version moved after the caller read it. It
+ * is still the contract's `conflict`; `reason` lets CRM's own administration
+ * tell it from a refusal, and the party directory service strips it.
+ */
+function changedFailure(correlationId: string): CrmPartyUpsertResult {
+  return {
+    ok: false,
+    error: {
+      code: 'conflict',
+      retryable: false,
+      correlationId,
+      reason: 'changed'
+    }
+  };
+}
 
 /**
  * Only retry transaction failures that MariaDB identifies as transient. The
@@ -776,261 +793,162 @@ export function createCrmPartyDirectoryRepository(
     snapshot: CrmNormalizedPartySnapshot,
     context: CrmWriteContext,
     retryState: CrmRetryState
-  ): Promise<PartyDirectoryResult<UpsertPartyBySourceKeyResult>> {
-    return database.transaction(
-      async (
-        tx
-      ): Promise<PartyDirectoryResult<UpsertPartyBySourceKeyResult>> => {
-        const sourceRows = await tx
-          .select()
-          .from(crmPartySources)
-          .where(
-            and(
-              eq(crmPartySources.source, snapshot.source),
-              eq(crmPartySources.sourceKey, snapshot.sourceKey)
-            )
+  ): Promise<CrmPartyUpsertResult> {
+    return database.transaction(async (tx): Promise<CrmPartyUpsertResult> => {
+      const sourceRows = await tx
+        .select()
+        .from(crmPartySources)
+        .where(
+          and(
+            eq(crmPartySources.source, snapshot.source),
+            eq(crmPartySources.sourceKey, snapshot.sourceKey)
           )
-          .limit(1)
-          .for('update');
-        const existingSource = sourceRows[0];
-        if (!existingSource) {
-          const partyId = boundedId(context.idFactory);
-          await tx.insert(crmParties).values({
-            id: partyId,
-            kind: snapshot.kind,
-            state: 'active',
-            lockVersion: 1,
-            createdAt: context.now,
-            updatedAt: context.now
-          });
-          await insertSnapshot(tx, partyId, snapshot, context);
-          await tx.insert(crmPartySources).values({
-            id: boundedId(context.idFactory),
-            partyId,
-            source: snapshot.source,
-            sourceKey: snapshot.sourceKey,
-            correlationId: snapshot.auditCorrelationId,
-            firstSeenAt: context.now,
-            lastSeenAt: context.now,
-            createdAt: context.now,
-            updatedAt: context.now
-          });
-          await writeAudit(
-            tx,
-            buildCrmAuditEvent(
-              'crm.party.create',
-              partyId,
-              1,
-              snapshot,
-              context
-            ),
-            context
-          );
-          return ok({
-            outcome: 'created',
-            partyId,
-            version: 1,
-            source: snapshot.source,
-            sourceKey: snapshot.sourceKey,
-            correlationId: snapshot.correlationId
-          });
-        }
+        )
+        .limit(1)
+        .for('update');
+      const existingSource = sourceRows[0];
+      if (!existingSource) {
+        const partyId = boundedId(context.idFactory);
+        await tx.insert(crmParties).values({
+          id: partyId,
+          kind: snapshot.kind,
+          state: 'active',
+          lockVersion: 1,
+          createdAt: context.now,
+          updatedAt: context.now
+        });
+        await insertSnapshot(tx, partyId, snapshot, context);
+        await tx.insert(crmPartySources).values({
+          id: boundedId(context.idFactory),
+          partyId,
+          source: snapshot.source,
+          sourceKey: snapshot.sourceKey,
+          correlationId: snapshot.auditCorrelationId,
+          firstSeenAt: context.now,
+          lastSeenAt: context.now,
+          createdAt: context.now,
+          updatedAt: context.now
+        });
+        await writeAudit(
+          tx,
+          buildCrmAuditEvent('crm.party.create', partyId, 1, snapshot, context),
+          context
+        );
+        return ok({
+          outcome: 'created',
+          partyId,
+          version: 1,
+          source: snapshot.source,
+          sourceKey: snapshot.sourceKey,
+          correlationId: snapshot.correlationId
+        });
+      }
 
-        const loaded = await loadParty(tx, existingSource.partyId, true);
-        if (!loaded) return failure('conflict', snapshot.correlationId);
-        if (
-          loaded.party.kind !== snapshot.kind ||
-          loaded.party.state !== 'active'
-        ) {
-          return failure('conflict', snapshot.correlationId);
-        }
-        if (snapshotComparable(loaded) === incomingComparable(snapshot)) {
-          retryState.rekeyBaseline ??= {
-            contacts: loaded.contacts.map((contact) => ({
-              id: contact.id,
-              kind: contact.kind === 'phone' ? 'phone' : 'email',
-              value: contact.value,
-              lookupKey: contact.lookupKey,
-              lockVersion: contact.lockVersion
-            })),
-            addresses: loaded.addresses.map(({ link, address }) => ({
-              addressId: link.addressId,
-              lookupKey: address.lookupKey,
-              lockVersion: address.lockVersion
-            }))
-          };
-          const rekeyPlan = buildCrmRekeyPlan(
-            retryState.rekeyBaseline.contacts,
-            snapshot.contactPoints,
-            retryState.rekeyBaseline.addresses,
-            snapshot.addresses
-          );
-          if (!rekeyPlan.valid) throw new CrmTransactionConflict();
+      const loaded = await loadParty(tx, existingSource.partyId, true);
+      if (!loaded) return failure('conflict', snapshot.correlationId);
+      if (
+        loaded.party.kind !== snapshot.kind ||
+        loaded.party.state !== 'active'
+      ) {
+        return failure('conflict', snapshot.correlationId);
+      }
+      if (snapshotComparable(loaded) === incomingComparable(snapshot)) {
+        retryState.rekeyBaseline ??= {
+          contacts: loaded.contacts.map((contact) => ({
+            id: contact.id,
+            kind: contact.kind === 'phone' ? 'phone' : 'email',
+            value: contact.value,
+            lookupKey: contact.lookupKey,
+            lockVersion: contact.lockVersion
+          })),
+          addresses: loaded.addresses.map(({ link, address }) => ({
+            addressId: link.addressId,
+            lookupKey: address.lookupKey,
+            lockVersion: address.lockVersion
+          }))
+        };
+        const rekeyPlan = buildCrmRekeyPlan(
+          retryState.rekeyBaseline.contacts,
+          snapshot.contactPoints,
+          retryState.rekeyBaseline.addresses,
+          snapshot.addresses
+        );
+        if (!rekeyPlan.valid) throw new CrmTransactionConflict();
 
-          // Shared address rows are locked and retained in one stable order
-          // before any lookup material changes, limiting deadlock cycles across
-          // concurrent parties and allowing fresh-key re-evaluation.
-          const lockedAddresses: {
-            readonly plan: (typeof rekeyPlan.addresses)[number];
-            readonly row: typeof crmAddresses.$inferSelect;
-            readonly decision: CrmRekeyDecision;
-          }[] = [];
-          for (const plan of rekeyPlan.addresses) {
-            const rows = await tx
-              .select()
-              .from(crmAddresses)
-              .where(eq(crmAddresses.id, plan.addressId))
-              .limit(1)
-              .for('update');
-            const row = rows[0];
-            if (!row) throw new CrmTransactionConflict();
-            const decision = resolveLockedRekey(
-              plan.expectedLookupKey,
-              plan.lookupKey,
-              row.lookupKey
-            );
-            if (decision === 'conflict') throw new CrmTransactionConflict();
-            lockedAddresses.push({ plan, row, decision });
-          }
-          let rekeyed = false;
-          for (const plan of rekeyPlan.contacts) {
-            const stored = loaded.contacts.find(
-              (contact) => contact.id === plan.id
-            );
-            if (!stored) throw new CrmTransactionConflict();
-            const decision = resolveLockedRekey(
-              plan.expectedLookupKey,
-              plan.lookupKey,
-              stored.lookupKey
-            );
-            if (decision === 'conflict') throw new CrmTransactionConflict();
-            if (decision === 'skip') continue;
-            const updated = await tx
-              .update(crmContactPoints)
-              .set({
-                lookupKey: plan.lookupKey,
-                lockVersion: plan.expectedLockVersion + 1,
-                updatedAt: context.now
-              })
-              .where(
-                and(
-                  eq(crmContactPoints.id, plan.id),
-                  eq(crmContactPoints.lockVersion, plan.expectedLockVersion)
-                )
-              );
-            if (affectedRowCount(updated) !== 1)
-              throw new CrmTransactionConflict();
-            rekeyed = true;
-          }
-          for (const { plan, row, decision } of lockedAddresses) {
-            if (decision === 'skip') continue;
-            const updated = await tx
-              .update(crmAddresses)
-              .set({
-                lookupKey: plan.lookupKey,
-                lockVersion: row.lockVersion + 1,
-                updatedAt: context.now
-              })
-              .where(
-                and(
-                  eq(crmAddresses.id, plan.addressId),
-                  eq(crmAddresses.lockVersion, row.lockVersion)
-                )
-              );
-            if (affectedRowCount(updated) !== 1)
-              throw new CrmTransactionConflict();
-            rekeyed = true;
-          }
-          await tx
-            .update(crmPartySources)
+        // Shared address rows are locked and retained in one stable order
+        // before any lookup material changes, limiting deadlock cycles across
+        // concurrent parties and allowing fresh-key re-evaluation.
+        const lockedAddresses: {
+          readonly plan: (typeof rekeyPlan.addresses)[number];
+          readonly row: typeof crmAddresses.$inferSelect;
+          readonly decision: CrmRekeyDecision;
+        }[] = [];
+        for (const plan of rekeyPlan.addresses) {
+          const rows = await tx
+            .select()
+            .from(crmAddresses)
+            .where(eq(crmAddresses.id, plan.addressId))
+            .limit(1)
+            .for('update');
+          const row = rows[0];
+          if (!row) throw new CrmTransactionConflict();
+          const decision = resolveLockedRekey(
+            plan.expectedLookupKey,
+            plan.lookupKey,
+            row.lookupKey
+          );
+          if (decision === 'conflict') throw new CrmTransactionConflict();
+          lockedAddresses.push({ plan, row, decision });
+        }
+        let rekeyed = false;
+        for (const plan of rekeyPlan.contacts) {
+          const stored = loaded.contacts.find(
+            (contact) => contact.id === plan.id
+          );
+          if (!stored) throw new CrmTransactionConflict();
+          const decision = resolveLockedRekey(
+            plan.expectedLookupKey,
+            plan.lookupKey,
+            stored.lookupKey
+          );
+          if (decision === 'conflict') throw new CrmTransactionConflict();
+          if (decision === 'skip') continue;
+          const updated = await tx
+            .update(crmContactPoints)
             .set({
-              correlationId: snapshot.auditCorrelationId,
-              lastSeenAt: context.now,
+              lookupKey: plan.lookupKey,
+              lockVersion: plan.expectedLockVersion + 1,
               updatedAt: context.now
             })
-            .where(eq(crmPartySources.id, existingSource.id));
-          const auditAction = rekeyed
-            ? 'crm.party.rekey'
-            : 'crm.party.unchanged';
-          await writeAudit(
-            tx,
-            buildCrmAuditEvent(
-              auditAction,
-              loaded.party.id,
-              loaded.party.lockVersion,
-              snapshot,
-              context
-            ),
-            context
-          );
-          return ok({
-            outcome: 'unchanged',
-            partyId: loaded.party.id,
-            version: loaded.party.lockVersion,
-            source: snapshot.source,
-            sourceKey: snapshot.sourceKey,
-            correlationId: snapshot.correlationId
-          });
+            .where(
+              and(
+                eq(crmContactPoints.id, plan.id),
+                eq(crmContactPoints.lockVersion, plan.expectedLockVersion)
+              )
+            );
+          if (affectedRowCount(updated) !== 1)
+            throw new CrmTransactionConflict();
+          rekeyed = true;
         }
-        if (
-          snapshot.expectedVersion === undefined ||
-          snapshot.expectedVersion !== loaded.party.lockVersion
-        ) {
-          return failure('conflict', snapshot.correlationId);
+        for (const { plan, row, decision } of lockedAddresses) {
+          if (decision === 'skip') continue;
+          const updated = await tx
+            .update(crmAddresses)
+            .set({
+              lookupKey: plan.lookupKey,
+              lockVersion: row.lockVersion + 1,
+              updatedAt: context.now
+            })
+            .where(
+              and(
+                eq(crmAddresses.id, plan.addressId),
+                eq(crmAddresses.lockVersion, row.lockVersion)
+              )
+            );
+          if (affectedRowCount(updated) !== 1)
+            throw new CrmTransactionConflict();
+          rekeyed = true;
         }
-        if (
-          loaded.provenance.length !== 1 ||
-          loaded.provenance[0]?.id !== existingSource.id
-        ) {
-          return failure('conflict', snapshot.correlationId);
-        }
-
-        const updated = await tx
-          .update(crmParties)
-          .set({
-            lockVersion: loaded.party.lockVersion + 1,
-            updatedAt: context.now
-          })
-          .where(
-            and(
-              eq(crmParties.id, loaded.party.id),
-              eq(crmParties.lockVersion, loaded.party.lockVersion)
-            )
-          );
-        if (affectedRowCount(updated) !== 1)
-          return failure('conflict', snapshot.correlationId);
-
-        const oldAddressIds = [
-          ...new Set(loaded.addresses.map(({ link }) => link.addressId))
-        ].sort(compareStableText);
-        for (const addressId of oldAddressIds) {
-          await tx
-            .select({ id: crmAddresses.id })
-            .from(crmAddresses)
-            .where(eq(crmAddresses.id, addressId))
-            .limit(1)
-            .for('update');
-        }
-        await tx
-          .delete(crmPartyNames)
-          .where(eq(crmPartyNames.partyId, loaded.party.id));
-        await tx
-          .delete(crmContactPoints)
-          .where(eq(crmContactPoints.partyId, loaded.party.id));
-        await tx
-          .delete(crmPartyAddresses)
-          .where(eq(crmPartyAddresses.partyId, loaded.party.id));
-        for (const addressId of oldAddressIds) {
-          const links = await tx
-            .select({ id: crmPartyAddresses.id })
-            .from(crmPartyAddresses)
-            .where(eq(crmPartyAddresses.addressId, addressId))
-            .limit(1)
-            .for('update');
-          if (!links.length)
-            await tx.delete(crmAddresses).where(eq(crmAddresses.id, addressId));
-        }
-        await insertSnapshot(tx, loaded.party.id, snapshot, context);
         await tx
           .update(crmPartySources)
           .set({
@@ -1039,33 +957,118 @@ export function createCrmPartyDirectoryRepository(
             updatedAt: context.now
           })
           .where(eq(crmPartySources.id, existingSource.id));
+        const auditAction = rekeyed ? 'crm.party.rekey' : 'crm.party.unchanged';
         await writeAudit(
           tx,
           buildCrmAuditEvent(
-            'crm.party.update',
+            auditAction,
             loaded.party.id,
-            loaded.party.lockVersion + 1,
+            loaded.party.lockVersion,
             snapshot,
             context
           ),
           context
         );
         return ok({
-          outcome: 'updated',
+          outcome: 'unchanged',
           partyId: loaded.party.id,
-          version: loaded.party.lockVersion + 1,
+          version: loaded.party.lockVersion,
           source: snapshot.source,
           sourceKey: snapshot.sourceKey,
           correlationId: snapshot.correlationId
         });
       }
-    );
+      if (snapshot.expectedVersion === undefined)
+        return failure('conflict', snapshot.correlationId);
+      if (
+        loaded.provenance.length !== 1 ||
+        loaded.provenance[0]?.id !== existingSource.id
+      ) {
+        return failure('conflict', snapshot.correlationId);
+      }
+      if (snapshot.expectedVersion !== loaded.party.lockVersion)
+        return changedFailure(snapshot.correlationId);
+
+      const updated = await tx
+        .update(crmParties)
+        .set({
+          lockVersion: loaded.party.lockVersion + 1,
+          updatedAt: context.now
+        })
+        .where(
+          and(
+            eq(crmParties.id, loaded.party.id),
+            eq(crmParties.lockVersion, loaded.party.lockVersion)
+          )
+        );
+      if (affectedRowCount(updated) !== 1)
+        return changedFailure(snapshot.correlationId);
+
+      const oldAddressIds = [
+        ...new Set(loaded.addresses.map(({ link }) => link.addressId))
+      ].sort(compareStableText);
+      for (const addressId of oldAddressIds) {
+        await tx
+          .select({ id: crmAddresses.id })
+          .from(crmAddresses)
+          .where(eq(crmAddresses.id, addressId))
+          .limit(1)
+          .for('update');
+      }
+      await tx
+        .delete(crmPartyNames)
+        .where(eq(crmPartyNames.partyId, loaded.party.id));
+      await tx
+        .delete(crmContactPoints)
+        .where(eq(crmContactPoints.partyId, loaded.party.id));
+      await tx
+        .delete(crmPartyAddresses)
+        .where(eq(crmPartyAddresses.partyId, loaded.party.id));
+      for (const addressId of oldAddressIds) {
+        const links = await tx
+          .select({ id: crmPartyAddresses.id })
+          .from(crmPartyAddresses)
+          .where(eq(crmPartyAddresses.addressId, addressId))
+          .limit(1)
+          .for('update');
+        if (!links.length)
+          await tx.delete(crmAddresses).where(eq(crmAddresses.id, addressId));
+      }
+      await insertSnapshot(tx, loaded.party.id, snapshot, context);
+      await tx
+        .update(crmPartySources)
+        .set({
+          correlationId: snapshot.auditCorrelationId,
+          lastSeenAt: context.now,
+          updatedAt: context.now
+        })
+        .where(eq(crmPartySources.id, existingSource.id));
+      await writeAudit(
+        tx,
+        buildCrmAuditEvent(
+          'crm.party.update',
+          loaded.party.id,
+          loaded.party.lockVersion + 1,
+          snapshot,
+          context
+        ),
+        context
+      );
+      return ok({
+        outcome: 'updated',
+        partyId: loaded.party.id,
+        version: loaded.party.lockVersion + 1,
+        source: snapshot.source,
+        sourceKey: snapshot.sourceKey,
+        correlationId: snapshot.correlationId
+      });
+    });
   }
 
   async function upsertBySourceKey(
     snapshot: CrmNormalizedPartySnapshot,
     context: CrmWriteContext
-  ): Promise<PartyDirectoryResult<UpsertPartyBySourceKeyResult>> {
+  ): Promise<CrmPartyUpsertResult> {
     const retryState: CrmRetryState = {};
     for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
       try {

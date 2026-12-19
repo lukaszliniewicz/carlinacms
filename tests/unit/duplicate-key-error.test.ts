@@ -107,6 +107,15 @@ describe('service conflict mapping', () => {
       pool: null,
       databaseConfigured: true
     }));
+    // The named lock needs a real connection (tests/database covers it); here
+    // the guarded transaction runs as the plain one.
+    vi.doMock('@carlinacms/sveltekit/server/content/redirect-lock', () => ({
+      redirectGuardedTransaction: (
+        _guarded: boolean,
+        work: Parameters<typeof transaction>[0],
+        config?: unknown
+      ) => transaction(work, config)
+    }));
     vi.resetModules();
     const { createRedirect } =
       await import('@carlinacms/sveltekit/server/redirect-service');
@@ -129,5 +138,6 @@ describe('service conflict mapping', () => {
     transaction.mockRejectedValueOnce(deadlock);
     await expect(createRedirect(input, actor)).rejects.toBe(deadlock);
     vi.doUnmock('@carlinacms/sveltekit/server/db');
+    vi.doUnmock('@carlinacms/sveltekit/server/content/redirect-lock');
   });
 });

@@ -452,6 +452,14 @@ export type PaymentsCancelObligationResult =
       readonly kind: 'applied' | 'replay';
       readonly obligation: PaymentsObligationRecord;
     }
+  | {
+      /**
+       * The obligation's lock version moved after the caller read it, while
+       * its owner and state still allowed the cancellation. A `conflict` is
+       * a refusal that reading again does not clear.
+       */
+      readonly kind: 'changed';
+    }
   | { readonly kind: 'not-found' | 'conflict' | 'changed-evidence' };
 export type PaymentsObligationRecoveryResult =
   | { readonly kind: 'replay'; readonly obligation: PaymentsObligationRecord }
@@ -594,6 +602,7 @@ export type PaymentsResult<T> =
         | 'forbidden'
         | 'not-found'
         | 'conflict'
+        | 'payments.changed_elsewhere'
         | 'expired'
         | 'unavailable';
       readonly message: string;

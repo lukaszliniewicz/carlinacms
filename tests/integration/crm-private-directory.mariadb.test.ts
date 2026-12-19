@@ -4208,12 +4208,25 @@ describe('CRM private directory MariaDB behavior', () => {
       initial.data.version,
       actor
     );
+    // A version that moved is its own answer, one a resend can clear.
     expect(stale).toEqual({
       ok: false,
       status: 409,
+      code: 'crm.record_changed',
+      message: 'This record changed after it was read. Reload it before saving.'
+    });
+    // A refused change is the other: reading again does not clear it.
+    const kindChange = await service.update(
+      initial.data.partyId,
+      { ...adminPartyInput('admin-update-two', 'kind'), kind: 'organization' },
+      2,
+      actor
+    );
+    expect(kindChange).toEqual({
+      ok: false,
+      status: 409,
       code: 'crm.record_conflict',
-      message:
-        'This record changed or is not editable. Reload it before saving.'
+      message: 'This record is not editable or conflicts with another record.'
     });
     expect(await adminAggregate(initial.data.partyId)).toEqual(afterCurrent);
     expect(

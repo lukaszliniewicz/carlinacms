@@ -37,6 +37,16 @@ export class TransactionalMailDeliveryError extends Error {
   }
 }
 
+/** What a durable worker tells a transactional send about its job. */
+export interface TransactionalMailDeliveryOptions {
+  /**
+   * Aborts when the worker shuts down. An adapter that can cancel a request
+   * that has not been accepted yet should; one that cannot (an SMTP command
+   * in flight may still be accepted) refuses to start once it has aborted.
+   */
+  readonly signal?: AbortSignal;
+}
+
 /**
  * An adapter that supports both the legacy request and durable transactional
  * dispatch. The additive method remains optional so existing simple adapters
@@ -45,14 +55,16 @@ export class TransactionalMailDeliveryError extends Error {
 export interface MailDeliveryAdapter {
   send(request: MailDeliveryRequest): Promise<unknown>;
   sendTransactional?(
-    request: TransactionalMailDeliveryRequest
+    request: TransactionalMailDeliveryRequest,
+    options?: TransactionalMailDeliveryOptions
   ): Promise<MailDeliveryResult>;
 }
 
 /** A mail adapter with the durable transactional capability available. */
 export interface TransactionalMailDeliveryAdapter extends MailDeliveryAdapter {
   sendTransactional(
-    request: TransactionalMailDeliveryRequest
+    request: TransactionalMailDeliveryRequest,
+    options?: TransactionalMailDeliveryOptions
   ): Promise<MailDeliveryResult>;
 }
 

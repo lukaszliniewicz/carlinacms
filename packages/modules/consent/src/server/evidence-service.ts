@@ -13,6 +13,8 @@ import {
 const INVALID = 'Consent evidence request is invalid.';
 const NOT_FOUND = 'Consent evidence was not found.';
 const CONFLICT = 'Consent evidence request conflicts with current state.';
+const CHANGED =
+  'Consent evidence record changed after it was read. Read it again before retrying.';
 const UNAVAILABLE = 'Consent evidence storage is unavailable.';
 
 function opaque(value: unknown, max: number): value is string {
@@ -117,6 +119,14 @@ function result<T>(
     return { ok: false, status: 404, code: 'not-found', message: NOT_FOUND };
   }
   if (outcome === 'unavailable') return unavailable();
+  if (outcome === 'changed') {
+    return {
+      ok: false,
+      status: 409,
+      code: 'consent.changed_elsewhere',
+      message: CHANGED
+    };
+  }
   return { ok: false, status: 409, code: 'conflict', message: CONFLICT };
 }
 

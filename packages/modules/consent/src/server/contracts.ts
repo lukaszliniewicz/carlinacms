@@ -352,7 +352,7 @@ export interface ConsentRecordPurposeEventRequest {
 }
 
 export type ConsentWriteOutcome =
-  'created' | 'replayed' | 'conflict' | 'not-found' | 'unavailable';
+  'created' | 'replayed' | 'conflict' | 'changed' | 'not-found' | 'unavailable';
 
 export interface ConsentEvidenceRepository {
   readDocumentReceipt(
@@ -400,7 +400,12 @@ export type ConsentEvidenceResult<T> =
   | {
       readonly ok: false;
       readonly status: 400 | 404 | 409 | 503;
-      readonly code: 'invalid-input' | 'not-found' | 'conflict' | 'unavailable';
+      readonly code:
+        | 'invalid-input'
+        | 'not-found'
+        | 'conflict'
+        | 'consent.changed_elsewhere'
+        | 'unavailable';
       readonly message: string;
     };
 
@@ -500,6 +505,15 @@ export interface ConsentCatalogueSnapshot {
   readonly purposes: readonly ConsentPurposeRecord[];
 }
 
+/**
+ * A catalogue write answers this instead of a record when the row's lock
+ * version moved after the caller read it while its state still allowed the
+ * change. A refused state, a reused label or any other refusal stays `null`.
+ */
+export interface ConsentCatalogueChanged {
+  readonly outcome: 'changed';
+}
+
 export interface ConsentCatalogueRepository {
   listCatalogue(): Promise<ConsentCatalogueSnapshot>;
   readDocument(
@@ -508,28 +522,30 @@ export interface ConsentCatalogueRepository {
   writeDocument(
     input: ConsentCatalogueDocumentInput,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentRecord | null>;
+  ): Promise<ConsentDocumentRecord | null | ConsentCatalogueChanged>;
   createDraftVersion(
     input: ConsentCatalogueVersionInput,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
   writeDraftLocalization(
     versionId: string,
     input: ConsentTrustedLocalizedContentInput,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentLocalizationRecord | null>;
+  ): Promise<
+    ConsentDocumentLocalizationRecord | null | ConsentCatalogueChanged
+  >;
   publishVersion(
     request: ConsentCataloguePublishRequest,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
   retireVersion(
     request: ConsentCatalogueRetireRequest,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
   writePurpose(
     input: ConsentPurposeInput,
     actor?: ConsentCatalogueAdminActor
-  ): Promise<ConsentPurposeRecord | null>;
+  ): Promise<ConsentPurposeRecord | null | ConsentCatalogueChanged>;
 }
 
 export type ConsentCatalogueResult<T> = ConsentEvidenceResult<T>;
@@ -618,24 +634,26 @@ export interface ConsentCatalogueAdminRepository {
   writeDocument(
     input: ConsentCatalogueDocumentInput,
     actor: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentRecord | null>;
+  ): Promise<ConsentDocumentRecord | null | ConsentCatalogueChanged>;
   createDraftVersion(
     input: ConsentCatalogueVersionInput,
     actor: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
   writeDraftLocalization(
     versionId: string,
     input: ConsentTrustedLocalizedContentInput,
     actor: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentLocalizationRecord | null>;
+  ): Promise<
+    ConsentDocumentLocalizationRecord | null | ConsentCatalogueChanged
+  >;
   publishVersion(
     request: ConsentCataloguePublishRequest,
     actor: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
   retireVersion(
     request: ConsentCatalogueRetireRequest,
     actor: ConsentCatalogueAdminActor
-  ): Promise<ConsentDocumentVersionRecord | null>;
+  ): Promise<ConsentDocumentVersionRecord | null | ConsentCatalogueChanged>;
 }
 
 export type ConsentCatalogueAdminResult<T> = ConsentEvidenceResult<T>;

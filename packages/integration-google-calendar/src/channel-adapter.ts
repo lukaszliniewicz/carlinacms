@@ -136,13 +136,16 @@ export function createGoogleCalendarPublicationAdapter(
     ) {
       try {
         await context.checkpoint();
-        const result = await client.publish({
-          publicationKey: input.publicationKey,
-          sourceRevision: input.sourceRevision,
-          state: 'active',
-          startDate: input.startDate,
-          endDate: input.endDate
-        });
+        const result = await client.publish(
+          {
+            publicationKey: input.publicationKey,
+            sourceRevision: input.sourceRevision,
+            state: 'active',
+            startDate: input.startDate,
+            endDate: input.endDate
+          },
+          { ...(context.signal ? { signal: context.signal } : {}) }
+        );
         await context.checkpoint();
         return Object.freeze({
           providerEventReference: result.providerEventReference,
@@ -159,12 +162,15 @@ export function createGoogleCalendarPublicationAdapter(
     ) {
       try {
         await context.checkpoint();
-        const result = await client.cancelPublication({
-          publicationKeyHash: input.publicationKeyHash,
-          sourceRevision: input.sourceRevision,
-          providerEventReference: input.providerEventReference,
-          ...(input.providerEtag ? { providerEtag: input.providerEtag } : {})
-        });
+        const result = await client.cancelPublication(
+          {
+            publicationKeyHash: input.publicationKeyHash,
+            sourceRevision: input.sourceRevision,
+            providerEventReference: input.providerEventReference,
+            ...(input.providerEtag ? { providerEtag: input.providerEtag } : {})
+          },
+          { ...(context.signal ? { signal: context.signal } : {}) }
+        );
         await context.checkpoint();
         return Object.freeze({
           providerEventReference: result.providerEventReference,

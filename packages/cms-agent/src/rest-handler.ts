@@ -96,7 +96,8 @@ export async function idempotentJson(
           }
         }));
       return { status: response.status, body };
-    }
+    },
+    request.signal
   );
   if (!result.ok)
     return restJsonError(result.status, result.code, result.message);

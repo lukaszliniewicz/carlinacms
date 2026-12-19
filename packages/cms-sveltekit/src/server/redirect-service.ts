@@ -10,6 +10,7 @@ import {
   redirects
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import { moduleOwnedPageKinds } from '@carlinacms/sveltekit/server/content/page-kinds';
+import { redirectGuardedTransaction } from '@carlinacms/sveltekit/server/content/redirect-lock';
 import {
   createsRedirectLoop,
   internalRedirectPath,
@@ -64,7 +65,7 @@ const sourceLivePage = (path: string) =>
     ok: false,
     status: 409,
     message:
-      'A live page answers at this source address, and the redirect would hide it. Change the page address instead.',
+      'A live page answers at this source address, and the redirect would hide it. The same goes for the address written with a trailing slash or with percent-encoded characters, even on a site that redirects those spellings itself. Change the page address instead.',
     code: 'redirects.source_live_page',
     params: { path },
     details: { code: 'redirects.source_live_page', params: { path } }
@@ -126,7 +127,8 @@ export async function createRedirect(
     };
   const id = randomUUID();
   try {
-    return await db.transaction(
+    return await redirectGuardedTransaction(
+      true,
       async (tx): Promise<RedirectResult<typeof redirects.$inferSelect>> => {
         const existing = await tx
           .select()
@@ -217,7 +219,8 @@ export async function updateRedirect(
       code: 'redirects.admin_required'
     };
   const expectedVersion = Number(input.lockVersion);
-  return db.transaction(
+  return redirectGuardedTransaction(
+    true,
     async (tx): Promise<RedirectResult<typeof redirects.$inferSelect>> => {
       const all = await tx
         .select()
@@ -355,7 +358,12 @@ export async function deleteRedirect(
       message: 'Administrator access is required to remove redirects.',
       code: 'redirects.admin_required'
     };
-  return db.transaction(
+  // The guard serialises deletion with address changes: a rename that reads
+  // the table either sees this redirect before it is removed and retargets it,
+  // or bumps its version first, which refuses a deletion that read the old
+  // one.
+  return redirectGuardedTransaction(
+    true,
     async (tx): Promise<RedirectResult<{ id: string; fromPath: string }>> => {
       const [current] = await tx
         .select()

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/mysql2';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import { createPool, type Pool, type RowDataPacket } from 'mysql2/promise';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 import type { ApiActor } from '@carlinacms/sveltekit/server/api/operations';
 
@@ -101,6 +101,7 @@ async function loadEngine() {
     getMaintenanceStatus: maintenance.getMaintenanceStatus,
     createRedirect: redirects.createRedirect,
     updateRedirect: redirects.updateRedirect,
+    deleteRedirect: redirects.deleteRedirect,
     createLocale: locales.createLocale,
     updateLocale: locales.updateLocale,
     updateLocaleMessages: locales.updateLocaleMessages,
@@ -148,6 +149,9 @@ async function rows<T>(sql: string, values: unknown[] = []): Promise<T[]> {
   const [result] = await fixture.query<RowDataPacket[]>(sql, values);
   return result as T[];
 }
+
+const sleep = (milliseconds: number) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function lockOf(pageId: string): Promise<number> {
   const [page] = await rows<{ lockVersion: number }>(
@@ -1147,6 +1151,82 @@ describe('a redirect from a live page address', () => {
         adminActor
       )
     ).toMatchObject({ ok: true });
+  });
+});
+
+describe('a redirect deletion', () => {
+  const guard = 'carlinacms:redirects:guard';
+
+  it('refuses a stale lock version and leaves the redirect', async () => {
+    const created = await engine.createRedirect(
+      { fromPath: '/en/delete-stale', toPath: '/en/elsewhere' },
+      adminActor
+    );
+    expect(created).toMatchObject({ ok: true });
+    if (!created.ok) return;
+    expect(
+      await engine.deleteRedirect(
+        created.data.id,
+        created.data.lockVersion + 1,
+        adminActor
+      )
+    ).toMatchObject({
+      ok: false,
+      status: 409,
+      code: 'redirects.changed_elsewhere',
+      details: { currentLockVersion: created.data.lockVersion }
+    });
+    expect(
+      await rows('SELECT id FROM redirects WHERE id = ?', [created.data.id])
+    ).toHaveLength(1);
+    expect(
+      await engine.deleteRedirect(
+        created.data.id,
+        created.data.lockVersion,
+        adminActor
+      )
+    ).toMatchObject({
+      ok: true,
+      data: { id: created.data.id, fromPath: '/en/delete-stale' }
+    });
+  });
+
+  it('waits for the redirect guard, so a rename cannot miss it', async () => {
+    const created = await engine.createRedirect(
+      { fromPath: '/en/delete-guarded', toPath: '/en/elsewhere' },
+      adminActor
+    );
+    expect(created).toMatchObject({ ok: true });
+    if (!created.ok) return;
+    const guardConnection = await fixture.getConnection();
+    let deleting: ReturnType<typeof engine.deleteRedirect> | undefined;
+    try {
+      const [held] = await guardConnection.query<RowDataPacket[]>(
+        'SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), CHAR(0), ?), 256), 0) AS acquired',
+        [guard]
+      );
+      expect(Number(held[0]?.acquired)).toBe(1);
+      deleting = engine.deleteRedirect(
+        created.data.id,
+        created.data.lockVersion,
+        adminActor
+      );
+      const settled = vi.fn();
+      void deleting.then(settled, settled);
+      // A deletion that bypassed the guard would finish while it is held.
+      await sleep(300);
+      expect(settled).not.toHaveBeenCalled();
+    } finally {
+      await guardConnection.query(
+        'SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), CHAR(0), ?), 256))',
+        [guard]
+      );
+      guardConnection.release();
+    }
+    expect(await deleting).toMatchObject({
+      ok: true,
+      data: { id: created.data.id, fromPath: '/en/delete-guarded' }
+    });
   });
 });
 

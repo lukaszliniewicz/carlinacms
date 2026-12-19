@@ -97,7 +97,8 @@ export async function getMaintenanceStatus(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   const now = new Date();
   const staleBefore = new Date(now.getTime() - 15 * 60_000);
@@ -347,7 +348,8 @@ export async function listAuditEvents(input: {
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   const limit = Math.min(100, Math.max(1, Number(input.limit ?? 25)));
   const cursor = decodeCursor(input.cursor);
@@ -407,7 +409,8 @@ export async function listFailedJobs(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   const limit = Math.min(100, Math.max(1, Number(input.limit ?? 25)));
   const staleBefore = new Date(Date.now() - 15 * 60_000);
@@ -488,7 +491,8 @@ export async function retryFailedJob(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   if (!actor.isAdmin)
     return {
@@ -678,7 +682,8 @@ export async function auditContentLinks(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   const limit = Math.min(2_000, Math.max(1, Number(input.limit ?? 500)));
   const [published, draftPages, navigation, redirectRows, settingRows] =

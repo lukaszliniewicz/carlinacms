@@ -127,7 +127,8 @@ export async function listNewsAuthorProfiles(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   }
   if (locale && !(await getSiteLocale(locale, { includeDrafts: true }))) {
@@ -204,7 +205,8 @@ export async function saveNewsAuthorProfile(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   }
   const locale = text(input.locale, 35);

@@ -218,11 +218,22 @@ export function createCrmPartyDirectoryService(
         options.defaultPhoneCountry,
         nextAuditCorrelationId(options.auditCorrelationIdFactory)
       );
-      return await repository.upsertBySourceKey(normalized, {
+      const result = await repository.upsertBySourceKey(normalized, {
         now: validatedClockDate(clock),
         idFactory,
         systemAuditMetadata: options.systemAuditMetadata
       });
+      if (result.ok) return result;
+      // The contract's vocabulary stops at `conflict`; the repository's finer
+      // `reason` is for CRM's own administration.
+      return {
+        ok: false,
+        error: {
+          code: result.error.code,
+          retryable: result.error.retryable,
+          correlationId: result.error.correlationId
+        }
+      };
     } catch (failure) {
       return mapFailure(failure, correlationId);
     }
