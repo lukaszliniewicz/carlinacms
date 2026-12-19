@@ -322,7 +322,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
         'BOOKING_PUBLIC_RESERVATION_OPERATION_ID'
       );
       expect(bookingPageFactory).toContain(
-        'if (isRedirect(cause)) throw cause;'
+        'if (isRedirect(cause) || isHttpError(cause)) throw cause;'
       );
       expect(bookingActionsFactory).toContain(
         'verifyPublicPaymentDetailsHandoff'

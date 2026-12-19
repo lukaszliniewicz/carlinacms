@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { error, isHttpError, redirect, type RequestEvent } from '@sveltejs/kit';
+import {
+  error,
+  isHttpError,
+  isRedirect,
+  redirect,
+  type RequestEvent
+} from '@sveltejs/kit';
 import {
   completePublicProtocolRequest,
   createPublicProtocolTransientFailure,
@@ -736,7 +742,9 @@ export function createBookingPaymentPage<
         review
       );
     } catch (cause) {
-      if (isHttpError(cause)) throw cause;
+      // The page's own 404s, and SvelteKit's `redirect` or `error` from a site
+      // hook, pass through as from any `load`; anything else is a 503.
+      if (isHttpError(cause) || isRedirect(cause)) throw cause;
       throw error(503, 'Payment is temporarily unavailable.');
     }
   };

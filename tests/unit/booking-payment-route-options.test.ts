@@ -1,3 +1,4 @@
+import { error, redirect } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
@@ -703,6 +704,36 @@ describe('payment page decorate', () => {
       message: 'Payment is temporarily unavailable.'
     });
     expect(siteCollectionView).toHaveBeenCalledOnce();
+  });
+
+  it("passes SvelteKit's redirect and error from either hook through", async () => {
+    awaitingPayment();
+    const moved = await runPage(
+      pageRoute({
+        siteCollectionView: async () => {
+          redirect(303, '/en/help');
+        }
+      }),
+      { [names.resume]: resume.token, [CLAIM_COOKIE]: CLAIM_KEY }
+    );
+    expect(moved).toEqual({
+      kind: 'redirect',
+      status: 303,
+      location: '/en/help'
+    });
+    const notFound = await runPage(
+      pageRoute({
+        decorate: () => {
+          error(404, 'Not found.');
+        }
+      }),
+      { [names.resume]: resume.token, [CLAIM_COOKIE]: CLAIM_KEY }
+    );
+    expect(notFound).toEqual({
+      kind: 'error',
+      status: 404,
+      message: 'Not found.'
+    });
   });
 });
 

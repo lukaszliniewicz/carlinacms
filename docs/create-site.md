@@ -313,8 +313,8 @@ and `error` thrown from one pass through, as from any `load`. On a retried
 payment-details, confirmation or payment-start request, the factory checks for
 an earlier committed attempt before it runs the site's `extraFields` parsers,
 so a lookup that answers differently on the retry cannot refuse a step that
-already happened. A `collectionFor` answer other than `hosted` must be issued by
-`issueBookingPaymentCollectionSelection` or
+already happened. `collectionFor` answers `hosted`, `null` to refuse the request, or a selection
+issued by `issueBookingPaymentCollectionSelection` or
 `issueBookingPaymentCollectionSelectionForPolicy`.
 
 The payment page's `decorate` receives the resolved review on its `prepared`

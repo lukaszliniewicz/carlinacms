@@ -1,3 +1,4 @@
+import { error, redirect } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetGuardPorts } from '../support/recipe-routes/guard-ports';
 import {
@@ -144,6 +145,47 @@ describe('Booking page: decorate', () => {
       action: '?/offer',
       locale: 'en',
       today: '2026-12-17'
+    });
+  });
+
+  it('answers 503 when it throws an ordinary error', async () => {
+    const page = bookingPublicPage({
+      decorate: () => {
+        throw new Error('site view failed');
+      }
+    });
+    const { result } = await load(page);
+    expect(result).toEqual({
+      kind: 'error',
+      status: 503,
+      message: 'Booking is temporarily unavailable.'
+    });
+  });
+
+  it("passes SvelteKit's error and redirect through", async () => {
+    const notFound = await load(
+      bookingPublicPage({
+        decorate: () => {
+          error(404, 'Not found.');
+        }
+      })
+    );
+    expect(notFound.result).toEqual({
+      kind: 'error',
+      status: 404,
+      message: 'Not found.'
+    });
+    const moved = await load(
+      bookingPublicPage({
+        decorate: () => {
+          redirect(303, '/en/help');
+        }
+      })
+    );
+    expect(moved.result).toEqual({
+      kind: 'redirect',
+      status: 303,
+      location: '/en/help'
     });
   });
 

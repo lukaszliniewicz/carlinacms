@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { error, isRedirect, redirect, type RequestEvent } from '@sveltejs/kit';
+import {
+  error,
+  isHttpError,
+  isRedirect,
+  redirect,
+  type RequestEvent
+} from '@sveltejs/kit';
 import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
 import {
   BOOKING_PUBLIC_RESERVATION_BOUNDS,
@@ -236,7 +242,9 @@ export function createBookingPublicPage<
         decorated === undefined ? data : mergeBookingPublicData(data, decorated)
       ) as BookingPublicMergedData<typeof data, NoInfer<TDecorate>>;
     } catch (cause) {
-      if (isRedirect(cause)) throw cause;
+      // The page's own redirect, and SvelteKit's `redirect` or `error` from a
+      // site hook, pass through as from any `load`; anything else is a 503.
+      if (isRedirect(cause) || isHttpError(cause)) throw cause;
       throw error(503, 'Booking is temporarily unavailable.');
     }
   };
