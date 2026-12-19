@@ -209,6 +209,44 @@ describe('carlinacms upgrade import rewrites', () => {
     );
   });
 
+  it('strips comments from the names of a destructured dynamic import', () => {
+    const plan = rewrite(
+      [
+        `const { /* mutation helper */ idempotentJson } = await import('@carlinacms/agent/auth');`,
+        'const {',
+        '  // the mutation helper',
+        '  idempotentJson: helper',
+        `} = await import('@carlinacms/agent/auth');`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual).toEqual([]);
+    expect(plan.payload.split('\n')).toEqual([
+      `const { /* mutation helper */ idempotentJson } = await import('@carlinacms/agent/rest-handler');`,
+      'const {',
+      '  // the mutation helper',
+      '  idempotentJson: helper',
+      `} = await import('@carlinacms/agent/rest-handler');`,
+      ''
+    ]);
+    expect(rewrite(plan.payload).changed).toBe(false);
+  });
+
+  it('reports a destructuring it cannot read instead of the catch-all', () => {
+    const source = [
+      `const { [key]: idempotentJson } = await import('@carlinacms/agent/auth');`,
+      ''
+    ].join('\n');
+    const plan = rewrite(source);
+    expect(plan.payload).toBe(source);
+    expect(plan.rewrites).toEqual([]);
+    expect(plan.manual).toHaveLength(1);
+    expect(plan.manual[0].line).toBe(1);
+    expect(plan.manual[0].reason).toContain(
+      "the names destructured from import('@carlinacms/agent/auth') could not be read"
+    );
+  });
+
   it('moves type queries by their member and keeps type-only star exports', () => {
     const plan = rewrite(
       [
@@ -312,6 +350,72 @@ describe('carlinacms upgrade import rewrites', () => {
       './src/server/api/auth.ts'
     );
     expect(resolveExportTarget(exportsField, 'other')).toBeNull();
+  });
+
+  it('picks the most specific export pattern, as Node does', () => {
+    const exportsField = {
+      './*': './src/*.ts',
+      './server/*': './src/server/*.ts',
+      './server/api/*': './src/server/api/*.ts',
+      './server/api/auth*': './src/special/auth*.ts'
+    };
+    expect(resolveExportTarget(exportsField, 'server/api/auth')).toBe(
+      './src/special/auth.ts'
+    );
+    expect(resolveExportTarget(exportsField, 'server/api/media')).toBe(
+      './src/server/api/media.ts'
+    );
+    expect(resolveExportTarget(exportsField, 'server/health')).toBe(
+      './src/server/health.ts'
+    );
+    expect(resolveExportTarget(exportsField, 'readme')).toBe('./src/readme.ts');
+  });
+
+  it('treats a null export target as blocked instead of falling through', () => {
+    const exportsField = {
+      '.': './src/index.ts',
+      './private': null,
+      './private/*': null,
+      './*': './src/*.ts'
+    };
+    expect(resolveExportTarget(exportsField, '')).toBe('./src/index.ts');
+    expect(resolveExportTarget(exportsField, 'private')).toBeNull();
+    expect(resolveExportTarget(exportsField, 'private/keys')).toBeNull();
+    expect(resolveExportTarget(exportsField, 'public')).toBe('./src/public.ts');
+  });
+
+  it('resolves conditional export targets through import and default', () => {
+    const exportsField = {
+      '.': {
+        types: './src/index.d.ts',
+        svelte: './src/index.svelte.ts',
+        default: './src/index.ts'
+      },
+      './feature': {
+        import: './src/feature.mts',
+        default: './src/feature.cjs'
+      },
+      './nested': {
+        import: { default: './src/nested.mjs' },
+        default: './src/nested.cjs'
+      },
+      './blocked': { import: null, default: './src/blocked.cjs' },
+      './pattern/*': {
+        import: './esm/*.mjs',
+        default: './cjs/*.cjs'
+      }
+    };
+    expect(resolveExportTarget(exportsField, '')).toBe('./src/index.ts');
+    expect(resolveExportTarget(exportsField, 'feature')).toBe(
+      './src/feature.mts'
+    );
+    expect(resolveExportTarget(exportsField, 'nested')).toBe(
+      './src/nested.mjs'
+    );
+    expect(resolveExportTarget(exportsField, 'blocked')).toBeNull();
+    expect(resolveExportTarget(exportsField, 'pattern/tool')).toBe(
+      './esm/tool.mjs'
+    );
   });
 
   it('applies a move only to targets at or after its first release', () => {

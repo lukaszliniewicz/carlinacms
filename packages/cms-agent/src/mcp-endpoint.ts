@@ -65,6 +65,13 @@ export function createMcpEndpoint(options: McpEndpointOptions) {
     'MCP-Protocol-Version',
     'MCP-Session-Id',
     'Last-Event-ID',
+    // The 2026-07-28 revision sends its method and tool or resource name as
+    // body-derived routing headers (SEP-2243), so a browser must be allowed
+    // to send both. Its `Mcp-Param-<name>` headers are named by each tool's
+    // own `x-mcp-header` declaration and the SDK mirrors them only outside a
+    // browser, so no fixed name belongs here.
+    'Mcp-Method',
+    'Mcp-Name',
     options.appPasswordHeader
   ].join(', ');
 

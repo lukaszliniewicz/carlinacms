@@ -273,6 +273,25 @@ describe('page REST routes through the mounted router', () => {
     });
   });
 
+  it('refuses a page update without an Idempotency-Key', async () => {
+    pageUpdateCalls = 0;
+    const response = await pageRouter.PATCH(
+      apiEvent('v1/pages/page-1', {
+        method: 'PATCH',
+        headers: {
+          ...bearer('page-rest-valid'),
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ lockVersion: 2, h1: 'Not saved' })
+      })
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'missing_idempotency_key' }
+    });
+    expect(pageUpdateCalls).toBe(0);
+  });
+
   it('answers 200 for a page list query', async () => {
     const response = await pageRouter.GET(
       apiEvent('v1/pages?locale=en&limit=5', {

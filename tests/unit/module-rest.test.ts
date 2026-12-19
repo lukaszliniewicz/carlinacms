@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import {
   CMS_ENGINE_VERSION,
   createCmsRegistry,
@@ -17,9 +18,13 @@ import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';
 import { agentToolName } from '@carlinacms/core/site-definition';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
+import { invokeRestCommand } from '@carlinacms/agent/rest-handler';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import { createOpenApiDocument } from '@carlinacms/agent/operations';
-import { createServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
+import {
+  createServerOperationRegistry,
+  type ServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations';
 import {
   createApiRouter,
   type ApiRoute,
@@ -307,6 +312,25 @@ for (const spec of moduleSpecs) {
       });
     });
 
+    it('refuses a mutation without an Idempotency-Key', async () => {
+      handlerCalls.set(spec.operationId, 0);
+      const response = await moduleRouter.PATCH(
+        apiEvent(spec.commandPath, {
+          method: 'PATCH',
+          headers: {
+            ...bearer('page-rest-valid'),
+            'content-type': 'application/json'
+          },
+          body: JSON.stringify(spec.validBody)
+        })
+      );
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'missing_idempotency_key' }
+      });
+      expect(handlerCalls.get(spec.operationId) ?? 0).toBe(0);
+    });
+
     it('answers 200 for a query', async () => {
       const response = await moduleRouter.GET(
         apiEvent(spec.queryPath, {
@@ -347,6 +371,52 @@ for (const spec of moduleSpecs) {
     });
   });
 }
+
+describe('the REST command envelope', () => {
+  // `idempotency: 'none'` keeps the operation registry out of the way, so
+  // only the REST wrapper can refuse the request.
+  const registry = {
+    has: () => true,
+    get: () => ({
+      definition: {
+        policy: {
+          audiences: ['staff', 'api'],
+          scopes: ['content:write'],
+          idempotency: 'none'
+        }
+      }
+    })
+  } as unknown as ServerOperationRegistry;
+
+  it('refuses a command without an Idempotency-Key before it runs', async () => {
+    const invoke = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      data: { id: 'example-1' }
+    }));
+    const response = await invokeRestCommand(
+      apiEvent('v1/examples/example-1', {
+        method: 'PATCH',
+        headers: {
+          ...bearer('page-rest-valid'),
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify({ name: 'Changed' })
+      }),
+      registry,
+      'example.update',
+      z.object({ name: z.string() }),
+      (body) => body,
+      invoke,
+      'The example could not be updated.'
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'missing_idempotency_key' }
+    });
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
 
 describe('moduleRoutes validation', () => {
   const emptyHandler = async () => new Response(null);

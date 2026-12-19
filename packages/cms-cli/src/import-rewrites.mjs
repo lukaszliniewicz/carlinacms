@@ -320,28 +320,69 @@ function releaseParts(value) {
     .map((part) => Number(part));
 }
 
-/** The file a package `exports` map gives a subpath, or null when it has none. */
-export function resolveExportTarget(exportsField, subpath) {
-  const key = subpath === '' ? '.' : `./${subpath}`;
-  const exact = exportsField?.[key];
-  if (exact !== undefined) return typeof exact === 'string' ? exact : null;
-  for (const [pattern, target] of Object.entries(exportsField ?? {})) {
-    const star = pattern.indexOf('*');
-    if (star < 0 || typeof target !== 'string') continue;
-    const prefix = pattern.slice(0, star);
-    const suffix = pattern.slice(star + 1);
-    if (
-      key.startsWith(prefix) &&
-      key.endsWith(suffix) &&
-      key.length >= prefix.length + suffix.length
-    ) {
-      return target.replace(
-        '*',
-        key.slice(prefix.length, key.length - suffix.length)
-      );
+/**
+ * The first file a conditional or array export target resolves to, or null
+ * when it blocks the subpath (a `null` target) or names no condition this
+ * check can read. Conditional objects are followed through `import` and then
+ * `default`, recursively.
+ */
+function resolveExportValue(value) {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const target = resolveExportValue(entry);
+      if (target !== null) return target;
+    }
+    return null;
+  }
+  if (value && typeof value === 'object') {
+    for (const condition of ['import', 'default']) {
+      if (Object.hasOwn(value, condition)) {
+        return resolveExportValue(value[condition]);
+      }
     }
   }
   return null;
+}
+
+/**
+ * The file a package `exports` map gives a subpath, or null when it has none:
+ * the most specific matching pattern wins, as in Node, and a `null` target
+ * blocks the subpath rather than falling through to a broader pattern.
+ */
+export function resolveExportTarget(exportsField, subpath) {
+  const field = exportsField ?? {};
+  const key = subpath === '' ? '.' : `./${subpath}`;
+  if (Object.hasOwn(field, key)) return resolveExportValue(field[key]);
+  let best;
+  for (const [pattern, target] of Object.entries(field)) {
+    const star = pattern.indexOf('*');
+    if (star < 0) continue;
+    const prefix = pattern.slice(0, star);
+    const suffix = pattern.slice(star + 1);
+    if (
+      !key.startsWith(prefix) ||
+      !key.endsWith(suffix) ||
+      key.length < prefix.length + suffix.length
+    ) {
+      continue;
+    }
+    if (
+      !best ||
+      prefix.length > best.prefix.length ||
+      (prefix.length === best.prefix.length &&
+        pattern.length > best.pattern.length)
+    ) {
+      best = { pattern, prefix, suffix, target };
+    }
+  }
+  if (!best) return null;
+  const target = resolveExportValue(best.target);
+  if (target === null) return null;
+  return target.replace(
+    '*',
+    key.slice(best.prefix.length, key.length - best.suffix.length)
+  );
 }
 
 /**
@@ -474,6 +515,13 @@ function codeOnly(source) {
   );
 }
 
+/** The source with comments blanked, offsets and string literals kept. */
+function withoutComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (text) =>
+    text.replace(/[^\n]/g, ' ')
+  );
+}
+
 /** Every `binding.member` name used in the source. */
 function namespaceMembers(source, binding) {
   const pattern = new RegExp(
@@ -500,8 +548,10 @@ const dynamicBinding =
 
 /**
  * The names a dynamic `import()` at `index` yields, when its result is
- * destructured or bound to a name used only as `name.member`; otherwise
- * undefined.
+ * destructured or bound to a name used only as `name.member`. Returns `null`
+ * for a destructuring whose names cannot be read, so the caller leaves it
+ * alone instead of guessing a destination; returns undefined when nothing is
+ * bound to the result.
  */
 function dynamicImportNames(source, index, end) {
   const declared = source
@@ -514,13 +564,21 @@ function dynamicImportNames(source, index, end) {
       ? undefined
       : namespaceMembers(source, pattern);
   }
-  const entries = pattern
+  const entries = withoutComments(pattern)
     .slice(1, -1)
     .split(',')
     .map((text) => text.trim())
     .filter(Boolean);
-  if (entries.some((entry) => entry.startsWith('...'))) return undefined;
-  return entries.map((entry) => entry.split(/[:=]/)[0].trim());
+  if (entries.some((entry) => entry.startsWith('...'))) return null;
+  const names = [];
+  for (const entry of entries) {
+    const name = entry.split(/[:=]/)[0].trim();
+    // A computed key or any other syntax this scan cannot read: the import
+    // must stay as it is rather than fall through to the module's catch-all.
+    if (!/^[A-Za-z_$][\w$]*$/.test(name)) return null;
+    names.push(name);
+  }
+  return names;
 }
 
 /** Whether a namespace binding is used other than as `binding.member`. */
@@ -642,9 +700,7 @@ export function planImportRewrites(source, moves = importMoves) {
     if (clause.startsWith('{')) {
       const body = clause.slice(1, -1);
       if (/\/\/|\/\*/.test(body)) {
-        const plain = parseSpecifiers(
-          body.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-        );
+        const plain = parseSpecifiers(withoutComments(body));
         const renamed = plain
           .map((entry) => [entry.name, renamedTo(compiled, entry.name)])
           .filter(([, next]) => next);
@@ -875,6 +931,14 @@ export function planImportRewrites(source, moves = importMoves) {
     const names = member
       ? [member]
       : dynamicImportNames(source, match.index, match.index + whole.length);
+    if (names === null) {
+      reportedRanges.push([match.index, match.index + whole.length]);
+      manual.push({
+        line,
+        reason: `the names destructured from import(${quote}${specifier}${quote}) could not be read; check this import by hand`
+      });
+      continue;
+    }
     const targets = names
       ? [
           ...new Set(
