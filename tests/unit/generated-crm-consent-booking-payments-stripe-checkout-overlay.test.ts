@@ -292,91 +292,55 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       ]) {
         await expect(access(path.join(target, retired))).rejects.toThrow();
       }
-      // The load and the three actions each resolve the runtime of the route's
-      // own locale, so the guest flow runs on that locale's policy.
-      expect(
-        compactCode(bookingRoute).split(
-          compactCode(
-            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
-          )
-        )
-      ).toHaveLength(5);
+      // The page is Booking's factory call; the factory always resolves the
+      // guest runtime of the route's own locale, and the payment flow's stages
+      // and actions live in the package. The recipe route tests pin both
+      // through this same file.
+      expect(compactCode(bookingRoute)).toContain(
+        compactCode("flow: 'payment'")
+      );
       expect(compactCode(bookingRoute)).not.toContain(
+        compactCode('bookingPublicReservationRuntime(')
+      );
+      const bookingPageFactory = await readFile(
+        'packages/modules/booking/src/server/public-booking-page.ts',
+        'utf8'
+      );
+      const bookingActionsFactory = await readFile(
+        'packages/modules/booking/src/server/public-booking-actions.ts',
+        'utf8'
+      );
+      expect(compactCode(bookingPageFactory)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( siteComposition.services(booking) )'
+          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
         )
       );
-      expect(bookingRoute).toContain("'provide-payment-details'");
-      expect(bookingRoute).toContain("'begin-payment'");
+      expect(bookingPageFactory).toContain("'provide-payment-details'");
+      expect(bookingPageFactory).toContain("'begin-payment'");
       expect(bookingRoute).not.toMatch(/\bsubmit:\s*async\s*\(/u);
       expect(bookingRoute).not.toContain(
         'BOOKING_PUBLIC_RESERVATION_OPERATION_ID'
       );
-      expect(bookingRoute).toContain('if (isRedirect(cause)) throw cause;');
-      expect(bookingRoute).toContain('verifyPublicPaymentDetailsHandoff');
-      expect(bookingRoute).toContain('prepare-payment-details');
-      expect(startRoute).toContain(
-        'BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID'
+      expect(bookingPageFactory).toContain(
+        'if (isRedirect(cause) || isHttpError(cause)) throw cause;'
       );
-      expect(startRoute).toContain(
-        'bookingAbuseProtection(siteComposition.services(booking))'
+      expect(bookingActionsFactory).toContain(
+        'verifyPublicPaymentDetailsHandoff'
       );
-      expect(startRoute).toContain('abuseProof: abuse.proofVerifier');
-      expect(startRoute).not.toContain('booking-abuse-protection');
-      expect(startRoute).toContain('parsePublicProtocolFormBody');
-      expect(startRoute).toContain('paymentCollectionCapabilityV2');
-      expect(startRoute).toContain('resolvePublicPaymentResumeToken');
-      expect(startRoute).toContain(
-        'createBookingPublicReservationPaymentHandoffProof'
-      );
-      expect(startRoute).toContain('current.rawToken');
-      expect(startRoute).not.toContain(
-        'publicResume.issue(advanced.correlationId)'
-      );
-      expect(startRoute).toContain('form.value.length !== 0');
-      expect(startRoute).toContain('redirect(303, handoff.url)');
-      expect(startRoute).not.toMatch(
-        /searchParams|amountMinor|currency|providerAttempt|checkoutSession/i
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode("'cache-control': 'no-store'")
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode("'x-robots-tag': 'noindex, nofollow'")
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode('const idempotencyKey = randomUUID()')
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode("PAYMENT_CLAIM_COOKIE = 'carlinacms_booking_payment_claim'")
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode("sameSite: 'lax'")
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode('resolvePublicReservationResume(token, locale)')
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode('resolvePublicPaymentResumeToken(token, locale)')
-      );
-      expect(compactCode(interstitialRoute)).toContain(
-        compactCode("review.nextAction !== 'begin-payment'")
-      );
-      expect(compactCode(interstitialRoute)).toContain(
+      expect(bookingActionsFactory).toContain('prepare-payment-details');
+      // The payment start and the payment page are calls to the packages'
+      // factories; the protocol they run is pinned by the recipe route tests
+      // and the packages.
+      expect(compactCode(startRoute)).toContain(
         compactCode(
-          "presentation: bookingPaymentPresentation(locale, 'awaiting-payment')"
+          'createBookingPaymentStart({ composition: siteComposition, contribution: booking, database: getSiteDatabase, operationRegistry: getOperationRegistry })'
         )
       );
       expect(compactCode(interstitialRoute)).toContain(
-        compactCode("presentation: bookingPaymentPresentation(locale, 'ready')")
+        compactCode(
+          'createBookingPaymentPage({ composition: siteComposition, contribution: booking, database: getSiteDatabase, operationRegistry: getOperationRegistry, presentation: bookingPaymentPresentation })'
+        )
       );
-      expect(interstitialRoute).toContain(
-        'BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS'
-      );
-      expect(interstitialRoute).toContain('bookingAbuseProtection(services)');
-      expect(interstitialRoute).toContain('abuse.challengeUrl(');
-      expect(interstitialRoute).toContain('abuse.fallbackHref(locale)');
-      expect(interstitialRoute).not.toContain('booking-abuse-protection');
       expect(interstitialPage).toContain(
         '<meta name="robots" content="noindex, nofollow" />'
       );
@@ -389,6 +353,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       expect(interstitialPage).not.toMatch(
         /carrier|collectable|obligation|amount|currency|provider/i
       );
+
       // The routes are calls to the packages' factories; the protocol they
       // run (statuses, headers, redirects, guard calls) is pinned by the
       // recipe route tests and the packages.
@@ -425,6 +390,10 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
           'packages/modules/booking/src/server/public-routes.ts',
           'utf8'
         ),
+        payment: await readFile(
+          'packages/modules/booking/src/server/public-payment-routes.ts',
+          'utf8'
+        ),
         stripe: await readFile(
           'packages/integration-stripe-checkout/src/webhook-route.ts',
           'utf8'
@@ -449,6 +418,65 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
           )
         )
       ).not.toMatch(/searchParams|url\.search/i);
+      expect(factories.payment).toContain(
+        'BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID'
+      );
+      expect(factories.payment).toContain('bookingAbuseProtection(');
+      expect(factories.payment).toContain('abuseProof: abuse.proofVerifier');
+      expect(factories.payment).not.toContain('booking-abuse-protection');
+      expect(factories.payment).toContain('parsePublicProtocolFormBody');
+      expect(factories.payment).toContain('paymentCollectionCapabilityV2');
+      expect(factories.payment).toContain('resolvePublicPaymentResumeToken');
+      expect(factories.payment).toContain(
+        'createBookingPublicReservationPaymentHandoffProof'
+      );
+      expect(factories.payment).toContain('current.rawToken');
+      expect(factories.payment).not.toContain(
+        'publicResume.issue(advanced.correlationId)'
+      );
+      expect(factories.payment).toContain('split.entries.length !== 0');
+      expect(factories.payment).toContain('redirect(303, handoff.url)');
+      expect(factories.payment).not.toMatch(
+        /searchParams|amountMinor|currency|providerAttempt|checkoutSession/i
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("'cache-control': 'no-store'")
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("'x-robots-tag': 'noindex, nofollow'")
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode('const idempotencyKey = randomUUID()')
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("PAYMENT_CLAIM_COOKIE = 'carlinacms_booking_payment_claim'")
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("sameSite: 'lax'")
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode('resolvePublicReservationResume(resume.token, locale)')
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode('resolvePublicPaymentResumeToken(resume.token, locale)')
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("review.nextAction !== 'begin-payment'")
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode(
+          "presentation: options.presentation(locale, 'awaiting-payment')"
+        )
+      );
+      expect(compactCode(factories.payment)).toContain(
+        compactCode("presentation: options.presentation(locale, 'ready')")
+      );
+      expect(factories.payment).toContain(
+        'BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS'
+      );
+      expect(factories.payment).toContain('bookingAbuseProtection(services)');
+      expect(factories.payment).toContain('abuse.challengeUrl(');
+      expect(factories.payment).toContain('abuse.fallbackHref(locale)');
       expect(factories.stripe).toContain('provider may redeliver after repair');
       expect(factories.stripe).toContain('guardedBody.buffer');
       expect(factories.stripe).not.toContain('reference: received.proof.id');

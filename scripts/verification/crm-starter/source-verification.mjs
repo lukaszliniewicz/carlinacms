@@ -979,9 +979,13 @@ export function createSourceVerification(context) {
           ),
           'utf8'
         );
+        // The route mounts Booking's page factory on the composed contribution;
+        // the factory resolves the guest flow, which the platform's route tests
+        // and package keep.
         assert(
-          bookingRoute.includes('siteComposition.services(booking)') &&
-            bookingRoute.includes('bookingPublicReservationRuntime('),
+          bookingRoute.includes('createBookingPublicPage') &&
+            bookingRoute.includes('contribution: booking') &&
+            bookingRoute.includes('siteComposition'),
           'Generated Booking route does not reach the guest flow through the composed Booking contribution.'
         );
       }

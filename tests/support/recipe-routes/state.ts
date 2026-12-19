@@ -427,7 +427,13 @@ function createState() {
     availability,
     /** What `siteComposition.container.resolve(...)` was asked for. */
     resolvedCapabilities: [] as unknown[],
-    collection: Object.freeze({ kind: 'route-tests-payment-collection' })
+    collection: Object.freeze({ kind: 'route-tests-payment-collection' }),
+    /** Every options object a route passed to the availability service. */
+    availabilityOptions: [] as {
+      readonly database: unknown;
+      readonly includeNightlyRates?: boolean;
+      readonly horizonDays?: number;
+    }[]
   };
   return state;
 }

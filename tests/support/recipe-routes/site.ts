@@ -58,8 +58,10 @@ export async function getSiteLocales(): Promise<
 export function createBookingPublicAvailabilityPageService(options: {
   readonly database: unknown;
   readonly includeNightlyRates?: boolean;
+  readonly horizonDays?: number;
 }) {
   const state = routeState();
+  state.availabilityOptions.push(options);
   if (options.database !== state.database)
     throw new Error('Availability must read the site database.');
   return state.availability;

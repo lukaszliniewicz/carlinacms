@@ -889,6 +889,7 @@ describe('carlinacms upgrade import rewrites', () => {
   );
 
   it('declares a package that a recorded recipe now needs', async () => {
+    const stripeCheckout = '@carlinacms/integration-stripe-checkout';
     const current = JSON.parse(
       await readFile('packages/cms-cli/package.json', 'utf8')
     ).version as string;
@@ -915,8 +916,10 @@ describe('carlinacms upgrade import rewrites', () => {
         '--to',
         current
       ]);
+      // The fixture declares only core, so the recorded recipe's own
+      // integration package is one it now needs.
       expect(preview.stdout).toContain(
-        `→ ${contracts}: (not declared) -> ${current}`
+        `→ ${stripeCheckout}: (not declared) -> ${current}`
       );
       const older = await execute(process.execPath, [
         'packages/cms-cli/src/cli.mjs',
@@ -926,7 +929,7 @@ describe('carlinacms upgrade import rewrites', () => {
         '--to',
         '0.1.0'
       ]);
-      expect(older.stdout).not.toContain(contracts);
+      expect(older.stdout).not.toContain(stripeCheckout);
     } finally {
       await rm(site, { recursive: true, force: true });
     }
