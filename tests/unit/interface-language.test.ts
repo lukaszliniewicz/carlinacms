@@ -1,11 +1,8 @@
 import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { interfaceLanguageCookie } from '@carlinacms/sveltekit/i18n/interface-languages';
-import {
-  createApiRouter,
-  type ApiRouteEvent
-} from '@carlinacms/sveltekit/server/api/router';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import { createApiRouter, type ApiRouteEvent } from '@carlinacms/agent/router';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
 import {
   handleSetInterfaceLanguage,
   resolveInterfaceLanguage

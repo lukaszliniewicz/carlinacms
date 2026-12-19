@@ -26,12 +26,12 @@ import {
   createApiRouter,
   type ApiRoute,
   type ApiRouteEvent
-} from '@carlinacms/sveltekit/server/api/router';
+} from '@carlinacms/agent/router';
 import {
   createEngineApiRoutes,
   type ModuleApiRoutes
-} from '@carlinacms/sveltekit/server/api/routes';
-import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
+} from '@carlinacms/agent/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/agent/openapi';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import {
   noContactMcpApplication,

@@ -28,9 +28,9 @@ import {
   operationApiScopes
 } from '@carlinacms/agent/operations';
 import { getOperationRegistry } from '$lib/site/server/operations';
-import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
-import type { ApiRoute } from '@carlinacms/sveltekit/server/api/router';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/agent/openapi';
+import type { ApiRoute } from '@carlinacms/agent/router';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
 import {
   dataSubjectRetentionAuditContextFromOperation,
   dataSubjectRetentionAuditContextFromWorker,

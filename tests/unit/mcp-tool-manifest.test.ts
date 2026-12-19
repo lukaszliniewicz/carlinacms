@@ -11,12 +11,12 @@ import {
   frameworkMcpTools,
   registerFrameworkTool,
   type FrameworkMcpToolName
-} from '@carlinacms/sveltekit/server/api/mcp/framework-tools';
+} from '@carlinacms/agent/mcp/framework-tools';
 import {
   success,
   toolEnvelopeSchema,
   toolResult
-} from '@carlinacms/sveltekit/server/api/mcp/tool-result';
+} from '@carlinacms/agent/mcp/tool-result';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import { northstarMcpApplication } from '$lib/site/server/mcp';
 

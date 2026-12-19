@@ -11,13 +11,10 @@ import {
   type AdminScreenActionEvent,
   type AdminScreenLoadEvent
 } from '@carlinacms/sveltekit/server/admin/router';
-import {
-  createApiRouter,
-  type ApiRouteEvent
-} from '@carlinacms/sveltekit/server/api/router';
+import { createApiRouter, type ApiRouteEvent } from '@carlinacms/agent/router';
 import { createEngineAdminScreens } from '@carlinacms/sveltekit/server/admin/screens';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
-import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/agent/openapi';
 import { createMediaAdminScreens } from '@carlinacms/media/server/mount';
 import { createAgentAccessAdminScreens } from '@carlinacms/agent/admin/agent-access';
 import {

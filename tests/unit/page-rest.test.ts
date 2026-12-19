@@ -13,8 +13,8 @@ import type {
 import { API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import { getAgentCapabilities } from '@carlinacms/agent/capabilities';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
+import { createOpenApiDocument } from '@carlinacms/agent/operations';
 import {
-  createOpenApiDocument,
   createServerOperationRegistry,
   OperationInvocationError
 } from '@carlinacms/sveltekit/server/operations';
@@ -22,9 +22,9 @@ import {
   createApiRouter,
   type ApiRoute,
   type ApiRouteEvent
-} from '@carlinacms/sveltekit/server/api/router';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
-import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
+} from '@carlinacms/agent/router';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/agent/openapi';
 import { northstarSiteDefinition } from '$lib/site/definition';
 import { northstarMcpApplication } from '$lib/site/server/mcp';
 import { getOperationRegistry } from '$lib/site/server/operations';

@@ -19,13 +19,13 @@ import { agentToolName } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import { API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
+import { createOpenApiDocument } from '@carlinacms/agent/operations';
 import {
-  createOpenApiDocument,
   createPageOperationRegistrations,
   createServerOperationRegistry
 } from '@carlinacms/sveltekit/server/operations';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
-import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/sveltekit/server/api/openapi';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
+import { DEFAULT_PROFILE_REST_OPERATION_IDS } from '@carlinacms/agent/openapi';
 import { northstarSiteDefinition } from '$lib/site/definition';
 
 const field = (

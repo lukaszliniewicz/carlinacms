@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
-import { registerModuleMcpOperations } from '@carlinacms/sveltekit/server/api/mcp/module-operations';
+import { registerModuleMcpOperations } from '@carlinacms/agent/mcp/module-operations';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import {
   paymentsMcpInputSchemas,

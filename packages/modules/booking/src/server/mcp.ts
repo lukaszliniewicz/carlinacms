@@ -5,14 +5,14 @@ import {
   type SiteDefinition
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
-import { mcpOperationAvailable } from '@carlinacms/sveltekit/server/api/mcp/operation-registration';
-import { registerModuleMcpOperations } from '@carlinacms/sveltekit/server/api/mcp/module-operations';
+import { mcpOperationAvailable } from '@carlinacms/agent/mcp/operation-registration';
+import { registerModuleMcpOperations } from '@carlinacms/agent/mcp/module-operations';
 import {
   readableAnnotations,
   success,
   toolEnvelopeSchema,
   toolResult
-} from '@carlinacms/sveltekit/server/api/mcp/tool-result';
+} from '@carlinacms/agent/mcp/tool-result';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import {
   bookingMcpInputSchemas,

@@ -26,7 +26,7 @@ import {
   createMediaApiRoutes
 } from '@carlinacms/media/server/mount';
 import { createEngineAdminScreens } from '@carlinacms/sveltekit/server/admin/screens';
-import { createEngineApiRoutes } from '@carlinacms/sveltekit/server/api/routes';
+import { createEngineApiRoutes } from '@carlinacms/agent/routes';
 import {
   API_SCOPES,
   filterApiScopesForRole

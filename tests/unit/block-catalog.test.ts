@@ -7,7 +7,7 @@ import {
   paletteBlockTemplate,
   paletteElements
 } from '@carlinacms/sveltekit/editor/block-catalog';
-import { blockCatalog } from '@carlinacms/sveltekit/server/api/mcp/runtime';
+import { blockCatalog } from '@carlinacms/agent/mcp/runtime';
 import { builtInBlockKit } from '@carlinacms/core/block-kit';
 import { classifyTopLevelBlock } from '@carlinacms/core/block-classification';
 import {
