@@ -39,7 +39,7 @@
   Media packages now depend on `@carlinacms/agent`.
 
   Site work, which `carlinacms upgrade` performs once the CLI of this release is
-  installed (run `upgrade --to <version>` again after the first `--apply`): every
+  installed (once the first `upgrade --to <version> --apply` has installed it, run `upgrade --to <version>` again to preview the rewrites, then again with `--apply`): every
   moved or dropped import is rewritten by name where its declaration can carry
   the change, including imports under a site's `src/routes/.well-known` and the
   engine names the bare `@carlinacms/agent` root used to forward; a declaration
@@ -160,6 +160,16 @@
   lock times out keeps answering `idempotency_busy`. All of them are retried
   with the same idempotency key. The transaction keeps the default isolation
   level, so a service that joins it is not moved to read committed.
+
+  A guarded write inside an envelope commits on its own, so it can stay
+  committed when the envelope then answers `busy`; a retry with the same key
+  may then meet the changed record instead of a replay. Read the target before
+  treating that answer as a refusal, as the agent access guide describes.
+  During a rolling deploy the two versions name the key lock differently, so
+  a client that reuses one idempotency key for two different requests while
+  both versions serve can have both applied; avoid reusing a key for a
+  different request, and do not take a conflict in that window as proof that
+  neither ran.
 
   Migration: None.
 

@@ -39,7 +39,7 @@
   Media packages now depend on `@carlinacms/agent`.
 
   Site work, which `carlinacms upgrade` performs once the CLI of this release is
-  installed (run `upgrade --to <version>` again after the first `--apply`): every
+  installed (once the first `upgrade --to <version> --apply` has installed it, run `upgrade --to <version>` again to preview the rewrites, then again with `--apply`): every
   moved or dropped import is rewritten by name where its declaration can carry
   the change, including imports under a site's `src/routes/.well-known` and the
   engine names the bare `@carlinacms/agent` root used to forward; a declaration

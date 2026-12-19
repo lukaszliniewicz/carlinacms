@@ -16,7 +16,7 @@
   core's source.
 
   Site work, which `carlinacms upgrade` performs once the CLI of this release is
-  installed (run `upgrade --to <version>` again after the first `--apply`):
+  installed (once the first `upgrade --to <version> --apply` has installed it, run `upgrade --to <version>` again to preview the rewrites, then again with `--apply`):
 
   - `@carlinacms/core/private-domain-capabilities`: data-subject retention names
     move to `@carlinacms/core/data-subject-retention`, every other name to
