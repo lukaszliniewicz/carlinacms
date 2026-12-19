@@ -459,7 +459,7 @@ async function expectNewsRollbackRefused(label) {
     await connection.query(files.newsConfiguration.rollback);
   } catch (error) {
     const message = String(error?.message ?? error);
-    if (!/news_0002_rollback_guard/iu.test(message)) {
+    if (!/news_0002_rollback_would_lose_news_settings/iu.test(message)) {
       throw new Error(
         `${label} failed without the guarded rollback check: ${message}`,
         { cause: error }
@@ -3181,10 +3181,11 @@ try {
   );
   await clearFixture();
 
-  // News configuration: the values move out of site_configuration without
-  // loss while the legacy columns stay for one release. The rollback copies
-  // them back, and refuses to drop the only copy of custom values when those
-  // columns are gone.
+  // News configuration: the values are copied out of site_configuration while
+  // the legacy columns stay for one release, but they remain the source of
+  // truth: every release that ships with them writes them. The rollback with
+  // them present only drops the table, and refuses to drop the only copy of
+  // custom values when they are gone.
   const readNews = async (sql) => {
     const [rows] = await connection.query(sql);
     return JSON.stringify(rows);
@@ -3204,10 +3205,11 @@ try {
   const newsTableCount =
     "SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'news_configuration'";
 
-  // Columns present: copy, verify, and roll back to the legacy columns.
+  // Columns present: copy, verify, then roll back after a write the previous
+  // release makes to the legacy columns alone.
   await connection.query(legacySiteConfigurationShape);
   await connection.query(
-    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 0, 'journal')"
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin')"
   );
   await check(
     files.newsConfiguration.preflight,
@@ -3222,7 +3224,7 @@ try {
   );
   await expectRows(
     newsRow,
-    [{ id: 'site', enabled: 0, slug: 'journal' }],
+    [{ id: 'site', enabled: 1, slug: 'bulletin' }],
     'News configuration copy'
   );
   await check(
@@ -3239,12 +3241,23 @@ try {
     'News configuration postflight with a value it does not hold'
   );
   await connection.query(
-    "UPDATE site_configuration SET news_slug = 'journal' WHERE id = 'site'"
+    "UPDATE site_configuration SET news_slug = 'bulletin' WHERE id = 'site'"
   );
   await check(
     files.newsConfiguration.postflight,
     1,
     'News configuration postflight after restoring the value'
+  );
+  // The released 0.10.0 writes only the legacy columns; a write after this
+  // release copied them must survive the rollback. Copying the stale News row
+  // back would revert it.
+  await connection.query(
+    "UPDATE site_configuration SET news_enabled = 0, news_slug = 'journal', lock_version = lock_version + 1 WHERE id = 'site'"
+  );
+  await check(
+    files.newsConfiguration.postflight,
+    0,
+    'News configuration postflight with a legacy-only write it does not hold'
   );
   await connection.query(files.newsConfiguration.rollback);
   await check(
@@ -3255,7 +3268,12 @@ try {
   await expectRows(
     legacyRow,
     [{ id: 'site', news_enabled: 0, news_slug: 'journal' }],
-    'Legacy columns restored from News configuration'
+    'Legacy columns after a legacy-only write and the rollback'
+  );
+  await expectRows(
+    newsTableCount,
+    [{ total: 0 }],
+    'News table dropped with the legacy columns present'
   );
 
   await clearFixture();
@@ -3347,6 +3365,87 @@ try {
     newsTableCount,
     [{ total: 0 }],
     'News table not created by the refused preflight'
+  );
+
+  await clearFixture();
+
+  // Exactly one legacy News column is a half-migrated site: this release reads
+  // both as the source of truth, so the preflight refuses it before anything
+  // is created and names the column that remains.
+  const halfLegacyShapes = [
+    {
+      column: 'news_enabled',
+      definition: 'TINYINT(1) NOT NULL DEFAULT 1'
+    },
+    {
+      column: 'news_slug',
+      definition: "VARCHAR(180) NOT NULL DEFAULT 'news'"
+    }
+  ];
+  for (const shape of halfLegacyShapes) {
+    await connection.query(`
+      CREATE TABLE site_configuration (
+        id VARCHAR(32) NOT NULL PRIMARY KEY,
+        primary_locale VARCHAR(35) NOT NULL DEFAULT 'en',
+        ${shape.column} ${shape.definition}
+      ) ENGINE=InnoDB
+    `);
+    const halfMessage = await check(
+      files.newsConfiguration.preflight,
+      0,
+      `News preflight with only ${shape.column}`
+    );
+    if (!halfMessage.includes(shape.column)) {
+      throw new Error(
+        `News preflight did not name the remaining legacy column ${shape.column}: ${halfMessage}`
+      );
+    }
+    await expectRows(
+      newsTableCount,
+      [{ total: 0 }],
+      `News table not created by the half-column preflight (${shape.column})`
+    );
+    await clearFixture();
+  }
+
+  // A site-history installation creates the table itself; the postflight
+  // accepts it only when it can hold every valid setting, not merely when the
+  // five column names are there.
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(`
+    CREATE TABLE news_configuration (
+      id VARCHAR(32) NOT NULL,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      slug VARCHAR(4) NOT NULL DEFAULT 'news',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT news_configuration_pk PRIMARY KEY (id)
+    ) ENGINE=InnoDB
+  `);
+  await connection.query("INSERT INTO news_configuration (id) VALUES ('site')");
+  await check(
+    files.newsConfiguration.postflight,
+    0,
+    'News postflight with a site-created slug column too short for a slug'
+  );
+
+  await clearFixture();
+
+  await connection.query(droppedLegacySiteConfigurationShape);
+  await connection.query(`
+    CREATE TABLE news_configuration (
+      id VARCHAR(32) NOT NULL,
+      enabled BOOLEAN NULL DEFAULT TRUE,
+      slug VARCHAR(180) NOT NULL DEFAULT 'news',
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CONSTRAINT news_configuration_pk PRIMARY KEY (id)
+    ) ENGINE=InnoDB
+  `);
+  await check(
+    files.newsConfiguration.postflight,
+    0,
+    'News postflight with a nullable site-created enabled column'
   );
 
   await clearFixture();

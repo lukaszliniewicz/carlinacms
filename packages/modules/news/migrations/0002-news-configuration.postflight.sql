@@ -1,6 +1,7 @@
 SET @news_legacy_columns := NULL;
 SET @news_unmatched := NULL;
 SET @news_column_count := NULL;
+SET @news_shape_violations := NULL;
 SET @news_primary_key := NULL;
 SET @news_primary_parts := NULL;
 
@@ -31,6 +32,38 @@ SET @news_column_count := (
      AND table_name = 'news_configuration'
      AND column_name IN ('id', 'enabled', 'slug', 'created_at', 'updated_at')
 );
+-- A site-history installation may have created the table itself, so verify
+-- the shape the module writes, not just that some five columns exist: the
+-- types, the lengths (a slug column shorter than 180 cannot hold every valid
+-- address), no nullable column, and the defaults a missing row falls back to.
+-- MariaDB and MySQL both report BOOLEAN as tinyint(1); MariaDB keeps the
+-- quotes around a string default and MySQL drops them, so compare the
+-- unquoted value.
+SET @news_shape_violations := (
+  SELECT COUNT(*) FROM information_schema.columns
+   WHERE table_schema = DATABASE()
+     AND table_name = 'news_configuration'
+     AND column_name IN ('id', 'enabled', 'slug', 'created_at', 'updated_at')
+     AND NOT (
+       is_nullable = 'NO'
+       AND CASE column_name
+         WHEN 'id' THEN
+           LOWER(data_type) = 'varchar'
+           AND character_maximum_length = 32
+         WHEN 'enabled' THEN
+           LOWER(data_type) IN ('tinyint', 'boolean')
+           AND LOWER(TRIM(BOTH '''' FROM COALESCE(column_default, '')))
+             IN ('1', 'true')
+         WHEN 'slug' THEN
+           LOWER(data_type) = 'varchar'
+           AND character_maximum_length = 180
+           AND LOWER(TRIM(BOTH '''' FROM COALESCE(column_default, ''))) = 'news'
+         WHEN 'created_at' THEN LOWER(data_type) = 'datetime'
+         WHEN 'updated_at' THEN LOWER(data_type) = 'datetime'
+         ELSE FALSE
+       END
+     )
+);
 SET @news_primary_key := (
   SELECT COUNT(*) FROM information_schema.statistics
    WHERE table_schema = DATABASE()
@@ -51,6 +84,7 @@ SELECT
   CASE
     WHEN
       @news_column_count = 5
+      AND @news_shape_violations = 0
       AND @news_unmatched = 0
       AND @news_primary_key = 1
       AND @news_primary_parts = 1
@@ -60,9 +94,10 @@ SELECT
   CASE
     WHEN
       @news_column_count = 5
+      AND @news_shape_violations = 0
       AND @news_unmatched = 0
       AND @news_primary_key = 1
       AND @news_primary_parts = 1
     THEN 'ready'
-    ELSE 'The news_configuration table is missing, its primary key is not the single id column, or a site_configuration row has no matching News settings.'
+    ELSE 'The news_configuration table is missing, its columns differ from the module schema in type, length, nullability or default, its primary key is not the single id column, or a site_configuration row has no matching News settings.'
   END AS message;

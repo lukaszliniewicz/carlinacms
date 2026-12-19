@@ -5,7 +5,7 @@ CREATE TABLE news_configuration (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT news_configuration_pk PRIMARY KEY (id)
-);
+) ENGINE=InnoDB;
 
 SET @news_legacy_columns := NULL;
 SET @news_legacy_columns := (

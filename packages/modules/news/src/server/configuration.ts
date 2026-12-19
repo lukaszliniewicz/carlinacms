@@ -45,28 +45,28 @@ type NewsConfigurationResult =
 async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
   if (db) {
     try {
-      // One statement, so the settings and the lock version a save sends back
+      // The legacy columns are read in this release because the previous
+      // release writes only them; copying them into the News row once, in the
+      // migration, would leave a 0.10.0 write after the copy unread. This
+      // also keeps reads working while news_configuration is absent (a
+      // code-first deploy, or a migration rolled back before the code). One
+      // statement, so the settings and the lock version a save sends back
       // always come from the same committed state.
       const [row] = await db
         .select({
           lockVersion: siteConfiguration.lockVersion,
-          enabled: newsConfiguration.enabled,
-          slug: newsConfiguration.slug
+          enabled: siteConfiguration.legacyModuleEnabled,
+          slug: siteConfiguration.legacyModuleSlug
         })
         .from(siteConfiguration)
-        .leftJoin(
-          newsConfiguration,
-          eq(newsConfiguration.id, siteConfiguration.id)
-        )
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
       if (row) {
         return {
-          ...readNewsConfiguration(
-            row.enabled === null || row.slug === null
-              ? undefined
-              : { newsEnabled: row.enabled, newsSlug: row.slug }
-          ),
+          ...readNewsConfiguration({
+            newsEnabled: row.enabled,
+            newsSlug: row.slug
+          }),
           lockVersion: row.lockVersion
         };
       }
@@ -86,10 +86,15 @@ export function getNewsConfiguration(): Promise<StoredNewsConfiguration> {
 }
 
 /**
- * News keeps its settings in its own `news_configuration` row. The REST and
- * MCP contract still saves them together with the core settings under the
- * site configuration's lock version, so this writes the News row, the core
- * settings and the legacy compatibility columns in one transaction.
+ * News keeps its enabled flag and address in its own `news_configuration`
+ * row, and saves write it together with the core settings under the site
+ * configuration's lock version.
+ *
+ * This release reads the legacy compatibility columns in `site_configuration`
+ * because the previous release writes only them; the News row is kept in step
+ * by every save so the next release can switch reads to it. The dual write
+ * stays in one transaction under the row lock, which also keeps a code
+ * rollback to the previous release correct.
  */
 export async function updateNewsConfiguration(
   input: Record<string, unknown>,
@@ -145,17 +150,14 @@ export async function updateNewsConfiguration(
         };
       }
 
-      const [storedNews] = await tx
-        .select()
-        .from(newsConfiguration)
-        .where(eq(newsConfiguration.id, current.id))
-        .limit(1);
-      const currentNews = readNewsConfiguration(
-        storedNews && {
-          newsEnabled: storedNews.enabled,
-          newsSlug: storedNews.slug
-        }
-      );
+      // The locked row's legacy columns are the source of truth in this
+      // release: a value the previous release wrote after the migration's
+      // copy must survive a save that changes another setting, so read it
+      // here rather than from the News row this save is about to overwrite.
+      const currentNews = readNewsConfiguration({
+        newsEnabled: current.legacyModuleEnabled,
+        newsSlug: current.legacyModuleSlug
+      });
       const requestedSlug =
         input.newsSlug === undefined
           ? currentNews.slug
@@ -200,8 +202,10 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
-          // The legacy columns stay for one release; writing both in this
-          // transaction keeps a code rollback to the previous release correct.
+          // The legacy columns stay for one release and are what this release
+          // reads; writing them with the News row in this transaction keeps a
+          // code rollback to the previous release correct and the News row in
+          // step for the next release's read switch.
           legacyModuleEnabled: newsEnabled,
           legacyModuleSlug: newsSlug,
           translationReviewPolicy,

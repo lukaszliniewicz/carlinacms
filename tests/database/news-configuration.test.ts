@@ -8,10 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
 // The News configuration against a real, freshly migrated schema: the
-// defaults before a News row exists, the write under the shared site lock,
-// the stale refusal, the single-row upsert, the legacy compatibility columns
-// kept in step, and the rollback of both writes when the shared transaction
-// fails after the News write.
+// defaults before a News row exists, the legacy columns a code rollback (or a
+// write from the previous release) relies on as this release's source of
+// truth, the write under the shared site lock, the stale refusal, the
+// single-row upsert, the legacy compatibility columns kept in step, the
+// rollback of both writes when the shared transaction fails after the News
+// write, and reads while the News table is absent.
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -61,16 +63,18 @@ process.env.DATABASE_URL = testDatabaseUrl;
 
 async function loadEngine() {
   await import('$lib/site/application');
-  const [database, baseline, configuration] = await Promise.all([
+  const [database, baseline, configuration, cache] = await Promise.all([
     import('@carlinacms/sveltekit/server/db'),
     import('@carlinacms/sveltekit/server/site-baseline'),
-    import('@carlinacms/module-news/server/configuration')
+    import('@carlinacms/module-news/server/configuration'),
+    import('@carlinacms/sveltekit/server/server-cache')
   ]);
   return {
     pool: database.pool,
     ensureSiteBaseline: baseline.ensureSiteBaseline,
     getNewsConfiguration: configuration.getNewsConfiguration,
-    updateNewsConfiguration: configuration.updateNewsConfiguration
+    updateNewsConfiguration: configuration.updateNewsConfiguration,
+    invalidateNewsCache: () => cache.invalidateServerCache('news:configuration')
   };
 }
 
@@ -133,6 +137,18 @@ async function legacyNews(): Promise<{
     : null;
 }
 
+/**
+ * A write in the previous release's style: it touches only the legacy columns
+ * and does not know about the News row or the server cache.
+ */
+async function writeLegacyNews(enabled: boolean, slug: string) {
+  await fixture.query(
+    "UPDATE site_configuration SET news_enabled = ?, news_slug = ?, lock_version = lock_version + 1 WHERE id = 'site'",
+    [enabled ? 1 : 0, slug]
+  );
+  engine.invalidateNewsCache();
+}
+
 beforeAll(async () => {
   fixture = createPool({
     uri: testDatabaseUrl,
@@ -180,13 +196,26 @@ describe('News configuration', () => {
     });
   });
 
-  it('writes the News row and moves the shared lock version', async () => {
+  it('reads a settings write the previous release made to the legacy columns', async () => {
+    await writeLegacyNews(false, 'journal');
+    // The News row is still missing: only the legacy columns hold the write.
+    expect(await newsRows()).toEqual([]);
+    await expect(engine.getNewsConfiguration()).resolves.toEqual({
+      enabled: false,
+      slug: 'journal',
+      lockVersion: 2
+    });
+  });
+
+  it('keeps the legacy-written settings when a save changes only the review policy', async () => {
     const before = await engine.getNewsConfiguration();
+    // The released 0.10.0 adapter sends the review policy together with the
+    // News settings, but a caller may change only one of them. The values the
+    // previous release wrote must reach both stores rather than the defaults.
     const updated = await engine.updateNewsConfiguration(
       {
         lockVersion: before.lockVersion,
-        newsEnabled: false,
-        newsSlug: 'journal'
+        translationReviewPolicy: 'required'
       },
       admin
     );
@@ -196,6 +225,7 @@ describe('News configuration', () => {
       data: {
         newsEnabled: false,
         newsSlug: 'journal',
+        translationReviewPolicy: 'required',
         lockVersion: before.lockVersion + 1
       }
     });
@@ -309,5 +339,26 @@ describe('News configuration', () => {
     ]);
     expect(await legacyNews()).toEqual({ enabled: true, slug: 'updates' });
     await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
+  });
+
+  it('reads the legacy columns while the News table is absent', async () => {
+    const before = await engine.getNewsConfiguration();
+    // A code-first deploy serves before the migration runs, and a rollback can
+    // drop the table before the previous release's code is back. Reads must
+    // not depend on the table existing.
+    await fixture.query('DROP TABLE news_configuration');
+    engine.invalidateNewsCache();
+    await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
+    // Restore the table the way the migration creates it, so the suite leaves
+    // a complete schema behind.
+    await fixture.query(
+      await readFile(
+        path.join(newsMigrationsFolder, '0002-news-configuration.sql'),
+        'utf8'
+      )
+    );
+    expect(await newsRows()).toEqual([
+      { id: 'site', enabled: true, slug: 'updates' }
+    ]);
   });
 });

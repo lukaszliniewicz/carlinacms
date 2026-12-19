@@ -37,7 +37,7 @@
     {
       "id": "@carlinacms/module-news:0002",
       "introducedIn": "0.10.0",
-      "checksum": "3533d0d4ae574ad0671a6fff72349e1b8b3d6b5c672530608e1a9cd9f115cf47",
+      "checksum": "5dd5dd437f292e584b036361dc4c48f1f0d5ed9f5ee41eb757d0d189441ca134",
       "file": "migrations/0002-news-configuration.sql",
       "dependsOn": [
         "@carlinacms/module-news:0001"
@@ -51,15 +51,15 @@
         },
         "preflight": {
           "file": "migrations/0002-news-configuration.preflight.sql",
-          "checksum": "942dc1313b4ee6df419ebcc076ea47d2e50f45c919c8f6e09516bfce9e05fd46"
+          "checksum": "5624389bce63cf3382425a0e9bb63f49e8adad9b196a74131aebcdec40d1bdbd"
         },
         "postflight": {
           "file": "migrations/0002-news-configuration.postflight.sql",
-          "checksum": "6dbc30ae5768aee7cc9581d40c8a91b807acd69999c8c5861089accd0046e293"
+          "checksum": "13baa5c12b7df5c1b7c76208fa30f038ead4be2372db971d1fbddf119ca4b2fa"
         },
         "rollback": {
           "file": "migrations/0002-news-configuration.rollback.sql",
-          "checksum": "d7f957a7a2acd7fccd058e73dc327883697f6ad6ec4a4c40b47251b68f6975a6"
+          "checksum": "558eebf8f47fee31ae24ba352ccf325a072accd74fd148b536f307f9463d954f"
         },
         "postRollback": {
           "file": "migrations/0002-news-configuration.post-rollback.sql",
