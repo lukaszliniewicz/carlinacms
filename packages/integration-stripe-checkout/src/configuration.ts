@@ -1,5 +1,9 @@
 import type { HostedPaymentCollectionPolicy } from '@carlinacms/domain-contracts';
 import {
+  createConfigurationReader,
+  MAXIMUM_ENVIRONMENT_VALUE_LENGTH
+} from '@carlinacms/sveltekit/server/configuration';
+import {
   STRIPE_API_VERSION,
   STRIPE_CHECKOUT_MAXIMUM_PAYMENT_HOLD_DURATION_SECONDS,
   STRIPE_CHECKOUT_MINIMUM_PAYMENT_HOLD_DURATION_SECONDS,
@@ -10,7 +14,9 @@ import {
   type StripeWebhookSecretRing
 } from './adapter';
 
-const MAX_ENVIRONMENT_VALUE_LENGTH = 4_096;
+const configuration = createConfigurationReader('Stripe Checkout');
+const { required } = configuration;
+const configurationError: (message: string) => never = configuration.fail;
 const RESTRICTED_KEY = /^rk_(?:test|live)_[A-Za-z0-9_-]+$/u;
 const WEBHOOK_SECRET = /^whsec_[A-Za-z0-9_-]+$/u;
 // eslint-disable-next-line no-control-regex -- Intentional C0 and DEL rejection in Stripe Checkout field labels.
@@ -49,27 +55,13 @@ export interface StripeCheckoutConfiguration {
   readonly systemActorId: 'stripe-checkout-collection';
 }
 
-function configurationError(message: string): never {
-  throw new Error(`Stripe Checkout configuration is invalid: ${message}`);
-}
-
-function required(source: Environment, name: string): string {
-  const value = source[name];
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > MAX_ENVIRONMENT_VALUE_LENGTH ||
-    value.trim() !== value
-  ) {
-    configurationError(`${name} must be configured.`);
-  }
-  return value;
-}
-
 function optional(source: Environment, name: string): string | undefined {
   const value = source[name];
   if (value === undefined || value === '') return undefined;
-  if (value.length > MAX_ENVIRONMENT_VALUE_LENGTH || value.trim() !== value) {
+  if (
+    value.length > MAXIMUM_ENVIRONMENT_VALUE_LENGTH ||
+    value.trim() !== value
+  ) {
     configurationError(`${name} is invalid.`);
   }
   return value;

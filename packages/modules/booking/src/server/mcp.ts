@@ -5,8 +5,11 @@ import {
   type SiteDefinition
 } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
+import {
+  createModuleMcpRegistrar,
+  type ModuleMcpOptions
+} from '@carlinacms/agent/mcp/module-registration';
 import { mcpOperationAvailable } from '@carlinacms/agent/mcp/operation-registration';
-import { registerModuleMcpOperations } from '@carlinacms/agent/mcp/module-operations';
 import {
   readableAnnotations,
   success,
@@ -19,15 +22,17 @@ import {
   type BookingMcpOperationId
 } from './mcp-schemas';
 
-export interface BookingMcpOptions {
-  /** Installation constraints also applied by its other administrative adapters. */
-  readonly beforeInvoke?: (
-    id: BookingMcpOperationId,
-    input: Readonly<Record<string, unknown>>
-  ) => Promise<
-    { readonly status: number; readonly message: string } | undefined
-  >;
-}
+export type BookingMcpOptions = ModuleMcpOptions<BookingMcpOperationId>;
+
+const registerOperations = createModuleMcpRegistrar({
+  moduleLabel: 'Booking',
+  inputSchemas: bookingMcpInputSchemas,
+  // Booking persists request fingerprints and replay receipts in the same
+  // transaction as each command, so `requestId` stays in the input and no
+  // second transport response cache is needed.
+  idempotencyKeyField: 'requestId',
+  openWorld: (id) => id === 'booking.reservation.cancellation.request'
+});
 
 /**
  * The Booking contribution registers these through its `mcpOperations` hook;
@@ -42,16 +47,7 @@ export function registerBookingMcpOperations(
   options: BookingMcpOptions = {}
 ): void {
   const ids = Object.keys(bookingMcpInputSchemas) as BookingMcpOperationId[];
-  // Booking persists request fingerprints and replay receipts in the same
-  // transaction as each command, so `requestId` stays in the input and no
-  // second transport response cache is needed.
-  registerModuleMcpOperations(server, credential, definition, registry, {
-    moduleLabel: 'Booking',
-    inputSchemas: bookingMcpInputSchemas,
-    idempotencyKeyField: 'requestId',
-    openWorld: (id) => id === 'booking.reservation.cancellation.request',
-    ...(options.beforeInvoke ? { beforeInvoke: options.beforeInvoke } : {})
-  });
+  registerOperations(server, credential, definition, registry, options);
   if (mcpOperationAvailable(credential, 'booking.resource.list', registry)) {
     server.registerTool(
       agentToolName(definition.agent, 'booking_capabilities'),

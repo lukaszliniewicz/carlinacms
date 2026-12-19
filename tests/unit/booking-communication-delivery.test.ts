@@ -347,6 +347,25 @@ describe('Booking communication durable delivery handler', () => {
     expect(repo.crm).toHaveLength(1);
   });
 
+  it('measures the lease with the Booking clock rather than the process clock', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const repo = repository({ kind: 'send', dispatch: snapshot() });
+    const mail = mailDelivery(async () => ({ acceptedAt: NOW }));
+    const handler = createBookingCommunicationDeliveryHandler({
+      database: {} as never,
+      clock: { now: () => new Date(NOW.getTime() + 10 * 60_000) },
+      repository: repo,
+      mailDelivery: mail,
+      crmTimeline: crmTimeline()
+    });
+
+    await expect(
+      handler(context(job({ leaseExpiresAt: new Date(NOW.getTime() + 90) })))
+    ).rejects.toBeInstanceOf(DurableWorkLeaseLostError);
+    expect(mail.sendTransactional).not.toHaveBeenCalled();
+  });
+
   it('repairs accepted CRM state without sending again and treats recorded state as a no-op', async () => {
     const mail = mailDelivery(async () => ({ acceptedAt: NOW }));
     const crm = crmTimeline(async () => ({

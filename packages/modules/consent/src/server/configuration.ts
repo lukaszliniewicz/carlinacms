@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { createConfigurationReader } from '@carlinacms/sveltekit/server/configuration';
 import type { ConsentSubjectTokenProtector } from './contracts';
 import type { ConsentCatalogueCode } from '../types';
 import {
@@ -8,14 +9,13 @@ import {
   type PublicProtocolKeyPurpose
 } from '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure';
 
+const configuration = createConfigurationReader('Consent');
+const { required, decodeKey } = configuration;
+const configurationError: (message: string) => never = configuration.fail;
 const KEY_ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/u;
 const POLICY_CODE = /^[a-z][a-z0-9-]{0,63}$/u;
-const BASE64URL = /^[A-Za-z0-9_-]+$/u;
-const MINIMUM_KEY_BYTES = 32;
-const MAXIMUM_KEY_BYTES = 64;
 const MINIMUM_TOKEN_BYTES = 32;
 const MAXIMUM_TOKEN_BYTES = 128;
-const MAX_ENVIRONMENT_VALUE_LENGTH = 4096;
 const MAX_CSRF_KEYS = 4;
 const CONSENT_CSRF_TTL_SECONDS = 60 * 60;
 const CONSENT_SUBJECT_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
@@ -44,48 +44,6 @@ export interface ConsentConfiguration {
   readonly canonicalOrigin: string;
   readonly allowLoopbackHttpDevelopment: boolean;
   readonly subjectCookie: ConsentCookieOptions;
-}
-
-function configurationError(message: string): never {
-  throw new Error(`Consent configuration is invalid: ${message}`);
-}
-
-function required(
-  source: Readonly<Record<string, string | undefined>>,
-  name: string
-): string {
-  const value = source[name];
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > MAX_ENVIRONMENT_VALUE_LENGTH ||
-    value.trim() !== value
-  ) {
-    configurationError(`${name} must be configured.`);
-  }
-  return value;
-}
-
-function decodeCanonicalBase64url(
-  value: string,
-  name: string,
-  minimumBytes: number,
-  maximumBytes: number
-): Buffer {
-  if (!BASE64URL.test(value)) {
-    configurationError(`${name} must be unpadded base64url.`);
-  }
-  const decoded = Buffer.from(value, 'base64url');
-  if (
-    decoded.length < minimumBytes ||
-    decoded.length > maximumBytes ||
-    decoded.toString('base64url') !== value
-  ) {
-    configurationError(
-      `${name} must encode ${minimumBytes}-${maximumBytes} random bytes.`
-    );
-  }
-  return decoded;
 }
 
 function rejectLegacySubjectTokenEnvironment(
@@ -137,11 +95,9 @@ function parseSubjectTokenKeys(
     }
     return Object.freeze({
       id: (entry as { id: string }).id,
-      secret: decodeCanonicalBase64url(
+      secret: decodeKey(
         (entry as { key: string }).key,
-        `CONSENT_SUBJECT_TOKEN_KEYS_JSON entry ${index + 1}`,
-        MINIMUM_KEY_BYTES,
-        MAXIMUM_KEY_BYTES
+        `CONSENT_SUBJECT_TOKEN_KEYS_JSON entry ${index + 1}`
       )
     });
   });
@@ -198,11 +154,9 @@ function parseCsrfKeys(
     }
     return Object.freeze({
       id: (entry as { id: string }).id,
-      secret: decodeCanonicalBase64url(
+      secret: decodeKey(
         (entry as { key: string }).key,
-        `CONSENT_CSRF_KEYS_JSON entry ${index + 1}`,
-        MINIMUM_KEY_BYTES,
-        MAXIMUM_KEY_BYTES
+        `CONSENT_CSRF_KEYS_JSON entry ${index + 1}`
       )
     });
   });
@@ -320,12 +274,10 @@ function tokenProtector(
         'anonymous subject tokens must be canonical base64url.'
       );
     }
-    decodeCanonicalBase64url(
-      rawToken,
-      'anonymous subject token',
-      MINIMUM_TOKEN_BYTES,
-      MAXIMUM_TOKEN_BYTES
-    );
+    decodeKey(rawToken, 'anonymous subject token', {
+      minimumBytes: MINIMUM_TOKEN_BYTES,
+      maximumBytes: MAXIMUM_TOKEN_BYTES
+    });
   };
   const protect: ConsentSubjectTokenProtector['protect'] = async (rawToken) => {
     validateRawToken(rawToken);
@@ -380,11 +332,9 @@ export function readConsentConfiguration(
     configurationError('CONSENT_CSRF_ACTIVE_KEY_ID is invalid.');
   }
   const csrfKeys = parseCsrfKeys(environment, csrfActiveKeyId);
-  const publicProtocolKey = decodeCanonicalBase64url(
+  const publicProtocolKey = decodeKey(
     required(environment, 'CONSENT_PUBLIC_PROTOCOL_HMAC_KEY'),
-    'CONSENT_PUBLIC_PROTOCOL_HMAC_KEY',
-    MINIMUM_KEY_BYTES,
-    MAXIMUM_KEY_BYTES
+    'CONSENT_PUBLIC_PROTOCOL_HMAC_KEY'
   );
   const consentKeys = [
     ...subjectTokenKeys.map((key) => key.secret),

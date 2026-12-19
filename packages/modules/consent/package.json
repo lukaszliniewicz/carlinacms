@@ -48,7 +48,6 @@
     "@carlinacms/core": "workspace:0.10.0",
     "@carlinacms/domain-contracts": "workspace:0.10.0",
     "@carlinacms/sveltekit": "workspace:0.10.0",
-    "@modelcontextprotocol/server": "2.0.0-beta.4",
     "drizzle-orm": "0.45.4",
     "zod": "4.4.3"
   },

@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { boundedArray } from '@carlinacms/sveltekit/server/api/bounded-array';
+import {
+  opaqueString,
+  utcTimestampPattern,
+  uuidV4
+} from '@carlinacms/agent/mcp/schemas';
 
 const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
-const UUID_V4 =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const CIVIL_DATE =
   /^(?:[1-9]\d{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
-const UTC_TIMESTAMP =
-  /^(?:[1-9]\d{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/u;
 const CANONICAL_UTC_TIMESTAMP =
   /^(?:[1-9]\d{3})-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/u;
 const CODE = /^[A-Za-z][A-Za-z0-9._:-]{0,127}$/u;
@@ -22,28 +23,10 @@ const IANA_TIMEZONES = new Set(
     : ['UTC', 'Europe/Warsaw']
 );
 
-function opaqueString(maximum: number) {
-  return z
-    .string()
-    .min(1)
-    .max(maximum)
-    .refine(
-      (value) => value.trim() === value && !containsControlCharacters(value)
-    );
-}
-
-function containsControlCharacters(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return true;
-  }
-  return false;
-}
-
 const id = opaqueString(36);
-const requestId = z.string().regex(UUID_V4);
+const requestId = z.string().regex(uuidV4);
 const civilDate = z.string().regex(CIVIL_DATE);
-const utcTimestamp = z.string().regex(UTC_TIMESTAMP);
+const utcTimestamp = z.string().regex(utcTimestampPattern);
 const canonicalUtcTimestamp = z.string().regex(CANONICAL_UTC_TIMESTAMP);
 const currencyCode = z
   .string()

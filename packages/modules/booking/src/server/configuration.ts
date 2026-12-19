@@ -1,17 +1,17 @@
 import { createHmac } from 'node:crypto';
+import { createConfigurationReader } from '@carlinacms/sveltekit/server/configuration';
 import type { BookingIntakeEvidenceProtector } from './contracts';
 import {
   normalizeBookingCommunicationDispatchConfiguration,
   type NormalizedBookingCommunicationDispatchConfiguration
 } from './communication-dispatch';
 
+const configuration = createConfigurationReader('Booking');
+const { required, decodeKey, isPlainObject } = configuration;
+const configurationError: (message: string) => never = configuration.fail;
 const KEY_ID = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/u;
 const LEGAL_HOLD_REASON_CODE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
-const BASE64URL = /^[A-Za-z0-9_-]+$/u;
-const MINIMUM_KEY_BYTES = 32;
-const MAXIMUM_KEY_BYTES = 64;
 const MAX_BOOKING_KEYS = 4;
-const MAX_ENVIRONMENT_VALUE_LENGTH = 4096;
 const MAX_CANONICAL_EVIDENCE_BYTES = 64 * 1024;
 
 interface EvidenceKey {
@@ -25,26 +25,6 @@ export interface BookingConfiguration {
   readonly legalHoldReasonCode: string;
   /** Required installation-owned settings for atomic confirmation dispatches. */
   readonly communication: NormalizedBookingCommunicationDispatchConfiguration;
-}
-
-function configurationError(message: string): never {
-  throw new Error(`Booking configuration is invalid: ${message}`);
-}
-
-function required(
-  source: Readonly<Record<string, string | undefined>>,
-  name: string
-): string {
-  const value = source[name];
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > MAX_ENVIRONMENT_VALUE_LENGTH ||
-    value.trim() !== value
-  ) {
-    configurationError(`${name} must be configured.`);
-  }
-  return value;
 }
 
 function retentionDays(
@@ -86,27 +66,6 @@ function communicationConfiguration(
     }
     configurationError('communication settings are invalid.');
   }
-}
-
-function decodeKey(value: unknown, name: string): Buffer {
-  if (typeof value !== 'string' || !BASE64URL.test(value)) {
-    configurationError(`${name} must be unpadded base64url.`);
-  }
-  const decoded = Buffer.from(value, 'base64url');
-  if (
-    decoded.length < MINIMUM_KEY_BYTES ||
-    decoded.length > MAXIMUM_KEY_BYTES ||
-    decoded.toString('base64url') !== value
-  ) {
-    configurationError(
-      `${name} must encode ${MINIMUM_KEY_BYTES}-${MAXIMUM_KEY_BYTES} random bytes.`
-    );
-  }
-  return decoded;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function parseKeys(

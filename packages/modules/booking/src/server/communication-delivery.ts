@@ -25,6 +25,7 @@ import {
 } from '@carlinacms/sveltekit/server/durable-work';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import { durableOutboxJobs } from '@carlinacms/sveltekit/server/db/schema/core';
+import { withLeaseHeartbeat } from '@carlinacms/sveltekit/server/lease-heartbeat';
 import type { BookingClock } from './contracts';
 import type { BookingDatabase } from './database';
 import { bookingCommunicationDispatches } from './db-schema';
@@ -998,70 +999,6 @@ async function recordCrm(
   }
 }
 
-/**
- * Keep a claimed job fenced while a provider call is in flight. The first
- * renewal happens synchronously; subsequent renewals use a conservative
- * fraction of the lease time that remained when the handler started. A
- * renewal failure is surfaced only after the provider promise settles, since
- * this generic mail port has no cancellation contract and abandoning the
- * promise would make its eventual acceptance completely unobserved.
- */
-async function withLeaseHeartbeat<T>(
-  context: DurableWorkHandlerContext,
-  clock: BookingClock,
-  effect: () => Promise<T>
-): Promise<T> {
-  if (!validDate(context.job.leaseExpiresAt))
-    throw new DurableWorkLeaseLostError();
-  const remainingMs =
-    context.job.leaseExpiresAt.getTime() - trustedDate(clock).getTime();
-  if (!Number.isSafeInteger(remainingMs) || remainingMs <= 0) {
-    throw new DurableWorkLeaseLostError();
-  }
-  await context.renewLease();
-  const heartbeatMs = Math.max(1, Math.floor(remainingMs / 3));
-  let stopped = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let activeRenewal: Promise<void> | undefined;
-  let leaseFailure: unknown;
-
-  const schedule = (): void => {
-    if (stopped || leaseFailure !== undefined) return;
-    timer = setTimeout(() => {
-      if (stopped || leaseFailure !== undefined) return;
-      activeRenewal = context
-        .renewLease()
-        .catch((error: unknown) => {
-          leaseFailure = error;
-        })
-        .then(() => undefined)
-        .finally(() => {
-          activeRenewal = undefined;
-          schedule();
-        });
-    }, heartbeatMs);
-  };
-  schedule();
-
-  let result: T | undefined;
-  let effectFailure: unknown;
-  try {
-    result = await effect();
-  } catch (error) {
-    effectFailure = error;
-  } finally {
-    stopped = true;
-    if (timer !== undefined) clearTimeout(timer);
-    if (activeRenewal) await activeRenewal;
-  }
-  if (leaseFailure !== undefined) {
-    if (leaseFailure instanceof DurableWorkLeaseLostError) throw leaseFailure;
-    throw safeFailure();
-  }
-  if (effectFailure !== undefined) throw effectFailure;
-  return result as T;
-}
-
 async function executeDelivery(
   options: BookingCommunicationDeliveryHandlerOptions,
   repository: BookingCommunicationDeliveryRepository,
@@ -1088,8 +1025,10 @@ async function executeDelivery(
         messageId: prepared.dispatch.messageId
       };
       assertValidTransactionalMailDeliveryRequest(request);
-      providerResult = await withLeaseHeartbeat(context, clock, () =>
-        options.mailDelivery.sendTransactional(request)
+      providerResult = await withLeaseHeartbeat(
+        context,
+        () => options.mailDelivery.sendTransactional(request),
+        { now: () => trustedDate(clock).getTime() }
       );
     } catch (error) {
       if (error instanceof DurableWorkLeaseLostError) throw error;

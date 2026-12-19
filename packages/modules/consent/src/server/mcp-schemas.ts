@@ -1,23 +1,6 @@
 import { z } from 'zod';
 import { idempotencyKeySchema } from '@carlinacms/sveltekit/server/api/contracts';
-
-function opaqueString(maximum: number) {
-  return z
-    .string()
-    .min(1)
-    .max(maximum)
-    .refine(
-      (value) => value.trim() === value && !containsControlCharacters(value)
-    );
-}
-
-function containsControlCharacters(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code <= 0x1f || code === 0x7f) return true;
-  }
-  return false;
-}
+import { opaqueString } from '@carlinacms/agent/mcp/schemas';
 
 const id = opaqueString(36);
 const catalogueCode = opaqueString(128).refine((value) =>
