@@ -78,8 +78,12 @@ fixtures may be excluded explicitly; difficulty alone is not an exclusion reason
 Direct-main CI runs the full static gate, tests, doctor, reference verification,
 packing and a default clean generated consumer. Database jobs group migrations,
 Booking, Payments, privacy and page content on MariaDB 11.8 and MySQL 8.4; an
-expanded packed Calendar composition runs on both engines. Each command, and
-each page content test file, receives a freshly owned schema. The enforced
+expanded packed Calendar composition runs on both engines. The People
+team-service suite runs in the `content` group on both engines. The CRM
+private-directory suite runs in the `privacy` group on MariaDB only, because
+its lock-wait probe reads `information_schema.INNODB_LOCK_WAITS`, which MySQL
+8 removed; the matrix reads the server version and skips it on MySQL. Each command, and each page content test file,
+receives a freshly owned schema. The enforced
 browser suite runs the reference site's editor main path in Chromium against a
 disposable MariaDB schema through `pnpm browser:verify`, as the `browser` job
 of `pnpm ci:local` and of the hosted workflow. See [verification](verification.md) for commands, trigger conditions,

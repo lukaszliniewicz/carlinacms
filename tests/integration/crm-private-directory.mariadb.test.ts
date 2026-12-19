@@ -4211,6 +4211,7 @@ describe('CRM private directory MariaDB behavior', () => {
     expect(stale).toEqual({
       ok: false,
       status: 409,
+      code: 'crm.record_conflict',
       message:
         'This record changed or is not editable. Reload it before saving.'
     });
@@ -4257,6 +4258,7 @@ describe('CRM private directory MariaDB behavior', () => {
     expect(externalUpdate).toEqual({
       ok: false,
       status: 409,
+      code: 'crm.record_not_editable',
       message: 'Only active records created manually in CRM can be edited here.'
     });
     expect(await adminAggregate(external.partyId)).toEqual(externalBefore);
@@ -4296,6 +4298,7 @@ describe('CRM private directory MariaDB behavior', () => {
     expect(multiUpdate).toEqual({
       ok: false,
       status: 409,
+      code: 'crm.record_not_editable',
       message: 'Only active records created manually in CRM can be edited here.'
     });
     expect(await adminAggregate(manual.data.partyId)).toEqual(multiBefore);
@@ -4441,6 +4444,7 @@ describe('CRM private directory MariaDB behavior', () => {
     expect(mismatch).toEqual({
       ok: false,
       status: 409,
+      code: 'crm.note_request_conflict',
       message:
         'This note request is no longer current. Reload the party before retrying.'
     });

@@ -55,10 +55,14 @@ DOMAIN_TEST_DATABASE_URL=<loopback-test-url> DOMAIN_TEST_GROUP=migrations node s
 
 Groups are `migrations`, `booking`, `payments`, `privacy`, and `content`. Both
 MariaDB 11.8 and MySQL 8.4 are required for changed database contracts; hosted
-CI runs both, so a local run may use one. The supplied schema is connection
-context, not the schema mutated by the owned command. The `content` group runs
-each `tests/database` file in a schema of its own, because each file migrates
-an empty schema and refuses one that has tables.
+CI runs both, so a local run may use one. The runner reads the connected
+server's version and skips a verifier whose `engines` list excludes it:
+`crm:verify:mariadb` (`privacy`) is a MariaDB-only entry, so MySQL still runs
+that group's other verifiers. The
+supplied schema is connection context, not the schema mutated by the owned
+command. The `content` group runs each `tests/database` file in a schema of its
+own, because each file migrates an empty schema and refuses one that has
+tables.
 
 A disposable local server is enough for a local run. MariaDB logs "ready for
 connections" twice; the second time it listens on TCP:
@@ -82,8 +86,8 @@ podman stop carlina-verify
 | Booking | `BOOKING_TEST_DATABASE_URL=<url> pnpm booking:verify:runtime`; database verifier uses `MIGRATION_TEST_DATABASE_URL` |
 | Joined Booking/Payments/Stripe | `MIGRATION_TEST_DATABASE_URL=<url> pnpm booking-payments:verify:runtime` (`stripe-checkout:verify:runtime` aliases it) |
 | Payments | `PAYMENTS_RUNTIME_DATABASE_URL=<url> pnpm payments:verify:runtime` and `pnpm payments:verify:reconciliation`; SQL uses `MIGRATION_TEST_DATABASE_URL` |
-| CRM | `pnpm crm:verify:mariadb` with its configured disposable database |
-| People team service | `MIGRATION_TEST_DATABASE_URL=<url> pnpm people:verify:mariadb` |
+| CRM | `MIGRATION_TEST_DATABASE_URL=<url> pnpm crm:verify:mariadb`; the matrix's `privacy` group, MariaDB only |
+| People team service | `MIGRATION_TEST_DATABASE_URL=<url> pnpm people:verify:mariadb`; the matrix's `content` group, both engines |
 | ALTCHA | `MIGRATION_TEST_DATABASE_URL=<url> pnpm altcha:verify:runtime` |
 | Booking mail recovery | `BOOKING_MAIL_TEST_DATABASE_URL=<url> pnpm booking-mail:verify:runtime` |
 | Scheduled mail/settings | `BOOKING_SCHEDULED_TEST_DATABASE_URL=<url> pnpm booking-scheduled-mail:verify:runtime` |

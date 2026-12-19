@@ -11,6 +11,10 @@ const TERMINATION_GRACE_MS = 10 * 1000;
 const SAFE_DATABASE_NAME = /^[a-z][a-z0-9_]{0,63}$/u;
 const TEST_DATABASE_MARKER = /(^|_)(?:test|verify)(_|$)/u;
 
+// A verifier without `engines` runs on either server. A verifier that lists
+// engines is skipped when the connected server is not one of them.
+export const DATABASE_ENGINES = Object.freeze(['mariadb', 'mysql']);
+
 export const DOMAIN_VERIFIERS = Object.freeze([
   { command: 'migrations:verify', databaseVariables: [] },
   { command: 'consent:verify:database', databaseVariables: [] },
@@ -43,12 +47,23 @@ export const DOMAIN_VERIFIERS = Object.freeze([
     databaseVariables: ['ALTCHA_RUNTIME_DATABASE_URL']
   },
   { command: 'crm-booking:verify:runtime', databaseVariables: [] },
+  // The CRM directory suite reads MariaDB's INNODB_LOCK_WAITS catalog, which
+  // MySQL 8.4 does not provide.
+  {
+    command: 'crm:verify:mariadb',
+    databaseVariables: [],
+    engines: ['mariadb']
+  },
   // Every database test file migrates an empty schema of its own, so the
   // matrix runs the files one at a time, each in a fresh schema.
   {
     command: 'content:verify:database',
     databaseVariables: [],
     perFile: 'tests/database'
+  },
+  {
+    command: 'people:verify:mariadb',
+    databaseVariables: []
   }
 ]);
 
@@ -72,34 +87,50 @@ export const DOMAIN_VERIFIER_GROUPS = Object.freeze({
   ]),
   privacy: Object.freeze([
     'consent:verify:runtime',
-    'crm-booking:verify:runtime'
+    'crm-booking:verify:runtime',
+    'crm:verify:mariadb'
   ]),
-  content: Object.freeze(['content:verify:database'])
+  content: Object.freeze(['content:verify:database', 'people:verify:mariadb'])
 });
 
-export function selectDomainVerifiers(group) {
-  if (group === undefined) return DOMAIN_VERIFIERS;
-  if (
-    typeof group !== 'string' ||
-    !Object.hasOwn(DOMAIN_VERIFIER_GROUPS, group)
-  ) {
+export function selectDomainVerifiers(group, engine) {
+  if (group === undefined && engine === undefined) return DOMAIN_VERIFIERS;
+  if (group !== undefined) {
+    if (
+      typeof group !== 'string' ||
+      !Object.hasOwn(DOMAIN_VERIFIER_GROUPS, group)
+    ) {
+      throw new Error(
+        `DOMAIN_TEST_GROUP must be one of: ${Object.keys(DOMAIN_VERIFIER_GROUPS).join(', ')}.`
+      );
+    }
+  }
+  if (engine !== undefined && !DATABASE_ENGINES.includes(engine)) {
     throw new Error(
-      `DOMAIN_TEST_GROUP must be one of: ${Object.keys(DOMAIN_VERIFIER_GROUPS).join(', ')}.`
+      `The database engine must be one of: ${DATABASE_ENGINES.join(', ')}.`
     );
   }
 
   const verifiersByCommand = new Map(
     DOMAIN_VERIFIERS.map((verifier) => [verifier.command, verifier])
   );
+  const selected =
+    group === undefined
+      ? [...DOMAIN_VERIFIERS]
+      : DOMAIN_VERIFIER_GROUPS[group].map((command) => {
+          const verifier = verifiersByCommand.get(command);
+          if (!verifier)
+            throw new Error(
+              `DOMAIN_TEST_GROUP contains an unknown verifier: ${command}.`
+            );
+          return verifier;
+        });
   return Object.freeze(
-    DOMAIN_VERIFIER_GROUPS[group].map((command) => {
-      const verifier = verifiersByCommand.get(command);
-      if (!verifier)
-        throw new Error(
-          `DOMAIN_TEST_GROUP contains an unknown verifier: ${command}.`
-        );
-      return verifier;
-    })
+    engine === undefined
+      ? selected
+      : selected.filter(
+          (verifier) => !verifier.engines || verifier.engines.includes(engine)
+        )
   );
 }
 
@@ -286,6 +317,13 @@ function runVerifier(command, environment, args = []) {
   });
 }
 
+export function databaseEngineForVersion(version) {
+  const value = String(version ?? '');
+  if (/mariadb/iu.test(value)) return 'mariadb';
+  if (value.trim() !== '') return 'mysql';
+  throw new Error('The test database did not report its server version.');
+}
+
 async function createDatabaseConnection(target) {
   try {
     return await createConnection({
@@ -298,6 +336,20 @@ async function createDatabaseConnection(target) {
   } catch (error) {
     throw new Error(
       `Could not connect to the loopback test database: ${redactedErrorMessage(error)}`,
+      {
+        cause: error
+      }
+    );
+  }
+}
+
+async function detectDatabaseEngine(connection) {
+  try {
+    const [rows] = await connection.query('SELECT VERSION() AS version');
+    return databaseEngineForVersion(rows?.[0]?.version);
+  } catch (error) {
+    throw new Error(
+      `Could not read the test database engine: ${redactedErrorMessage(error)}`,
       {
         cause: error
       }
@@ -331,7 +383,22 @@ async function runDomainMatrix(databaseUrl, group) {
 
   try {
     connection = await createDatabaseConnection(target);
+    const engine = await detectDatabaseEngine(connection);
+    const runnableVerifiers = selectDomainVerifiers(group, engine);
+    console.log(
+      `Connected to ${engine}; running ${runnableVerifiers.length} verifier(s).`
+    );
     for (const verifier of verifiers) {
+      if (runnableVerifiers.includes(verifier)) continue;
+      console.log(
+        `Skipping ${verifier.command}: it runs on ${verifier.engines.join(', ')} only.`
+      );
+    }
+    if (runnableVerifiers.length === 0) {
+      throw new Error(`No selected verifier runs on ${engine}.`);
+    }
+
+    for (const verifier of runnableVerifiers) {
       for (const args of await listVerifierRuns(verifier)) {
         const schemaName = createVerifierSchemaName(
           target.databaseName,
