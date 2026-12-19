@@ -45,20 +45,27 @@ type NewsConfigurationResult =
 async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
   if (db) {
     try {
+      // One statement, so the settings and the lock version a save sends back
+      // always come from the same committed state.
       const [row] = await db
-        .select()
+        .select({
+          lockVersion: siteConfiguration.lockVersion,
+          enabled: newsConfiguration.enabled,
+          slug: newsConfiguration.slug
+        })
         .from(siteConfiguration)
+        .leftJoin(
+          newsConfiguration,
+          eq(newsConfiguration.id, siteConfiguration.id)
+        )
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
       if (row) {
-        const [news] = await db
-          .select()
-          .from(newsConfiguration)
-          .where(eq(newsConfiguration.id, 'site'))
-          .limit(1);
         return {
           ...readNewsConfiguration(
-            news && { newsEnabled: news.enabled, newsSlug: news.slug }
+            row.enabled === null || row.slug === null
+              ? undefined
+              : { newsEnabled: row.enabled, newsSlug: row.slug }
           ),
           lockVersion: row.lockVersion
         };
