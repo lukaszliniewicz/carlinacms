@@ -52,6 +52,7 @@ function status<T>(result: CalendarResult<T>): number {
   if (result.error.code === 'not-found') return 404;
   if (
     result.error.code === 'conflict' ||
+    result.error.code === 'calendar.changed_elsewhere' ||
     result.error.code === 'calendar.connection.configuration_mismatch'
   )
     return 409;
@@ -61,7 +62,10 @@ function status<T>(result: CalendarResult<T>): number {
 
 function safeMessage<T>(result: CalendarResult<T>, action: string): string {
   if (result.ok) return '';
-  if (result.error.code === 'conflict') {
+  if (
+    result.error.code === 'conflict' ||
+    result.error.code === 'calendar.changed_elsewhere'
+  ) {
     return `The connection changed before ${action}. Reload and review its current state.`;
   }
   if (result.error.code === 'calendar.connection.configuration_mismatch') {

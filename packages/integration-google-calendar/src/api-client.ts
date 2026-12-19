@@ -10,7 +10,9 @@ import {
   type GoogleCalendarApiClient,
   type GoogleCalendarApiClientConfig,
   type GoogleCalendarAvailabilityEvent,
+  type GoogleCalendarExecutionContext,
   type GoogleCalendarPermissionProfile,
+  type GoogleCalendarProviderCallContext,
   type GoogleCalendarPublicationCancellationRequest,
   type GoogleCalendarPublicationRequest,
   type GoogleCalendarPublicationResult,
@@ -168,9 +170,59 @@ function normalizedConfig(
   });
 }
 
-async function mapProviderResponse(response: Response): Promise<never> {
+function isCancellation(error: unknown): boolean {
+  return (
+    error instanceof DOMException &&
+    (error.name === 'AbortError' || error.name === 'TimeoutError')
+  );
+}
+
+/**
+ * The access token, or the caller's cancellation when it arrives first. A
+ * token provider that never settles must not hold a worker shutdown open: the
+ * abandoned request settles out of sight.
+ */
+async function accessTokenWithinSignal(
+  config: NormalizedConfig,
+  signal: AbortSignal | undefined
+): Promise<string> {
+  const pending = config.accessTokenProvider.getAccessToken();
+  if (!signal) return pending;
+  if (signal.aborted) {
+    void pending.catch(() => undefined);
+    throw new GoogleCalendarIntegrationError('timeout', true);
+  }
+  return new Promise<string>((resolve, reject) => {
+    const cancel = () => {
+      void pending.catch(() => undefined);
+      reject(new GoogleCalendarIntegrationError('timeout', true));
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    pending.then(
+      (value) => {
+        signal.removeEventListener('abort', cancel);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', cancel);
+        reject(error);
+      }
+    );
+  });
+}
+
+async function mapProviderResponse(
+  response: Response,
+  signal?: AbortSignal
+): Promise<never> {
   const status = response.status;
-  if (status !== 403) await response.body?.cancel();
+  if (status !== 403 && response.body) {
+    try {
+      await response.body.cancel();
+    } catch {
+      // The body is already unreadable; the status still decides the error.
+    }
+  }
   if (status === 401)
     throw new GoogleCalendarIntegrationError('unauthorized', false);
   if (status === 403) {
@@ -193,7 +245,11 @@ async function mapProviderResponse(response: Response): Promise<never> {
             reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded'
           );
         });
-    } catch {
+    } catch (error) {
+      // A cancellation is not evidence about the permission: it stays
+      // retryable, while a body that is merely unparseable does not.
+      if (isCancellation(error) || signal?.aborted)
+        throw new GoogleCalendarIntegrationError('timeout', true);
       // An unparseable 403 remains a non-retryable permission failure.
     }
     throw new GoogleCalendarIntegrationError(
@@ -596,7 +652,7 @@ export function createGoogleCalendarApiClient(
     let token: string;
     try {
       token = boundedString(
-        await config.accessTokenProvider.getAccessToken(),
+        await accessTokenWithinSignal(config, init.signal ?? undefined),
         8_192,
         {
           config: true
@@ -606,12 +662,20 @@ export function createGoogleCalendarApiClient(
       if (error instanceof GoogleCalendarIntegrationError) throw error;
       throw new GoogleCalendarIntegrationError('unauthorized', false);
     }
+    // The request's own deadline, and the caller's signal when one is given (a
+    // worker shutting down), whichever comes first. Response reads share it.
+    const signal = init.signal
+      ? AbortSignal.any([
+          init.signal,
+          AbortSignal.timeout(config.timeoutMilliseconds)
+        ])
+      : AbortSignal.timeout(config.timeoutMilliseconds);
     let response: Response;
     try {
       response = await config.fetch(`${GOOGLE_CALENDAR_API_BASE_URL}${path}`, {
         ...init,
         redirect: 'manual',
-        signal: AbortSignal.timeout(config.timeoutMilliseconds),
+        signal,
         headers: {
           accept: 'application/json',
           authorization: `Bearer ${token}`,
@@ -629,19 +693,26 @@ export function createGoogleCalendarApiClient(
       );
     }
     if (!acceptedStatuses.includes(response.status)) {
-      await mapProviderResponse(response);
+      await mapProviderResponse(response, signal);
     }
     if (response.status === 204)
       return { status: response.status, headers: response.headers };
-    return {
-      status: response.status,
-      headers: response.headers,
-      body: await boundedJson(response)
-    };
+    try {
+      return {
+        status: response.status,
+        headers: response.headers,
+        body: await boundedJson(response)
+      };
+    } catch (error) {
+      if (isCancellation(error) || signal.aborted)
+        throw new GoogleCalendarIntegrationError('timeout', true);
+      throw error;
+    }
   }
 
   async function readPublication(
-    eventId: string
+    eventId: string,
+    signal?: AbortSignal
   ): Promise<Record<string, unknown> | null> {
     const result = await request(
       `/calendars/${calendarPath}/events/${encodeURIComponent(eventId)}?fields=${encodeURIComponent(
@@ -658,7 +729,7 @@ export function createGoogleCalendarApiClient(
           'extendedProperties'
         ].join(',')
       )}`,
-      {},
+      { ...(signal ? { signal } : {}) },
       [200, 404]
     );
     return result.status === 404 ? null : providerRecord(result.body);
@@ -709,7 +780,7 @@ export function createGoogleCalendarApiClient(
 
     async sync(
       requestValue: GoogleCalendarSyncRequest,
-      execution?: { readonly checkpoint: () => Promise<void> }
+      execution?: GoogleCalendarExecutionContext
     ) {
       if (
         execution !== undefined &&
@@ -736,7 +807,8 @@ export function createGoogleCalendarApiClient(
         else query.set('syncToken', syncRequest.syncToken!);
         if (pageToken) query.set('pageToken', pageToken);
         const result = await request(
-          `/calendars/${calendarPath}/events?${query.toString()}`
+          `/calendars/${calendarPath}/events?${query.toString()}`,
+          { ...(execution?.signal ? { signal: execution.signal } : {}) }
         );
         const body = providerRecord(result.body);
         const items = body.items ?? [];
@@ -789,15 +861,17 @@ export function createGoogleCalendarApiClient(
     },
 
     async publish(
-      requestValue: GoogleCalendarPublicationRequest
+      requestValue: GoogleCalendarPublicationRequest,
+      execution?: GoogleCalendarProviderCallContext
     ): Promise<GoogleCalendarPublicationResult> {
+      const signal = execution?.signal;
       const publication = normalizePublication(requestValue);
       const eventId = publicationEventId(
         config.calendarId,
         publication.publicationKey
       );
       if (!GOOGLE_EVENT_ID.test(eventId)) invalidRequest();
-      const existing = await readPublication(eventId);
+      const existing = await readPublication(eventId, signal);
       if (publication.state === 'cancelled') {
         if (!existing) {
           return Object.freeze({
@@ -815,7 +889,11 @@ export function createGoogleCalendarApiClient(
         );
         await request(
           `/calendars/${calendarPath}/events/${encodeURIComponent(eventId)}?sendUpdates=none`,
-          { method: 'DELETE', headers: { 'if-match': etag! } },
+          {
+            method: 'DELETE',
+            headers: { 'if-match': etag! },
+            ...(signal ? { signal } : {})
+          },
           [204]
         );
         return Object.freeze({
@@ -851,7 +929,8 @@ export function createGoogleCalendarApiClient(
           {
             method: 'PATCH',
             headers: { 'if-match': existingEtag },
-            body: JSON.stringify(patchBody)
+            body: JSON.stringify(patchBody),
+            ...(signal ? { signal } : {})
           }
         );
         const updated = providerRecord(result.body);
@@ -875,7 +954,11 @@ export function createGoogleCalendarApiClient(
       }
       const result = await request(
         `/calendars/${calendarPath}/events?sendUpdates=none&fields=id,etag`,
-        { method: 'POST', body: JSON.stringify(body) }
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+          ...(signal ? { signal } : {})
+        }
       );
       const created = providerRecord(result.body);
       const returnedId = providerString(
@@ -897,8 +980,10 @@ export function createGoogleCalendarApiClient(
     },
 
     async cancelPublication(
-      requestValue: GoogleCalendarPublicationCancellationRequest
+      requestValue: GoogleCalendarPublicationCancellationRequest,
+      execution?: GoogleCalendarProviderCallContext
     ) {
+      const signal = execution?.signal;
       const input = plainRecord(requestValue);
       exactKeys(
         input,
@@ -927,7 +1012,7 @@ export function createGoogleCalendarApiClient(
               input.providerEtag,
               googleCalendarBounds.headerCharacters
             );
-      const existing = await readPublication(providerEventReference);
+      const existing = await readPublication(providerEventReference, signal);
       if (!existing) {
         return Object.freeze({
           kind: 'replay' as const,
@@ -951,7 +1036,11 @@ export function createGoogleCalendarApiClient(
       }
       await request(
         `/calendars/${calendarPath}/events/${encodeURIComponent(providerEventReference)}?sendUpdates=none`,
-        { method: 'DELETE', headers: { 'if-match': currentEtag } },
+        {
+          method: 'DELETE',
+          headers: { 'if-match': currentEtag },
+          ...(signal ? { signal } : {})
+        },
         [204]
       );
       return Object.freeze({

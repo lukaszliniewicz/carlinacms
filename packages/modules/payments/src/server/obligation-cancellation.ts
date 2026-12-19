@@ -84,7 +84,11 @@ export function createPaymentsObligationCancellationProvider(
               code === 'conflict' ||
               code === 'not-found'
               ? code
-              : 'unavailable'
+              : // The port's vocabulary has no stale-version code, and a
+                // stale lock is a refusal there as it always was.
+                code === 'payments.changed_elsewhere'
+                ? 'conflict'
+                : 'unavailable'
           );
         }
         const obligation = result.data.obligation;

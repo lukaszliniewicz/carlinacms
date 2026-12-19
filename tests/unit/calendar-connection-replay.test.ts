@@ -191,3 +191,68 @@ describe('Calendar connection create replay lookup', () => {
     });
   });
 });
+
+describe('Calendar stale versions', () => {
+  async function created() {
+    const harnessed = harness();
+    const result = await harnessed.service.createConnection(
+      preparedInput,
+      'create-stale-1',
+      mcpActor
+    );
+    if (!result.ok) throw new Error('Calendar connection was not created.');
+    // The harness answers every receipt lookup with all receipts; forget the
+    // create's so each call below is a first request.
+    harnessed.receipts.length = 0;
+    return { harnessed, connection: result.value };
+  }
+
+  it('answers a stale version with its own retryable code and a refused state with a conflict', async () => {
+    const { harnessed, connection } = await created();
+    const update = {
+      connectionId: connection.id,
+      label: 'Renamed',
+      credentialReference: 'feed-main',
+      direction: 'import',
+      timezone: 'Europe/Warsaw',
+      stalenessThresholdSeconds: 10_800
+    };
+
+    await expect(
+      harnessed.service.updateConnection(
+        { ...update, lockVersion: connection.version + 1 },
+        'update-stale-1',
+        mcpActor
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'calendar.changed_elsewhere', status: 409 }
+    });
+    await expect(
+      harnessed.service.setConnectionState(
+        {
+          connectionId: connection.id,
+          state: 'paused',
+          lockVersion: connection.version + 1
+        },
+        'state-stale-1',
+        mcpActor
+      )
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'calendar.changed_elsewhere', status: 409 }
+    });
+
+    // A revoked connection refuses every change whatever version is sent.
+    Object.assign(harnessed.connections[0] as Record<string, unknown>, {
+      state: 'revoked'
+    });
+    await expect(
+      harnessed.service.updateConnection(
+        { ...update, lockVersion: connection.version + 1 },
+        'update-revoked-1',
+        mcpActor
+      )
+    ).resolves.toEqual({ ok: false, error: { code: 'conflict' } });
+  });
+});

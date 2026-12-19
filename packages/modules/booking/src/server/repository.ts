@@ -1176,7 +1176,6 @@ export function createBookingRepository(
             parent.state !== 'active' ||
             intake.state !== 'prepared' ||
             intake.privacyState !== 'active' ||
-            intake.lockVersion !== expectedVersion ||
             hold.state !== 'active' ||
             hold.expiresAt <= now ||
             hold.quoteId !== intake.quoteId ||
@@ -1216,6 +1215,8 @@ export function createBookingRepository(
             )
           )
             return { kind: 'conflict' };
+          if (intake.lockVersion !== expectedVersion)
+            return { kind: 'changed' };
           if (
             !intake.partyId ||
             !intake.partyVersion ||
@@ -2612,12 +2613,10 @@ export function createBookingRepository(
               parent.state !== 'active' ||
               current.state !== 'active' ||
               current.expiresAt.getTime() <= now.getTime() ||
-              current.lockVersion !== input.lockVersion ||
               input.expiresAt.getTime() <= current.expiresAt.getTime() ||
               input.expiresAt.getTime() <= now.getTime()
-            ) {
+            )
               return { kind: 'conflict' };
-            }
             const quote = await lockedQuote(tx, current.quoteId);
             if (
               !quote ||
@@ -2651,6 +2650,8 @@ export function createBookingRepository(
             ) {
               return { kind: 'conflict' };
             }
+            if (current.lockVersion !== input.lockVersion)
+              return { kind: 'changed' };
             await tx
               .update(bookingHolds)
               .set({
@@ -2725,11 +2726,11 @@ export function createBookingRepository(
             if (
               parent.state !== 'active' ||
               current.state !== 'active' ||
-              current.expiresAt.getTime() <= now.getTime() ||
-              current.lockVersion !== expectedVersion
-            ) {
+              current.expiresAt.getTime() <= now.getTime()
+            )
               return { kind: 'conflict' };
-            }
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
             await tx
               .update(bookingHolds)
               .set({
@@ -2817,8 +2818,6 @@ export function createBookingRepository(
             } catch {
               return { kind: 'unavailable' };
             }
-            if (current.lockVersion !== expectedVersion)
-              return { kind: 'conflict' };
             if (
               (target === 'checked-in' && current.state !== 'confirmed') ||
               (target === 'completed' && current.state !== 'checked-in')
@@ -2854,6 +2853,8 @@ export function createBookingRepository(
                 return { kind: 'conflict' };
               }
             }
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
 
             const nextVersion = current.lockVersion + 1;
             const lifecycleUpdate =
@@ -2947,11 +2948,9 @@ export function createBookingRepository(
             if (
               parent.state !== 'active' ||
               hold.state !== 'active' ||
-              hold.expiresAt <= now ||
-              hold.lockVersion !== expectedVersion
-            ) {
+              hold.expiresAt <= now
+            )
               return { kind: 'conflict' };
-            }
             const quote = await lockedQuote(tx, hold.quoteId);
             if (
               !quote ||
@@ -2986,6 +2985,8 @@ export function createBookingRepository(
             const id = boundedId(command.idFactory);
             if (await lockedReservationIntake(tx, id))
               return { kind: 'conflict' };
+            if (hold.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
             await tx.insert(bookingReservationIntakes).values({
               id,
               resourceId: parent.id,
@@ -3080,7 +3081,6 @@ export function createBookingRepository(
               parent.state !== 'active' ||
               intake.state !== 'draft' ||
               intake.privacyState !== 'active' ||
-              intake.lockVersion !== input.lockVersion ||
               hold.state !== 'active' ||
               hold.expiresAt <= now ||
               hold.quoteId !== intake.quoteId ||
@@ -3106,6 +3106,8 @@ export function createBookingRepository(
               )
             )
               return { kind: 'conflict' };
+            if (intake.lockVersion !== input.lockVersion)
+              return { kind: 'changed' };
             let bundle;
             try {
               bundle = createBookingReservationIntakeBundle({
@@ -3395,13 +3397,10 @@ export function createBookingRepository(
             if (!parent) return { kind: 'not-found' };
             const current = await lockedPricingPlan(tx, planId);
             if (!current) return { kind: 'not-found' };
-            if (
-              parent.state !== 'active' ||
-              current.state !== 'draft' ||
-              current.lockVersion !== expectedVersion
-            ) {
+            if (parent.state !== 'active' || current.state !== 'draft')
               return { kind: 'conflict' };
-            }
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
             await lockedPricingRules(tx, planId);
             await tx
               .delete(bookingPricingRules)
@@ -3484,11 +3483,7 @@ export function createBookingRepository(
             const plans = await lockedPricingPlansForResource(tx, parent.id);
             const current = plans.find((row) => row.id === planId);
             if (!current) return { kind: 'not-found' };
-            if (
-              current.state !== 'draft' ||
-              current.lockVersion !== expectedVersion
-            )
-              return { kind: 'conflict' };
+            if (current.state !== 'draft') return { kind: 'conflict' };
             if (
               parent.state !== 'active' ||
               current.currency !== parent.defaultCurrency
@@ -3499,6 +3494,8 @@ export function createBookingRepository(
             const validity: BookingPricingPublicationResult =
               validateBookingPricingPublication(detail);
             if (!validity.ok) return { kind: 'conflict' };
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
             const prior = plans.find((row) => row.state === 'active');
             if (prior) {
               await tx
@@ -3592,11 +3589,9 @@ export function createBookingRepository(
             const plans = await lockedPricingPlansForResource(tx, parent.id);
             const current = plans.find((row) => row.id === planId);
             if (!current) return { kind: 'not-found' };
-            if (
-              current.state !== 'active' ||
-              current.lockVersion !== expectedVersion
-            )
-              return { kind: 'conflict' };
+            if (current.state !== 'active') return { kind: 'conflict' };
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
             await tx
               .update(bookingPricingPlans)
               .set({
@@ -3745,12 +3740,10 @@ export function createBookingRepository(
             if (!parent) return { kind: 'not-found' };
             const current = await lockedReservationPolicy(tx, policyId);
             if (!current) return { kind: 'not-found' };
-            if (
-              parent.state !== 'active' ||
-              current.state !== 'draft' ||
-              current.lockVersion !== expectedLockVersion
-            )
+            if (parent.state !== 'active' || current.state !== 'draft')
               return { kind: 'conflict' };
+            if (current.lockVersion !== expectedLockVersion)
+              return { kind: 'changed' };
             const version = current.policyVersion + 1;
             const snapshot = reservationPolicySnapshot(
               policyId,
@@ -3833,12 +3826,10 @@ export function createBookingRepository(
             );
             const current = policies.find((row) => row.id === policyId);
             if (!current) return { kind: 'not-found' };
-            if (
-              parent.state !== 'active' ||
-              current.state !== 'draft' ||
-              current.lockVersion !== expectedLockVersion
-            )
+            if (parent.state !== 'active' || current.state !== 'draft')
               return { kind: 'conflict' };
+            if (current.lockVersion !== expectedLockVersion)
+              return { kind: 'changed' };
             // Re-validate the complete draft before making it current.
             reservationPolicyDetail(current);
             const prior = policies.find((row) => row.state === 'active');
@@ -3933,11 +3924,9 @@ export function createBookingRepository(
             if (!parent) return { kind: 'not-found' };
             const current = await lockedReservationPolicy(tx, policyId);
             if (!current) return { kind: 'not-found' };
-            if (
-              current.state !== 'active' ||
-              current.lockVersion !== expectedLockVersion
-            )
-              return { kind: 'conflict' };
+            if (current.state !== 'active') return { kind: 'conflict' };
+            if (current.lockVersion !== expectedLockVersion)
+              return { kind: 'changed' };
             await tx
               .update(bookingReservationPolicies)
               .set({
@@ -4081,12 +4070,7 @@ export function createBookingRepository(
             if (!current) {
               return { kind: 'not-found' };
             }
-            if (
-              current.state !== 'active' ||
-              current.lockVersion !== expectedVersion
-            ) {
-              return { kind: 'conflict' };
-            }
+            if (current.state !== 'active') return { kind: 'conflict' };
             if (
               current.defaultCurrency !== input.currency &&
               (await activePricingForResource(tx, id))
@@ -4104,6 +4088,8 @@ export function createBookingRepository(
             if (codeConflict && codeConflict.id !== id) {
               return { kind: 'conflict' };
             }
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
 
             await tx
               .update(bookingResources)
@@ -4162,12 +4148,7 @@ export function createBookingRepository(
             if (!current) {
               return { kind: 'not-found' };
             }
-            if (
-              current.state !== 'active' ||
-              current.lockVersion !== expectedVersion
-            ) {
-              return { kind: 'conflict' };
-            }
+            if (current.state !== 'active') return { kind: 'conflict' };
             const databaseNow = await bookingDatabaseNow(tx);
             const active = await tx
               .select({ id: bookingAvailabilityBlocks.id })
@@ -4218,6 +4199,8 @@ export function createBookingRepository(
             if (await activePricingForResource(tx, id)) {
               return { kind: 'conflict' };
             }
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
 
             await tx
               .update(bookingResources)
@@ -4381,12 +4364,9 @@ export function createBookingRepository(
             if (!current || current.resourceId !== resourceId) {
               return { kind: 'not-found' };
             }
-            if (
-              current.state !== 'active' ||
-              current.lockVersion !== expectedVersion
-            ) {
-              return { kind: 'conflict' };
-            }
+            if (current.state !== 'active') return { kind: 'conflict' };
+            if (current.lockVersion !== expectedVersion)
+              return { kind: 'changed' };
 
             await tx
               .update(bookingAvailabilityBlocks)

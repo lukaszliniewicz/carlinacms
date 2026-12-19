@@ -57,7 +57,11 @@ export async function createArticleDraft({
     return {
       ok: false,
       status: 503,
-      body: { success: false, message: 'The database is not configured.' }
+      body: {
+        success: false,
+        code: 'database_not_configured',
+        message: 'The database is not configured.'
+      }
     };
 
   const values = {

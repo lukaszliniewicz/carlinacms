@@ -180,6 +180,24 @@ function normalizeRequest(
   });
 }
 
+/**
+ * Classifies a failure raised by the transport exactly as the initial fetch
+ * is classified: a shutdown or the client's timeout is a retryable timeout,
+ * and any other transport failure is a retryable unavailable feed. Errors
+ * this module raised itself (`invalid-feed`, `feed-too-large`) keep their own
+ * non-retryable contract.
+ */
+function failFeedRead(error: unknown): never {
+  if (error instanceof ICalendarIntegrationError) throw error;
+  const timeout =
+    error instanceof DOMException &&
+    (error.name === 'TimeoutError' || error.name === 'AbortError');
+  throw new ICalendarIntegrationError(
+    timeout ? 'timeout' : 'feed-unavailable',
+    true
+  );
+}
+
 function responseHeader(response: Response, name: string): string | undefined {
   const value = response.headers.get(name);
   if (value === null) return undefined;
@@ -216,11 +234,16 @@ async function boundedBody(
   let length = 0;
   try {
     while (true) {
-      const next = await reader.read();
+      // The caller may abort after the headers arrived; a read then rejects
+      // with the raw abort reason, which still belongs to the feed contract.
+      const next = await reader
+        .read()
+        .catch((error: unknown) => failFeedRead(error));
       if (next.done) break;
       length += next.value.byteLength;
       if (length > maximumBytes) {
-        await reader.cancel();
+        // The size refusal stands even if cancelling the body itself fails.
+        await reader.cancel().catch(() => undefined);
         throw new ICalendarIntegrationError('feed-too-large', false);
       }
       chunks.push(next.value);
@@ -236,7 +259,8 @@ async function boundedBody(
 
 async function fetchFeed(
   config: NormalizedFeedConfig,
-  request: ReturnType<typeof normalizeRequest>
+  request: ReturnType<typeof normalizeRequest>,
+  callerSignal?: AbortSignal
 ): Promise<Response> {
   let current = new URL(config.feedUrl.href);
   for (let hop = 0; hop <= iCalendarAvailabilityBounds.redirectHops; hop += 1) {
@@ -245,7 +269,12 @@ async function fetchFeed(
       response = await config.fetch(current, {
         method: 'GET',
         redirect: 'manual',
-        signal: AbortSignal.timeout(config.timeoutMilliseconds),
+        signal: callerSignal
+          ? AbortSignal.any([
+              callerSignal,
+              AbortSignal.timeout(config.timeoutMilliseconds)
+            ])
+          : AbortSignal.timeout(config.timeoutMilliseconds),
         headers: {
           accept:
             'text/calendar, text/plain;q=0.9, application/octet-stream;q=0.5',
@@ -257,14 +286,7 @@ async function fetchFeed(
         }
       });
     } catch (error) {
-      if (error instanceof ICalendarIntegrationError) throw error;
-      const timeout =
-        error instanceof DOMException &&
-        (error.name === 'TimeoutError' || error.name === 'AbortError');
-      throw new ICalendarIntegrationError(
-        timeout ? 'timeout' : 'feed-unavailable',
-        true
-      );
+      failFeedRead(error);
     }
     if (!REDIRECTS.has(response.status)) return response;
     if (hop === iCalendarAvailabilityBounds.redirectHops) {
@@ -274,7 +296,9 @@ async function fetchFeed(
     if (!location) throw new ICalendarIntegrationError('invalid-feed', false);
     const redirected = publicHttpsUrl(new URL(location, current).href);
     if (!config.allowedOrigins.has(redirected.origin)) invalidConfig();
-    await response.body?.cancel();
+    await response.body
+      ?.cancel()
+      .catch((error: unknown) => failFeedRead(error));
     current = redirected;
   }
   throw new ICalendarIntegrationError('feed-unavailable', false);
@@ -288,9 +312,12 @@ export function createICalendarFeedClient(
     ...(config.eventSelection === 'airbnb-reservations'
       ? { snapshotProfile: 'airbnb-reservations-v1' as const }
       : {}),
-    async read(requestValue?: ICalendarFeedReadRequest) {
+    async read(
+      requestValue?: ICalendarFeedReadRequest,
+      options?: { readonly signal?: AbortSignal }
+    ) {
       const request = normalizeRequest(requestValue);
-      const response = await fetchFeed(config, request);
+      const response = await fetchFeed(config, request, options?.signal);
       const etag = responseHeader(response, 'etag');
       const lastModified = responseHeader(response, 'last-modified');
       if (response.status === 304) {

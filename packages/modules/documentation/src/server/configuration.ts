@@ -77,7 +77,8 @@ export async function updateDocumentationConfiguration(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   if (!actor.isAdmin) {

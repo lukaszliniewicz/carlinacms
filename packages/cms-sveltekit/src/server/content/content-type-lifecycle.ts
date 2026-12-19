@@ -6,7 +6,12 @@ export interface ContentLifecyclePage {
 }
 
 export interface ContentLifecycleEvent {
-  /** The active database transaction. Kept opaque so the engine contract does not own module schemas. */
+  /**
+   * The active database transaction. Kept opaque so the engine contract does
+   * not own module schemas. Hooks run inside the publishing transaction, which
+   * holds the redirect guard, so use this transaction and do not query the
+   * connection pool or call a guarded service.
+   */
   transaction: any;
   page: ContentLifecyclePage;
   occurredAt: Date;

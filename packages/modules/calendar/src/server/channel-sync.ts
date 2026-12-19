@@ -77,6 +77,12 @@ export interface CalendarChannelSyncResult {
 export interface CalendarChannelExecutionContext {
   /** Fails when the installation-owned durable-work lease is no longer held. */
   checkpoint(): Promise<void>;
+  /**
+   * Aborts when the worker is asked to stop. An adapter passes it to its
+   * provider calls, so a shutdown cancels a slow request instead of waiting
+   * for it. Absent when the work does not run under a worker.
+   */
+  readonly signal?: AbortSignal;
 }
 
 export interface CalendarChannelAdapter {

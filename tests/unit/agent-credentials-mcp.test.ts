@@ -149,6 +149,20 @@ const fixture = vi.hoisted(() => {
 });
 
 vi.mock('@carlinacms/sveltekit/server/db', () => ({ db: fixture.database }));
+vi.mock(
+  '@carlinacms/sveltekit/server/db/named-lock',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@carlinacms/sveltekit/server/db/named-lock')
+    >()),
+    // The named lock needs a pooled connection; run the guarded work in this
+    // test's transaction double instead.
+    withNamedLockTransaction: (
+      _name: string,
+      work: (tx: unknown) => Promise<unknown>
+    ) => fixture.database.transaction(work)
+  })
+);
 
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import type { ApiScope } from '@carlinacms/sveltekit/server/api/scopes';

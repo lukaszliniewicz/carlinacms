@@ -151,6 +151,61 @@ describe('Calendar durable channel delivery', () => {
     expect(renewLease).toHaveBeenCalledTimes(3);
   });
 
+  it('hands the job signal to the coordinator, so a shutdown reaches the provider call', async () => {
+    const shutdown = new AbortController();
+    const received: Array<AbortSignal | undefined> = [];
+    const dependencies = options({
+      resolveSyncCoordinator: vi.fn(async () => ({
+        synchronize: vi.fn(async ({ context }) => {
+          received.push(context.signal);
+          return {
+            mode: 'full' as const,
+            observedEvents: 0,
+            deliveredConstraints: 0,
+            nextReconcileAt: '2026-08-30T10:15:00.000Z'
+          };
+        })
+      })),
+      resolvePublicationCoordinator: vi.fn(async () => ({
+        publish: vi.fn(async ({ context }) => {
+          received.push(context.signal);
+          return {
+            snapshotHash: 'a'.repeat(64),
+            published: 0,
+            cancelled: 0,
+            suppressed: 0
+          };
+        })
+      }))
+    });
+    const registry = createCalendarChannelDeliveryHandlerRegistry(dependencies);
+    await registry['carlinacms.calendar:synchronize-channel']!({
+      job: job(
+        planCalendarSyncDelivery({
+          connectionId: CONNECTION_ID,
+          correlationId: 'calendar-sync-signal',
+          retentionExpiresAt: new Date('2026-08-31T10:00:00.000Z')
+        })
+      ),
+      renewLease: vi.fn(async () => undefined),
+      signal: shutdown.signal
+    });
+    await registry['carlinacms.calendar:publish-channel']!({
+      job: job(
+        planCalendarPublicationDelivery({
+          connectionId: CONNECTION_ID,
+          correlationId: 'calendar-publication-signal',
+          rangeStartDate: '2026-08-30',
+          rangeEndDate: '2027-08-30',
+          retentionExpiresAt: new Date('2026-08-31T10:00:00.000Z')
+        })
+      ),
+      renewLease: vi.fn(async () => undefined),
+      signal: shutdown.signal
+    });
+    expect(received).toEqual([shutdown.signal, shutdown.signal]);
+  });
+
   it('delivers an exact server-owned publication range', async () => {
     const plan = planCalendarPublicationDelivery({
       connectionId: CONNECTION_ID,

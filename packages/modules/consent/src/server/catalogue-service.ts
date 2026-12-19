@@ -1,5 +1,6 @@
 import {
   computeConsentContentHash,
+  type ConsentCatalogueChanged,
   type ConsentCatalogueDocumentInput,
   type ConsentCataloguePublishRequest,
   type ConsentCatalogueRepository,
@@ -15,6 +16,8 @@ import {
 const INVALID = 'Consent catalogue request is invalid.';
 const NOT_FOUND = 'Consent catalogue entry was not found.';
 const CONFLICT = 'Consent catalogue request conflicts with current state.';
+const CHANGED =
+  'Consent catalogue record changed after it was read. Read it again before retrying.';
 const UNAVAILABLE = 'Consent catalogue storage is unavailable.';
 
 function opaque(value: unknown, max: number): value is string {
@@ -60,10 +63,23 @@ function trustedContent(
   );
 }
 
-function result<T>(value: T | null): ConsentCatalogueResult<T> {
-  return value === null
-    ? { ok: false, status: 409, code: 'conflict', message: CONFLICT }
-    : { ok: true, status: 200, data: value, replayed: false };
+function result<T>(
+  value: T | null | ConsentCatalogueChanged
+): ConsentCatalogueResult<T> {
+  if (value === null)
+    return { ok: false, status: 409, code: 'conflict', message: CONFLICT };
+  if (
+    typeof value === 'object' &&
+    'outcome' in value &&
+    value.outcome === 'changed'
+  )
+    return {
+      ok: false,
+      status: 409,
+      code: 'consent.changed_elsewhere',
+      message: CHANGED
+    };
+  return { ok: true, status: 200, data: value as T, replayed: false };
 }
 
 function invalid<T>(): ConsentCatalogueResult<T> {

@@ -116,26 +116,61 @@ its details.
 - A conflict (409) is retryable only when the target changed after the agent
   read it: a stale lock, schedule or configuration version. Its code ends in
   `changed` or `changed_elsewhere` (`page.changed_elsewhere`,
-  `page.schedule_changed_elsewhere`, `record.source_changed`). Read the target
+  `page.schedule_changed_elsewhere`, `record.source_changed`,
+  `booking.changed_elsewhere`, `calendar.changed_elsewhere`,
+  `consent.changed_elsewhere`, `payments.changed_elsewhere`,
+  `crm.record_changed`). Read the target
   again and resend with the version it now reports and a fresh idempotency
-  key: a repeat with the same key replays the stored answer.
+  key: a repeat with the same key replays the stored answer. The replay is
+  not a guarantee for writes that commit on their own before the envelope
+  stores its answer (see below). Booking's cancellation
+  preview and its cancellation request are the deliberate exception, and so
+  is its payment-hold path: a stale version there answers `conflict`, because
+  money moves, so it stays not retryable.
 - Every other conflict is a refusal that repeats until something about the
   request or the site changes: an address, name or slug already in use
   (`page.slug_taken`, `redirects.source_exists`), an address a redirect,
   live page or collection holds (`page.slug_redirected`,
   `redirects.source_live_page`, `page.slug_collection_route`), a state that
   does not allow the change, an idempotency key reused for another request
-  (`idempotency_conflict`), or a bare `conflict`. Some modules answer a
-  stale version and a refused state alike with `conflict`; read the target
-  again and resend only if its version moved.
+  (`idempotency_conflict`), or a bare `conflict`. Where an operation checks
+  state before the version, as Booking, Calendar, Consent, Payments and CRM
+  administration do, a state refusal that applies with a stale version is the
+  answer. Where it checks the version first, as the page operations do (a home
+  page answers `page.changed_elsewhere` before `page.home_slug_fixed`), resend
+  with the version it now reports and the state refusal follows if it still
+  applies. A bare `conflict` (or CRM's `crm.record_conflict`) is a refused
+  state there, not a stale version.
 - A rate limit (429) and a server or provider failure (5xx) are retryable.
   `idempotency_busy` means the first call with that key is still running:
   wait and resend with the same key, which returns that call's answer
-  instead of running the operation a second time. A
-  workflow the installation has not enabled (`disabled`) is not, nor is a
-  `…database_not_configured` code.
+  instead of running the operation a second time. `busy` means the site was
+  already handling its limit of other changes, a lock the operation needs
+  inside it (such as the redirect guard while pages publish) stayed taken,
+  or a concurrent change interrupted it. None of them stores an answer under
+  the key, so resend with the same key as well: the resend runs the operation
+  once, and a page or redirect write the first attempt already committed is
+  handled as described below. A workflow the
+  installation has not enabled (`disabled`) is not retryable, nor is a
+  `database_not_configured` code, with or without a prefix.
 - Validation, permission and not-found answers (400, 403, 404, 422) are not
   retryable.
+
+The stored answer is not the whole promise. A write that joins the
+envelope's transaction rolls back with it, but many commit in their own
+transaction before the envelope stores its answer: page publications, address
+changes and redirects, page and News creation, and media uploads among them.
+If the envelope then fails before it stores its answer (it answers `busy`,
+or the process stops), a resend with the same key runs the operation again
+and can answer a conflict instead of replaying, such as
+`page.changed_elsewhere`, `page.pair_changed_elsewhere`,
+`redirects.changed_elsewhere`, `redirects.source_exists` or a slug already in
+use. Read the target and compare it with the result the request asked for. It
+may be this operation's earlier write, or another actor's change made in the
+meantime (a redirect from the same source to a different destination, for
+example), and the answer itself does not say which. While that ownership is
+uncertain, treat the state you find as the starting point for the next
+request rather than assuming the conflict is yours to undo or overwrite.
 
 A tool that builds an error from a service result passes the result's code
 on; a repository test checks every MCP tool source for it.

@@ -99,7 +99,8 @@ export async function listDocumentation(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   const [configuration, records] = await Promise.all([
@@ -219,7 +220,8 @@ export async function readDocumentationPage(input: {
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   const [site, configuration, records] = await Promise.all([
@@ -261,7 +263,8 @@ export async function searchDocumentation(input: {
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   const query = String(input.query ?? '')
@@ -309,7 +312,8 @@ export async function createDocumentationPage(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   const h1 = String(input.h1 ?? '')
@@ -533,7 +537,8 @@ export async function updateDocumentationMetadata(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   }
   const lockVersion = Number(input.lockVersion);

@@ -9,6 +9,7 @@ import type {
   MailDeliveryRequest,
   MailDeliveryResult,
   TransactionalMailDeliveryAdapter,
+  TransactionalMailDeliveryOptions,
   TransactionalMailDeliveryRequest
 } from '@carlinacms/core/mail-delivery';
 
@@ -106,9 +107,14 @@ export function createSmtpMailDelivery(
       });
     },
     async sendTransactional(
-      options: TransactionalMailDeliveryRequest
+      options: TransactionalMailDeliveryRequest,
+      delivery?: TransactionalMailDeliveryOptions
     ): Promise<MailDeliveryResult> {
       assertValidTransactionalMailDeliveryRequest(options);
+      // An SMTP command in flight cannot be taken back, so shutdown can only
+      // stop a send that has not begun; nothing was sent, a resend is safe.
+      if (delivery?.signal?.aborted)
+        throw new TransactionalMailDeliveryError('retryable');
       const from = options.from ?? process.env.CONTACT_FROM ?? defaultFrom;
       const request = { ...options, from };
       assertValidTransactionalMailDeliveryRequest(request);

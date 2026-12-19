@@ -26,7 +26,8 @@ export async function importOpenverseMedia(
     return {
       ok: false as const,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      code: 'database_not_configured'
     };
   try {
     let image;

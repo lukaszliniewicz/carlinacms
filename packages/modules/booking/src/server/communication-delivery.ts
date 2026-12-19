@@ -1012,6 +1012,17 @@ async function executeDelivery(
   if (prepared.kind === 'terminal')
     throw new DurableWorkHandlerError('handler_failed', { retryable: false });
   if (prepared.kind === 'send') {
+    // A shutdown already observed means nothing was submitted, so a resend is
+    // safe. Without this, an adapter's plain abort error would reach the
+    // fallback below, be recorded as uncertain and disable its retries.
+    if (context.signal?.aborted) {
+      await repository.markDeliveryFailure({
+        job: context.job,
+        dispatch: prepared.dispatch,
+        failureCode: 'retryable'
+      });
+      throw new DurableWorkHandlerError('handler_failed', { retryable: true });
+    }
     let providerResult: unknown;
     try {
       const request = {
@@ -1027,7 +1038,18 @@ async function executeDelivery(
       assertValidTransactionalMailDeliveryRequest(request);
       providerResult = await withLeaseHeartbeat(
         context,
-        () => options.mailDelivery.sendTransactional(request),
+        () => {
+          // The lease renewal before this call is asynchronous, so a shutdown
+          // can arrive after the check above. Nothing has been submitted yet,
+          // so the resend stays safe whatever an adapter would do with an
+          // already-aborted signal.
+          if (context.signal?.aborted)
+            throw new TransactionalMailDeliveryError('retryable');
+          return options.mailDelivery.sendTransactional(
+            request,
+            ...(context.signal ? [{ signal: context.signal }] : [])
+          );
+        },
         { now: () => trustedDate(clock).getTime() }
       );
     } catch (error) {

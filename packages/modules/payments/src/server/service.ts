@@ -59,6 +59,13 @@ const conflict = (): PaymentsResult<never> => ({
   code: 'conflict',
   message: 'Payment state cannot accept that transition.'
 });
+const changedElsewhere = (): PaymentsResult<never> => ({
+  ok: false,
+  status: 409,
+  code: 'payments.changed_elsewhere',
+  message:
+    'Payment record changed after it was read. Read it again before retrying.'
+});
 const expired = (): PaymentsResult<never> => ({
   ok: false,
   status: 410,
@@ -455,6 +462,7 @@ export function createPaymentsService(options: PaymentsServiceOptions) {
           )
         );
         if (result.kind === 'not-found') return notFound();
+        if (result.kind === 'changed') return changedElsewhere();
         if (result.kind !== 'applied' && result.kind !== 'replay')
           return conflict();
         if (

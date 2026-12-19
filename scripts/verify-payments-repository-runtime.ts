@@ -199,6 +199,20 @@ function expectConflict(result: unknown, label: string): void {
   );
 }
 
+function expectChangedElsewhere(result: unknown, label: string): void {
+  assert.deepEqual(
+    result,
+    {
+      ok: false,
+      status: 409,
+      code: 'payments.changed_elsewhere',
+      message:
+        'Payment record changed after it was read. Read it again before retrying.'
+    },
+    label
+  );
+}
+
 function expectSafeFailure(result: unknown, label: string): void {
   const value = result as ServiceResult;
   assert.equal(value.ok, false, label);
@@ -2593,7 +2607,7 @@ async function runObligationCancellationPaths(): Promise<void> {
 
   const stale = await createCancellationFixture('cancel-stale');
   const staleAuditsBefore = await cancellationAuditCount();
-  expectConflict(
+  expectChangedElsewhere(
     await service.cancelObligation(
       {
         ...cancellationInput(stale, 'cancel-stale'),
@@ -2602,6 +2616,25 @@ async function runObligationCancellationPaths(): Promise<void> {
       actor
     ),
     'stale cancellation version'
+  );
+  // The port's vocabulary has no stale-version code: a stale lock stays a
+  // non-retryable conflict there, never the retryable `unavailable`.
+  assert.deepEqual(
+    await port.cancelObligation({
+      obligationId: stale.id,
+      ownerReference: stale.ownerReference,
+      lockVersion: stale.lockVersion + 1,
+      idempotencyKey: 'cancel-stale-port-request',
+      correlationId: 'cancel-stale-port-correlation'
+    }),
+    {
+      ok: false,
+      error: {
+        code: 'conflict',
+        retryable: false,
+        correlationId: 'cancel-stale-port-correlation'
+      }
+    }
   );
   const missingId = '00000000-0000-4000-8000-ffffffffffff';
   const missingResult = await service.cancelObligation(

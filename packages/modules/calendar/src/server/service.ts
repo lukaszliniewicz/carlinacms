@@ -322,6 +322,15 @@ function result<T>(value: CalendarRepositoryResult<T>): CalendarResult<T> {
       ...(value.replayed ? { replayed: true } : {})
     });
   }
+  if (value.kind === 'changed') {
+    return Object.freeze({
+      ok: false as const,
+      error: Object.freeze({
+        code: 'calendar.changed_elsewhere' as const,
+        status: 409
+      })
+    });
+  }
   return Object.freeze({
     ok: false as const,
     error: Object.freeze({ code: value.kind })

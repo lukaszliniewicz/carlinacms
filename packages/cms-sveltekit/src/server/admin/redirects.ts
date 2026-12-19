@@ -6,6 +6,7 @@ import {
   updateRedirect
 } from '@carlinacms/sveltekit/server/redirect-service';
 import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
+import { redirectGuardBusyFailure } from './guard-busy';
 
 export async function loadAdminRedirects(event: { locals: App.Locals }) {
   requireAdmin(event.locals);
@@ -38,9 +39,16 @@ export const adminRedirectActions = {
       ipAddress: event.getClientAddress(),
       surface: 'admin' as const
     };
-    const result = id
-      ? await updateRedirect(id, input, actor)
-      : await createRedirect(input, actor);
+    let result;
+    try {
+      result = id
+        ? await updateRedirect(id, input, actor)
+        : await createRedirect(input, actor);
+    } catch (cause) {
+      const busy = redirectGuardBusyFailure(cause);
+      if (busy) return busy;
+      throw cause;
+    }
     if (!result.ok) {
       return fail(result.status, {
         success: false,
@@ -62,19 +70,26 @@ export const adminRedirectActions = {
   }) => {
     const access = requireAdmin(event.locals);
     const data = await event.request.formData();
-    const result = await updateRedirect(
-      String(data.get('id') ?? ''),
-      {
-        active: data.get('active') === 'true',
-        lockVersion: Number(data.get('lockVersion'))
-      },
-      {
-        userId: access.user.id,
-        isAdmin: true,
-        ipAddress: event.getClientAddress(),
-        surface: 'admin'
-      }
-    );
+    let result;
+    try {
+      result = await updateRedirect(
+        String(data.get('id') ?? ''),
+        {
+          active: data.get('active') === 'true',
+          lockVersion: Number(data.get('lockVersion'))
+        },
+        {
+          userId: access.user.id,
+          isAdmin: true,
+          ipAddress: event.getClientAddress(),
+          surface: 'admin'
+        }
+      );
+    } catch (cause) {
+      const busy = redirectGuardBusyFailure(cause);
+      if (busy) return busy;
+      throw cause;
+    }
     if (!result.ok) {
       return fail(result.status, {
         success: false,

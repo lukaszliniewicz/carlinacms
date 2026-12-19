@@ -12,7 +12,10 @@ import {
   type EnqueueDurableWorkInput
 } from '@carlinacms/sveltekit/server/durable-work';
 
-import type { CalendarChannelSyncRunResult } from './channel-sync';
+import type {
+  CalendarChannelExecutionContext,
+  CalendarChannelSyncRunResult
+} from './channel-sync';
 import { CalendarChannelAdapterError } from './channel-sync';
 import type { CalendarChannelPublicationRunResult } from './channel-publication';
 
@@ -102,7 +105,7 @@ export interface PlanCalendarPublicationDeliveryInput extends DeliveryPlanOption
 interface CalendarSyncCoordinator {
   synchronize(request: {
     readonly runId: string;
-    readonly context: { readonly checkpoint: () => Promise<void> };
+    readonly context: CalendarChannelExecutionContext;
   }): Promise<CalendarChannelSyncRunResult>;
 }
 
@@ -111,7 +114,7 @@ interface CalendarPublicationCoordinator {
     readonly runId: string;
     readonly rangeStartDate: string;
     readonly rangeEndDate: string;
-    readonly context: { readonly checkpoint: () => Promise<void> };
+    readonly context: CalendarChannelExecutionContext;
   }): Promise<CalendarChannelPublicationRunResult>;
 }
 
@@ -422,6 +425,7 @@ function assertJob(
 
 function executionContext(context: DurableWorkHandlerContext) {
   return Object.freeze({
+    ...(context.signal ? { signal: context.signal } : {}),
     checkpoint: async () => {
       try {
         await context.renewLease();

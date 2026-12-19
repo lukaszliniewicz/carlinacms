@@ -769,7 +769,6 @@ export function createPaymentsRepository(
             if (!value) return { kind: 'changed-evidence' } as const;
             if (
               value.ownerReference !== input.ownerReference ||
-              value.lockVersion !== input.lockVersion ||
               (value.state !== 'open' && value.state !== 'partially-settled')
             )
               return { kind: 'conflict' } as const;
@@ -800,6 +799,8 @@ export function createPaymentsRepository(
             // Historical writes used the application clock. Never move a
             // future-dated obligation backwards or substitute it for DB time.
             if (at < updatedAt) return { kind: 'conflict' } as const;
+            if (value.lockVersion !== input.lockVersion)
+              return { kind: 'changed' } as const;
             const updated = await tx
               .update(paymentsObligations)
               .set({

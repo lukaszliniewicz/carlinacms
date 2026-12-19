@@ -425,12 +425,10 @@ export function createConsentEvidenceRepository(
           if (existing.partyId === request.partyId) {
             return { outcome: 'replayed', subject: existing } as const;
           }
-          if (
-            existing.partyId !== null ||
-            existing.lockVersion !== request.expectedLockVersion
-          ) {
+          if (existing.partyId !== null)
             return { outcome: 'conflict' } as const;
-          }
+          if (existing.lockVersion !== request.expectedLockVersion)
+            return { outcome: 'changed' } as const;
           const current = options.clock?.now() ?? new Date();
           const updated = await tx
             .update(consentSubjects)

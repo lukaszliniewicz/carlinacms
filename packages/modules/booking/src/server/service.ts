@@ -1103,13 +1103,21 @@ function fingerprint(operation: string, value: object): string {
 
 function failure<T>(
   status: 400 | 403 | 404 | 409 | 503,
-  code: 'invalid-input' | 'forbidden' | 'not-found' | 'conflict' | 'unavailable'
+  code:
+    | 'invalid-input'
+    | 'forbidden'
+    | 'not-found'
+    | 'conflict'
+    | 'booking.changed_elsewhere'
+    | 'unavailable'
 ): BookingResult<T> {
   const messages = {
     'invalid-input': 'Booking request is invalid.',
     forbidden: 'Booking administration is not permitted.',
     'not-found': 'Booking record was not found.',
     conflict: 'Booking request conflicts with current state.',
+    'booking.changed_elsewhere':
+      'Booking record changed after it was read. Read it again before retrying.',
     unavailable: 'Booking storage is unavailable.'
   } as const;
   return { ok: false, status, code, message: messages[code] };
@@ -1129,6 +1137,9 @@ function map<T>(value: BookingMutation<T>): BookingResult<T> {
   }
   if (value.kind === 'conflict') {
     return failure(409, 'conflict');
+  }
+  if (value.kind === 'changed') {
+    return failure(409, 'booking.changed_elsewhere');
   }
   return failure(503, 'unavailable');
 }

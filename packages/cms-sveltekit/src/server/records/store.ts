@@ -134,6 +134,16 @@ const failure = (
   details?: Record<string, unknown>
 ): LocalizedRecordFailure => ({ ok: false, status, message, details });
 
+/** A 503 for a store with no database, coded as every service codes it. */
+const databaseMissing = (
+  messages: LocalizedRecordStoreMessages
+): LocalizedRecordFailure => ({
+  ok: false,
+  status: 503,
+  message: messages.databaseNotConfigured,
+  code: 'database_not_configured'
+});
+
 /**
  * The code of each conflict the store reports. A record, its source or its
  * list that changed since it was read clears on reading again; the others
@@ -595,7 +605,7 @@ export function createLocalizedRecordStore<
     locale: string | undefined,
     options: LocalizedRecordListOptions
   ): Promise<LocalizedRecordResult<TRecord[]>> => {
-    if (!db) return failure(503, messages.databaseNotConfigured);
+    if (!db) return databaseMissing(messages);
     const database = db;
     if (locale === undefined) {
       const locales = await getSiteLocales({ includeDrafts: true });
@@ -615,7 +625,7 @@ export function createLocalizedRecordStore<
 
   const base: Omit<LocalizedRecordStore<TRecord>, 'reorder'> = {
     async create(input: Record<string, unknown>, actor: LocalizedRecordActor) {
-      if (!db) return failure(503, messages.databaseNotConfigured);
+      if (!db) return databaseMissing(messages);
       const database = writer();
       const configuration = await getSiteConfiguration();
       const locale = String(input.locale ?? configuration.primaryLocale);
@@ -725,7 +735,7 @@ export function createLocalizedRecordStore<
       input: { locale: string; sourceLockVersion: number },
       actor: LocalizedRecordActor
     ) {
-      if (!db) return failure(503, messages.databaseNotConfigured);
+      if (!db) return databaseMissing(messages);
       const database = writer();
       const [targetDefinition, configuration] = await Promise.all([
         getSiteLocale(input.locale, { includeDrafts: true }),
@@ -881,7 +891,7 @@ export function createLocalizedRecordStore<
       intent: 'save' | 'publish',
       actor: LocalizedRecordActor
     ) {
-      if (!db) return failure(503, messages.databaseNotConfigured);
+      if (!db) return databaseMissing(messages);
       const database = writer();
       if (intent === 'publish' && !(actor.canPublish ?? actor.isAdmin))
         return failure(403, messages.publishRequiresAdmin);
@@ -1243,7 +1253,7 @@ export function createLocalizedRecordStore<
     },
 
     async remove(id: string, lockVersion: number, actor: LocalizedRecordActor) {
-      if (!db) return failure(503, messages.databaseNotConfigured);
+      if (!db) return databaseMissing(messages);
       const database = writer();
       if (!actor.isAdmin) return failure(403, messages.removeRequiresAdmin);
       const outcome = await database.transaction(
@@ -1337,7 +1347,7 @@ export function createLocalizedRecordStore<
     },
 
     async get(id: string) {
-      if (!db) return failure(503, messages.databaseNotConfigured);
+      if (!db) return databaseMissing(messages);
       const [found] = (await db
         .select()
         .from(records)
@@ -1410,7 +1420,7 @@ export function createLocalizedRecordStore<
     lockVersion: number,
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<TRecord>> => {
-    if (!db) return failure(503, messages.databaseNotConfigured);
+    if (!db) return databaseMissing(messages);
     const database = writer();
     if (!(actor.canPublish ?? actor.isAdmin))
       return failure(403, messages.publishRequiresAdmin);
@@ -1499,7 +1509,7 @@ export function createLocalizedRecordStore<
     items: readonly { id: string; lockVersion: number }[],
     actor: LocalizedRecordActor
   ): Promise<LocalizedRecordResult<LocalizedRecordReorderResult[]>> => {
-    if (!db) return failure(503, messages.databaseNotConfigured);
+    if (!db) return databaseMissing(messages);
     const database = writer();
     if (!(await getSiteLocale(locale, { includeDrafts: true })))
       return failure(400, messages.unknownLocale);

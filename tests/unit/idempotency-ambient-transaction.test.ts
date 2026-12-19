@@ -72,6 +72,7 @@ const store = vi.hoisted(() => {
         return result;
       }
     },
+    lockBusy: false,
     rows(table: unknown): Row[] {
       return committed.get(table) ?? [];
     },
@@ -86,6 +87,55 @@ const store = vi.hoisted(() => {
 });
 
 vi.mock('@carlinacms/sveltekit/server/db', () => ({ db: store.database }));
+const admission = vi.hoisted(() => ({ busy: false }));
+vi.mock(
+  '@carlinacms/sveltekit/server/db/write-admission',
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import('@carlinacms/sveltekit/server/db/write-admission')
+      >();
+    // The real admission control, except that a test can run its wait out at
+    // once and receive the error a real timeout raises.
+    const real = original.createWriteAdmission({ limit: 2 });
+    return {
+      ...original,
+      createWriteAdmission: () => ({
+        limit: real.limit,
+        withSlot: (work: () => Promise<unknown>, signal?: AbortSignal) =>
+          admission.busy
+            ? Promise.reject(
+                new original.WriteAdmissionTimeoutError(
+                  original.API_WRITE_ADMISSION_WAIT_MS
+                )
+              )
+            : real.withSlot(work, signal)
+      })
+    };
+  }
+);
+vi.mock(
+  '@carlinacms/sveltekit/server/db/named-lock',
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import('@carlinacms/sveltekit/server/db/named-lock')
+      >();
+    return {
+      ...original,
+      // A named lock needs a pooled connection, which the in-memory database
+      // does not have. Run the guarded work in its transaction instead, or fail
+      // as a busy lock does when a test asks for it.
+      withNamedLockTransaction: async (
+        name: string,
+        work: (tx: unknown) => Promise<unknown>
+      ) => {
+        if (store.lockBusy) throw new original.NamedLockTimeoutError(name);
+        return store.database.transaction(work);
+      }
+    };
+  }
+);
 vi.mock('@carlinacms/core/application-context', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@carlinacms/core/application-context')
@@ -100,6 +150,8 @@ import {
   withAmbientTransaction
 } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { apiIdempotencyKeys } from '@carlinacms/sveltekit/server/db/schema/core';
+import { NamedLockTimeoutError } from '@carlinacms/sveltekit/server/db/named-lock';
+import { WriteAdmissionReentryError } from '@carlinacms/sveltekit/server/db/write-admission';
 import type { ConsentDatabase } from '@carlinacms/module-consent/server/database';
 import { consentDocuments } from '@carlinacms/module-consent/server/db-schema';
 import { createConsentCatalogueRepository } from '@carlinacms/module-consent/server/catalogue-repository';
@@ -164,6 +216,181 @@ describe('a module write inside the API idempotency envelope', () => {
     );
     expect(replayed).toMatchObject({ ok: true, status: 200, replayed: true });
     expect(store.rows(consentDocuments)).toHaveLength(1);
+  });
+
+  it('answers idempotency_busy when the named lock stays busy', async () => {
+    store.lockBusy = true;
+    try {
+      const perform = vi.fn(async () => ({
+        status: 201,
+        body: { performed: 1 }
+      }));
+      const result = await runIdempotentOperation(
+        credential,
+        'busy-key-0001',
+        'create',
+        perform
+      );
+      expect(perform).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        ok: false,
+        status: 503,
+        code: 'idempotency_busy',
+        message: 'The operation is already in progress. Retry shortly.'
+      });
+    } finally {
+      store.lockBusy = false;
+    }
+  });
+
+  it('answers busy, not idempotency_busy, when a lock inside the operation times out', async () => {
+    // The in-memory database ignores conditions, so start without stored answers.
+    store.reset();
+    const perform = vi.fn(async () => {
+      throw new NamedLockTimeoutError('carlinacms:redirects:guard');
+    });
+    const result = await runIdempotentOperation(
+      credential,
+      'nested-busy-key-0001',
+      'create',
+      perform
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      status: 503,
+      code: 'busy',
+      message:
+        'Another change holds a lock this operation needs. Nothing was saved. Retry shortly with the same idempotency key.'
+    });
+    expect(store.rows(apiIdempotencyKeys)).toHaveLength(0);
+    // The admission slot went back with the rolled-back envelope: the next
+    // request runs instead of waiting out its own admission.
+    const next = await runIdempotentOperation(
+      credential,
+      'nested-busy-key-0002',
+      'create',
+      async () => ({ status: 201, body: { performed: 1 } })
+    );
+    expect(next).toMatchObject({ ok: true, status: 201, replayed: false });
+  });
+
+  it('answers busy when the admission wait runs out, and stores nothing', async () => {
+    store.reset();
+    admission.busy = true;
+    try {
+      const perform = vi.fn(async () => ({
+        status: 201,
+        body: { performed: 1 }
+      }));
+      const result = await runIdempotentOperation(
+        credential,
+        'admission-busy-0001',
+        'create',
+        perform
+      );
+      expect(perform).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        ok: false,
+        status: 503,
+        code: 'busy',
+        message:
+          'The site is handling other changes. Nothing was saved. Retry shortly with the same idempotency key.'
+      });
+      expect(store.rows(apiIdempotencyKeys)).toHaveLength(0);
+    } finally {
+      admission.busy = false;
+    }
+  });
+
+  it.each([
+    ['an AbortError', new DOMException('The client went away.', 'AbortError')],
+    ['null', null],
+    ['NaN', Number.NaN]
+  ])(
+    'answers busy without running a request aborted before its slot with %s',
+    async (_label, reason) => {
+      store.reset();
+      const controller = new AbortController();
+      // A caller may pass any reason, and Node keeps it as `signal.reason`.
+      // The envelope must recognise its own admission error, not the reason.
+      controller.abort(reason);
+      const perform = vi.fn(async () => ({
+        status: 201,
+        body: { performed: 1 }
+      }));
+      const result = await runIdempotentOperation(
+        credential,
+        'abandoned-0001',
+        'create',
+        perform,
+        controller.signal
+      );
+      expect(perform).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ ok: false, status: 503, code: 'busy' });
+      expect(store.rows(apiIdempotencyKeys)).toHaveLength(0);
+    }
+  );
+
+  it.each([
+    ['ER_CHECKREAD', 1020, 'Query failed'],
+    ['ER_LOCK_WAIT_TIMEOUT', 1205, 'Query failed'],
+    ['ER_LOCK_DEADLOCK', 1213, 'Query failed'],
+    // A joining service's savepoint is lost when the server rolls the whole
+    // transaction back, and drizzle's ROLLBACK TO SAVEPOINT then fails with
+    // this in place of the deadlock or changed-record error.
+    ['ER_SP_DOES_NOT_EXIST', 1305, 'Failed query: rollback to savepoint sp1']
+  ])(
+    'answers busy when a %s failure aborts the envelope, and stores nothing',
+    async (code, errno, message) => {
+      store.reset();
+      const driverFailure = Object.assign(new Error(code), { code, errno });
+      // Drizzle wraps the driver's error; the cause chain is classified.
+      const wrapped = new Error(message, { cause: driverFailure });
+      const result = await runIdempotentOperation(
+        credential,
+        `aborted-${errno}`,
+        'create',
+        async () => {
+          throw wrapped;
+        }
+      );
+      expect(result).toMatchObject({
+        ok: false,
+        status: 503,
+        code: 'busy',
+        message:
+          'A concurrent change interrupted this operation. Retry shortly with the same idempotency key.'
+      });
+      expect(store.rows(apiIdempotencyKeys)).toHaveLength(0);
+      // The slot went back with the failed envelope.
+      const next = await runIdempotentOperation(
+        credential,
+        `after-aborted-${errno}`,
+        'create',
+        async () => ({ status: 201, body: { performed: 1 } })
+      );
+      expect(next).toMatchObject({ ok: true, status: 201 });
+    }
+  );
+
+  it('refuses an envelope entered inside another one, and stores nothing', async () => {
+    store.reset();
+    const failure = await runIdempotentOperation(
+      credential,
+      'outer-envelope-0001',
+      'create',
+      async () => {
+        const inner = await runIdempotentOperation(
+          credential,
+          'inner-envelope-0001',
+          'create',
+          async () => ({ status: 201, body: { performed: 1 } })
+        );
+        return { status: 200, body: inner };
+      }
+    ).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(WriteAdmissionReentryError);
+    expect(store.rows(apiIdempotencyKeys)).toHaveLength(0);
   });
 
   it('leaves a deadlock to the envelope instead of retrying inside it', async () => {

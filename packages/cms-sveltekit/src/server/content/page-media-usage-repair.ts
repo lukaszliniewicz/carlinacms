@@ -29,7 +29,12 @@ export interface PageMediaUsageRepairReport {
 
 export type PageMediaUsageRepairResult =
   | { ok: true; status: 200; data: PageMediaUsageRepairReport }
-  | { ok: false; status: 403 | 503; message: string };
+  | {
+      ok: false;
+      status: 403 | 503;
+      message: string;
+      details?: Record<string, unknown>;
+    };
 
 const pageBatchSize = 100;
 const reportedMissingLimit = 100;
@@ -51,7 +56,8 @@ export async function repairPageMediaUsages(
     return {
       ok: false,
       status: 503,
-      message: 'The database is not configured.'
+      message: 'The database is not configured.',
+      details: { code: 'database_not_configured' }
     };
   if (!actor.isAdmin)
     return {

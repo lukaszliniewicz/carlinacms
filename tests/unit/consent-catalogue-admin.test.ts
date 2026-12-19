@@ -464,6 +464,71 @@ describe('Consent catalogue administration', () => {
     }
   });
 
+  it('refuses a stale publication only after the localisation checks', async () => {
+    // A draft at version 1, asked for with version 2, and only one of the two
+    // stored localisations supplied: correcting the version alone could not
+    // make this request succeed, so it is a plain refusal, not a stale one.
+    const draft = { ...version, lockVersion: 1 };
+    const updates: unknown[] = [];
+    const selects: unknown[][] = [
+      [draft],
+      [document],
+      [draft],
+      [localization, { ...localization, id: 'localization-2', locale: 'en' }]
+    ];
+    const query = (): Record<string, unknown> => {
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        where: () => chain,
+        limit: () => chain,
+        for: () => chain,
+        then: (
+          resolve: (value: unknown[]) => unknown,
+          reject?: (reason: unknown) => unknown
+        ) => Promise.resolve(selects.shift() ?? []).then(resolve, reject)
+      };
+      return chain;
+    };
+    const repository = createConsentCatalogueRepository({
+      database: {
+        transaction: async (callback: (tx: unknown) => unknown) =>
+          callback({
+            select: query,
+            update: () => ({
+              set: () => ({
+                where: async () => {
+                  updates.push(1);
+                  return [{ affectedRows: 1 }];
+                }
+              })
+            }),
+            insert: () => ({ values: async () => undefined })
+          })
+      } as never,
+      clock: { now: () => now }
+    });
+
+    const result = await repository.publishVersion(
+      {
+        versionId: version.id,
+        actorId: actor.userId,
+        expectedLockVersion: 2,
+        localizations: [
+          {
+            id: localization.id,
+            locale: localization.locale,
+            title: localization.title,
+            bodyHtml: localization.bodyHtml
+          }
+        ]
+      },
+      actor
+    );
+
+    expect(result).toBeNull();
+    expect(updates).toHaveLength(0);
+  });
+
   it('writes the MCP surface, credential and attestation into the catalogue audit payload', async () => {
     const inserted: { readonly table: unknown; readonly values: unknown }[] =
       [];

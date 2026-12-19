@@ -1,7 +1,23 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@carlinacms/sveltekit/server/db';
+import { poolSize } from '@carlinacms/sveltekit/server/db/pool-size';
 import { withAmbientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
+import {
+  isConcurrentChangeError,
+  isDuplicateKeyError,
+  isLostSavepointError
+} from '@carlinacms/sveltekit/server/db/errors';
+import {
+  NamedLockTimeoutError,
+  withNamedLockTransaction
+} from '@carlinacms/sveltekit/server/db/named-lock';
+import {
+  createWriteAdmission,
+  WriteAdmissionAbortedError,
+  WriteAdmissionTimeoutError,
+  writeAdmissionLimit
+} from '@carlinacms/sveltekit/server/db/write-admission';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   oauthClient,
@@ -398,11 +414,52 @@ export function stableJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
+type StoredReceipt = Pick<
+  typeof apiIdempotencyKeys.$inferSelect,
+  'statusCode' | 'response' | 'requestHash'
+>;
+
+/**
+ * The answer a stored receipt gives: a replay when the request hashes match,
+ * and the key-reuse conflict when they differ. The normal path inside the
+ * lock and the duplicate-key fallback both answer through it, so a receipt
+ * that arrived during the operation is read exactly as one that was there
+ * before it.
+ */
+function storedReceiptResult<T>(
+  stored: StoredReceipt,
+  requestHash: string
+): IdempotentResult<T> {
+  if (stored.requestHash !== requestHash)
+    return {
+      ok: false,
+      status: 409,
+      code: 'idempotency_conflict',
+      message: 'This idempotency key was already used for a different request.'
+    };
+  return {
+    ok: true,
+    status: stored.statusCode,
+    body: fromJsonColumn<T>(stored.response),
+    replayed: true
+  };
+}
+
+/**
+ * Process-wide admission for the idempotency envelope, sized from the pool.
+ * It bounds how many envelopes hold a pooled connection at once, so the
+ * guarded work inside one always has a connection left to take.
+ */
+const writeAdmission = createWriteAdmission({
+  limit: writeAdmissionLimit(poolSize)
+});
+
 export async function runIdempotentOperation<T>(
   credential: ApiCredential,
   idempotencyKey: string | undefined,
   fingerprint: string,
-  perform: () => Promise<IdempotentExecution<T>>
+  perform: () => Promise<IdempotentExecution<T>>,
+  signal?: AbortSignal
 ): Promise<IdempotentResult<T>> {
   if (!idempotencyKey) {
     const result = await perform();
@@ -426,22 +483,69 @@ export async function runIdempotentOperation<T>(
   const lockName = `${getConfiguredSiteDefinition().id}:idempotency:${hashApiToken(`${credential.id}:${idempotencyKey}`).slice(0, 32)}`;
 
   const afterCommit: (() => void)[] = [];
-  const outcome = await db.transaction(async (tx) => {
-    const lockResult = await tx.execute(
-      sql`SELECT GET_LOCK(${lockName}, 30) AS acquired`
+  let outcome: IdempotentResult<T>;
+  try {
+    outcome = await writeAdmission.withSlot(
+      () =>
+        withNamedLockTransaction(lockName, async (tx) => {
+          // The lock is held until this transaction has committed or rolled back,
+          // so a repeat that gets it reads with a snapshot taken after the first
+          // answer committed. An ordinary read is enough.
+          const [stored] = await tx
+            .select()
+            .from(apiIdempotencyKeys)
+            .where(
+              and(
+                eq(apiIdempotencyKeys.apiKeyId, credential.id),
+                eq(apiIdempotencyKeys.idempotencyKey, idempotencyKey)
+              )
+            )
+            .limit(1);
+          const now = new Date();
+          if (stored && stored.expiresAt <= now) {
+            await tx
+              .delete(apiIdempotencyKeys)
+              .where(eq(apiIdempotencyKeys.id, stored.id));
+          } else if (stored) {
+            return storedReceiptResult<T>(stored, requestHash);
+          }
+          // Two invariants hold for an enveloped operation.
+          //
+          // It makes at most one guarded commit of its own work. A guarded
+          // service takes its own connection and its own transaction, so its
+          // writes commit before this envelope stores its answer; a second
+          // guarded write of the same rows would make the answer describe a
+          // state that no longer exists, and a repeat could apply it twice.
+          //
+          // A `perform` writes the same rows either through the ambient
+          // transaction below or through the pool, never both. Ambient writes
+          // roll back with the stored answer; pool writes commit on their own.
+          // Mixing the two in one operation leaves half of it committed when
+          // the other half fails.
+          const result = await withAmbientTransaction(tx, perform, afterCommit);
+          await tx.insert(apiIdempotencyKeys).values({
+            id: randomUUID(),
+            apiKeyId: credential.id,
+            idempotencyKey,
+            requestHash,
+            statusCode: result.status,
+            response: result.body,
+            expiresAt: new Date(now.getTime() + 24 * 60 * 60_000)
+          });
+          return { ok: true as const, ...result, replayed: false };
+        }),
+      signal
     );
-    const lockRows = (
-      lockResult as unknown as [Array<{ acquired: number }>, unknown]
-    )[0];
-    if (Number(lockRows?.[0]?.acquired) !== 1)
-      return {
-        ok: false as const,
-        status: 503,
-        code: 'idempotency_busy',
-        message: 'The operation is already in progress. Retry shortly.'
-      };
-    try {
-      const [stored] = await tx
+  } catch (error) {
+    if (isDuplicateKeyError(error)) {
+      // Another connection stored a receipt for this key between this
+      // envelope's read and its insert. During a rolling deploy the released
+      // version takes the raw lock name and this one the database-scoped name,
+      // so two requests with one key can both run; else a repeat whose lock
+      // was lost does the same. The failed insert rolled this transaction
+      // back, so its own writes are gone. Read what was stored and answer as
+      // the normal path does for an existing receipt, rather than a 500.
+      const [stored] = await db
         .select()
         .from(apiIdempotencyKeys)
         .where(
@@ -451,44 +555,59 @@ export async function runIdempotentOperation<T>(
           )
         )
         .limit(1);
-      const now = new Date();
-      if (stored && stored.expiresAt <= now) {
-        await tx
-          .delete(apiIdempotencyKeys)
-          .where(eq(apiIdempotencyKeys.id, stored.id));
-      } else if (stored) {
-        if (stored.requestHash !== requestHash)
-          return {
-            ok: false as const,
-            status: 409,
-            code: 'idempotency_conflict',
-            message:
-              'This idempotency key was already used for a different request.'
-          };
-        return {
-          ok: true as const,
-          status: stored.statusCode,
-          body: fromJsonColumn<T>(stored.response),
-          replayed: true
-        };
-      }
-      // A service that reads ambientTransaction() joins this transaction, so
-      // its writes commit or roll back with the stored result.
-      const result = await withAmbientTransaction(tx, perform, afterCommit);
-      await tx.insert(apiIdempotencyKeys).values({
-        id: randomUUID(),
-        apiKeyId: credential.id,
-        idempotencyKey,
-        requestHash,
-        statusCode: result.status,
-        response: result.body,
-        expiresAt: new Date(now.getTime() + 24 * 60 * 60_000)
-      });
-      return { ok: true as const, ...result, replayed: false };
-    } finally {
-      await tx.execute(sql`SELECT RELEASE_LOCK(${lockName})`);
+      // A duplicate with no stored receipt is not this race: keep the
+      // error so a real duplicate-key defect is not hidden as a replay.
+      if (stored && stored.expiresAt > new Date())
+        return storedReceiptResult<T>(stored, requestHash);
     }
-  });
+    // A request that went away while it waited for a slot left the queue
+    // before anything ran; nobody reads the answer, which is retryable.
+    if (
+      error instanceof WriteAdmissionTimeoutError ||
+      error instanceof WriteAdmissionAbortedError
+    )
+      return {
+        ok: false,
+        status: 503,
+        code: 'busy',
+        message:
+          'The site is handling other changes. Nothing was saved. Retry shortly with the same idempotency key.'
+      };
+    if (error instanceof NamedLockTimeoutError) {
+      // Only this request's own lock means a call with the same key is still
+      // running. A lock the operation takes inside it, such as the redirect
+      // guard, timing out rolled everything back: nothing is stored, and a
+      // resend performs the operation again.
+      if (error.lockName !== lockName)
+        return {
+          ok: false,
+          status: 503,
+          code: 'busy',
+          message:
+            'Another change holds a lock this operation needs. Nothing was saved. Retry shortly with the same idempotency key.'
+        };
+      return {
+        ok: false,
+        status: 503,
+        code: 'idempotency_busy',
+        message: 'The operation is already in progress. Retry shortly.'
+      };
+    }
+    // The envelope's transaction rolled back, and so did everything written in
+    // it. A guarded service inside may have committed before this, which the
+    // resend will find as its own change. A savepoint that a joining service
+    // made is lost in the same rollback, and its failed `ROLLBACK TO
+    // SAVEPOINT` replaces the error that caused it.
+    if (isConcurrentChangeError(error) || isLostSavepointError(error))
+      return {
+        ok: false,
+        status: 503,
+        code: 'busy',
+        message:
+          'A concurrent change interrupted this operation. Retry shortly with the same idempotency key.'
+      };
+    throw error;
+  }
   // Committed: now caches may drop what the operation replaced.
   for (const callback of afterCommit) callback();
   return outcome;

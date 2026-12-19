@@ -187,7 +187,7 @@ export async function schedulePage(
         page.id,
         input.scheduleVersion
       );
-      if (scheduleConflict) return scheduleConflict;
+      if (scheduleConflict) return scheduleChanged(scheduleConflict);
       if (page.sourcePageId && !source)
         return failure(
           409,
@@ -422,7 +422,7 @@ export async function cancelPageSchedule(
         page.id,
         input.scheduleVersion
       );
-      if (scheduleConflict) return scheduleConflict;
+      if (scheduleConflict) return scheduleChanged(scheduleConflict);
       const now = new Date();
       const [cancelled] = await cancelPendingPageSchedule(tx, page.id, now);
       if (!cancelled)
@@ -474,16 +474,19 @@ type ScheduleTransaction = Parameters<
 >[0];
 
 /**
- * Refuses a schedule or cancellation made from a stale read: every
+ * Whether a schedule or cancellation was made from a stale read: every
  * scheduling, cancellation and publication raises the version, so a
- * publisher holding an older one would undo someone else's decision.
- * Callers hold the page lock; the schedule row is locked here.
+ * publisher holding an older one would undo someone else's decision. Returns
+ * the version now stored when it is not the expected one, `undefined` when
+ * the caller may go on. Pages and every module that schedules its own
+ * content use this one check, so they agree on what stale means. Callers
+ * hold the page lock; the schedule row is locked here.
  */
-async function staleScheduleVersion(
+export async function staleScheduleVersion(
   tx: ScheduleTransaction,
   pageId: string,
   expected: number
-): Promise<PageScheduleResult<never> | undefined> {
+): Promise<{ readonly currentScheduleVersion: number } | undefined> {
   const [row] = await tx
     .select({ version: pagePublicationSchedules.version })
     .from(pagePublicationSchedules)
@@ -491,14 +494,18 @@ async function staleScheduleVersion(
     .limit(1)
     .for('update');
   const current = row?.version ?? 0;
-  if (current === expected) return undefined;
-  return failure(
+  return current === expected ? undefined : { currentScheduleVersion: current };
+}
+
+const scheduleChanged = (
+  stale: NonNullable<Awaited<ReturnType<typeof staleScheduleVersion>>>
+): PageScheduleResult<never> =>
+  failure(
     409,
     'page.schedule_changed_elsewhere',
     'The scheduled publication changed elsewhere. Read the page again before scheduling or cancelling.',
-    { currentScheduleVersion: current }
+    { currentScheduleVersion: stale.currentScheduleVersion }
   );
-}
 
 /** The version a schedule or cancellation must name: 0 if never scheduled. */
 /**

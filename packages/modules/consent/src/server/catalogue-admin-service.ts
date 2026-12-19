@@ -7,6 +7,7 @@ import type {
   ConsentCatalogueAdminService,
   ConsentCatalogueAdminServiceOptions,
   ConsentCatalogueAdminSnapshot,
+  ConsentCatalogueChanged,
   ConsentCatalogueDocumentInput,
   ConsentCatalogueRetireRequest,
   ConsentCatalogueVersionInput,
@@ -17,6 +18,8 @@ import type {
 const INVALID = 'Consent catalogue request is invalid.';
 const NOT_FOUND = 'Consent catalogue entry was not found.';
 const CONFLICT = 'Consent catalogue request conflicts with current state.';
+const CHANGED =
+  'Consent catalogue record changed after it was read. Read it again before retrying.';
 const UNAVAILABLE = 'Consent catalogue storage is unavailable.';
 const VERSION_LABEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
@@ -66,6 +69,29 @@ function missing<T>(): ConsentCatalogueAdminResult<T> {
 
 function conflict<T>(): ConsentCatalogueAdminResult<T> {
   return { ok: false, status: 409, code: 'conflict', message: CONFLICT };
+}
+
+function changed<T>(): ConsentCatalogueAdminResult<T> {
+  return {
+    ok: false,
+    status: 409,
+    code: 'consent.changed_elsewhere',
+    message: CHANGED
+  };
+}
+
+/** A write's record, or the refusal that its `null` or stale answer stands for. */
+function settled<T>(
+  value: T | null | ConsentCatalogueChanged
+): ConsentCatalogueAdminResult<T> {
+  if (value === null) return conflict();
+  if (
+    typeof value === 'object' &&
+    'outcome' in value &&
+    value.outcome === 'changed'
+  )
+    return changed();
+  return ok(value as T);
 }
 
 function unavailable<T>(): ConsentCatalogueAdminResult<T> {
@@ -212,7 +238,7 @@ export function createConsentCatalogueAdminService(
               input,
               actor
             );
-            return written ? ok(written) : conflict();
+            return settled(written);
           }),
     createDraftVersion: (input, actor) =>
       !admin(actor) || !versionInput(input)
@@ -222,7 +248,7 @@ export function createConsentCatalogueAdminService(
               input,
               actor
             );
-            return created ? ok(created) : conflict();
+            return settled(created);
           }),
     writeDraftLocalization: (versionId, input, actor) =>
       !admin(actor) || !opaque(versionId, 36) || !localizationInput(input)
@@ -266,7 +292,7 @@ export function createConsentCatalogueAdminService(
               trusted,
               actor
             );
-            return written ? ok(written) : conflict();
+            return settled(written);
           }),
     publishVersion: (input: ConsentCatalogueAdminPublishInput, actor) =>
       !admin(actor) ||
@@ -321,7 +347,7 @@ export function createConsentCatalogueAdminService(
               },
               actor
             );
-            return published ? ok(published) : conflict();
+            return settled(published);
           }),
     retireVersion: (input, actor) =>
       !admin(actor) ||
@@ -343,7 +369,7 @@ export function createConsentCatalogueAdminService(
               request,
               actor
             );
-            return retired ? ok(retired) : conflict();
+            return settled(retired);
           })
   } satisfies ConsentCatalogueAdminService);
 }
