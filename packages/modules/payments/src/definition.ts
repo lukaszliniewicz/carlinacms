@@ -58,7 +58,7 @@ export const paymentsCmsModule = {
   id: 'payments',
   label: 'Payments',
   version: '1.0.0',
-  engineVersion: '^0.10.0',
+  engineVersion: '^0.11.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   operations: [
     operation(

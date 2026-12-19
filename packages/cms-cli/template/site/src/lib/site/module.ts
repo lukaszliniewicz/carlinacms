@@ -4,7 +4,7 @@ export const siteModule = {
   id: '__SITE_ID__',
   label: '__SITE_NAME__ site',
   version: '1.0.0',
-  engineVersion: '^0.10.0',
+  engineVersion: '^0.11.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   contributions: [
     {

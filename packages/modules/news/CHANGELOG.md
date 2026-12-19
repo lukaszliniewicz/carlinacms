@@ -1,5 +1,124 @@
 # @carlinacms/module-news
 
+## 0.11.0
+
+### Minor Changes
+
+- [#52](https://github.com/lukaszliniewicz/carlinacms/pull/52) [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Stale versions get their own error codes, a missing database one code, the
+  first redirect no longer races a publication, and worker shutdown reaches
+  provider calls.
+
+  A stale version is no longer answered with the bare `conflict` that a refused
+  state gets. Booking's administration answers `booking.changed_elsewhere`; its
+  cancellation preview and request and its payment-hold path keep `conflict` on
+  purpose, because money moves there. Calendar answers
+  `calendar.changed_elsewhere`, Consent `consent.changed_elsewhere`, Payments
+  `payments.changed_elsewhere` and CRM's administration `crm.record_changed`,
+  all with status 409. They end in `changed_elsewhere` or `changed`, so an MCP
+  agent is told `retryable: true` and can read the record again and resend. A
+  refused state, a reused key or a kind change keeps `conflict` (CRM:
+  `crm.record_conflict`), not retryable, and where the operation checks state
+  before the version a state refusal that applies with a stale version is
+  reported. The repositories answer with a new `changed` result (Booking,
+  Calendar and Payments), a `changed` write outcome (Consent) or a `reason` on
+  the directory failure (CRM, where `@carlinacms/domain-contracts` keeps its
+  `conflict`). Payments' cancellation port still reports a stale lock as
+  `conflict`, as before.
+
+  Every service that answered "The database is not configured." without a code
+  now carries `database_not_configured` (in `details.code` where its results
+  have no code field), a 503 that is not retryable. This covers site
+  configuration, maintenance, media usage repair, Openverse import, the records
+  store, News and Documentation.
+
+  Publishing a page, scheduled or not, changing a page's address and creating
+  or changing a redirect now take one named lock (`GET_LOCK`) on their
+  transaction's own connection, released after commit or rollback, so the first
+  redirect of an installation can no longer be added while the page it hides
+  goes live. A guarded service called inside another one does not nest: it takes
+  its own connection and transaction, so it reads current rows, and the
+  idempotency envelope admits only half the pool's connections at once (never
+  all of them), so the work inside an envelope always has a connection to take.
+  `withNamedLockTransaction` in
+  `@carlinacms/sveltekit/server/db/named-lock` is available to any code that
+  decides on rows which may not exist yet. News uses the engine's
+  `staleScheduleVersion` instead of its own copy. A redirect from another
+  spelling of a live address (a trailing slash, percent-encoded characters) is
+  still refused on every site, including one that redirects those spellings
+  itself; the refusal now says so in every interface language.
+
+  Calendar and Booking pass the durable job's abort signal to their provider
+  calls. `CalendarChannelExecutionContext`, the Google Calendar client's `sync`,
+  `publish` and `cancelPublication`, the iCalendar feed client's `read` and the
+  transactional mail port's `sendTransactional` take an optional `signal`; a
+  shutdown cancels a slow request, and the job is handed back without counting
+  the attempt. The SMTP adapter cannot take back a command in flight and only
+  refuses to start a send once the signal has aborted.
+
+  Site work: code that tests a Booking, Calendar, Consent or Payments result for
+  `code === 'conflict'` to mean "changed or refused" also tests for the new code
+  (booking pages, payment routes and MCP tools of a site that mapped `conflict`
+  to a status or message). A custom Booking, Calendar or Payments repository
+  may return the new `changed` result; a custom Consent catalogue repository the
+  `{ outcome: 'changed' }` value in place of a record.
+
+  Migration: None.
+
+- [#53](https://github.com/lukaszliniewicz/carlinacms/pull/53) [`951c92f`](https://github.com/lukaszliniewicz/carlinacms/commit/951c92ff7f96d1251bbb98eea7c3228f61622762) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - News keeps its enabled flag and address in its own `news_configuration` row,
+  and `@carlinacms/module-news:0002` creates it and copies the values from
+  `site_configuration.news_enabled` and `site_configuration.news_slug`.
+
+  This release still reads the legacy columns, because the previous release
+  writes only them: a 0.10.0 write after the migration's copy (the deploy window
+  between migrating and switching code, a supported code rollback, or a seed
+  writing `legacyModuleEnabled`) would otherwise be invisible, and the next save
+  would write the stale News row back over it. Every save through the News
+  service writes the legacy columns and the News row in one transaction under the
+  site configuration's `lockVersion`, so the row stays in step for the next
+  train to re-sync and switch reads to it. The News REST and MCP contract is
+  unchanged.
+
+  `legacyModuleEnabled` and `legacyModuleSlug` remain exported from the engine's
+  `siteConfiguration` table as compatibility columns for this release, and
+  `newsConfiguration` is added to
+  `@carlinacms/module-news/server/db-schema`.
+
+  Migration: take a fresh, verified database backup first. The migration creates
+  `news_configuration` in InnoDB. Its preflight refuses, before it creates
+  anything, when `site_configuration.id` or `site_configuration.news_slug` uses a
+  collation other than the database default, naming both collations and the
+  `ALTER TABLE`/`ALTER DATABASE` remedy to align them, and when only one of the
+  two legacy columns exists. Its postflight verifies the table's column types,
+  lengths, nullability and the `enabled`/`slug` defaults, so a site-created table
+  is accepted only when it can hold every valid setting. Its rollback drops the
+  table when both legacy columns are present, without copying anything back:
+  every release that ships with the columns writes them, so they are never older
+  than the row. When they are gone it refuses, keeping the table and its rows,
+  unless every row holds the defaults; the probe and the conditional drop run
+  under a table lock.
+
+  An executor-applied installation bumps the News schema version from 2 to 3 in
+  its `carlinacms.schema.json` and in `package.json`
+  (`carlinacms.schema.owners`), then runs the reviewed plan. The executor applies
+  `@carlinacms/module-news:0002`; no Drizzle regeneration is needed.
+
+  A site-history installation creates and fills `news_configuration` in its own
+  migration, using the database default collation and the module's column types
+  and defaults, and adopts `@carlinacms/module-news:0002` under the
+  `@carlinacms/module-news` owner in `adoptedMigrations`.
+
+  A seed or script that writes `legacyModuleEnabled` or `legacyModuleSlug`
+  directly keeps working in this release, because those columns are what it
+  reads; move it to the News service before the release that drops the columns
+  (the contract train), after which only `news_configuration` is read.
+
+### Patch Changes
+
+- Updated dependencies [[`5b666b3`](https://github.com/lukaszliniewicz/carlinacms/commit/5b666b31e81a3c452af835291a48559fa2c9978d), [`d527bd1`](https://github.com/lukaszliniewicz/carlinacms/commit/d527bd13ed00cb64dc9cd7176ea6627d364b692e), [`efcd07e`](https://github.com/lukaszliniewicz/carlinacms/commit/efcd07e6c7feb2766d1ac61c75129fdb5dcdd97a), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`cb9e6ff`](https://github.com/lukaszliniewicz/carlinacms/commit/cb9e6ff3dbf166317a098652e08dafdf05ce0ba8), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`bebf601`](https://github.com/lukaszliniewicz/carlinacms/commit/bebf6014cb3ecc19191b7ebc0e1091ecafba7822)]:
+  - @carlinacms/agent@0.11.0
+  - @carlinacms/sveltekit@0.11.0
+  - @carlinacms/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

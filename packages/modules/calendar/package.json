@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-calendar",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Provider-neutral calendar connections, availability synchronization, and redacted channel health for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -42,10 +42,10 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.10.0",
-    "@carlinacms/core": "workspace:0.10.0",
-    "@carlinacms/domain-contracts": "workspace:0.10.0",
-    "@carlinacms/sveltekit": "workspace:0.10.0",
+    "@carlinacms/agent": "workspace:0.11.0",
+    "@carlinacms/core": "workspace:0.11.0",
+    "@carlinacms/domain-contracts": "workspace:0.11.0",
+    "@carlinacms/sveltekit": "workspace:0.11.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.4.3"
   },

@@ -36,7 +36,7 @@
     },
     {
       "id": "@carlinacms/module-news:0002",
-      "introducedIn": "0.10.0",
+      "introducedIn": "0.11.0",
       "checksum": "5dd5dd437f292e584b036361dc4c48f1f0d5ed9f5ee41eb757d0d189441ca134",
       "file": "migrations/0002-news-configuration.sql",
       "dependsOn": [

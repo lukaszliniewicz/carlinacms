@@ -1,5 +1,245 @@
 # @carlinacms/cli
 
+## 0.11.0
+
+### Minor Changes
+
+- [#50](https://github.com/lukaszliniewicz/carlinacms/pull/50) [`5b666b3`](https://github.com/lukaszliniewicz/carlinacms/commit/5b666b31e81a3c452af835291a48559fa2c9978d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The agent transport has left `@carlinacms/sveltekit`. The MCP server, the REST
+  handlers and router, OpenAPI generation and the discovery responses now live in
+  `@carlinacms/agent`, and the engine keeps no re-export of them. The operation
+  registry, its context and policy, the API credentials and scopes, the OAuth
+  provider and the shared contracts stay in the engine, since every module
+  defines its operations through them. `@carlinacms/agent` stops forwarding
+  engine code under its own paths (`/auth`, `/scopes`, `/contracts`,
+  `/agent-operations`, `/api-operations`, `/operations/context`,
+  `/operations/registry`, `/operations/page-operations`), its `/operations`
+  entry point now holds only `authorizeRestOperation`, `operationApiScopes` and
+  the OpenAPI functions, and the bare root keeps only the package's own
+  transport helpers instead of re-exporting the engine's contracts, operations
+  and MCP configuration. The engine and core no longer depend on
+  `@modelcontextprotocol/server`, and a dependency rule and a boundary test keep
+  protocol modules out of them. `ContributionMcpRegistrar` now takes its server as
+  `never` in the engine: a module's registrar declares `McpServer` itself, and
+  `SiteComposition.registerMcpOperations` accepts any server.
+
+  Other moves in the same change: `idempotentJson` moved from
+  `@carlinacms/sveltekit/server/api/auth` to `@carlinacms/agent/rest-handler`
+  (its engine half, `runIdempotentOperation`, stays); `API_SCOPES` and `ApiScope`
+  are no longer re-exported from `server/api/auth` (use `server/api/scopes`);
+  `toolEnvelopeSchema`, `toolErrorSchema` and `ToolEnvelope` are no longer
+  re-exported from `server/api/contracts` (use `@carlinacms/agent/mcp/tool-result`);
+  `createCollectionApiRoutes` and `registerCollectionMcpOperations` are no longer
+  exported from `server/collections` (use `@carlinacms/agent/collections/rest`
+  and `/collections/mcp`); `protectedResourceDiscoveryResponse` and
+  `openCodeDiscoveryResponse` moved from `server/discovery` to
+  `@carlinacms/agent/discovery`; the engine's address and audience helpers moved to
+  `server/oauth-resource-config` (`mcpValidAudiences` is now
+  `agentResourceAudiences`, and `verifyMcpAccessToken` is now
+  `verifyAgentAccessToken`). The Booking, Calendar, Consent, CRM, Payments and
+  Media packages now depend on `@carlinacms/agent`.
+
+  Site work, which `carlinacms upgrade` performs once the CLI of this release is
+  installed (run `upgrade --to <version>` again after the first `--apply`): every
+  moved or dropped import is rewritten by name where its declaration can carry
+  the change, including imports under a site's `src/routes/.well-known` and the
+  engine names the bare `@carlinacms/agent` root used to forward; a declaration
+  that mixes destinations is split, and a site that now imports
+  `@carlinacms/agent` gets it as an exact dependency. A renamed helper keeps the
+  site's local name, importing the new export under it when the two differ
+  (`import { agentResourceAudiences as mcpValidAudiences }`). It reports, and
+  leaves to the site, a `vi.mock()` or other quoted reference to a moved
+  specifier (a test that replaced `idempotentJson` mocks
+  `@carlinacms/agent/rest-handler` now, or `runIdempotentOperation` in the engine's
+  auth module), a namespace import whose members moved or were renamed, an
+  `export *` that cannot keep a renamed name under its old name, a bare
+  `import()`, and a renamed helper used in a form that cannot carry an alias.
+
+  Migration: None.
+
+- [#55](https://github.com/lukaszliniewicz/carlinacms/pull/55) [`b609906`](https://github.com/lukaszliniewicz/carlinacms/commit/b6099060571143e03f415e0c53ffcbd528a4f76c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The booking page's protocol moves from the recipes into Booking, so a fix
+  reaches an installation through an upgrade. Booking exports
+  `createBookingPublicPage` from
+  `@carlinacms/module-booking/server/public-routes`. It returns the page's `load`
+  and its action table for the site's `flow`: `'payment'` mounts `offer`,
+  `prepare-payment-details` and `confirm`, `'request'` mounts `offer`, `submit`
+  and `confirm`. The factory also takes the site's `legalDocuments` port, which
+  reads one published document (the recipes wire it to Consent), and the options
+  a site may extend the page with: `extraFields` (a form field the site owns, such
+  as a payment method), `afterSuccess` (for example a preference cookie; it is
+  best effort, so a failing hook is logged and never blocks the completed
+  booking's cookie updates or redirect), `decorate` (view fields merged over the
+  page data, and carried into the page's load type) and
+  `availabilityHorizonDays`. The action table is typed as exactly the mounted
+  flow's actions. Statuses, message keys, cookies, headers, redirect
+  targets and guard policies are unchanged, with one correction: a retried
+  payment-details or confirmation request now checks for an earlier committed
+  attempt before it runs the site's field parsers, so a parser that answers
+  differently on the retry no longer refuses a step that already happened. The booking page route files of the
+  Stripe Checkout, Booking with Consent and Payments recipes become calls of the
+  factory and keep the pages, copy and layout.
+
+  Site work: a site created earlier keeps its copy of the route file and it keeps
+  working. `carlinacms profile sync` reconciles starter mounts only, not recipe
+  files, so taking the factory means replacing the route file with the recipe's
+  current version by hand and rerunning the site's tests. A site that extended
+  the page (a payment-method field, a view field, a longer availability horizon)
+  passes the extension as the option named above.
+
+  Migration: None.
+
+- [#55](https://github.com/lukaszliniewicz/carlinacms/pull/55) [`b609906`](https://github.com/lukaszliniewicz/carlinacms/commit/b6099060571143e03f415e0c53ffcbd528a4f76c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The payment start and payment page routes of the Stripe Checkout profile move
+  from the recipe into Booking, so a protocol fix reaches an installation through
+  an upgrade. `@carlinacms/module-booking/server/public-routes` exports
+  `createBookingPaymentStart` (with `extraFields`, `collectionFor`,
+  `handoffTarget` and `beforeHostedRedirect`) and `createBookingPaymentPage`
+  (with `decorate`, `siteCollectionView` and the site's `presentation`), and their
+  option types. A hook's fields are part of the page's load type, and the
+  payment page's `decorate` receives the resolved review on its `prepared`
+  branch, so a site need not resolve the resume token again. Statuses, headers,
+  cookies, redirects and messages are unchanged, with one correction: a retried
+  payment start now checks for an earlier committed attempt before it runs the
+  site's field parsers, so a parser that answers differently on the retry no
+  longer refuses a payment that was already prepared.
+  The recipe's `[locale]/booking/payment/start/+server.ts` and
+  `[locale]/booking/payment/+page.server.ts` shrink to calls of these factories.
+
+  Site work: a site created earlier keeps its copies of the route files and they
+  keep working. `carlinacms profile sync` reconciles starter mounts only, not
+  recipe files, so taking a factory means replacing the route file with the
+  recipe's current version by hand and rerunning the site's tests. A site that
+  extended a route (an extra payment field, its own collection choice, a
+  bank-transfer handoff, a cookie to clear before the hosted redirect, extra page
+  fields or its own payment view) passes the extension as the option named above.
+
+  Migration: None.
+
+- [#40](https://github.com/lukaszliniewicz/carlinacms/pull/40) [`efcd07e`](https://github.com/lukaszliniewicz/carlinacms/commit/efcd07e6c7feb2766d1ac61c75129fdb5dcdd97a) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The data-subject retention contract has its own core entry point,
+  `@carlinacms/core/data-subject-retention`, and is no longer exported from
+  `@carlinacms/core/private-domain-capabilities`. The engine's retention
+  coordinator, the privacy audit and review-token boundaries and every module
+  participant import it from there. Its wire limits are exported as
+  `dataSubjectRetentionBounds`; `privateDomainBounds` keeps the same keys and
+  values.
+
+  A new package, `@carlinacms/domain-contracts`, joins the release train. It is
+  the home of the CRM, Booking, Payments and Calendar capability contracts that
+  are leaving `@carlinacms/core`, depends only on core and is installed only with
+  the modules and integrations that use it. Engine packages never import it.
+
+  `carlinacms upgrade` now rewrites a site's imports of modules that moved
+  between packages, for targets from the release that made each move. It changes
+  static `import` and `export` declarations and `import('…').Name` type queries,
+  splits a declaration that mixes moved and unmoved names, adds a newly needed
+  package at the target version, and reports what it cannot rewrite safely with
+  its file and line. Upgrading from an older CLI takes a second `upgrade` run
+  once the new train is installed.
+
+  Site work: import the data-subject retention names (the `DataSubject*` and
+  `*Retention*` contracts, `dataSubjectRetentionCapability`,
+  `dataSubjectIdentityCapability`, `dataSubjectRetentionParticipantCollection`
+  and their helpers) from `@carlinacms/core/data-subject-retention`;
+  `carlinacms upgrade` rewrites these imports.
+
+  Migration: None.
+
+- [#45](https://github.com/lukaszliniewicz/carlinacms/pull/45) [`39071bc`](https://github.com/lukaszliniewicz/carlinacms/commit/39071bcf3e1e58dd7174a0cf2bc495053f3a1da9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The small public routes' protocol moves from the recipes into the packages, so
+  a protocol fix reaches an installation through an upgrade. Consent exports
+  `createConsentPreferenceSubmit`, `createConsentPreferencePage` and
+  `createConsentDocumentPage` from `@carlinacms/module-consent/server/public-routes`.
+  Booking exports `createBookingAbuseChallenge`, `createBookingPaymentReturnPage`
+  and `createBookingPaymentReturnRedirect` (with a `beforeReturn` option) from
+  `@carlinacms/module-booking/server/public-routes`. Stripe Checkout exports
+  `createStripeWebhookRoute` (with a `gate` option that runs before the body is
+  read) and `stripeFormActionSources` (with `formActionPaths`). Statuses, headers,
+  redirects, cookies and messages are unchanged. The recipes' route files shrink
+  to calls of these factories and keep the pages, copy and layout; a site that
+  wants its own handler does not call the factory. The Stripe Checkout recipe no
+  longer ships `booking-payment-return-locale.ts`, which moved into Booking as
+  `uniqueBookingPaymentReturnLocale`.
+
+  Site work: a site created earlier keeps its copies of the route files and they
+  keep working. `carlinacms profile sync` reconciles starter mounts only, not
+  recipe files, so taking a factory means replacing the route file with the
+  recipe's current version by hand and rerunning the site's tests. A site that
+  extended a route (a gate before the webhook, another form-action path, a
+  pre-branch on the return redirect) passes the extension as the option named
+  above.
+
+  Migration: None.
+
+### Patch Changes
+
+- [#41](https://github.com/lukaszliniewicz/carlinacms/pull/41) [`50a4ef6`](https://github.com/lukaszliniewicz/carlinacms/commit/50a4ef6db32eb91cdf417a7f7b7ab5bc76096a27) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The CRM, Consent, Booking, Payments and Calendar modules and the iCalendar and
+  Stripe Checkout integrations import their capability contracts from
+  `@carlinacms/domain-contracts` and declare it as a dependency. The Stripe
+  Checkout recipe's payment start route now calls Booking's factory, so a new
+  site does not import the package directly.
+
+  Site work: a site keeps its own imports until `carlinacms upgrade` rewrites
+  them, and the upgrade declares `@carlinacms/domain-contracts` when a rewritten
+  import needs it.
+
+  Migration: None.
+
+- [#46](https://github.com/lukaszliniewicz/carlinacms/pull/46) [`e0ac885`](https://github.com/lukaszliniewicz/carlinacms/commit/e0ac885bc46f59c0eac964a3d68eccca5dd276a6) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Three defects in the public routes of the Booking, Payments, Stripe Checkout
+  and Consent profiles are fixed. A transient failure of the booking page's
+  `offer` and `prepare-payment-details` actions now returns the browser's
+  idempotency key, as `confirm` and `submit` already did, so the form resubmits
+  with the key of the released claim. A failed site settings read on the payment
+  page, `payment/start` and the localized payment complete and cancel pages now
+  answers the bounded 503 instead of escaping as a 500. The privacy settings
+  submit now answers 404 for a malformed or uninstalled locale instead of
+  redirecting to it, and answers an empty 503 for a failure of the site settings,
+  composition, guard ports or database. No other status code, message or header
+  changes.
+
+  Site work: a site that copied the generated recipe routes applies the same
+  changes to its own booking page, payment page and `payment/start` route; a
+  site that mounts `createConsentPreferenceSubmit` or
+  `createBookingPaymentReturnPage` gets the fixes with the upgrade.
+
+  Migration: None.
+
+- [#47](https://github.com/lukaszliniewicz/carlinacms/pull/47) [`72911c0`](https://github.com/lukaszliniewicz/carlinacms/commit/72911c0017b7a066e5c1ca40109220bbdc013a02) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - `carlinacms profile sync` now brings `src/lib/site/server/tier.ts` along
+  with the static tier's `robots.txt` and `sitemap.xml` mounts. A site created
+  before the static tier was offered those mounts as safe updates without the
+  helper they import, so applying them broke its build. The helper is now a
+  profile file: the sync adds it as a new mount, and doctor counts it among the
+  default mounts until it is there.
+
+  The sync also holds back any new or updated mount that imports a `$lib`
+  module the site lacks and the profile does not provide, instead of writing a
+  file the site cannot build. `profile sync` names each held-back mount and the
+  modules it needs, and doctor reports them as `profile-blocked`.
+
+  To take the fix, run `carlinacms profile sync`, review the preview, and run
+  it again with `--apply`. A site whose robots and sitemap mounts are unchanged
+  receives the helper and both mounts; a site that customised them keeps its
+  own.
+
+  Migration: None.
+
+- [#44](https://github.com/lukaszliniewicz/carlinacms/pull/44) [`bebf601`](https://github.com/lukaszliniewicz/carlinacms/commit/bebf6014cb3ecc19191b7ebc0e1091ecafba7822) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Follow up on the static tier and the media library.
+
+  Pages outside a locale route (the root, the not-found page and error pages)
+  now take the site's default locale for `lang` and `dir`, where they carried
+  `lang="en"`. The generated site's error page and the reference site's link home
+  to `/`, which sends visitors to their saved or preferred language and falls
+  back to the default locale, where they linked to `/en`. An existing site
+  keeps its own `src/routes/+error.svelte` and changes the link the same way.
+
+  Deleting a media asset repeats its in-use check after taking the asset lock. A
+  page save that committed its usage row between the first check and the lock is
+  now seen, and the deletion answers `media.in_use` instead of removing an asset
+  a page still shows.
+
+  Importing a file whose checksum matches an existing asset writes the original
+  back when the stored file is gone, where it reported the asset as imported
+  while it could not be served. This covers the media manifest import that
+  `pnpm run setup` runs, and an ordinary upload of the same file.
+
+  Migration: None.
+
 ## 0.10.0
 
 ### Minor Changes
