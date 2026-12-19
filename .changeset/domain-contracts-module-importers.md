@@ -12,10 +12,11 @@
 The CRM, Consent, Booking, Payments and Calendar modules and the iCalendar and
 Stripe Checkout integrations import their capability contracts from
 `@carlinacms/domain-contracts` and declare it as a dependency. The Stripe
-Checkout recipe's payment start route does the same, and the recipe adds the
-package to the site.
+Checkout recipe's payment start route now calls Booking's factory, so a new
+site does not import the package directly.
 
-Site work: none beyond the recipe; a site keeps its own imports until
-`carlinacms upgrade` rewrites them.
+Site work: a site keeps its own imports until `carlinacms upgrade` rewrites
+them, and the upgrade declares `@carlinacms/domain-contracts` when a rewritten
+import needs it.
 
 Migration: None.
