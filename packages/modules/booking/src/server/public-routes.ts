@@ -271,8 +271,16 @@ export {
   type BookingPaymentPageFactoryOptions,
   type BookingPaymentPagePresentationStatus
 } from './public-payment-routes';
+export { createBookingPublicPage } from './public-booking-page';
 export type {
   BookingPaymentPageBranch,
   BookingPaymentPageOptions,
-  BookingPaymentStartOptions
+  BookingPaymentStartOptions,
+  BookingPublicActionName,
+  BookingPublicExtraField,
+  BookingPublicExtraFieldValues,
+  BookingPublicFlowSite,
+  BookingPublicPageOptions,
+  BookingPublicPageStage,
+  BookingPublicRouteContext
 } from './public-route-options';

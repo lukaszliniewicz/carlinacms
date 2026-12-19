@@ -265,18 +265,22 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
       const bookingRoute = await read(
         'src/routes/[locale]/booking/+page.server.ts'
       );
-      // The load and the three actions each resolve the runtime of the route's
-      // own locale, so the guest flow runs on that locale's policy.
-      expect(
-        compactCode(bookingRoute).split(
-          compactCode(
-            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
-          )
-        )
-      ).toHaveLength(5);
+      // The page is Booking's factory call; the factory always resolves the
+      // guest runtime of the route's own locale, which the recipe route tests
+      // pin through this same file.
+      expect(compactCode(bookingRoute)).toContain(
+        compactCode("flow: 'request'")
+      );
       expect(compactCode(bookingRoute)).not.toContain(
+        compactCode('bookingPublicReservationRuntime(')
+      );
+      const pageFactory = await readFile(
+        'packages/modules/booking/src/server/public-booking-page.ts',
+        'utf8'
+      );
+      expect(compactCode(pageFactory)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( siteComposition.services(booking) )'
+          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
         )
       );
       await expect(

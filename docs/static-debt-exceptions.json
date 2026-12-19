@@ -247,6 +247,14 @@
           "expression": "/[\\u0000-\\u0009\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u"
         },
         {
+          "path": "packages/modules/booking/src/server/public-booking-form.ts",
+          "expression": "/[\\u0000-\\u001f\\u007f-\\u009f]/u"
+        },
+        {
+          "path": "packages/modules/booking/src/server/public-booking-form.ts",
+          "expression": "/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u"
+        },
+        {
           "path": "packages/modules/crm/src/server/provider.ts",
           "expression": "/[\\u0000-\\u001f\\u007f]/u"
         },
@@ -628,46 +636,10 @@
     "removalCondition": "Remove a local exception when its named trust, mixed navigation, protocol byte, or binding contract is retired or the analyzer can prove it. Do not widen scope or renew the original debt deadline.",
     "directives": [
       {
-        "path": "packages/cms-cli/template/recipes/stripe-checkout/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 71,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/stripe-checkout/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 74,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
-      },
-      {
         "path": "packages/cms-cli/template/recipes/consent/files/src/routes/[locale]/privacy-documents/[documentCode]/[versionLabel]/+page.svelte",
         "line": 16,
         "directive": "eslint-disable-next-line svelte/no-at-html-tags -- The composed catalogue writer sanitizes canonical HTML before hashing and publication. -->",
         "followingSource": "      {@html data.document.bodyHtml}\n    </div>\n  </article>"
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/payments/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 69,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/payments/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 72,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/booking/with/consent/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 69,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "const CONTROL = /[\\u0000-\\u001f\\u007f-\\u009f]/u;\nconst MULTILINE_CONTROL =\n  // eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar."
-      },
-      {
-        "path": "packages/cms-cli/template/recipes/booking/with/consent/files/src/routes/[locale]/booking/+page.server.ts",
-        "line": 72,
-        "directive": "eslint-disable-next-line no-control-regex -- Intentional validator rejects control bytes; preserve the exact input grammar.",
-        "followingSource": "  /[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]/u;\n\nconst visibleFieldBounds = new Map<string, number>(["
       },
       {
         "path": "packages/cms-cli/template/site/src/lib/site/components/SiteHeader.svelte",

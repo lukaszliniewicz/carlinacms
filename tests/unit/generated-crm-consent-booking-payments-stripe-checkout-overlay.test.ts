@@ -292,29 +292,42 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       ]) {
         await expect(access(path.join(target, retired))).rejects.toThrow();
       }
-      // The load and the three actions each resolve the runtime of the route's
-      // own locale, so the guest flow runs on that locale's policy.
-      expect(
-        compactCode(bookingRoute).split(
-          compactCode(
-            'bookingPublicReservationRuntime( siteComposition.services(booking), locale )'
-          )
-        )
-      ).toHaveLength(5);
+      // The page is Booking's factory call; the factory always resolves the
+      // guest runtime of the route's own locale, and the payment flow's stages
+      // and actions live in the package. The recipe route tests pin both
+      // through this same file.
+      expect(compactCode(bookingRoute)).toContain(
+        compactCode("flow: 'payment'")
+      );
       expect(compactCode(bookingRoute)).not.toContain(
+        compactCode('bookingPublicReservationRuntime(')
+      );
+      const bookingPageFactory = await readFile(
+        'packages/modules/booking/src/server/public-booking-page.ts',
+        'utf8'
+      );
+      const bookingActionsFactory = await readFile(
+        'packages/modules/booking/src/server/public-booking-actions.ts',
+        'utf8'
+      );
+      expect(compactCode(bookingPageFactory)).toContain(
         compactCode(
-          'bookingPublicReservationRuntime( siteComposition.services(booking) )'
+          'bookingPublicReservationRuntime( options.composition.services(options.contribution), locale )'
         )
       );
-      expect(bookingRoute).toContain("'provide-payment-details'");
-      expect(bookingRoute).toContain("'begin-payment'");
+      expect(bookingPageFactory).toContain("'provide-payment-details'");
+      expect(bookingPageFactory).toContain("'begin-payment'");
       expect(bookingRoute).not.toMatch(/\bsubmit:\s*async\s*\(/u);
       expect(bookingRoute).not.toContain(
         'BOOKING_PUBLIC_RESERVATION_OPERATION_ID'
       );
-      expect(bookingRoute).toContain('if (isRedirect(cause)) throw cause;');
-      expect(bookingRoute).toContain('verifyPublicPaymentDetailsHandoff');
-      expect(bookingRoute).toContain('prepare-payment-details');
+      expect(bookingPageFactory).toContain(
+        'if (isRedirect(cause)) throw cause;'
+      );
+      expect(bookingActionsFactory).toContain(
+        'verifyPublicPaymentDetailsHandoff'
+      );
+      expect(bookingActionsFactory).toContain('prepare-payment-details');
       // The payment start and the payment page are calls to the packages'
       // factories; the protocol they run is pinned by the recipe route tests
       // and the packages.

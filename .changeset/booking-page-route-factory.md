@@ -1,0 +1,29 @@
+---
+'@carlinacms/module-booking': minor
+'@carlinacms/cli': minor
+---
+
+The booking page's protocol moves from the recipes into Booking, so a fix
+reaches an installation through an upgrade. Booking exports
+`createBookingPublicPage` from
+`@carlinacms/module-booking/server/public-routes`. It returns the page's `load`
+and its action table for the site's `flow`: `'payment'` mounts `offer`,
+`prepare-payment-details` and `confirm`, `'request'` mounts `offer`, `submit`
+and `confirm`. The factory also takes the site's `legalDocuments` port, which
+reads one published document (the recipes wire it to Consent), and the options
+a site may extend the page with: `extraFields` (a form field the site owns, such
+as a payment method), `afterSuccess` (for example a preference cookie),
+`decorate` (view fields merged over the page data) and
+`availabilityHorizonDays`. Statuses, message keys, cookies, headers, redirect
+targets and guard policies are unchanged. The booking page route files of the
+Stripe Checkout, Booking with Consent and Payments recipes become calls of the
+factory and keep the pages, copy and layout.
+
+Site work: a site created earlier keeps its copy of the route file and it keeps
+working. `carlinacms profile sync` reconciles starter mounts only, not recipe
+files, so taking the factory means replacing the route file with the recipe's
+current version by hand and rerunning the site's tests. A site that extended
+the page (a payment-method field, a view field, a longer availability horizon)
+passes the extension as the option named above.
+
+Migration: None.

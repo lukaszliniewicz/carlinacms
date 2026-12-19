@@ -295,6 +295,15 @@ the payment start `extraFields`, `collectionFor`, `handoffTarget` and
 `presentation`, and the form-action policy extra `formActionPaths`. A site that
 needs more writes its own handler and does not call the factory.
 
+The guest booking page, `/[locale]/booking`, is `createBookingPublicPage`
+(`@carlinacms/module-booking/server/public-routes`). It takes the site's
+composition and Booking contribution, the database and operation registry
+readers, a `legalDocuments` port that reads one published document (the
+recipes wire it to Consent's `readPublishedDocumentVersion`), and the site's
+`flow`. `extraFields`, `afterSuccess`, `decorate` and `availabilityHorizonDays`
+are the points a site extends the page at; a site that leaves them out gets the
+recipes' behaviour.
+
 The engine's administration mount serves sign-in, two-factor verification,
 password recovery, the temporary-password change and OAuth consent for MCP
 clients. A site that wants its own version of one adds a route file at the
