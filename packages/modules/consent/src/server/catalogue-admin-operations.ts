@@ -1,5 +1,6 @@
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 import type {
   ConsentCatalogueAdminLocalizationInput,
   ConsentCatalogueAdminPublishInput,
@@ -49,28 +50,12 @@ function expectedLock(value: unknown): unknown {
 }
 
 function consentAdminActor(context: OperationContext) {
-  if (
-    !(
-      (context.surface === 'admin' && context.principal.kind === 'staff') ||
-      (context.surface === 'mcp' && context.principal.kind === 'api')
-    ) ||
-    !context.principal.isAdmin
-  ) {
-    throw new Error(
-      'Consent catalogue administration requires an authenticated administrator.'
-    );
-  }
-  return Object.freeze({
-    userId: context.principal.userId,
-    ipAddress: context.principal.ipAddress,
-    surface: context.surface === 'mcp' ? ('mcp' as const) : ('admin' as const),
-    ...(context.principal.kind === 'api'
-      ? { credentialId: context.principal.credentialId }
-      : {}),
-    ...(context.surface === 'mcp' && context.operatorAttested
-      ? { operatorAttested: true as const }
-      : {})
-  });
+  return Object.freeze(
+    adminOperationActor(context, {
+      message:
+        'Consent catalogue administration requires an authenticated administrator.'
+    })
+  );
 }
 
 function publishEffectiveAt(value: unknown): unknown {

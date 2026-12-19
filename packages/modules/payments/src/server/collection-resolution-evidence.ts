@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import {
+  parseDatabaseUtcTimestamp,
+  selectDatabaseUtcNow
+} from '@carlinacms/sveltekit/server/db/database-time';
 import {
   normalizePaymentAttemptResolutionProof,
   type PaymentAttemptResolutionProof,
@@ -41,21 +45,10 @@ export const digest = (value: unknown) =>
 const validDate = (value: unknown): value is Date =>
   value instanceof Date && Number.isFinite(value.getTime());
 export function timestamp(value: unknown): Date | null {
-  if (validDate(value)) return value;
-  if (typeof value !== 'string') return null;
-  const match =
-    /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/u.exec(value);
-  if (!match) return null;
-  const date = new Date(
-    `${match[1]}T${match[2]}.${(match[3] ?? '').padEnd(3, '0').slice(0, 3)}Z`
-  );
-  return validDate(date) ? date : null;
+  return validDate(value) ? value : parseDatabaseUtcTimestamp(value);
 }
 export async function databaseNow(tx: Transaction): Promise<Date | null> {
-  const result = await tx.execute(sql`SELECT UTC_TIMESTAMP(6) AS now`);
-  return timestamp(
-    (result as unknown as [Array<{ now: unknown }>, unknown])[0]?.[0]?.now
-  );
+  return parseDatabaseUtcTimestamp(await selectDatabaseUtcNow(tx));
 }
 export function sameAudit(
   row: Audit,

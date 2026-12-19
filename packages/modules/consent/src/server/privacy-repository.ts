@@ -34,13 +34,13 @@ import {
   type ConsentPrivacyRequest
 } from './contracts';
 import type { ConsentPrivacyOperation } from '../types';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 import { isRetryableConsentDatabaseError } from './database-errors';
 
 type ConsentTransaction = Parameters<
   Parameters<ConsentDatabase['transaction']>[0]
 >[0];
 type PrivacyActionRow = typeof consentPrivacyActions.$inferSelect;
-const MAX_TRANSACTION_ATTEMPTS = 3;
 const MAX_TEXT = privateDomainBounds.exportJsonStringCharacters;
 
 class ConsentPrivacyConflict extends Error {}
@@ -516,20 +516,10 @@ async function exportRows(
   }
 }
 
-async function retry<T>(operation: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (
-        attempt + 1 < MAX_TRANSACTION_ATTEMPTS &&
-        isRetryableConsentDatabaseError(error)
-      )
-        continue;
-      throw error;
-    }
-  }
-  throw new Error('Consent privacy transaction retry bound was exhausted.');
+function retry<T>(operation: () => Promise<T>): Promise<T> {
+  return retryTransaction(operation, {
+    isRetryable: isRetryableConsentDatabaseError
+  });
 }
 
 export function createConsentPrivacyRepository(

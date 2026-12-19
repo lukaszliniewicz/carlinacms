@@ -11,6 +11,7 @@ import {
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
+import { someDatabaseErrorLayer } from '@carlinacms/sveltekit/server/db/errors';
 import {
   crmAddresses,
   crmContactPoints,
@@ -55,34 +56,8 @@ function failure<T>(
   };
 }
 
-function someMariaDbErrorLayer(
-  error: unknown,
-  predicate: (candidate: {
-    code?: unknown;
-    errno?: unknown;
-    sqlState?: unknown;
-    sqlstate?: unknown;
-  }) => boolean
-): boolean {
-  let current = error;
-  for (
-    let depth = 0;
-    depth < 4 && current && typeof current === 'object';
-    depth += 1
-  ) {
-    const candidate = current as {
-      code?: unknown;
-      errno?: unknown;
-      sqlState?: unknown;
-      sqlstate?: unknown;
-      cause?: unknown;
-    };
-    if (predicate(candidate)) return true;
-    if (!candidate.cause || candidate.cause === current) return false;
-    current = candidate.cause;
-  }
-  return false;
-}
+/** Driver failures sit at most four layers below the caught error. */
+const CAUSE_DEPTH = 4;
 
 /**
  * Only retry transaction failures that MariaDB identifies as transient. The
@@ -90,7 +65,7 @@ function someMariaDbErrorLayer(
  * and broad SQLSTATE 23000 failures remain unavailable/fail closed.
  */
 export function isRetryableCrmTransactionError(error: unknown): boolean {
-  return someMariaDbErrorLayer(
+  return someDatabaseErrorLayer(
     error,
     (candidate) =>
       candidate.code === 'ER_DUP_ENTRY' ||
@@ -102,7 +77,8 @@ export function isRetryableCrmTransactionError(error: unknown): boolean {
       candidate.errno === 1205 ||
       candidate.errno === 1020 ||
       candidate.sqlState === '40001' ||
-      candidate.sqlstate === '40001'
+      candidate.sqlstate === '40001',
+    CAUSE_DEPTH
   );
 }
 

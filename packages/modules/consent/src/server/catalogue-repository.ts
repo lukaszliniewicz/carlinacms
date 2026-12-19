@@ -12,6 +12,7 @@ import {
   consentSubjects
 } from './db-schema';
 import { ambientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
+import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-retry';
 import type { ConsentDatabase } from './database';
 import { isDuplicateKeyError } from '@carlinacms/sveltekit/server/db/errors';
 import { isRetryableConsentDatabaseError } from './database-errors';
@@ -40,7 +41,6 @@ import {
 } from './contracts';
 
 type Transaction = Parameters<Parameters<ConsentDatabase['transaction']>[0]>[0];
-const MAX_TRANSACTION_ATTEMPTS = 3;
 
 function now(): Date {
   return new Date();
@@ -100,25 +100,14 @@ function compareCodePoints(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-async function retry<T>(operation: () => Promise<T>): Promise<T> {
+function retry<T>(operation: () => Promise<T>): Promise<T> {
   // Inside the API idempotency envelope a deadlock aborts the envelope's
   // whole transaction, so the error must reach it and the caller retries the
   // request; retrying a savepoint here would run in an aborted transaction.
   if (ambientTransaction() !== undefined) return operation();
-  let failure: unknown;
-  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      failure = error;
-      if (
-        !isRetryableConsentDatabaseError(error) ||
-        attempt + 1 === MAX_TRANSACTION_ATTEMPTS
-      )
-        throw error;
-    }
-  }
-  throw failure ?? new Error('Consent transaction retry exhausted.');
+  return retryTransaction(operation, {
+    isRetryable: isRetryableConsentDatabaseError
+  });
 }
 
 function document(

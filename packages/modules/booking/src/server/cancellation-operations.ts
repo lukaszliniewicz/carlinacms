@@ -1,6 +1,7 @@
 import { normalize } from './cancellation-request-model';
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 import type { BookingAdminActor } from './contracts';
 import type { createBookingCancellationPreflight } from './cancellation-preflight';
 import type { createBookingCancellationService } from './cancellation-requests';
@@ -18,23 +19,10 @@ export interface BookingStaffCancellationOptions {
   readonly resolveBinding: () => BookingStaffCancellationBinding | undefined;
 }
 function actor(context: OperationContext): BookingAdminActor {
-  const principal = context.principal;
-  if (
-    !(
-      (context.surface === 'admin' && principal.kind === 'staff') ||
-      (context.surface === 'mcp' && principal.kind === 'api')
-    ) ||
-    !principal.isAdmin
-  ) {
-    throw new Error(
-      'Booking administration requires an authenticated administrator.'
-    );
-  }
-  return {
-    userId: principal.userId,
-    ipAddress: principal.ipAddress,
-    surface: context.surface
-  };
+  const { userId, ipAddress, surface } = adminOperationActor(context, {
+    message: 'Booking administration requires an authenticated administrator.'
+  });
+  return { userId, ipAddress, surface };
 }
 const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;

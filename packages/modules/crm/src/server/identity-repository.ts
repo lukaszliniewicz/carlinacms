@@ -7,6 +7,7 @@ import {
   type DataSubjectIdentityResolution,
   type DataSubjectIdentityResolutionResult
 } from '@carlinacms/core/data-subject-retention';
+import { someDatabaseErrorLayer } from '@carlinacms/sveltekit/server/db/errors';
 import { isRetryableCrmTransactionError } from './repository';
 import {
   CrmInputError,
@@ -482,23 +483,12 @@ class CrmIdentityTopologyRetry extends Error {
 }
 
 function isMariaDbCheckRead(error: unknown): boolean {
-  let current = error;
-  for (
-    let depth = 0;
-    depth < 4 && current && typeof current === 'object';
-    depth += 1
-  ) {
-    const candidate = current as {
-      readonly code?: unknown;
-      readonly errno?: unknown;
-      readonly cause?: unknown;
-    };
-    if (candidate.code === 'ER_CHECKREAD' || candidate.errno === 1020)
-      return true;
-    if (!candidate.cause || candidate.cause === current) return false;
-    current = candidate.cause;
-  }
-  return false;
+  return someDatabaseErrorLayer(
+    error,
+    (candidate) =>
+      candidate.code === 'ER_CHECKREAD' || candidate.errno === 1020,
+    4
+  );
 }
 
 async function resolveOnce(

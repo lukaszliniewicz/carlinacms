@@ -7,16 +7,48 @@
  * `code` or `errno` from the caught value.
  */
 
-/** Deepest `.cause` chain examined; real chains are one or two layers long. */
+/** Deepest `.cause` chain examined by default; real chains are one or two layers long. */
 const MAX_CAUSE_DEPTH = 8;
 
 const MYSQL_DUPLICATE_ENTRY_CODE = 'ER_DUP_ENTRY';
 const MYSQL_DUPLICATE_ENTRY_ERRNO = 1062;
 
-interface DatabaseErrorLayer {
+/** The fields a predicate may read from one layer of a caught error chain. */
+export interface DatabaseErrorLayer {
   readonly code?: unknown;
   readonly errno?: unknown;
+  readonly sqlState?: unknown;
+  readonly sqlstate?: unknown;
+  readonly message?: unknown;
+  readonly sqlMessage?: unknown;
   readonly cause?: unknown;
+}
+
+/**
+ * Whether one layer of a caught error's bounded `.cause` chain matches.
+ *
+ * Callers describe the driver failure they mean on one layer; this walks the
+ * chain Drizzle builds and stops at `maxDepth` layers or at a repeated cause.
+ * A caller whose retry policy differs from the engine's passes its own bound
+ * and predicate rather than reading the caught value directly.
+ */
+export function someDatabaseErrorLayer(
+  error: unknown,
+  predicate: (candidate: DatabaseErrorLayer) => boolean,
+  maxDepth = MAX_CAUSE_DEPTH
+): boolean {
+  let current: unknown = error;
+  for (
+    let depth = 0;
+    depth < maxDepth && current && typeof current === 'object';
+    depth += 1
+  ) {
+    const layer = current as DatabaseErrorLayer;
+    if (predicate(layer)) return true;
+    if (layer.cause === current) return false;
+    current = layer.cause;
+  }
+  return false;
 }
 
 /**
@@ -28,20 +60,10 @@ interface DatabaseErrorLayer {
  * itself, as the Booking, Calendar and Payments repositories do.
  */
 export function isDuplicateKeyError(error: unknown): boolean {
-  let current: unknown = error;
-  for (
-    let depth = 0;
-    depth < MAX_CAUSE_DEPTH && current && typeof current === 'object';
-    depth += 1
-  ) {
-    const layer = current as DatabaseErrorLayer;
-    if (
-      layer.code === MYSQL_DUPLICATE_ENTRY_CODE ||
-      layer.errno === MYSQL_DUPLICATE_ENTRY_ERRNO
-    )
-      return true;
-    if (layer.cause === current) return false;
-    current = layer.cause;
-  }
-  return false;
+  return someDatabaseErrorLayer(
+    error,
+    (candidate) =>
+      candidate.code === MYSQL_DUPLICATE_ENTRY_CODE ||
+      candidate.errno === MYSQL_DUPLICATE_ENTRY_ERRNO
+  );
 }

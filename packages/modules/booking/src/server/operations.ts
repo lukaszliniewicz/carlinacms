@@ -5,6 +5,7 @@ import {
 } from './cancellation-operations';
 import type { OperationContext } from '@carlinacms/sveltekit/server/operation-context';
 import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations/registry';
+import { adminOperationActor } from '@carlinacms/sveltekit/server/operations/admin-actor';
 import {
   createBookingPublicReservationConfirmOperationRegistration,
   createBookingPublicReservationOfferOperationRegistration,
@@ -45,23 +46,10 @@ import type {
 } from './contracts';
 
 function actor(context: OperationContext): BookingAdminActor {
-  const principal = context.principal;
-  if (
-    !(
-      (context.surface === 'admin' && principal.kind === 'staff') ||
-      (context.surface === 'mcp' && principal.kind === 'api')
-    ) ||
-    !principal.isAdmin
-  ) {
-    throw new Error(
-      'Booking administration requires an authenticated administrator.'
-    );
-  }
-  return {
-    userId: principal.userId,
-    ipAddress: principal.ipAddress,
-    surface: context.surface
-  };
+  const { userId, ipAddress, surface } = adminOperationActor(context, {
+    message: 'Booking administration requires an authenticated administrator.'
+  });
+  return { userId, ipAddress, surface };
 }
 
 /** Canonical server operation input/result contract for the private foundation. */
