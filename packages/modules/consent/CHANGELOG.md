@@ -1,5 +1,220 @@
 # @carlinacms/module-consent
 
+## 0.11.0
+
+### Minor Changes
+
+- [#50](https://github.com/lukaszliniewicz/carlinacms/pull/50) [`5b666b3`](https://github.com/lukaszliniewicz/carlinacms/commit/5b666b31e81a3c452af835291a48559fa2c9978d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The agent transport has left `@carlinacms/sveltekit`. The MCP server, the REST
+  handlers and router, OpenAPI generation and the discovery responses now live in
+  `@carlinacms/agent`, and the engine keeps no re-export of them. The operation
+  registry, its context and policy, the API credentials and scopes, the OAuth
+  provider and the shared contracts stay in the engine, since every module
+  defines its operations through them. `@carlinacms/agent` stops forwarding
+  engine code under its own paths (`/auth`, `/scopes`, `/contracts`,
+  `/agent-operations`, `/api-operations`, `/operations/context`,
+  `/operations/registry`, `/operations/page-operations`), its `/operations`
+  entry point now holds only `authorizeRestOperation`, `operationApiScopes` and
+  the OpenAPI functions, and the bare root keeps only the package's own
+  transport helpers instead of re-exporting the engine's contracts, operations
+  and MCP configuration. The engine and core no longer depend on
+  `@modelcontextprotocol/server`, and a dependency rule and a boundary test keep
+  protocol modules out of them. `ContributionMcpRegistrar` now takes its server as
+  `never` in the engine: a module's registrar declares `McpServer` itself, and
+  `SiteComposition.registerMcpOperations` accepts any server.
+
+  Other moves in the same change: `idempotentJson` moved from
+  `@carlinacms/sveltekit/server/api/auth` to `@carlinacms/agent/rest-handler`
+  (its engine half, `runIdempotentOperation`, stays); `API_SCOPES` and `ApiScope`
+  are no longer re-exported from `server/api/auth` (use `server/api/scopes`);
+  `toolEnvelopeSchema`, `toolErrorSchema` and `ToolEnvelope` are no longer
+  re-exported from `server/api/contracts` (use `@carlinacms/agent/mcp/tool-result`);
+  `createCollectionApiRoutes` and `registerCollectionMcpOperations` are no longer
+  exported from `server/collections` (use `@carlinacms/agent/collections/rest`
+  and `/collections/mcp`); `protectedResourceDiscoveryResponse` and
+  `openCodeDiscoveryResponse` moved from `server/discovery` to
+  `@carlinacms/agent/discovery`; the engine's address and audience helpers moved to
+  `server/oauth-resource-config` (`mcpValidAudiences` is now
+  `agentResourceAudiences`, and `verifyMcpAccessToken` is now
+  `verifyAgentAccessToken`). The Booking, Calendar, Consent, CRM, Payments and
+  Media packages now depend on `@carlinacms/agent`.
+
+  Site work, which `carlinacms upgrade` performs once the CLI of this release is
+  installed (once the first `upgrade --to <version> --apply` has installed it, run `upgrade --to <version>` again to preview the rewrites, then again with `--apply`): every
+  moved or dropped import is rewritten by name where its declaration can carry
+  the change, including imports under a site's `src/routes/.well-known` and the
+  engine names the bare `@carlinacms/agent` root used to forward; a declaration
+  that mixes destinations is split, and a site that now imports
+  `@carlinacms/agent` gets it as an exact dependency. A renamed helper keeps the
+  site's local name, importing the new export under it when the two differ
+  (`import { agentResourceAudiences as mcpValidAudiences }`). It reports, and
+  leaves to the site, a `vi.mock()` or other quoted reference to a moved
+  specifier (a test that replaced `idempotentJson` mocks
+  `@carlinacms/agent/rest-handler` now, or `runIdempotentOperation` in the engine's
+  auth module), a namespace import whose members moved or were renamed, an
+  `export *` that cannot keep a renamed name under its old name, a bare
+  `import()`, and a renamed helper used in a form that cannot carry an alias.
+
+  Migration: None.
+
+- [#52](https://github.com/lukaszliniewicz/carlinacms/pull/52) [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Stale versions get their own error codes, a missing database one code, the
+  first redirect no longer races a publication, and worker shutdown reaches
+  provider calls.
+
+  A stale version is no longer answered with the bare `conflict` that a refused
+  state gets. Booking's administration answers `booking.changed_elsewhere`; its
+  cancellation preview and request and its payment-hold path keep `conflict` on
+  purpose, because money moves there. Calendar answers
+  `calendar.changed_elsewhere`, Consent `consent.changed_elsewhere`, Payments
+  `payments.changed_elsewhere` and CRM's administration `crm.record_changed`,
+  all with status 409. They end in `changed_elsewhere` or `changed`, so an MCP
+  agent is told `retryable: true` and can read the record again and resend. A
+  refused state, a reused key or a kind change keeps `conflict` (CRM:
+  `crm.record_conflict`), not retryable, and where the operation checks state
+  before the version a state refusal that applies with a stale version is
+  reported. The repositories answer with a new `changed` result (Booking,
+  Calendar and Payments), a `changed` write outcome (Consent) or a `reason` on
+  the directory failure (CRM, where `@carlinacms/domain-contracts` keeps its
+  `conflict`). Payments' cancellation port still reports a stale lock as
+  `conflict`, as before.
+
+  Every service that answered "The database is not configured." without a code
+  now carries `database_not_configured` (in `details.code` where its results
+  have no code field), a 503 that is not retryable. This covers site
+  configuration, maintenance, media usage repair, Openverse import, the records
+  store, News and Documentation.
+
+  Publishing a page, scheduled or not, changing a page's address and creating
+  or changing a redirect now take one named lock (`GET_LOCK`) on their
+  transaction's own connection, released after commit or rollback, so the first
+  redirect of an installation can no longer be added while the page it hides
+  goes live. A guarded service called inside another one does not nest: it takes
+  its own connection and transaction, so it reads current rows, and the
+  idempotency envelope admits only half the pool's connections at once (never
+  all of them), so the work inside an envelope always has a connection to take.
+  `withNamedLockTransaction` in
+  `@carlinacms/sveltekit/server/db/named-lock` is available to any code that
+  decides on rows which may not exist yet. News uses the engine's
+  `staleScheduleVersion` instead of its own copy. A redirect from another
+  spelling of a live address (a trailing slash, percent-encoded characters) is
+  still refused on every site, including one that redirects those spellings
+  itself; the refusal now says so in every interface language.
+
+  Calendar and Booking pass the durable job's abort signal to their provider
+  calls. `CalendarChannelExecutionContext`, the Google Calendar client's `sync`,
+  `publish` and `cancelPublication`, the iCalendar feed client's `read` and the
+  transactional mail port's `sendTransactional` take an optional `signal`; a
+  shutdown cancels a slow request, and the job is handed back without counting
+  the attempt. The SMTP adapter cannot take back a command in flight and only
+  refuses to start a send once the signal has aborted.
+
+  Site work: code that tests a Booking, Calendar, Consent or Payments result for
+  `code === 'conflict'` to mean "changed or refused" also tests for the new code
+  (booking pages, payment routes and MCP tools of a site that mapped `conflict`
+  to a status or message). A custom Booking, Calendar or Payments repository
+  may return the new `changed` result; a custom Consent catalogue repository the
+  `{ outcome: 'changed' }` value in place of a record.
+
+  Migration: None.
+
+- [#45](https://github.com/lukaszliniewicz/carlinacms/pull/45) [`39071bc`](https://github.com/lukaszliniewicz/carlinacms/commit/39071bcf3e1e58dd7174a0cf2bc495053f3a1da9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The small public routes' protocol moves from the recipes into the packages, so
+  a protocol fix reaches an installation through an upgrade. Consent exports
+  `createConsentPreferenceSubmit`, `createConsentPreferencePage` and
+  `createConsentDocumentPage` from `@carlinacms/module-consent/server/public-routes`.
+  Booking exports `createBookingAbuseChallenge`, `createBookingPaymentReturnPage`
+  and `createBookingPaymentReturnRedirect` (with a `beforeReturn` option) from
+  `@carlinacms/module-booking/server/public-routes`. Stripe Checkout exports
+  `createStripeWebhookRoute` (with a `gate` option that runs before the body is
+  read) and `stripeFormActionSources` (with `formActionPaths`). Statuses, headers,
+  redirects, cookies and messages are unchanged. The recipes' route files shrink
+  to calls of these factories and keep the pages, copy and layout; a site that
+  wants its own handler does not call the factory. The Stripe Checkout recipe no
+  longer ships `booking-payment-return-locale.ts`, which moved into Booking as
+  `uniqueBookingPaymentReturnLocale`.
+
+  Site work: a site created earlier keeps its copies of the route files and they
+  keep working. `carlinacms profile sync` reconciles starter mounts only, not
+  recipe files, so taking a factory means replacing the route file with the
+  recipe's current version by hand and rerunning the site's tests. A site that
+  extended a route (a gate before the webhook, another form-action path, a
+  pre-branch on the return redirect) passes the extension as the option named
+  above.
+
+  Migration: None.
+
+### Patch Changes
+
+- [#41](https://github.com/lukaszliniewicz/carlinacms/pull/41) [`50a4ef6`](https://github.com/lukaszliniewicz/carlinacms/commit/50a4ef6db32eb91cdf417a7f7b7ab5bc76096a27) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The CRM, Consent, Booking, Payments and Calendar modules and the iCalendar and
+  Stripe Checkout integrations import their capability contracts from
+  `@carlinacms/domain-contracts` and declare it as a dependency. The Stripe
+  Checkout recipe's payment start route now calls Booking's factory, so a new
+  site does not import the package directly.
+
+  Site work: a site keeps its own imports until `carlinacms upgrade` rewrites
+  them, and the upgrade declares `@carlinacms/domain-contracts` when a rewritten
+  import needs it.
+
+  Migration: None.
+
+- [#54](https://github.com/lukaszliniewicz/carlinacms/pull/54) [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Module plumbing has moved into shared engine helpers, with no behaviour change for an installation:
+
+  - `@carlinacms/sveltekit/server/lease-heartbeat` exports `withLeaseHeartbeat`, which keeps a claimed durable-work job fenced while a slow effect runs; a caller with a trusted clock passes it as `now`.
+  - `@carlinacms/sveltekit/server/configuration` exports `createConfigurationReader`, which gives a module its own error prefix plus the shared `required`, `decodeKey` and `isPlainObject` readers.
+  - `@carlinacms/sveltekit/server/admin/module-runtime` exports `adminNavigationRuntime`, which builds a module runtime that contributes private administration navigation.
+  - `@carlinacms/agent/mcp/module-registration` exports `createModuleMcpRegistrar` and `ModuleMcpOptions`, which register a module's MCP tools from its fixed registration and the installation's optional guard.
+  - `@carlinacms/agent/mcp/schemas` exports the shared zod primitives `opaqueString`, `containsControlCharacters`, `uuidV4`, `uuidV4CaseInsensitive`, `tokenPattern` and `utcTimestampPattern`.
+
+  The Booking, Payments, CRM, Consent, Calendar and Stripe Checkout packages now call these helpers. Each module keeps its own labels, messages, regex flags, key bounds, parse strictness and MCP options, so the tools and configuration errors an installation sees are unchanged. Booking's internal `server/repository-internals/durable-effect-heartbeat` entry (`withBookingDurableEffectHeartbeat`) is removed; code that imported it calls `withLeaseHeartbeat` instead. No migration.
+
+- [#54](https://github.com/lukaszliniewicz/carlinacms/pull/54) [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The engine exports shared helpers that modules previously carried as copies:
+
+  - `someDatabaseErrorLayer` (`@carlinacms/sveltekit/server/db/errors`) tests
+    one predicate along the bounded `.cause` chain Drizzle builds, and
+    `isDuplicateKeyError` now uses it;
+  - `retryTransaction` (`@carlinacms/sveltekit/server/db/transaction-retry`)
+    repeats one whole transaction under the caller's transient classifier, an
+    optional own-guard condition and attempt count;
+  - `selectDatabaseUtcNow` and `parseDatabaseUtcTimestamp`
+    (`@carlinacms/sveltekit/server/db/database-time`) read
+    `SELECT UTC_TIMESTAMP(6)` and parse its DATETIME(6) value as UTC;
+  - `adminOperationActor`
+    (`@carlinacms/sveltekit/server/operations/admin-actor`) resolves the
+    administrator facts that module operation adapters audit.
+
+  Booking, Payments, CRM, Consent and Calendar call these helpers and keep their
+  own transient classifiers, duplicate predicates, error strings, attempt
+  counts, actor records and strict or lenient clock parsing. Persisted data,
+  statuses, messages and retry behaviour are unchanged, so an installation needs
+  no source, configuration or schema change.
+
+  Migration: None.
+
+- [#46](https://github.com/lukaszliniewicz/carlinacms/pull/46) [`e0ac885`](https://github.com/lukaszliniewicz/carlinacms/commit/e0ac885bc46f59c0eac964a3d68eccca5dd276a6) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Three defects in the public routes of the Booking, Payments, Stripe Checkout
+  and Consent profiles are fixed. A transient failure of the booking page's
+  `offer` and `prepare-payment-details` actions now returns the browser's
+  idempotency key, as `confirm` and `submit` already did, so the form resubmits
+  with the key of the released claim. A failed site settings read on the payment
+  page, `payment/start` and the localized payment complete and cancel pages now
+  answers the bounded 503 instead of escaping as a 500. The privacy settings
+  submit now answers 404 for a malformed or uninstalled locale instead of
+  redirecting to it, and answers an empty 503 for a failure of the site settings,
+  composition, guard ports or database. No other status code, message or header
+  changes.
+
+  Site work: a site that copied the generated recipe routes applies the same
+  changes to its own booking page, payment page, `payment/start` route,
+  localized payment complete and cancel pages and privacy settings submit
+  route, or replaces them with the routes that call the package factories; a
+  site that mounts `createConsentPreferenceSubmit` or
+  `createBookingPaymentReturnPage` gets the fixes with the upgrade.
+
+  Migration: None.
+
+- Updated dependencies [[`5b666b3`](https://github.com/lukaszliniewicz/carlinacms/commit/5b666b31e81a3c452af835291a48559fa2c9978d), [`d527bd1`](https://github.com/lukaszliniewicz/carlinacms/commit/d527bd13ed00cb64dc9cd7176ea6627d364b692e), [`efcd07e`](https://github.com/lukaszliniewicz/carlinacms/commit/efcd07e6c7feb2766d1ac61c75129fdb5dcdd97a), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`cb9e6ff`](https://github.com/lukaszliniewicz/carlinacms/commit/cb9e6ff3dbf166317a098652e08dafdf05ce0ba8), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`bebf601`](https://github.com/lukaszliniewicz/carlinacms/commit/bebf6014cb3ecc19191b7ebc0e1091ecafba7822)]:
+  - @carlinacms/agent@0.11.0
+  - @carlinacms/sveltekit@0.11.0
+  - @carlinacms/core@0.11.0
+  - @carlinacms/domain-contracts@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

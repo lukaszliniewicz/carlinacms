@@ -1,5 +1,64 @@
 # @carlinacms/integration-stripe-checkout
 
+## 0.11.0
+
+### Minor Changes
+
+- [#45](https://github.com/lukaszliniewicz/carlinacms/pull/45) [`39071bc`](https://github.com/lukaszliniewicz/carlinacms/commit/39071bcf3e1e58dd7174a0cf2bc495053f3a1da9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The small public routes' protocol moves from the recipes into the packages, so
+  a protocol fix reaches an installation through an upgrade. Consent exports
+  `createConsentPreferenceSubmit`, `createConsentPreferencePage` and
+  `createConsentDocumentPage` from `@carlinacms/module-consent/server/public-routes`.
+  Booking exports `createBookingAbuseChallenge`, `createBookingPaymentReturnPage`
+  and `createBookingPaymentReturnRedirect` (with a `beforeReturn` option) from
+  `@carlinacms/module-booking/server/public-routes`. Stripe Checkout exports
+  `createStripeWebhookRoute` (with a `gate` option that runs before the body is
+  read) and `stripeFormActionSources` (with `formActionPaths`). Statuses, headers,
+  redirects, cookies and messages are unchanged. The recipes' route files shrink
+  to calls of these factories and keep the pages, copy and layout; a site that
+  wants its own handler does not call the factory. The Stripe Checkout recipe no
+  longer ships `booking-payment-return-locale.ts`, which moved into Booking as
+  `uniqueBookingPaymentReturnLocale`.
+
+  Site work: a site created earlier keeps its copies of the route files and they
+  keep working. `carlinacms profile sync` reconciles starter mounts only, not
+  recipe files, so taking a factory means replacing the route file with the
+  recipe's current version by hand and rerunning the site's tests. A site that
+  extended a route (a gate before the webhook, another form-action path, a
+  pre-branch on the return redirect) passes the extension as the option named
+  above.
+
+  Migration: None.
+
+### Patch Changes
+
+- [#41](https://github.com/lukaszliniewicz/carlinacms/pull/41) [`50a4ef6`](https://github.com/lukaszliniewicz/carlinacms/commit/50a4ef6db32eb91cdf417a7f7b7ab5bc76096a27) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The CRM, Consent, Booking, Payments and Calendar modules and the iCalendar and
+  Stripe Checkout integrations import their capability contracts from
+  `@carlinacms/domain-contracts` and declare it as a dependency. The Stripe
+  Checkout recipe's payment start route now calls Booking's factory, so a new
+  site does not import the package directly.
+
+  Site work: a site keeps its own imports until `carlinacms upgrade` rewrites
+  them, and the upgrade declares `@carlinacms/domain-contracts` when a rewritten
+  import needs it.
+
+  Migration: None.
+
+- [#54](https://github.com/lukaszliniewicz/carlinacms/pull/54) [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Module plumbing has moved into shared engine helpers, with no behaviour change for an installation:
+
+  - `@carlinacms/sveltekit/server/lease-heartbeat` exports `withLeaseHeartbeat`, which keeps a claimed durable-work job fenced while a slow effect runs; a caller with a trusted clock passes it as `now`.
+  - `@carlinacms/sveltekit/server/configuration` exports `createConfigurationReader`, which gives a module its own error prefix plus the shared `required`, `decodeKey` and `isPlainObject` readers.
+  - `@carlinacms/sveltekit/server/admin/module-runtime` exports `adminNavigationRuntime`, which builds a module runtime that contributes private administration navigation.
+  - `@carlinacms/agent/mcp/module-registration` exports `createModuleMcpRegistrar` and `ModuleMcpOptions`, which register a module's MCP tools from its fixed registration and the installation's optional guard.
+  - `@carlinacms/agent/mcp/schemas` exports the shared zod primitives `opaqueString`, `containsControlCharacters`, `uuidV4`, `uuidV4CaseInsensitive`, `tokenPattern` and `utcTimestampPattern`.
+
+  The Booking, Payments, CRM, Consent, Calendar and Stripe Checkout packages now call these helpers. Each module keeps its own labels, messages, regex flags, key bounds, parse strictness and MCP options, so the tools and configuration errors an installation sees are unchanged. Booking's internal `server/repository-internals/durable-effect-heartbeat` entry (`withBookingDurableEffectHeartbeat`) is removed; code that imported it calls `withLeaseHeartbeat` instead. No migration.
+
+- Updated dependencies [[`5b666b3`](https://github.com/lukaszliniewicz/carlinacms/commit/5b666b31e81a3c452af835291a48559fa2c9978d), [`d527bd1`](https://github.com/lukaszliniewicz/carlinacms/commit/d527bd13ed00cb64dc9cd7176ea6627d364b692e), [`50a4ef6`](https://github.com/lukaszliniewicz/carlinacms/commit/50a4ef6db32eb91cdf417a7f7b7ab5bc76096a27), [`efcd07e`](https://github.com/lukaszliniewicz/carlinacms/commit/efcd07e6c7feb2766d1ac61c75129fdb5dcdd97a), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`9c95e25`](https://github.com/lukaszliniewicz/carlinacms/commit/9c95e25e0c125ae22a728f6bd232bed782b6e902), [`cb9e6ff`](https://github.com/lukaszliniewicz/carlinacms/commit/cb9e6ff3dbf166317a098652e08dafdf05ce0ba8), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`0d05c5d`](https://github.com/lukaszliniewicz/carlinacms/commit/0d05c5db2af8fc6a93c65a66d2b2a60fef9919f9), [`bebf601`](https://github.com/lukaszliniewicz/carlinacms/commit/bebf6014cb3ecc19191b7ebc0e1091ecafba7822)]:
+  - @carlinacms/sveltekit@0.11.0
+  - @carlinacms/module-payments@0.11.0
+  - @carlinacms/core@0.11.0
+  - @carlinacms/domain-contracts@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes

@@ -8,7 +8,7 @@ export const iCalendarAvailabilityCmsModule = {
   id: 'icalendar-availability',
   label: 'iCalendar availability',
   version: '1.0.0',
-  engineVersion: '^0.10.0',
+  engineVersion: '^0.11.0',
   dependencies: [
     { id: 'core', version: '^1.0.0' },
     { id: 'calendar', version: '^1.0.0' }

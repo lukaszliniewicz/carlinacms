@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/integration-stripe-checkout",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Server-only hosted Stripe Checkout adapter for CarlinaCMS Payments.",
   "type": "module",
   "sideEffects": false,
@@ -40,10 +40,10 @@
     }
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.10.0",
-    "@carlinacms/domain-contracts": "workspace:0.10.0",
-    "@carlinacms/module-payments": "workspace:0.10.0",
-    "@carlinacms/sveltekit": "workspace:0.10.0",
+    "@carlinacms/core": "workspace:0.11.0",
+    "@carlinacms/domain-contracts": "workspace:0.11.0",
+    "@carlinacms/module-payments": "workspace:0.11.0",
+    "@carlinacms/sveltekit": "workspace:0.11.0",
     "drizzle-orm": "0.45.4",
     "stripe": "22.6.0"
   }

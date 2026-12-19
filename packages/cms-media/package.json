@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/media",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Media localization, storage, derivatives, and library services for CarlinaCMS.",
   "type": "module",
   "sideEffects": false,
@@ -41,9 +41,9 @@
     "./server/routes": "./src/server/routes.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.10.0",
-    "@carlinacms/core": "workspace:0.10.0",
-    "@carlinacms/sveltekit": "workspace:0.10.0",
+    "@carlinacms/agent": "workspace:0.11.0",
+    "@carlinacms/core": "workspace:0.11.0",
+    "@carlinacms/sveltekit": "workspace:0.11.0",
     "drizzle-orm": "0.45.4",
     "sharp": "0.35.3"
   },
