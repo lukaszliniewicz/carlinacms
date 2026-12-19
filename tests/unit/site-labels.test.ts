@@ -184,6 +184,14 @@ describe('a data block summary', () => {
     ).toBe('Start today · Plan the week. · See every feature · Bright');
   });
 
+  it('decodes character references in rich text', () => {
+    expect(
+      dataBlockSummary(block, {
+        text: '<p>Fish &amp; chips&nbsp;&#8211; today</p>'
+      })
+    ).toBe('Fish & chips – today');
+  });
+
   it('shows the text values as they are without a definition', () => {
     expect(dataBlockSummary(undefined, { a: ' One ', b: 2, c: 'Two' })).toBe(
       'One · Two'
@@ -214,7 +222,11 @@ describe('the structured surface editor in German', () => {
               surfaces: {
                 'example.intro': {
                   schemaVersion: 1,
-                  values: { heading: '', tone: 'accent', cards: [] }
+                  values: {
+                    heading: '',
+                    tone: 'accent',
+                    cards: [{ id: '', title: 'First' }]
+                  }
                 }
               }
             },
@@ -222,9 +234,16 @@ describe('the structured surface editor in German', () => {
               {
                 severity: 'error',
                 code: 'required_field_missing',
-                path: 'example.intro.heading',
+                path: 'structuredContent.surfaces.example.intro.values.heading',
                 message: 'Heading is required.',
                 params: { label: 'Heading' }
+              },
+              {
+                severity: 'error',
+                code: 'invalid_collection_item_id',
+                path: 'structuredContent.surfaces.example.intro.values.cards[0].id',
+                message: 'This item needs a lasting identifier: Card.',
+                params: { label: 'Card' }
               }
             ],
             onchange: vi.fn()
@@ -241,6 +260,10 @@ describe('the structured surface editor in German', () => {
     expect(text).toContain('Karten');
     expect(text).not.toContain('Preserve every stable card ID');
     expect(text).not.toContain('Heading is required');
-    expect(text).toMatch(/Überschrift[^.]*\./);
+    expect(text).toContain('Dieses Feld ist erforderlich: Überschrift.');
+    // An issue on a collection item names the item, never the collection.
+    expect(text).toContain(
+      'Dieser Eintrag benötigt eine dauerhafte Kennung: Card.'
+    );
   });
 });

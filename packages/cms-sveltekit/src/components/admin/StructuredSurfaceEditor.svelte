@@ -122,7 +122,12 @@
     anchor?: string
   ) => {
     const params = serverTextParts(issue).params;
-    const label = anchor ? anchorLabels.get(anchor) : undefined;
+    // Only an issue on the field itself or one of its parts names it; one on
+    // a collection item (`[…]`) names the item.
+    const ownField =
+      anchor !== undefined &&
+      (issue.path === anchor || issue.path.startsWith(`${anchor}.`));
+    const label = ownField ? anchorLabels.get(anchor) : undefined;
     return serverText({
       message: issue.message,
       code: serverCode('content', issue.code),

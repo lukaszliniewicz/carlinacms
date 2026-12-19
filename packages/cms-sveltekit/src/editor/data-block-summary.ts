@@ -1,9 +1,27 @@
 import type { DataBlockDefinition } from '@carlinacms/core/data-blocks';
 
+const entities: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' '
+};
+
 function plainText(html: string) {
   return html
     .replace(/<\/?(?:p|div|br|li|ul|ol|h[1-6]|blockquote)\b[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '')
+    .replace(
+      /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi,
+      (match, decimal, hex, name) =>
+        decimal
+          ? String.fromCodePoint(Number(decimal))
+          : hex
+            ? String.fromCodePoint(parseInt(hex, 16))
+            : (entities[name.toLowerCase()] ?? match)
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }

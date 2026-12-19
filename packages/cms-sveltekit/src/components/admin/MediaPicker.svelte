@@ -190,6 +190,11 @@
     if (append && !nextCursor) return;
     if (append) loadingMore = true;
     else loading = true;
+    // A failure from an earlier load does not outlast the next attempt.
+    if (messageIsError) {
+      message = '';
+      messageIsError = false;
+    }
     try {
       const params = new SvelteURLSearchParams();
       if (libraryQuery.trim()) params.set('q', libraryQuery.trim());
@@ -247,6 +252,7 @@
         ...assets.filter((asset) => asset.id !== data.asset.id)
       ];
       message = serverText({ message: data.message, code: data.code });
+      messageIsError = false;
       if (fileInput) fileInput.value = '';
     } catch (cause) {
       message = cause instanceof Error ? cause.message : t('uploadFailed');
