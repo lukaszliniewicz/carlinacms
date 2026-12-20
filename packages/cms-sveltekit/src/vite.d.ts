@@ -13,9 +13,11 @@ export const carlinaCmsSsrNoExternal: readonly (string | RegExp)[];
 
 /**
  * The Vite plugin a site adds to `vite.config.ts`. It excludes every
- * `@carlinacms/*` dependency from dependency pre-bundling and keeps the
- * ProseMirror runtime in the server build; Vite merges both lists with the
- * site's own settings.
+ * `@carlinacms/*` dependency from dependency pre-bundling, keeps the
+ * ProseMirror runtime in the server build, and removes every CMS package from
+ * the server environment's `ssr.external` list, so Vite transforms their
+ * TypeScript source instead of asking Node to run it. Vite merges the other
+ * lists with the site's own settings.
  */
 export function carlinaCms(): {
   name: string;
@@ -26,7 +28,15 @@ export function carlinaCms(): {
     };
     ssr: { noExternal: (string | RegExp)[] };
   };
-  configEnvironment: () => {
+  configEnvironment: (
+    name: string,
+    config: {
+      resolve?: {
+        external?: string[] | true;
+        noExternal?: string | RegExp | (string | RegExp)[] | true;
+      };
+    }
+  ) => {
     optimizeDeps: {
       exclude: string[];
       rolldownOptions: { plugins: unknown[] };

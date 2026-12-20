@@ -33,6 +33,7 @@ export const northstarCallToActionBlock = defineDataBlock({
       path: 'heading',
       kind: 'text',
       label: 'Heading',
+      labels: { de: 'Überschrift', pl: 'Nagłówek' },
       required: true,
       maxLength: 90,
       localization: 'localized',
@@ -43,6 +44,7 @@ export const northstarCallToActionBlock = defineDataBlock({
       path: 'text',
       kind: 'text',
       label: 'Text',
+      labels: { de: 'Text', pl: 'Tekst' },
       multiline: true,
       maxLength: 280,
       localization: 'localized',
@@ -53,6 +55,7 @@ export const northstarCallToActionBlock = defineDataBlock({
       path: 'image',
       kind: 'media',
       label: 'Image',
+      labels: { de: 'Bild', pl: 'Obraz' },
       acceptedKinds: ['image'],
       requireAlt: true,
       localization: 'localized',
@@ -63,6 +66,7 @@ export const northstarCallToActionBlock = defineDataBlock({
       path: 'link',
       kind: 'link',
       label: 'Link',
+      labels: { de: 'Link', pl: 'Odnośnik' },
       required: true,
       requireLabel: true,
       allowedSchemes: ['internal', 'https', 'mailto'],
@@ -74,9 +78,18 @@ export const northstarCallToActionBlock = defineDataBlock({
       path: 'tone',
       kind: 'enum',
       label: 'Colour',
+      labels: { de: 'Farbe', pl: 'Kolor' },
       options: [
-        { value: 'accent', label: 'Accent' },
-        { value: 'quiet', label: 'Quiet' }
+        {
+          value: 'accent',
+          label: 'Accent',
+          labels: { de: 'Akzent', pl: 'Akcent' }
+        },
+        {
+          value: 'quiet',
+          label: 'Quiet',
+          labels: { de: 'Zurückhaltend', pl: 'Stonowany' }
+        }
       ],
       localization: 'shared',
       capabilities: valueOnly,

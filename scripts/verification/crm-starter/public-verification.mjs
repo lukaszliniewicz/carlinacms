@@ -20,6 +20,7 @@ export function createPublicVerification(context) {
     pnpm,
     queryDatabase,
     siteDirectory,
+    verifyDevAdmin,
     verifyWorkers,
     withServer
   } = context;
@@ -2471,6 +2472,11 @@ export function createPublicVerification(context) {
         );
       }
     });
+    // The production server above already proved the built site. The
+    // development server is a separate module graph: Vite, not adapter-node,
+    // resolves every server import, so a CMS package externalised for SSR only
+    // fails here.
+    await verifyDevAdmin(validEnvironment);
   }
   return { assertPublicAndPrivateBoundaries, exerciseAuthenticatedCrmPath };
 }

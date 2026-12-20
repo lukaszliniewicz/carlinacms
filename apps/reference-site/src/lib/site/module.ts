@@ -258,7 +258,8 @@ export const northstarSiteModule = {
       label: 'Feature grid',
       labels: {
         en: 'Feature grid',
-        de: 'Funktionsübersicht'
+        de: 'Funktionsübersicht',
+        pl: 'Przegląd funkcji'
       },
       description:
         'Legacy placeholder retained so previously seeded pages keep rendering during structured-surface adoption.',

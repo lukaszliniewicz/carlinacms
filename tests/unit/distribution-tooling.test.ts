@@ -8,12 +8,14 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { mergeConfig } from 'vite';
+import { mergeConfig, resolveConfig } from 'vite';
 import {
   adoptProfile,
   inspectProfile,
@@ -25,6 +27,7 @@ import {
 } from '../../packages/cms-sveltekit/src/vite.js';
 
 const execute = promisify(execFile);
+const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 const packageRoots = [
   'packages/cms-core',
   'packages/domain-contracts',
@@ -417,7 +420,9 @@ describe('CarlinaCMS distribution tooling', () => {
 
       const plugin = carlinaCms();
       plugin.config({ root });
-      expect(plugin.configEnvironment().optimizeDeps.exclude).toEqual(
+      expect(
+        plugin.configEnvironment('ssr', { resolve: {} }).optimizeDeps.exclude
+      ).toEqual(
         expect.arrayContaining([
           '@carlinacms/sveltekit',
           '@carlinacms/module-booking'
@@ -429,6 +434,136 @@ describe('CarlinaCMS distribution tooling', () => {
         '@carlinacms/sveltekit'
       );
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('removes only CMS entries from the server environment', () => {
+    const plugin = carlinaCms();
+    const server = {
+      resolve: {
+        external: ['@carlinacms/domain-contracts', 'kept-external'],
+        noExternal: ['site-own-package']
+      }
+    };
+    plugin.configEnvironment('ssr', server);
+    expect(server.resolve.external).toEqual(['kept-external']);
+    expect(server.resolve.noExternal).toEqual([
+      'site-own-package',
+      /^@carlinacms\//
+    ]);
+    // The client environment has no SSR externals to correct.
+    const client = {
+      resolve: {
+        external: ['@carlinacms/domain-contracts'],
+        noExternal: [] as (string | RegExp)[]
+      }
+    };
+    plugin.configEnvironment('client', client);
+    expect(client.resolve.external).toEqual(['@carlinacms/domain-contracts']);
+    expect(client.resolve.noExternal).toEqual([]);
+    // `true` already bundles everything, and Vite ignores the array when it
+    // is present.
+    const allBundled = { resolve: { noExternal: true as const } };
+    plugin.configEnvironment('ssr', allBundled);
+    expect(allBundled.resolve.noExternal).toBe(true);
+    // A single entry the site gave stays beside the CMS filter.
+    const single: {
+      resolve: { noExternal: string | RegExp | (string | RegExp)[] };
+    } = { resolve: { noExternal: 'site-own-package' } };
+    plugin.configEnvironment('ssr', single);
+    expect(single.resolve.noExternal).toEqual([
+      'site-own-package',
+      /^@carlinacms\//
+    ]);
+  });
+
+  it('keeps every CMS package in the SSR bundle in either plugin order', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'carlinacms-vite-ssr-'));
+    const previousCwd = process.cwd();
+    const cmsPackages = [
+      '@carlinacms/agent',
+      '@carlinacms/core',
+      '@carlinacms/domain-contracts',
+      '@carlinacms/module-calendar',
+      '@carlinacms/sveltekit'
+    ];
+    try {
+      await writeFile(
+        path.join(root, 'package.json'),
+        `${JSON.stringify(
+          {
+            name: 'carlinacms-vite-ssr-fixture',
+            private: true,
+            type: 'module',
+            dependencies: Object.fromEntries(
+              cmsPackages.map((name) => [name, '0.12.0'])
+            )
+          },
+          null,
+          2
+        )}\n`
+      );
+      await writeFile(
+        path.join(root, 'svelte.config.js'),
+        'export default {};\n'
+      );
+      await mkdir(path.join(root, 'src', 'routes'), { recursive: true });
+      await writeFile(
+        path.join(root, 'src', 'app.html'),
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>fixture</title></head><body>%sveltekit.body%</body></html>\n'
+      );
+      await mkdir(path.join(root, 'node_modules'), { recursive: true });
+      for (const entry of ['@carlinacms', '@sveltejs', 'svelte', 'vite']) {
+        await symlink(
+          path.join(repositoryRoot, 'node_modules', entry),
+          path.join(root, 'node_modules', entry),
+          // A junction needs no elevated privilege on Windows; Node ignores
+          // the type elsewhere.
+          'junction'
+        );
+      }
+
+      // SvelteKit captures its working directory when its Vite plugin module
+      // is first imported and uses it as the Vite root. Change directory
+      // before that import so vitefu crawls the fixture's manifest; Vitest's
+      // default forks pool keeps this to the test process.
+      process.chdir(root);
+      const { sveltekit } = await import('@sveltejs/kit/vite');
+      for (const order of ['sveltekit-first', 'carlinaCms-first']) {
+        const config = await resolveConfig(
+          {
+            configFile: false,
+            logLevel: 'silent',
+            plugins:
+              order === 'sveltekit-first'
+                ? [sveltekit(), carlinaCms()]
+                : [carlinaCms(), sveltekit()],
+            root
+          },
+          'serve'
+        );
+        const ssr = config.environments.ssr?.resolve ?? {};
+        const external = Array.isArray(ssr.external) ? ssr.external : [];
+        const noExternal = Array.isArray(ssr.noExternal) ? ssr.noExternal : [];
+        expect(
+          external.filter(
+            (entry) =>
+              typeof entry === 'string' && entry.startsWith('@carlinacms/')
+          ),
+          `${order} externalised a CMS package for SSR`
+        ).toEqual([]);
+        for (const name of cmsPackages) {
+          expect(
+            noExternal.some((entry) =>
+              entry instanceof RegExp ? entry.test(name) : entry === name
+            ),
+            `${order} does not bundle ${name} for SSR`
+          ).toBe(true);
+        }
+      }
+    } finally {
+      process.chdir(previousCwd);
       await rm(root, { recursive: true, force: true });
     }
   });

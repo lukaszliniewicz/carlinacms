@@ -11,6 +11,9 @@ import { defineDataBlock } from '@carlinacms/core/data-blocks';
 import StructuredSurfaceEditor from '@carlinacms/sveltekit/components/admin/StructuredSurfaceEditor.svelte';
 import { dataBlockSummary } from '@carlinacms/sveltekit/editor/data-block-summary';
 import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
+import { northstarSiteModule } from '../../apps/reference-site/src/lib/site/module';
+import { northstarCollections } from '../../apps/reference-site/src/lib/site/collections';
+import { northstarCallToActionBlock } from '../../apps/reference-site/src/lib/site/blocks';
 
 const valueOnly = {
   value: true,
@@ -318,5 +321,29 @@ describe('the structured surface editor in German', () => {
     expect(text).toContain(
       'Dieser Eintrag benötigt eine dauerhafte Kennung: Karte.'
     );
+  });
+});
+
+describe('the reference site wording', () => {
+  it('declares German and Polish for every label an editor sees', () => {
+    const missing: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (!value || typeof value !== 'object') return;
+      const record = value as Record<string, unknown>;
+      if (typeof record.label === 'string') {
+        const labels = record.labels as Record<string, unknown> | undefined;
+        for (const language of ['de', 'pl']) {
+          if (!labels?.[language]) missing.push(`${path} ${language}`);
+        }
+      }
+      for (const [key, child] of Object.entries(record)) {
+        if (key !== 'labels') walk(child, `${path}.${key}`);
+      }
+    };
+    walk(northstarSiteModule.editableSurfaces, 'editableSurfaces');
+    walk(northstarSiteModule.blocks, 'blocks');
+    walk(northstarCollections, 'collections');
+    walk(northstarCallToActionBlock, 'callToAction');
+    expect(missing).toEqual([]);
   });
 });

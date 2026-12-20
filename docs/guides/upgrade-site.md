@@ -119,6 +119,16 @@ the server build. It replaces the separate
 `ssr.noExternal: [...carlinaCmsSsrNoExternal]` line; settings of this kind
 then ship with the package rather than with the site.
 
+The plugin also removes every `@carlinacms/*` package from Vite's
+server-environment `ssr.external` list, whatever order the plugins are in.
+vite-plugin-svelte adds the dependencies of a site's Svelte packages, such as
+the CMS modules, to that list, and an explicitly listed external wins over
+`ssr.noExternal`; because the CMS packages ship TypeScript, leaving one there
+makes `vite dev` answer 500 with
+`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`. A site that added
+`ssr: { noExternal: [/^@carlinacms\//] }` to its `vite.config.ts` as a
+workaround may remove it.
+
 ## Recipe route factories
 
 `carlinacms profile sync` reconciles starter mounts only. Recipe files are

@@ -93,6 +93,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash quality/install-tools.sh
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm starter:verify:crm-consent-booking-payments-stripe-checkout-calendar
 
   packed-consumer:

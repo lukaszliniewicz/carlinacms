@@ -1138,6 +1138,12 @@ export async function savePagePairMutation(
             },
             validation: { source: sourceValidation, target: targetValidation },
             outdatedTargetIds,
+            code:
+              intent === 'save'
+                ? 'page.pair_drafts_saved'
+                : intent === 'publish-both'
+                  ? 'page.pair_published'
+                  : 'page.pair_saved_selected_published',
             message:
               intent === 'save'
                 ? 'Both drafts saved.'

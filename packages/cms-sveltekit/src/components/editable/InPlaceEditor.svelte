@@ -42,8 +42,10 @@
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import {
     currentInterfaceLanguage,
-    useInterfaceText
+    useInterfaceText,
+    useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { serverTextParts } from '@carlinacms/sveltekit/i18n/server-text';
   import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import InlineEditorToolbar from '../InlineEditorToolbar.svelte';
   import TargetLocaleSelector from '../TargetLocaleSelector.svelte';
@@ -103,6 +105,7 @@
   } = $props();
 
   const t = useInterfaceText(editingText);
+  const serverText = useServerText();
 
   // The draft belongs to the page that was loaded; a different page arrives
   // with a new view.
@@ -189,7 +192,10 @@
     saved: Record<string, unknown>,
     info: { current: boolean }
   ) => {
-    savedMessage = typeof saved.message === 'string' ? saved.message : '';
+    savedMessage =
+      typeof saved.message === 'string'
+        ? serverText({ message: saved.message, ...serverTextParts(saved) })
+        : '';
     // Edits made while the request was in flight stay as they are.
     if (!info.current) return;
     if (typeof saved.bodyHtml === 'string') draft.bodyHtml = saved.bodyHtml;

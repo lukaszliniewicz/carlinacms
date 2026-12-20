@@ -859,6 +859,7 @@ export async function savePageMutation({
             translationBlockState: nextBlockState,
             translationFieldState: nextFieldState,
             translationReview,
+            code: intent === 'publish' ? 'page.published' : 'page.draft_saved',
             message: intent === 'publish' ? 'Page published.' : 'Draft saved.',
             ...(cancelledSchedules.length ? { scheduleCancelled: true } : {}),
             validation
