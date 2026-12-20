@@ -46,34 +46,70 @@ afterEach(async () => {
   await import('@carlinacms/sveltekit/components/admin/RichTextEditor.svelte');
 });
 
+function mountEditView() {
+  pendingFetch();
+  const target = document.createElement('div');
+  document.body.append(target);
+  view = mount(EditShellHarness, {
+    target,
+    props: {
+      data: {
+        page,
+        locale: 'en',
+        editMode: true,
+        isAdmin: true,
+        editableSurfaces: [testSurface],
+        editorProfile: profile
+      },
+      values: {
+        label: 'Label',
+        note: '',
+        link: { href: '/en', label: '' },
+        image: { src: '', alt: '' },
+        cards: []
+      }
+    }
+  });
+  return target.querySelector<HTMLElement>(
+    '[role="textbox"][aria-label="Page heading"]'
+  );
+}
+
 describe('in-place text before the page hydrates', () => {
-  it('becomes editable only once the edit view is live', () => {
-    pendingFetch();
-    const target = document.createElement('div');
-    document.body.append(target);
-    view = mount(EditShellHarness, {
-      target,
-      props: {
-        data: {
-          page,
-          locale: 'en',
-          editMode: true,
-          isAdmin: true,
-          editableSurfaces: [testSurface],
-          editorProfile: profile
-        },
-        values: {
-          label: 'Label',
-          note: '',
-          link: { href: '/en', label: '' },
-          image: { src: '', alt: '' },
-          cards: []
-        }
+  it('stays editable in a browser without plain-text editing', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'contentEditable'
+    );
+    Object.defineProperty(HTMLElement.prototype, 'contentEditable', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.getAttribute('contenteditable') ?? 'inherit';
+      },
+      set(this: HTMLElement, value: string) {
+        if (value === 'plaintext-only') throw new SyntaxError('Unsupported');
+        this.setAttribute('contenteditable', value);
       }
     });
-    const heading = target.querySelector<HTMLElement>(
-      '[role="textbox"][aria-label="Page heading"]'
-    );
+    try {
+      const heading = mountEditView();
+      flushSync();
+      expect(heading!.getAttribute('contenteditable')).toBe('true');
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'contentEditable',
+          descriptor
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'contentEditable');
+      }
+    }
+  });
+
+  it('becomes editable only once the edit view is live', () => {
+    const heading = mountEditView();
     expect(heading).not.toBeNull();
     // Text typed now would be lost when the page takes the element over.
     expect(heading!.getAttribute('contenteditable')).toBe('false');

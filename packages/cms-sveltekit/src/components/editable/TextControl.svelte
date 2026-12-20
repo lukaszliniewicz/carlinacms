@@ -101,16 +101,27 @@
     length = next.length;
   });
 
-  const plainTextEditing = (node: HTMLElement) => {
-    // Browsers without plain-text editing get rich editing, with pasting
-    // reduced to text.
+  // Browsers without plain-text editing get rich editing, with pasting
+  // reduced to text. The action owns the attribute, so a later change never
+  // asks such a browser for the value it does not know.
+  const editingMode = () => {
+    const probe = document.createElement('span');
     try {
-      node.contentEditable = 'plaintext-only';
+      probe.contentEditable = 'plaintext-only';
+      return probe.contentEditable === 'plaintext-only'
+        ? 'plaintext-only'
+        : 'true';
     } catch {
-      node.contentEditable = 'true';
+      return 'true';
     }
+  };
+  const plainTextEditing = (node: HTMLElement, on: boolean) => {
+    const mode = editingMode();
+    const apply = (editable: boolean) =>
+      node.setAttribute('contenteditable', editable ? mode : 'false');
+    apply(on);
     const paste = (event: ClipboardEvent) => {
-      if (node.contentEditable === 'plaintext-only') return;
+      if (mode === 'plaintext-only') return;
       event.preventDefault();
       document.execCommand(
         'insertText',
@@ -119,7 +130,10 @@
       );
     };
     node.addEventListener('paste', paste);
-    return { destroy: () => node.removeEventListener('paste', paste) };
+    return {
+      update: apply,
+      destroy: () => node.removeEventListener('paste', paste)
+    };
   };
 
   const input = () => {
@@ -143,10 +157,10 @@
     lang={format.language}
     ><span
       bind:this={element}
-      use:plainTextEditing
+      use:plainTextEditing={live}
       class="cms-edit-text-value"
       class:cms-edit-text-multiline={multiline}
-      contenteditable={live ? 'plaintext-only' : 'false'}
+      contenteditable="false"
       role="textbox"
       tabindex={live ? 0 : -1}
       aria-readonly={live ? undefined : 'true'}
