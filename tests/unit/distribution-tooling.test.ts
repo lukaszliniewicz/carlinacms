@@ -91,20 +91,31 @@ describe('CarlinaCMS distribution tooling', () => {
         root
       ).toBe(`^${version}`);
     }
-    // The starter's site module and any preset that replaces it.
+    // The starter's site module and any preset that replaces it; a preset
+    // without its own site module keeps the starter's.
+    const engineRange = (source: string) =>
+      source.match(/engineVersion:\s*['"]([^'"]+)['"]/u)?.[1];
+    const starterModule =
+      'packages/cms-cli/template/site/src/lib/site/module.ts';
+    expect(
+      engineRange(await readFile(starterModule, 'utf8')),
+      starterModule
+    ).toBe(`^${version}`);
     const presetRoot = 'packages/cms-cli/template/presets';
-    for (const modulePath of [
-      'packages/cms-cli/template/site/src/lib/site/module.ts',
-      ...(await readdir(presetRoot)).map((preset) =>
-        path.join(presetRoot, preset, 'src/lib/site/module.ts')
-      )
-    ]) {
-      const source = await readFile(modulePath, 'utf8').catch(() => undefined);
+    for (const preset of await readdir(presetRoot)) {
+      const modulePath = path.join(
+        presetRoot,
+        preset,
+        'src/lib/site/module.ts'
+      );
+      const source = await readFile(modulePath, 'utf8').catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return undefined;
+          throw error;
+        }
+      );
       if (source === undefined) continue;
-      expect(
-        source.match(/engineVersion:\s*['"]([^'"]+)['"]/u)?.[1],
-        modulePath
-      ).toBe(`^${version}`);
+      expect(engineRange(source), modulePath).toBe(`^${version}`);
     }
     const recipeRoot = 'packages/cms-cli/template/recipes';
     for (const entry of await readdir(recipeRoot, { withFileTypes: true })) {

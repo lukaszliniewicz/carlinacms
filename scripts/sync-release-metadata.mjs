@@ -129,6 +129,20 @@ try {
 }
 
 const presetRoot = 'packages/cms-cli/template/presets';
+// Only a missing presets folder means no presets; any other failure stops
+// the sync rather than leaving a preset on the previous train.
+async function presetSiteModules() {
+  let presets;
+  try {
+    presets = await readdir(path.join(repositoryRoot, presetRoot));
+  } catch (cause) {
+    if (cause?.code === 'ENOENT') return [];
+    throw cause;
+  }
+  return presets
+    .sort()
+    .map((preset) => `${presetRoot}/${preset}/src/lib/site/module.ts`);
+}
 const replacements = [
   {
     path: 'packages/cms-core/src/cms-registry.ts',
@@ -155,9 +169,7 @@ const replacements = [
     'apps/reference-site/src/lib/site/module.ts',
     'packages/cms-cli/template/site/src/lib/site/module.ts',
     // A preset that replaces the site module carries its own engine range.
-    ...(await readdir(path.join(repositoryRoot, presetRoot)).catch(() => []))
-      .sort()
-      .map((preset) => `${presetRoot}/${preset}/src/lib/site/module.ts`)
+    ...(await presetSiteModules())
   ].map((sourcePath) => ({
     path: sourcePath,
     pattern: /engineVersion: ['"]\^[^'"]+['"]/,

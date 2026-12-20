@@ -51,8 +51,9 @@
   `media.openverse.import`.
 
   Every media, navigation, language and redirect MCP tool keeps its name and
-  input shape, and now also has a REST route under `/api/v1/site` or
-  `/api/v1/media`. Upload stays MCP-only and the administration route, because
+  input shape, apart from `delete_media`, which now requires
+  `operatorAttested: true`, and now also has a REST route under `/api/v1/site`
+  or `/api/v1/media`. Upload stays MCP-only and the administration route, because
   the v1 REST profile has no binary-body convention; its omission reason names
   that route. Navigation, language and redirect commands are administrator
   operations with `site:write`; their reads stay editor level, as the existing
@@ -82,13 +83,17 @@
   `createMediaApiRoutes`; generated sites already call
   `createMediaAdminScreens(getOperationRegistry())` and
   `createMediaApiRoutes(getOperationRegistry())`, so a copied mount file needs
-  the same change. A caller that deletes media must send `operatorAttested:
-true`, and a REST caller sends it in the `DELETE /api/v1/media/{id}` body.
+  the same change. A caller that deletes media must send
+  `operatorAttested: true`, and a REST caller sends it in the
+  `DELETE /api/v1/media/{id}` body.
   Credentials that should import Openverse need `media:write`; searching
   only needs `media:read`. `content:delete` stays out of every default
   preset and must be selected deliberately for an administrator credential.
   The new REST routes join the default OpenAPI manifest; a site that copies the
-  manifest adds the operation ids it mounts.
+  manifest adds the operation ids it mounts. Code that invokes `redirect.save`
+  through the operation registry invokes `redirect.create` for a new redirect
+  and `redirect.update` for an existing one instead; the MCP tools
+  `add_redirect` and `update_redirect` keep their names.
 
   Migration: None.
 
