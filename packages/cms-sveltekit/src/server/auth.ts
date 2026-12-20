@@ -1,6 +1,8 @@
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { is } from 'drizzle-orm';
+import { MySqlTable } from 'drizzle-orm/mysql-core';
 import { admin, jwt, twoFactor } from 'better-auth/plugins';
 import { adminAc, userAc } from 'better-auth/plugins/admin/access';
 import { oauthProvider } from '@better-auth/oauth-provider';
@@ -19,8 +21,20 @@ import type { SiteDefinition } from '@carlinacms/core/site-definition';
 
 const nonRuntimeSecret = randomBytes(32).toString('base64url');
 
+// Better Auth's memory adapter creates a model's array on its first insert but
+// throws when it reads a model it has not seen. The OAuth provider reads
+// `oauthResource` at startup to seed the agent resource, so every build or test
+// without a database logged that read as an error. Start every auth table empty.
+function emptyMemoryAuthTables(): Record<string, unknown[]> {
+  return Object.fromEntries(
+    Object.entries(authSchema)
+      .filter(([, value]) => is(value, MySqlTable))
+      .map(([model]) => [model, []])
+  );
+}
+
 export function createCmsAuth(siteDefinition: SiteDefinition) {
-  const memoryDb: Record<string, unknown[]> = {};
+  const memoryDb = emptyMemoryAuthTables();
   const secretConfiguration = resolveCmsAuthSecretConfiguration(
     process.env,
     // SvelteKit imports the auth graph while analysing a production build,
