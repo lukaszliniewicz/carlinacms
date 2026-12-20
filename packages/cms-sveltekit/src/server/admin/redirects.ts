@@ -51,8 +51,8 @@ export function createAdminRedirectActions(registry: ServerOperationRegistry) {
       let result;
       try {
         result = await registry.invoke<any>(
-          'redirect.save',
-          { ...(id ? { id } : {}), input },
+          id ? 'redirect.update' : 'redirect.create',
+          id ? { id, input } : input,
           context(event)
         );
       } catch (cause) {
@@ -79,7 +79,7 @@ export function createAdminRedirectActions(registry: ServerOperationRegistry) {
       let result;
       try {
         result = await registry.invoke<any>(
-          'redirect.save',
+          'redirect.update',
           {
             id: String(data.get('id') ?? ''),
             input: {

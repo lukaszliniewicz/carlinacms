@@ -142,9 +142,13 @@ export interface SiteOperationContract {
     input: Record<string, never>;
     result: Awaited<ReturnType<typeof listRedirects>>;
   };
-  'redirect.save': {
-    input: { id?: string; input: Record<string, unknown> };
+  'redirect.create': {
+    input: Record<string, unknown>;
     result: Awaited<ReturnType<typeof createRedirect>>;
+  };
+  'redirect.update': {
+    input: { id: string; input: Record<string, unknown> };
+    result: Awaited<ReturnType<typeof updateRedirect>>;
   };
   'redirect.remove': {
     input: { id: string; lockVersion: number };
@@ -353,16 +357,18 @@ export function createSiteOperationRegistrations() {
       handler: () => listRedirects()
     },
     {
-      id: 'redirect.save',
-      handler: async (
-        { id, input }: SiteOperationContract['redirect.save']['input'],
+      id: 'redirect.create',
+      handler: (
+        input: SiteOperationContract['redirect.create']['input'],
         context: OperationContext
-      ) => {
-        const actor = siteActor(context);
-        return id
-          ? updateRedirect(id, input, actor)
-          : createRedirect(input, actor);
-      }
+      ) => createRedirect(input, siteActor(context))
+    },
+    {
+      id: 'redirect.update',
+      handler: (
+        { id, input }: SiteOperationContract['redirect.update']['input'],
+        context: OperationContext
+      ) => updateRedirect(id, input, siteActor(context))
     },
     {
       id: 'redirect.remove',

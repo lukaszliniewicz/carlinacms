@@ -1,8 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import {
-  agentToolName,
-  type SiteDefinition
-} from '@carlinacms/core/site-definition';
+import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
   createLocaleInputSchema,
@@ -35,7 +32,6 @@ import {
   updateAnnotations
 } from './runtime';
 import {
-  mcpOperationAvailable,
   mcpOperationToolName,
   registerMcpOperation
 } from './operation-registration';
@@ -247,7 +243,7 @@ export function registerSiteConfigurationMcpOperations(
     credential,
     siteDefinition,
     registry,
-    'redirect.save',
+    'redirect.create',
     {
       title: 'Add redirect',
       description:
@@ -257,55 +253,42 @@ export function registerSiteConfigurationMcpOperations(
       annotations: updateAnnotations
     },
     async (args) =>
-      idempotent('redirect.save', args, {
-        input: {
-          fromPath: args.fromPath,
-          toPath: args.toPath,
-          statusCode: args.statusCode,
-          active: args.active
-        }
+      idempotent('redirect.create', args, {
+        fromPath: args.fromPath,
+        toPath: args.toPath,
+        statusCode: args.statusCode,
+        active: args.active
       })
   );
 
-  // The second existing tool name for redirect.save. The operation has one
-  // adapter name, so this alias invokes the same operation and is offered
-  // under the same role and scope.
-  if (mcpOperationAvailable(credential, 'redirect.save', registry)) {
-    const name = agentToolName(siteDefinition.agent, 'update_redirect');
-    server.registerTool(
-      name,
-      {
-        title: 'Update redirect',
-        description:
-          'Change, activate, or deactivate an internal redirect using optimistic locking and loop validation.',
-        inputSchema: updateRedirectInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: updateAnnotations
-      },
-      async (args) =>
-        idempotentTool(credential, name, args, async () => {
-          const result = await invoke(
-            'redirect.save',
-            {
-              id: args.id,
-              input: {
-                lockVersion: args.lockVersion,
-                ...(args.fromPath !== undefined
-                  ? { fromPath: args.fromPath }
-                  : {}),
-                ...(args.toPath !== undefined ? { toPath: args.toPath } : {}),
-                ...(args.statusCode !== undefined
-                  ? { statusCode: args.statusCode }
-                  : {}),
-                ...(args.active !== undefined ? { active: args.active } : {})
-              }
-            },
-            args.idempotencyKey
-          );
-          return { status: result.status, body: resultEnvelope(result) };
-        })
-    );
-  }
+  registerMcpOperation(
+    server,
+    credential,
+    siteDefinition,
+    registry,
+    'redirect.update',
+    {
+      title: 'Update redirect',
+      description:
+        'Change, activate, or deactivate an internal redirect using optimistic locking and loop validation.',
+      inputSchema: updateRedirectInputSchema,
+      outputSchema: toolEnvelopeSchema,
+      annotations: updateAnnotations
+    },
+    async (args) =>
+      idempotent('redirect.update', args, {
+        id: args.id,
+        input: {
+          lockVersion: args.lockVersion,
+          ...(args.fromPath !== undefined ? { fromPath: args.fromPath } : {}),
+          ...(args.toPath !== undefined ? { toPath: args.toPath } : {}),
+          ...(args.statusCode !== undefined
+            ? { statusCode: args.statusCode }
+            : {}),
+          ...(args.active !== undefined ? { active: args.active } : {})
+        }
+      })
+  );
 
   registerMcpOperation(
     server,

@@ -29,13 +29,6 @@ export const frameworkMcpTools = Object.freeze({
       'Discovery only: it describes the supported page blocks instead of acting on content, so it has no registry operation behind it.'
   },
 
-  // The second existing tool name for redirect.save, whose adapter has one
-  // name; both tools invoke that operation.
-  update_redirect: {
-    reason:
-      'It is the second existing tool name of the redirect.save operation, which has one adapter name, and it invokes the same operation.'
-  },
-
   // Maintenance and audit reads.
   get_maintenance_status: {
     reason:

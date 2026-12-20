@@ -39,7 +39,8 @@ type SiteConfigurationOperation = keyof Pick<
   | 'locale.update'
   | 'locale.messages.update'
   | 'redirect.list'
-  | 'redirect.save'
+  | 'redirect.create'
+  | 'redirect.update'
   | 'redirect.remove'
 >;
 
@@ -274,10 +275,10 @@ export function handleCreateRedirectRest(
   return command(
     event,
     registry,
-    'redirect.save',
+    'redirect.create',
     createRedirectBodySchema,
-    (body) => ({ input: body }),
-    'The redirect could not be saved.'
+    (body) => body,
+    'The redirect could not be created.'
   );
 }
 
@@ -288,13 +289,13 @@ export function handleUpdateRedirectRest(
   return command(
     event,
     registry,
-    'redirect.save',
+    'redirect.update',
     updateRedirectBodySchema,
     (body, routeEvent) => ({
       id: routeEvent.params.id ?? '',
       input: body
     }),
-    'The redirect could not be saved.'
+    'The redirect could not be updated.'
   );
 }
 

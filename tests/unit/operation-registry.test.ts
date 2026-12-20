@@ -508,16 +508,12 @@ describe('server operation registry', () => {
       })
     ).toThrow('inactive or has no REST adapter');
 
-    const expected = [
-      ...DEFAULT_PROFILE_REST_OPERATION_IDS.map((id) => {
-        const rest = registry.get(id)?.definition.adapters?.rest;
-        if (!rest) throw new Error(`${id} has no mounted REST adapter`);
-        return `${rest.method} ${rest.path}`;
-      }),
-      // redirect.save has one adapter name and mounts both its create and
-      // update routes; the update route is the alias.
-      'PATCH /api/v1/site/redirects/{id}'
-    ].sort();
+    // Every mounted operation has its own declaration and OpenAPI entry.
+    const expected = DEFAULT_PROFILE_REST_OPERATION_IDS.map((id) => {
+      const rest = registry.get(id)?.definition.adapters?.rest;
+      if (!rest) throw new Error(`${id} has no mounted REST adapter`);
+      return `${rest.method} ${rest.path}`;
+    }).sort();
     const mounted = mountedRestEndpoints(
       createEngineApiRoutes({
         registry,

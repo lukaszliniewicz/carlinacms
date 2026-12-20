@@ -117,14 +117,23 @@ const expected: Readonly<Record<string, ExpectedOperation>> = {
     mcp: 'list_redirects',
     ui: ['admin.redirects#load']
   },
-  'redirect.save': {
+  'redirect.create': {
     kind: 'command',
     role: 'admin',
     scopes: ['site:write'],
     sideEffect: 'immediate-live',
     rest: 'POST /api/v1/site/redirects',
     mcp: 'add_redirect',
-    ui: ['admin.redirects#save', 'admin.redirects#toggle']
+    ui: ['admin.redirects#save']
+  },
+  'redirect.update': {
+    kind: 'command',
+    role: 'admin',
+    scopes: ['site:write'],
+    sideEffect: 'immediate-live',
+    rest: 'PATCH /api/v1/site/redirects/{id}',
+    mcp: 'update_redirect',
+    ui: ['admin.redirects#toggle', 'admin.redirects#save']
   },
   'redirect.remove': {
     kind: 'command',
@@ -178,7 +187,7 @@ const expected: Readonly<Record<string, ExpectedOperation>> = {
   'media.openverse.search': {
     kind: 'query',
     role: 'editor',
-    scopes: ['media:write'],
+    scopes: ['media:read'],
     rest: 'GET /api/v1/media/openverse/search',
     mcp: 'search_openverse_images'
   },

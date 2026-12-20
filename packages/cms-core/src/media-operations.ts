@@ -154,9 +154,7 @@ export const mediaOperations: readonly OperationDefinition[] = [
         name: 'search_openverse_images',
         title: 'Search openly licensed images'
       }
-    },
-    // Search feeds an import, so it keeps the write scope the media tools use.
-    ['media:write']
+    }
   ),
   mediaCommand(
     'media.openverse.import',

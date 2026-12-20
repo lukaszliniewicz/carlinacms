@@ -260,10 +260,10 @@ export const siteConfigurationOperations: readonly OperationDefinition[] = [
     }
   ),
   configurationCommand(
-    'redirect.save',
-    'Create a redirect, or change and toggle one, after conflict and loop checks.',
+    'redirect.create',
+    'Create a redirect after conflict and loop checks.',
     {
-      auditAction: 'redirect.save',
+      auditAction: 'redirect.create',
       entityType: 'redirect',
       adapters: {
         rest: {
@@ -272,7 +272,25 @@ export const siteConfigurationOperations: readonly OperationDefinition[] = [
           operationId: 'createRedirect'
         },
         mcp: { name: 'add_redirect', title: 'Add redirect' },
-        ui: { actions: ['admin.redirects#save', 'admin.redirects#toggle'] }
+        ui: { actions: ['admin.redirects#save'] }
+      }
+    }
+  ),
+  configurationCommand(
+    'redirect.update',
+    'Change or toggle a redirect after conflict and loop checks.',
+    {
+      optimisticLock: true,
+      auditAction: 'redirect.update',
+      entityType: 'redirect',
+      adapters: {
+        rest: {
+          method: 'PATCH',
+          path: '/api/v1/site/redirects/{id}',
+          operationId: 'updateRedirect'
+        },
+        mcp: { name: 'update_redirect', title: 'Update redirect' },
+        ui: { actions: ['admin.redirects#toggle', 'admin.redirects#save'] }
       }
     }
   ),

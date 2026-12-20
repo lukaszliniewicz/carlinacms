@@ -294,13 +294,13 @@ own operations the same way, with its own module id and paths.
 
 ```ts
 // notes/src/definition.ts
-import type { CmsModule } from '@carlinacms/core/cms-registry';
+import { CMS_ENGINE_VERSION, type CmsModule } from '@carlinacms/core/cms-registry';
 
 export const notesCmsModule = {
   id: 'notes',
   label: 'Notes',
   version: '1.0.0',
-  engineVersion: '^0.12.0',
+  engineVersion: '^' + CMS_ENGINE_VERSION,
   operations: [
     {
       id: 'notes.read',

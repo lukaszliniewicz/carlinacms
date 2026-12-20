@@ -54,7 +54,8 @@ const minimumRoleByOperation: Readonly<Record<string, OperationRole>> = {
   'locale.update': 'admin',
   'locale.messages.update': 'admin',
   'redirect.list': 'editor',
-  'redirect.save': 'admin',
+  'redirect.create': 'admin',
+  'redirect.update': 'admin',
   'redirect.remove': 'admin',
   // Media reads and drafts are editor work; permanent deletion is
   // administrator work with the content:delete scope and an attestation.

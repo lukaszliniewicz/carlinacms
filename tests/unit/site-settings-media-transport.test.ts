@@ -618,13 +618,15 @@ describe('site settings and media transport policy', () => {
     expect((payload.error as { code?: string }).code).toBe('invalid_request');
   });
 
-  it('withholds the media write tools from a media read reader', async () => {
+  it('withholds only the media write tools from a media read reader', async () => {
     const reader = await toolsFor('reader');
     expect(reader.names.has(tool('list_media'))).toBe(true);
     expect(reader.names.has(tool('get_media'))).toBe(true);
+    // Search reads an external service and changes nothing.
+    expect(reader.names.has(tool('search_openverse_images'))).toBe(true);
     expect(reader.names.has(tool('upload_media'))).toBe(false);
     expect(reader.names.has(tool('update_media'))).toBe(false);
-    expect(reader.names.has(tool('search_openverse_images'))).toBe(false);
     expect(reader.names.has(tool('import_openverse_image'))).toBe(false);
+    expect(reader.names.has(tool('delete_media'))).toBe(false);
   });
 });

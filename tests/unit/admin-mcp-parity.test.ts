@@ -203,11 +203,11 @@ const adminParity: Readonly<Record<string, CoreParityEntry>> = {
   },
   'admin.redirects#save': {
     uiRole: 'admin',
-    operations: { 'redirect.save': 'admin' }
+    operations: { 'redirect.create': 'admin', 'redirect.update': 'admin' }
   },
   'admin.redirects#toggle': {
     uiRole: 'admin',
-    operations: { 'redirect.save': 'admin' }
+    operations: { 'redirect.update': 'admin' }
   },
   'admin.users#load': { uiRole: 'admin', operations: { 'user.list': 'admin' } },
   'admin.users#invite': {
