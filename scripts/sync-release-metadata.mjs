@@ -128,6 +128,7 @@ try {
   if (cause?.code !== 'ENOENT') throw cause;
 }
 
+const presetRoot = 'packages/cms-cli/template/presets';
 const replacements = [
   {
     path: 'packages/cms-core/src/cms-registry.ts',
@@ -152,7 +153,11 @@ const replacements = [
     'packages/modules/payments/src/definition.ts',
     'src/lib/site/module.ts',
     'apps/reference-site/src/lib/site/module.ts',
-    'packages/cms-cli/template/site/src/lib/site/module.ts'
+    'packages/cms-cli/template/site/src/lib/site/module.ts',
+    // A preset that replaces the site module carries its own engine range.
+    ...(await readdir(path.join(repositoryRoot, presetRoot)).catch(() => []))
+      .sort()
+      .map((preset) => `${presetRoot}/${preset}/src/lib/site/module.ts`)
   ].map((sourcePath) => ({
     path: sourcePath,
     pattern: /engineVersion: ['"]\^[^'"]+['"]/,

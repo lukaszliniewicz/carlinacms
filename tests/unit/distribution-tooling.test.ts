@@ -91,6 +91,21 @@ describe('CarlinaCMS distribution tooling', () => {
         root
       ).toBe(`^${version}`);
     }
+    // The starter's site module and any preset that replaces it.
+    const presetRoot = 'packages/cms-cli/template/presets';
+    for (const modulePath of [
+      'packages/cms-cli/template/site/src/lib/site/module.ts',
+      ...(await readdir(presetRoot)).map((preset) =>
+        path.join(presetRoot, preset, 'src/lib/site/module.ts')
+      )
+    ]) {
+      const source = await readFile(modulePath, 'utf8').catch(() => undefined);
+      if (source === undefined) continue;
+      expect(
+        source.match(/engineVersion:\s*['"]([^'"]+)['"]/u)?.[1],
+        modulePath
+      ).toBe(`^${version}`);
+    }
     const recipeRoot = 'packages/cms-cli/template/recipes';
     for (const entry of await readdir(recipeRoot, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
