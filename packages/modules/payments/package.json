@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-payments",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Provider-neutral payment obligations and reconciliation evidence foundation for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -41,10 +41,10 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.11.0",
-    "@carlinacms/core": "workspace:0.11.0",
-    "@carlinacms/domain-contracts": "workspace:0.11.0",
-    "@carlinacms/sveltekit": "workspace:0.11.0",
+    "@carlinacms/agent": "workspace:0.12.0",
+    "@carlinacms/core": "workspace:0.12.0",
+    "@carlinacms/domain-contracts": "workspace:0.12.0",
+    "@carlinacms/sveltekit": "workspace:0.12.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.4.3"
   },

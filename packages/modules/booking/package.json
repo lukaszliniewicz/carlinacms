@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-booking",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Reusable private resource, revisioned external availability, deterministic pricing, quote-bound policy, immutable quote, hold, reservation, trusted intake, and privacy-retention evidence foundations for CarlinaCMS booking installations.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -51,10 +51,10 @@
     "./server/repository-internals/*": null
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.11.0",
-    "@carlinacms/core": "workspace:0.11.0",
-    "@carlinacms/domain-contracts": "workspace:0.11.0",
-    "@carlinacms/sveltekit": "workspace:0.11.0",
+    "@carlinacms/agent": "workspace:0.12.0",
+    "@carlinacms/core": "workspace:0.12.0",
+    "@carlinacms/domain-contracts": "workspace:0.12.0",
+    "@carlinacms/sveltekit": "workspace:0.12.0",
     "@modelcontextprotocol/server": "2.0.0-beta.4",
     "drizzle-orm": "0.45.4",
     "zod": "4.4.3"
