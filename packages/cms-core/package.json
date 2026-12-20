@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/core",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Framework-independent contracts and composition primitives for CarlinaCMS.",
   "type": "module",
   "sideEffects": false,

@@ -1,5 +1,117 @@
 # @carlinacms/module-booking
 
+## 0.12.0
+
+### Patch Changes
+
+- [#60](https://github.com/lukaszliniewicz/carlinacms/pull/60) [`0945c37`](https://github.com/lukaszliniewicz/carlinacms/commit/0945c3786f06dc275b1103cfd48c90896d5d0784) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - News reads its enabled flag and address from its own `news_configuration`
+  row. `@carlinacms/module-news:0003` re-syncs that row from the legacy
+  `site_configuration.news_enabled` and `news_slug` columns first, so a write
+  that reached the columns alone while 0.11.0 served is kept. Saves still write
+  both, so a code rollback to 0.11.0 keeps working. The News REST and MCP
+  contract is unchanged.
+
+  Consent gains a German interface-message catalogue for its preference
+  surface, complete like the English and Polish ones. Its public preference and
+  legal-document pages answer 503 when the site configuration fails instead of
+  escaping as a 500, as Booking's pages already did. Booking's public page,
+  payment page, payment return page and redirect, and abuse challenge now log a
+  configuration failure once per request at error level, without configuration
+  values, before answering 503. A configuration failure rethrown
+  by the composition is a fresh `Error` for each caller with the cached failure
+  as its `cause`, so later callers no longer see the first caller's stack.
+
+  Migration: take a fresh, verified database backup first. `@carlinacms/module-news:0003`
+  requires the table from `0002`, is safe to repeat, and also creates the News
+  row on a site that has none. Its preflight refuses a site that holds only one
+  legacy column and a site whose legacy and News columns use different
+  collations. Its postflight checks that every `site_configuration` row has a
+  matching News row. Its rollback restores nothing: the legacy columns stay
+  authoritative for any release that ships with them. A code rollback to a
+  release before 0.11.0, which writes only the legacy columns, also rolls back
+  `0003`, so the next upgrade re-syncs the row.
+
+  Site work: an executor-applied installation bumps the News schema version from
+  3 to 4 in its `carlinacms.schema.json` and in `package.json`
+  (`carlinacms.schema.owners`), then runs the reviewed plan; no Drizzle
+  regeneration is needed. A site-history installation re-syncs its News row in
+  its own migration and adopts `@carlinacms/module-news:0003` under the
+  `@carlinacms/module-news` owner in `adoptedMigrations`. A seed or script that
+  writes `legacyModuleEnabled` or `legacyModuleSlug` directly must move to the
+  News configuration service.
+
+- [#63](https://github.com/lukaszliniewicz/carlinacms/pull/63) [`d5be0cb`](https://github.com/lukaszliniewicz/carlinacms/commit/d5be0cbf63267e472f89e83babe090d15ea48be0) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A generated site's `/admin` now hydrates under `pnpm dev`.
+  `@carlinacms/sveltekit/vite` exports `carlinaCms()`, a Vite plugin that
+  excludes every `@carlinacms/*` dependency from dependency pre-bundling and
+  keeps the ProseMirror runtime in the server build. Vite cannot pre-bundle a
+  component whose imports are relative or whose state lives in a rune module,
+  so without the plugin the dependency scan fails and the admin chunks answer 504. The starter's `vite.config.ts` already uses the plugin; `ssr.noExternal`
+  is no longer written by hand. The other exports, `carlinaCmsCodeSplitting`
+  and `carlinaCmsSsrNoExternal`, are unchanged.
+
+  `carlinacms create --preset content` now writes a posts collection: a
+  site-declared `defineCollection` with no module, migration or admin screen of
+  its own, localized labels and copy, and public list and detail routes under
+  `/[locale]/posts`. The admin collection screens and the REST and MCP
+  operations come from the engine. The preset summary states this. The content
+  preset runs its queues inside the web process, like the card preset, so a
+  single-instance site stays one process.
+
+  `carlinacms add <recipe> --force` reports each file it replaces, grouped by
+  recipe, and warns to commit first before it writes. It also names files and
+  dependencies the refreshed recipes no longer use, without deleting them, and
+  says when no file differs. The site records the last recipe output in
+  `package.json` (`carlinacms.recipeOutput`) so a later train can name what it
+  retired.
+
+  `carlinacms upgrade` lists recorded recipe files that differ from the CLI's
+  recipe output and names the refresh command. Its applied plan is written to
+  `node_modules/.cache/carlinacms/carlinacms-upgrade-plan.json` and the path is
+  printed, so it no longer lands unformatted in the site root. The moved-import
+  check now matches only `require` and `vi.mock` family positions instead of any
+  string literal, so a package name in a test fixture no longer makes
+  `upgrade --apply` exit 1.
+
+  `carlinacms doctor` and `upgrade --apply` treat a missing migration journal
+  as a warning naming `pnpm run setup` when the site has generated no migrations
+  at all; SQL files without a journal remain an error.
+
+  Every published package now ships its `CHANGELOG.md`. The starter has a
+  `start` script, `node --env-file-if-exists=.env build`, so a production
+  server loads `.env` and `/healthz` can answer; the generated run instructions
+  and the starter README use `pnpm start`.
+
+  ## Site work
+
+  Add `carlinaCms()` to the plugins in `vite.config.ts` once:
+
+  ```ts
+  import { carlinaCms } from '@carlinacms/sveltekit/vite';
+
+  export default defineConfig({
+    plugins: [sveltekit(), carlinaCms()]
+  });
+  ```
+
+  The plugin sets the CMS dependency exclusion and the ProseMirror server list
+  itself, so the separate `ssr.noExternal: [...carlinaCmsSsrNoExternal]` line is
+  no longer needed. After this change, further Vite settings of this kind ship
+  with the package.
+
+  Sites created before 0.11.0 that still carry copied Booking, Payments or
+  Consent route files adopt the current package factories with
+  `carlinacms add <recipe> --force` after committing their work; the command
+  lists every file it replaces and the files and dependencies the refreshed
+  recipes no longer use. The upgrade guide describes this.
+
+  Migration: None.
+
+- Updated dependencies [[`f7cc8d2`](https://github.com/lukaszliniewicz/carlinacms/commit/f7cc8d280b7d9b81cdf6c37d9cf27bc3329a7b18), [`6f95202`](https://github.com/lukaszliniewicz/carlinacms/commit/6f95202e3071c75776bed8c5ec8d63e35bc2234a), [`0945c37`](https://github.com/lukaszliniewicz/carlinacms/commit/0945c3786f06dc275b1103cfd48c90896d5d0784), [`5aa6a4b`](https://github.com/lukaszliniewicz/carlinacms/commit/5aa6a4b08fa80148c285a60a1ee3225e407ed834), [`d5be0cb`](https://github.com/lukaszliniewicz/carlinacms/commit/d5be0cbf63267e472f89e83babe090d15ea48be0)]:
+  - @carlinacms/sveltekit@0.12.0
+  - @carlinacms/core@0.12.0
+  - @carlinacms/agent@0.12.0
+  - @carlinacms/domain-contracts@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

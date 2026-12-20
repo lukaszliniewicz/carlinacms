@@ -1,5 +1,132 @@
 # @carlinacms/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- [#62](https://github.com/lukaszliniewicz/carlinacms/pull/62) [`5aa6a4b`](https://github.com/lukaszliniewicz/carlinacms/commit/5aa6a4b08fa80148c285a60a1ee3225e407ed834) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Navigation, languages, redirects and media now change through registry
+  operations, so their screens, REST routes and MCP tools share one policy and
+  one validation path. The operations are `navigation.read`,
+  `navigation.item.add`, `navigation.item.update`, `navigation.item.move`,
+  `navigation.item.remove`, `locale.list`, `locale.messages.read`,
+  `locale.create`, `locale.update`, `locale.messages.update`, `redirect.list`,
+  `redirect.create`, `redirect.update`, `redirect.remove`, `media.list`, `media.read`,
+  `media.upload`, `media.update`, `media.delete`, `media.openverse.search` and
+  `media.openverse.import`.
+
+  Every media, navigation, language and redirect MCP tool keeps its name and
+  input shape, apart from `delete_media`, which now requires
+  `operatorAttested: true`, and now also has a REST route under `/api/v1/site`
+  or `/api/v1/media`. Upload stays MCP-only and the administration route, because
+  the v1 REST profile has no binary-body convention; its omission reason names
+  that route. Navigation, language and redirect commands are administrator
+  operations with `site:write`; their reads stay editor level, as the existing
+  read tools were. Media reads are editor operations with `media:read`, and media
+  writes editor operations with `media:write`; the Openverse search is a read
+  and the import is a write.
+
+  Deleting media is an administrator operation with the `content:delete` scope
+  and an operator attestation. MCP and REST both refuse it without
+  `operatorAttested: true`, and the audit record keeps that statement. An
+  existing administrator credential made from the `editor` or `full-content`
+  preset loses `delete_media` until `content:delete` is granted. The
+  media screen's delete action checks the administrator at its outer guard, and
+  the collection publish, unpublish and removal actions check publisher or
+  administrator directly. The revisions screen now lets an editor read a page's
+  history; restoring a revision remains administrator. The News archive,
+  unpublish, schedule and cancel-schedule actions check publisher, and the
+  Documentation configuration action checks administrator.
+
+  An editor credential holding every scope is offered exactly the operations
+  whose role is editor, and the control panel map now records operations rather
+  than tool names. A new dependency rule keeps the administration screen and
+  media route modules from importing the mutating services again, and the
+  mapped UI action names are checked against the actions the router mounts.
+
+  Site work: pass the operation registry to `createMediaAdminScreens` and
+  `createMediaApiRoutes`; generated sites already call
+  `createMediaAdminScreens(getOperationRegistry())` and
+  `createMediaApiRoutes(getOperationRegistry())`, so a copied mount file needs
+  the same change. A caller that deletes media must send
+  `operatorAttested: true`, and a REST caller sends it in the
+  `DELETE /api/v1/media/{id}` body.
+  Credentials that should import Openverse need `media:write`; searching
+  only needs `media:read`. `content:delete` stays out of every default
+  preset and must be selected deliberately for an administrator credential.
+  The new REST routes join the default OpenAPI manifest; a site that copies the
+  manifest adds the operation ids it mounts. Code that invokes `redirect.save`
+  through the operation registry invokes `redirect.create` for a new redirect
+  and `redirect.update` for an existing one instead; the MCP tools
+  `add_redirect` and `update_redirect` keep their names.
+
+  Migration: None.
+
+- [#63](https://github.com/lukaszliniewicz/carlinacms/pull/63) [`d5be0cb`](https://github.com/lukaszliniewicz/carlinacms/commit/d5be0cbf63267e472f89e83babe090d15ea48be0) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A generated site's `/admin` now hydrates under `pnpm dev`.
+  `@carlinacms/sveltekit/vite` exports `carlinaCms()`, a Vite plugin that
+  excludes every `@carlinacms/*` dependency from dependency pre-bundling and
+  keeps the ProseMirror runtime in the server build. Vite cannot pre-bundle a
+  component whose imports are relative or whose state lives in a rune module,
+  so without the plugin the dependency scan fails and the admin chunks answer 504. The starter's `vite.config.ts` already uses the plugin; `ssr.noExternal`
+  is no longer written by hand. The other exports, `carlinaCmsCodeSplitting`
+  and `carlinaCmsSsrNoExternal`, are unchanged.
+
+  `carlinacms create --preset content` now writes a posts collection: a
+  site-declared `defineCollection` with no module, migration or admin screen of
+  its own, localized labels and copy, and public list and detail routes under
+  `/[locale]/posts`. The admin collection screens and the REST and MCP
+  operations come from the engine. The preset summary states this. The content
+  preset runs its queues inside the web process, like the card preset, so a
+  single-instance site stays one process.
+
+  `carlinacms add <recipe> --force` reports each file it replaces, grouped by
+  recipe, and warns to commit first before it writes. It also names files and
+  dependencies the refreshed recipes no longer use, without deleting them, and
+  says when no file differs. The site records the last recipe output in
+  `package.json` (`carlinacms.recipeOutput`) so a later train can name what it
+  retired.
+
+  `carlinacms upgrade` lists recorded recipe files that differ from the CLI's
+  recipe output and names the refresh command. Its applied plan is written to
+  `node_modules/.cache/carlinacms/carlinacms-upgrade-plan.json` and the path is
+  printed, so it no longer lands unformatted in the site root. The moved-import
+  check now matches only `require` and `vi.mock` family positions instead of any
+  string literal, so a package name in a test fixture no longer makes
+  `upgrade --apply` exit 1.
+
+  `carlinacms doctor` and `upgrade --apply` treat a missing migration journal
+  as a warning naming `pnpm run setup` when the site has generated no migrations
+  at all; SQL files without a journal remain an error.
+
+  Every published package now ships its `CHANGELOG.md`. The starter has a
+  `start` script, `node --env-file-if-exists=.env build`, so a production
+  server loads `.env` and `/healthz` can answer; the generated run instructions
+  and the starter README use `pnpm start`.
+
+  ## Site work
+
+  Add `carlinaCms()` to the plugins in `vite.config.ts` once:
+
+  ```ts
+  import { carlinaCms } from '@carlinacms/sveltekit/vite';
+
+  export default defineConfig({
+    plugins: [sveltekit(), carlinaCms()]
+  });
+  ```
+
+  The plugin sets the CMS dependency exclusion and the ProseMirror server list
+  itself, so the separate `ssr.noExternal: [...carlinaCmsSsrNoExternal]` line is
+  no longer needed. After this change, further Vite settings of this kind ship
+  with the package.
+
+  Sites created before 0.11.0 that still carry copied Booking, Payments or
+  Consent route files adopt the current package factories with
+  `carlinacms add <recipe> --force` after committing their work; the command
+  lists every file it replaces and the files and dependencies the refreshed
+  recipes no longer use. The upgrade guide describes this.
+
+  Migration: None.
+
 ## 0.11.0
 
 ### Minor Changes
