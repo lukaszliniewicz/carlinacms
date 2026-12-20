@@ -7,7 +7,9 @@ Move the engine to better-auth 1.7.31 and `@better-auth/oauth-provider`
 resources, so the agent endpoint `<origin>/api/mcp` is now a resource that new
 client registrations link to and that tokens carry as their audience. The
 access-token verifier is `verifyBearerToken`, and the removed `validAudiences`
-and `silenceWarnings` options are gone. The new release also fixes
+and `silenceWarnings` options are gone. A dynamic registration that omits
+`application_type` is classified from its redirect URIs, so a local agent with
+a loopback callback still registers as a native client, as it did with 1.6. The new release also fixes
 GHSA-392p-2q2v-4372, where concurrent refreshes of one token could each mint a
 valid replacement. `zod` moves to 4.6.7 across the train, because better-auth
 1.7's IP validation uses the `z.validate` helper added in 4.6.

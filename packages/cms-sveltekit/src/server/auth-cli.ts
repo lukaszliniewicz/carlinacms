@@ -60,6 +60,10 @@ export function createCmsSchemaAuth(siteDefinition: SiteDefinition) {
         clientRegistrationDefaultResources: agentResourceAudiences(),
         clientRegistrationAllowedResources: agentResourceAudiences(),
         enforcePerClientResources: false,
+        // 1.7 treats a registration without `application_type` as a web client,
+        // which may not use a loopback http redirect. Local agents register one
+        // and omit the field, so let the provider infer native from the URI.
+        clientRegistrationDefaultApplicationType: 'infer',
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']

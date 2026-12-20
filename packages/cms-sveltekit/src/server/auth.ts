@@ -108,6 +108,10 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         // the deployment origin, so a site migration cannot link them. There
         // is one resource, and any enabled client may request it.
         enforcePerClientResources: false,
+        // 1.7 treats a registration without `application_type` as a web client,
+        // which may not use a loopback http redirect. Local agents register one
+        // and omit the field, so let the provider infer native from the URI.
+        clientRegistrationDefaultApplicationType: 'infer',
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']

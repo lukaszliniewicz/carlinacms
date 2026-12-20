@@ -418,4 +418,48 @@ describe('the 0.13.0 auth migration', () => {
       error: 'invalid_grant'
     });
   });
+
+  it('registers a local agent that omits its application type', async () => {
+    const { createCmsAuth } = await import('@carlinacms/sveltekit/server/auth');
+    const { northstarSiteDefinition } =
+      await import('../../apps/reference-site/src/lib/site/definition');
+    const auth = createCmsAuth(northstarSiteDefinition);
+    const register = (metadata: Record<string, unknown>) =>
+      auth.handler(
+        new Request(`${referenceOrigin}/api/auth/oauth2/register`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: referenceOrigin
+          },
+          body: JSON.stringify(metadata)
+        })
+      );
+
+    // What a local MCP client sends: a loopback callback, no secret and no
+    // application_type. 1.6 accepted it; 1.7 needs the inferred default.
+    const local = await register({
+      client_name: 'Local agent',
+      redirect_uris: ['http://127.0.0.1:49152/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code']
+    });
+    expect(local.status).toBeLessThan(300);
+    const localClient = (await local.json()) as Record<string, unknown>;
+    expect(localClient.application_type).toBe('native');
+    expect(localClient.token_endpoint_auth_method).toBe('none');
+
+    // A hosted client with an https callback is still a web client.
+    const hosted = await register({
+      client_name: 'Hosted agent',
+      redirect_uris: ['https://agent.example.test/callback'],
+      token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code']
+    });
+    expect(hosted.status).toBeLessThan(300);
+    const hostedClient = (await hosted.json()) as Record<string, unknown>;
+    expect(hostedClient.application_type).toBe('web');
+  });
 });
