@@ -53,8 +53,10 @@
               href={page.author.url.startsWith('/') &&
               !page.author.url.startsWith('//')
                 ? resolve(page.author.url as `/${string}`)
-                : page.author.url}>{page.author.displayName}</a
+                : page.author.url}
             >
+              {page.author.displayName}
+            </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
           </h2>
         {:else}

@@ -33,8 +33,10 @@
       type="button"
       aria-label={decrementLabel}
       disabled={value <= minimum}
-      onclick={() => step(-1)}>−</button
+      onclick={() => step(-1)}
     >
+      −
+    </button>
     <input
       type="number"
       {name}
@@ -50,8 +52,10 @@
       type="button"
       aria-label={incrementLabel}
       disabled={value >= maximum}
-      onclick={() => step(1)}>+</button
+      onclick={() => step(1)}
     >
+      +
+    </button>
   </span>
 </label>
 

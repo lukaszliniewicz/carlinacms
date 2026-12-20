@@ -325,11 +325,11 @@
     {/if}
     {#if definition.acceptedKinds?.some((kind) => kind === 'image' || kind === 'video') || !definition.acceptedKinds?.length}
       <label>
-        <span
-          >{mediaValue.mediaKind === 'video'
+        <span>
+          {mediaValue.mediaKind === 'video'
             ? t('videoDescriptionLabel')
-            : t('imageDescriptionLabel')}</span
-        >
+            : t('imageDescriptionLabel')}
+        </span>
         <textarea
           rows="2"
           value={mediaValue.alt ?? ''}

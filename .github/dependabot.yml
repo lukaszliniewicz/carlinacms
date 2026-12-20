@@ -1,5 +1,11 @@
 version: 2
 
+# Minor and patch updates arrive together, once a week, so a single review
+# covers the routine movement. Major updates stay separate pull requests and
+# are closed with a pointer to the implementation-plan item that schedules
+# them: @sveltejs/kit 3 and @sveltejs/adapter-node 6 (Q2), stripe 23 (Q3.2),
+# better-auth 1.7 (Q1.5), mermaid 13 and drizzle 1.0 (Not in this plan), and
+# TypeScript 7 as the `typescript` package (Not in this plan).
 updates:
   - package-ecosystem: npm
     directory: /
@@ -7,8 +13,20 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch

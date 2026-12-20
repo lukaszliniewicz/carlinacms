@@ -44,7 +44,9 @@ jobs:
           version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          # The database matrix proves engine behaviour, not the runtime line.
+          # Node 24 and 26 both run the platform and packed-starter jobs.
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/verify-domain-matrix.mjs
@@ -89,7 +91,8 @@ jobs:
           version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          # The expanded consumer proves the composition, not the runtime line.
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash quality/install-tools.sh
@@ -97,8 +100,13 @@ jobs:
       - run: pnpm starter:verify:crm-consent-booking-payments-stripe-checkout-calendar
 
   packed-consumer:
+    name: Packed starter (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
     services:
       mariadb:
         image: mariadb:11.8
@@ -129,18 +137,26 @@ jobs:
           version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm packages:verify
       - run: bash quality/install-tools.sh
       # The starter check opens the generated admin under `vite dev`.
       - run: pnpm exec playwright install --with-deps chromium
+      # This job packs the starter to prove it installs and runs; the archives
+      # that feed a release digest are packed only on Node 24, by the publish
+      # workflow. A Node 26 pack here never reaches that digest.
       - run: pnpm starter:verify
 
   platform:
+    name: Platform (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
     env:
       DATABASE_URL: ''
       BETTER_AUTH_SECRET: ci-only-secret-that-is-at-least-32-characters
@@ -155,7 +171,7 @@ jobs:
           version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm carlinacms:doctor
@@ -164,7 +180,7 @@ jobs:
       - run: pnpm test
       - run: pnpm reference:verify
         env:
-          # The adapter-node bundle exceeds Node 22's default ~2 GiB CI heap.
+          # The adapter-node bundle exceeds Node's default ~2 GiB CI heap.
           NODE_OPTIONS: --max-old-space-size=4096
           ORIGIN: http://127.0.0.1:4174
           PUBLIC_SITE_URL: http://127.0.0.1:4174
@@ -200,7 +216,8 @@ jobs:
           version: 12.30.1
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          # The browser matrix proves the editor path, not the runtime line.
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium

@@ -175,11 +175,11 @@
               ></span>
               <span class="connection-name">
                 <strong>{connection.label}</strong>
-                <small
-                  >{providerLabel(connection.providerKey)} · {directionLabel(
+                <small>
+                  {providerLabel(connection.providerKey)} · {directionLabel(
                     connection.direction
-                  )}</small
-                >
+                  )}
+                </small>
               </span>
               <span class="rail-state">{stateLabel(connection.state)}</span>
             </a>
@@ -299,16 +299,18 @@
                 <tbody>
                   {#each data.events as event (event.id)}
                     <tr>
-                      <td class="period"
-                        ><strong>{day(event.startDate)}</strong><span
-                          aria-hidden="true">→</span
-                        ><strong>{day(event.endDate)}</strong></td
-                      >
-                      <td
-                        ><span class={`text-state ${event.state}`}
-                          >{stateLabel(event.state)}</span
-                        ></td
-                      >
+                      <td class="period">
+                        <strong>{day(event.startDate)}</strong><span
+                          aria-hidden="true"
+                        >
+                          →
+                        </span><strong>{day(event.endDate)}</strong>
+                      </td>
+                      <td>
+                        <span class={`text-state ${event.state}`}>
+                          {stateLabel(event.state)}
+                        </span>
+                      </td>
                       <td>{deliveryLabel(event.constraintDeliveryState)}</td>
                       <td>{instant(event.updatedAt)}</td>
                     </tr>
@@ -340,9 +342,9 @@
               <ol class="publication-list">
                 {#each data.publications as publication, index (publication.id)}
                   <li>
-                    <span class="publication-index"
-                      >{String(index + 1).padStart(2, '0')}</span
-                    >
+                    <span class="publication-index">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
                     <strong>{stateLabel(publication.state)}</strong>
                     <span>{instant(publication.lastPublishedAt)}</span>
                   </li>
@@ -387,9 +389,9 @@
                 >
                   <option value="import">{t('directionImport')}</option>
                   <option value="export">{t('directionExport')}</option>
-                  <option value="bidirectional"
-                    >{t('directionBidirectional')}</option
-                  >
+                  <option value="bidirectional">
+                    {t('directionBidirectional')}
+                  </option>
                 </select>
               </label>
               <label>

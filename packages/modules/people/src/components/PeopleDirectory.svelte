@@ -45,8 +45,9 @@
         <details>
           <summary
             aria-label={`${resolvedMessages.readBiography}: ${member.name}`}
-            >{resolvedMessages.readBiography} — {member.name}</summary
           >
+            {resolvedMessages.readBiography} — {member.name}
+          </summary>
           <div class="biography">
             <!-- eslint-disable-next-line svelte/no-at-html-tags -- People biography HTML follows the server sanitization contract. -->
             {@html member.biographyHtml}

@@ -110,9 +110,9 @@
             required
           />
         </div>
-        <button class="button-primary" type="submit"
-          >{t('verifyAndEnable')}</button
-        >
+        <button class="button-primary" type="submit">
+          {t('verifyAndEnable')}
+        </button>
       </form>
     {/if}
   {/if}

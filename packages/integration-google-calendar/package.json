@@ -6,7 +6,7 @@
   "sideEffects": false,
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "files": [
     "src",
@@ -44,6 +44,6 @@
     "@carlinacms/core": "workspace:0.12.1",
     "@carlinacms/module-calendar": "workspace:0.12.1",
     "@carlinacms/sveltekit": "workspace:0.12.1",
-    "google-auth-library": "11.0.2"
+    "google-auth-library": "11.4.1"
   }
 }

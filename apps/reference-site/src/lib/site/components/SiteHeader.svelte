@@ -71,8 +71,9 @@
             ? resolve(item.href as `/${string}`)
             : item.href}
           aria-current={item.href === currentPath ? 'page' : undefined}
-          >{item.label}</a
         >
+          {item.label}
+        </a>
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {/each}
     </nav>
@@ -83,8 +84,10 @@
       <a
         href={resolve(alternatePath as `/${string}`)}
         hreflang={alternateLocale}
-        lang={alternateLocale}>{alternateLocale.toUpperCase()}</a
+        lang={alternateLocale}
       >
+        {alternateLocale.toUpperCase()}
+      </a>
     </nav>
   </div>
 </header>

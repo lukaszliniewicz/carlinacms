@@ -33,8 +33,8 @@
 
 {#if field && draft.canToggle(field)}
   <div class="cms-edit-visible" class:cms-edit-hidden={!shown}>
-    <label class="cms-edit-chip" lang={format.language}
-      ><input
+    <label class="cms-edit-chip" lang={format.language}>
+      <input
         type="checkbox"
         checked={shown}
         onchange={(event) =>
@@ -43,8 +43,8 @@
           label: field.label
         })}{:else}<EyeOff aria-hidden="true" />{t('hidden', {
           label: field.label
-        })}{/if}</label
-    >
+        })}{/if}
+    </label>
     <div class="cms-edit-visible-content" inert={!shown}>
       {@render children()}
     </div>

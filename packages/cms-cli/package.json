@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "files": [
     "src",
@@ -31,7 +31,7 @@
     "releaseTrain": "platform"
   },
   "dependencies": {
-    "mysql2": "3.23.0"
+    "mysql2": "3.27.0"
   },
   "exports": {
     "./public-acceptance": "./src/public-acceptance.mjs",

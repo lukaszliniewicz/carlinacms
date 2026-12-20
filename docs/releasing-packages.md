@@ -206,8 +206,8 @@ publisher token: the job requests an OIDC token (`id-token: write`), npm
 exchanges it for short-lived publishing credentials under each package's
 trusted-publisher configuration, and provenance is generated automatically.
 Do not add a token secret or pass one to `npm publish`. Trusted publishing
-needs npm CLI 11.5.1 or newer on Node 22.14 or newer; the job packs on
-Node 24 and upgrades npm in the job when the runner's npm is older.
+needs npm CLI 11.5.1 or newer; the job packs on Node 24 and upgrades npm in
+the job when the runner's npm is older.
 
 The workflow runs the same gates as `pnpm release:verify`, in order:
 `quality:static`, `starter:verify`, `test` and `reference:verify`. `starter:verify`

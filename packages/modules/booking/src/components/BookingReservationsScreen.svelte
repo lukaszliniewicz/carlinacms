@@ -133,16 +133,17 @@
                 ? 'page'
                 : undefined}
             >
-              <span class="stay"
-                ><span class="sr-only">{t('arrival')} </span><time
+              <span class="stay">
+                <span class="sr-only">{t('arrival')} </span><time
                   datetime={reservation.arrival}
-                  >{day(reservation.arrival)}</time
-                ><span aria-hidden="true"> → </span><span class="sr-only">
+                >
+                  {day(reservation.arrival)}
+                </time><span aria-hidden="true"> → </span><span class="sr-only">
                   {t('departure')}
-                </span><time datetime={reservation.departure}
-                  >{day(reservation.departure)}</time
-                ></span
-              >
+                </span><time datetime={reservation.departure}>
+                  {day(reservation.departure)}
+                </time>
+              </span>
               <span class="reference">{reservation.id}</span>
               <span class="list-state">{t(stateKeys[reservation.state])}</span>
             </a>
@@ -151,9 +152,9 @@
       {:else if !data.error}<p class="empty">{t('empty')}</p>{/if}
       <nav class="pagination" aria-label={t('stays')}>
         <a href={resolve(basePath)}>{t('latest')}</a>
-        {#if data.next}<a href={resolve(href(undefined, data.next))}
-            >{t('older')} <span aria-hidden="true">→</span></a
-          >{/if}
+        {#if data.next}<a href={resolve(href(undefined, data.next))}>
+            {t('older')} <span aria-hidden="true">→</span>
+          </a>{/if}
       </nav>
     </aside>
 
@@ -176,41 +177,41 @@
           <div>
             <dt>{t('departure')}</dt>
             <dd>
-              <time datetime={selected.departure}
-                >{day(selected.departure)}</time
-              >
+              <time datetime={selected.departure}>
+                {day(selected.departure)}
+              </time>
             </dd>
           </div>
           <div>
             <dt>{t('confirmedAt')}</dt>
             <dd>
-              <time datetime={selected.confirmedAt}
-                >{instant(selected.confirmedAt)}</time
-              >{#if !price}<small>UTC</small>{/if}
+              <time datetime={selected.confirmedAt}>
+                {instant(selected.confirmedAt)}
+              </time>{#if !price}<small>UTC</small>{/if}
             </dd>
           </div>
           {#if selected.checkedInAt}<div>
               <dt>{t('checkedInAt')}</dt>
               <dd>
-                <time datetime={selected.checkedInAt}
-                  >{instant(selected.checkedInAt)}</time
-                >{#if !price}<small>UTC</small>{/if}
+                <time datetime={selected.checkedInAt}>
+                  {instant(selected.checkedInAt)}
+                </time>{#if !price}<small>UTC</small>{/if}
               </dd>
             </div>{/if}
           {#if selected.completedAt}<div>
               <dt>{t('completedAt')}</dt>
               <dd>
-                <time datetime={selected.completedAt}
-                  >{instant(selected.completedAt)}</time
-                >{#if !price}<small>UTC</small>{/if}
+                <time datetime={selected.completedAt}>
+                  {instant(selected.completedAt)}
+                </time>{#if !price}<small>UTC</small>{/if}
               </dd>
             </div>{/if}
           {#if selected.cancelledAt}<div>
               <dt>{t('cancelledAt')}</dt>
               <dd>
-                <time datetime={selected.cancelledAt}
-                  >{instant(selected.cancelledAt)}</time
-                >{#if !price}<small>UTC</small>{/if}
+                <time datetime={selected.cancelledAt}>
+                  {instant(selected.cancelledAt)}
+                </time>{#if !price}<small>UTC</small>{/if}
               </dd>
             </div>{/if}
         </dl>
@@ -281,19 +282,19 @@
               value={retry?.requestId ?? data.mutationRequestId}
             />
             <p>{t(action === 'checkIn' ? 'checkInHint' : 'completionHint')}</p>
-            <label
-              ><input
+            <label>
+              <input
                 type="checkbox"
                 name="confirmation"
                 value={action}
                 required
               />
-              <span
-                >{t(
+              <span>
+                {t(
                   action === 'checkIn' ? 'confirmCheckIn' : 'confirmCompletion'
-                )}</span
-              ></label
-            >
+                )}
+              </span>
+            </label>
             <button type="submit">{t(actionKeys[action])}</button>
           </form>
         {/if}

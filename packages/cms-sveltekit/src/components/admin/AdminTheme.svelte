@@ -301,9 +301,9 @@
         {#each data.revisions as revision (revision.id)}
           <article>
             <div>
-              <strong
-                >{t('version', { number: revision.revisionNumber })}</strong
-              >
+              <strong>
+                {t('version', { number: revision.revisionNumber })}
+              </strong>
               <p>{format.date(revision.createdAt)}</p>
             </div>
             <form method="POST" action="?/restore" use:enhance>

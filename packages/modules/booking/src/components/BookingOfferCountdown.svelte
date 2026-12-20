@@ -38,15 +38,12 @@
     <strong role="status">{expiredLabel}</strong>
   {:else}
     <span>{remainingLabel}</span>
-    <strong aria-hidden="true"
-      >{String(minutes).padStart(2, '0')}:{String(seconds).padStart(
-        2,
-        '0'
-      )}</strong
-    >
-    <span class="visually-hidden" aria-live="polite"
-      >{formatRemaining(announcedMinutes)}</span
-    >
+    <strong aria-hidden="true">
+      {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+    </strong>
+    <span class="visually-hidden" aria-live="polite">
+      {formatRemaining(announcedMinutes)}
+    </span>
   {/if}
 </div>
 

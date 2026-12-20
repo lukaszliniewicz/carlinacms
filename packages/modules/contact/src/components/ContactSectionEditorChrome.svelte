@@ -98,8 +98,9 @@
     onclick={() => (editing = !editing)}
     aria-label={t('editDirectContactDetails')}
     lang={format.language}
-    ><Pencil aria-hidden="true" />{t('directContact')}</button
   >
+    <Pencil aria-hidden="true" />{t('directContact')}
+  </button>
 {:else if mode === 'notice' && editorNotice && noticeText}
   <section
     class="module-settings-notice contact-editor-notice"
@@ -114,14 +115,16 @@
     </div>
     {#if editorNotice.href.startsWith('/') && !editorNotice.href.startsWith('//')}
       <!-- eslint-disable svelte/no-navigation-without-resolve -- Only internal paths reach this branch and they use resolve(); the rule does not see through the Pathname assertion. -->
-      <a class="button-secondary" href={resolve(editorNotice.href as Pathname)}
-        >{noticeText.label} <ExternalLink aria-hidden="true" /></a
-      >
+      <a class="button-secondary" href={resolve(editorNotice.href as Pathname)}>
+        {noticeText.label}
+        <ExternalLink aria-hidden="true" />
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else}
-      <a class="button-secondary" href={editorNotice.href} rel="external"
-        >{noticeText.label} <ExternalLink aria-hidden="true" /></a
-      >
+      <a class="button-secondary" href={editorNotice.href} rel="external">
+        {noticeText.label}
+        <ExternalLink aria-hidden="true" />
+      </a>
     {/if}
   </section>
 {:else if mode === 'dialog' && editing}
@@ -137,11 +140,11 @@
           <h2 id="contact-settings-heading">{t('directContact')}</h2>
           <p>{t('directContactDescription')}</p>
         </div>
-        <button type="button" onclick={() => (editing = false)}
-          ><X aria-hidden="true" /><span class="visually-hidden"
-            >{t('closeDirectContactEditor')}</span
-          ></button
-        >
+        <button type="button" onclick={() => (editing = false)}>
+          <X aria-hidden="true" /><span class="visually-hidden">
+            {t('closeDirectContactEditor')}
+          </span>
+        </button>
       </header>
       <fieldset>
         <legend>{t('contactDetailsLegend')}</legend>
@@ -172,8 +175,9 @@
           </div>
         </div>
         <div class="field">
-          <label for="contact-phone-display">{t('displayedPhoneLabel')}</label
-          ><input
+          <label for="contact-phone-display">
+            {t('displayedPhoneLabel')}
+          </label><input
             id="contact-phone-display"
             bind:value={local.contactPhoneDisplay}
           />
@@ -198,10 +202,11 @@
         type="button"
         onclick={save}
         disabled={saving}
-        ><Save aria-hidden="true" />{saving
-          ? common('saving')
-          : t('saveDirectContact')}</button
       >
+        <Save aria-hidden="true" />{saving
+          ? common('saving')
+          : t('saveDirectContact')}
+      </button>
     </div>
   </section>
 {/if}

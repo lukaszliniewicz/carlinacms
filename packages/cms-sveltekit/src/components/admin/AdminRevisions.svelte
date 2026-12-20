@@ -109,12 +109,12 @@
       {#each revisions as revision (revision.id)}
         <li>
           <div>
-            <strong id={`version-${revision.id}`}
-              >{t('versionHeading', {
+            <strong id={`version-${revision.id}`}>
+              {t('versionHeading', {
                 number: revision.number,
                 heading: revision.heading
-              })}</strong
-            >
+              })}
+            </strong>
             <p>{when(revision.createdAt)} · {author(revision)}</p>
             {#if revision.changes.length}<p class="revision-changes">
                 {t('changedList', {
@@ -132,16 +132,18 @@
               type="button"
               aria-describedby={`version-${revision.id}`}
               onclick={() => openPreview(revision)}
-              ><Eye aria-hidden="true" />{t('preview')}</button
             >
+              <Eye aria-hidden="true" />{t('preview')}
+            </button>
             {#if canRestore}
               <button
                 class="button-secondary"
                 type="button"
                 aria-describedby={`version-${revision.id}`}
                 onclick={() => (confirming = revision)}
-                ><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
               >
+                <RotateCcw aria-hidden="true" />{t('restoreAsDraft')}
+              </button>
             {/if}
           </div>
         </li>
@@ -179,8 +181,10 @@
           onclick={() => {
             previewing = null;
             confirming = revision;
-          }}><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
+          }}
         >
+          <RotateCcw aria-hidden="true" />{t('restoreAsDraft')}
+        </button>
       {/if}
     {/snippet}
   </EditorDialog>
@@ -207,8 +211,10 @@
         class="button-secondary"
         type="button"
         disabled={restoring}
-        onclick={() => (confirming = null)}>{tc('cancel')}</button
+        onclick={() => (confirming = null)}
       >
+        {tc('cancel')}
+      </button>
       <form
         method="POST"
         action="?/restore"
@@ -223,11 +229,11 @@
       >
         <input type="hidden" name="revisionId" value={revision.id} />
         <input type="hidden" name="lockVersion" value={data.page.lockVersion} />
-        <button class="button-danger" type="submit" disabled={restoring}
-          ><RotateCcw aria-hidden="true" />{restoring
+        <button class="button-danger" type="submit" disabled={restoring}>
+          <RotateCcw aria-hidden="true" />{restoring
             ? t('restoring')
-            : t('restoreVersion', { number: revision.number })}</button
-        >
+            : t('restoreVersion', { number: revision.number })}
+        </button>
       </form>
     {/snippet}
   </EditorDialog>

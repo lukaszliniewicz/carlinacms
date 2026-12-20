@@ -53,8 +53,8 @@
     {readonly}
     onchange={(metaDescription) => onchange({ metaDescription })}
   />
-  <label class="page-panel-check" data-editor-field="excludeFromSearch"
-    ><input
+  <label class="page-panel-check" data-editor-field="excludeFromSearch">
+    <input
       type="checkbox"
       name="excludeFromSearch"
       value="true"
@@ -62,8 +62,8 @@
       disabled={readonly}
       onchange={(event) =>
         onchange({ excludeFromSearch: event.currentTarget.checked })}
-    /><span>{t('excludeFromSearch')}</span></label
-  >
+    /><span>{t('excludeFromSearch')}</span>
+  </label>
   {#if !value.excludeFromSearch}
     <figure class="search-panel-preview">
       <figcaption>{t('searchResultPreview')}</figcaption>

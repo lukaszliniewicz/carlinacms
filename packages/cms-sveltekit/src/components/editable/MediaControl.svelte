@@ -207,10 +207,11 @@
         aria-haspopup="dialog"
         aria-describedby={issues.length ? issueId : undefined}
         onclick={() => (open = true)}
-        ><ImageIcon aria-hidden="true" />{t('change', {
-          label: field.label
-        })}</button
       >
+        <ImageIcon aria-hidden="true" />{t('change', {
+          label: field.label
+        })}
+      </button>
       <FieldIssues id={issueId} {issues} />
     </span>
   {/if}
@@ -236,10 +237,11 @@
         lang={format.language}
         aria-describedby={issues.length ? issueId : undefined}
         onclick={() => (open = true)}
-        ><ImageIcon aria-hidden="true" /><span
-          >{t('add', { label: field.label })}</span
-        ></button
       >
+        <ImageIcon aria-hidden="true" /><span>
+          {t('add', { label: field.label })}
+        </span>
+      </button>
       <FieldIssues id={issueId} {issues} />
     {/if}
   </div>

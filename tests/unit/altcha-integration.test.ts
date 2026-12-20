@@ -98,8 +98,8 @@ describe('self-hosted ALTCHA integration', () => {
       schemaVersion: 1
     });
     expect(manifest.dependencies).toMatchObject({
-      altcha: '3.2.2',
-      'altcha-lib': '2.3.2'
+      altcha: '3.9.0',
+      'altcha-lib': '2.10.0'
     });
     expect(manifest.exports['./components/*']).toBe('./src/components/*');
   });

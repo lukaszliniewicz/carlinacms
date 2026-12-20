@@ -107,9 +107,9 @@
             html={managedContent.before}
             {...rendererLabels}
           />{/if}
-        {#if children}{@render children()}{:else}<span class="visually-hidden"
-            >{managedBlock?.label}</span
-          >{/if}
+        {#if children}{@render children()}{:else}<span class="visually-hidden">
+            {managedBlock?.label}
+          </span>{/if}
         {#if managedContent.after.trim()}<ContentRenderer
             html={managedContent.after}
             {...rendererLabels}

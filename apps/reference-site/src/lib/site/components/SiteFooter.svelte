@@ -29,8 +29,10 @@
       <a
         href={item.href.startsWith('/') && !item.href.startsWith('//')
           ? resolve(item.href as `/${string}`)
-          : item.href}>{item.label}</a
+          : item.href}
       >
+        {item.label}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {/each}
     <a href={resolve('/admin/login')}>Editor</a>

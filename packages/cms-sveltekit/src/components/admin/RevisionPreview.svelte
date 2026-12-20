@@ -122,9 +122,9 @@
 </script>
 
 {#snippet changedMark(key: string)}
-  {#if changed.has(key)}<span class="revision-preview-changed"
-      >{t('changed')}</span
-    >{/if}
+  {#if changed.has(key)}<span class="revision-preview-changed">
+      {t('changed')}
+    </span>{/if}
 {/snippet}
 
 <!-- Only a field defined as rich text is HTML: the server sanitises those
@@ -139,9 +139,9 @@
   {:else if typeof value === 'string'}
     {#if kind === 'rich-text'}<div class="revision-preview-rich">
         <ContentRenderer html={value} />
-      </div>{:else}<span class="revision-preview-text"
-        >{readable(value, kind)}</span
-      >{/if}
+      </div>{:else}<span class="revision-preview-text">
+        {readable(value, kind)}
+      </span>{/if}
   {:else if typeof value === 'boolean'}
     {value ? t('yes') : t('no')}
   {:else if typeof value === 'number'}
@@ -164,11 +164,10 @@
           alt={record.decorative ? '' : String(record.alt ?? '')}
         />{:else}<span class="revision-preview-empty">{t('noImage')}</span>{/if}
     {:else if 'href' in record}
-      <span class="revision-preview-text"
-        >{String(record.label ?? '') || String(record.href)}
-        <span class="revision-preview-muted">→ {String(record.href)}</span
-        ></span
-      >
+      <span class="revision-preview-text">
+        {String(record.label ?? '') || String(record.href)}
+        <span class="revision-preview-muted">→ {String(record.href)}</span>
+      </span>
     {:else}
       <dl class="revision-preview-fields">
         {#if fields}
@@ -244,9 +243,9 @@
           {#each section.rows as row (row.key)}
             <dt>
               {row.label}{@render changedMark(row.key)}
-              {#if row.hidden}<span class="revision-preview-muted"
-                  >{t('hiddenOnPage')}</span
-                >{/if}
+              {#if row.hidden}<span class="revision-preview-muted">
+                  {t('hiddenOnPage')}
+                </span>{/if}
             </dt>
             <dd>{@render showValue(row.value, row.fields, row.kind)}</dd>
           {/each}

@@ -317,12 +317,12 @@
               <ol>
                 {#each items as item, index (item.id)}
                   <li>
-                    <strong
-                      >{t('collectionItemHeading', {
+                    <strong>
+                      {t('collectionItemHeading', {
                         label: collection.itemLabel,
                         number: index + 1
-                      })}</strong
-                    >
+                      })}
+                    </strong>
                     {#if structureWritable}
                       <div>
                         {#if collection.capabilities.order}

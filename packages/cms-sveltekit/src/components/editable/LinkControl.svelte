@@ -94,10 +94,11 @@
         aria-haspopup="dialog"
         aria-describedby={issues.length ? issueId : undefined}
         onclick={() => (open = true)}
-        ><Link2 aria-hidden="true" />{current
-          ? t('edit', { label: field.label })
-          : t('add', { label: field.label })}</button
       >
+        <Link2 aria-hidden="true" />{current
+          ? t('edit', { label: field.label })
+          : t('add', { label: field.label })}
+      </button>
       <FieldIssues id={issueId} {issues} />
     </span>
   {/if}

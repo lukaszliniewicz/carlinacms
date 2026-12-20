@@ -151,8 +151,9 @@
               !purpose.notice.href.startsWith('//')
                 ? resolve(purpose.notice.href as `/${string}`)
                 : purpose.notice.href}
-              >{message(purpose.notice.labelMessageKey)}</a
             >
+              {message(purpose.notice.labelMessageKey)}
+            </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
           </div>
         {/each}
@@ -165,8 +166,10 @@
         href={links.policy.href.startsWith('/') &&
         !links.policy.href.startsWith('//')
           ? resolve(links.policy.href as `/${string}`)
-          : links.policy.href}>{message(links.policy.labelMessageKey)}</a
+          : links.policy.href}
       >
+        {message(links.policy.labelMessageKey)}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {#if links.settings}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
@@ -174,8 +177,10 @@
           href={links.settings.href.startsWith('/') &&
           !links.settings.href.startsWith('//')
             ? resolve(links.settings.href as `/${string}`)
-            : links.settings.href}>{message(links.settings.labelMessageKey)}</a
+            : links.settings.href}
         >
+          {message(links.settings.labelMessageKey)}
+        </a>
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {/if}
     </nav>

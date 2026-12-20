@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { evaluateBookingPricing } from '@carlinacms/module-booking/pricing';
 import {
@@ -589,8 +589,8 @@ describe('booking cancellation policy assessment', () => {
     });
   });
 
-  it('keeps refunds bounded and conserved while monotonic in paid amount and tier percentage', () => {
-    fc.assert(
+  it('keeps refunds bounded and conserved while monotonic in paid amount and tier percentage', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: MAX_SAFE }),
         fc.integer({ min: 0, max: MAX_SAFE }),

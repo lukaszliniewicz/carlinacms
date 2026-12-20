@@ -6,7 +6,7 @@
   "sideEffects": false,
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "files": [
     "src",
@@ -55,8 +55,8 @@
   "dependencies": {
     "@carlinacms/core": "workspace:0.12.1",
     "@carlinacms/sveltekit": "workspace:0.12.1",
-    "altcha": "3.2.2",
-    "altcha-lib": "2.3.2",
+    "altcha": "3.9.0",
+    "altcha-lib": "2.10.0",
     "drizzle-orm": "0.45.4"
   },
   "peerDependencies": {

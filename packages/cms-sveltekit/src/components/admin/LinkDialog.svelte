@@ -159,11 +159,13 @@
     {/if}
     {#if text !== 'hidden'}
       <div class="field">
-        <label for={`${uid}-text`}
-          >{t('linkText')}{#if text === 'optional'}<span
-              class="link-dialog-optional">{t('optional')}</span
-            >{/if}</label
-        >
+        <label for={`${uid}-text`}>
+          {t('linkText')}{#if text === 'optional'}<span
+              class="link-dialog-optional"
+            >
+              {t('optional')}
+            </span>{/if}
+        </label>
         <input
           id={`${uid}-text`}
           bind:this={labelInput}
@@ -211,9 +213,9 @@
                   : undefined}
               >
                 <option value="" disabled>{t('choosePage')}</option>
-                {#each pages as page (page.href)}<option value={page.href}
-                    >{page.title}</option
-                  >{/each}
+                {#each pages as page (page.href)}<option value={page.href}>
+                    {page.title}
+                  </option>{/each}
               </select>
               {#if pageHref}<p class="link-dialog-hint">{pageHref}</p>{/if}
             {:else if pages}
@@ -279,8 +281,10 @@
           onclick={() => {
             onremove();
             onclose();
-          }}>{t('removeLink')}</button
-        >{/if}
+          }}
+        >
+          {t('removeLink')}
+        </button>{/if}
       <button class="button-primary" type="submit">{t('useLink')}</button>
     </div>
   </form>

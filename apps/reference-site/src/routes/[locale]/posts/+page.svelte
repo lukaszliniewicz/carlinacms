@@ -25,9 +25,9 @@
     {#if data.tag}
       <p>
         {data.copy.tagged} <span class="post-tag">{data.tag}</span>
-        <a href={resolve(`/${data.locale}/posts` as `/${string}`)}
-          >{data.copy.allPosts}</a
-        >
+        <a href={resolve(`/${data.locale}/posts` as `/${string}`)}>
+          {data.copy.allPosts}
+        </a>
       </p>
     {/if}
   </header>
@@ -47,9 +47,9 @@
             />
           {/if}
           <div>
-            <time datetime={post.firstPublishedAt}
-              >{date(post.firstPublishedAt)}</time
-            >
+            <time datetime={post.firstPublishedAt}>
+              {date(post.firstPublishedAt)}
+            </time>
             <h2>
               <a href={resolve(post.href as `/${string}`)}>{post.title}</a>
             </h2>
@@ -64,8 +64,10 @@
       {#each Array.from({ length: pages }, (_, index) => index + 1) as page (page)}
         <a
           href={pageHref(page)}
-          aria-current={page === data.posts.page ? 'page' : undefined}>{page}</a
+          aria-current={page === data.posts.page ? 'page' : undefined}
         >
+          {page}
+        </a>
       {/each}
     </nav>
   {/if}

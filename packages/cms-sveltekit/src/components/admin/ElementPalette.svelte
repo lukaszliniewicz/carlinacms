@@ -244,11 +244,11 @@
   <aside class="element-palette" lang={format.language} aria-label={heading}>
     <header>
       <h2>{heading}</h2>
-      <button type="button" onclick={onclose}
-        ><X aria-hidden="true" /><span class="visually-hidden"
-          >{t('closePalette')}</span
-        ></button
-      >
+      <button type="button" onclick={onclose}>
+        <X aria-hidden="true" /><span class="visually-hidden">
+          {t('closePalette')}
+        </span>
+      </button>
     </header>
     {#if scopes.length > 1}
       <div
@@ -261,8 +261,10 @@
             type="button"
             class:active={scope === option}
             aria-pressed={scope === option}
-            onclick={() => onscopechange?.(option)}>{scopeLabel(option)}</button
+            onclick={() => onscopechange?.(option)}
           >
+            {scopeLabel(option)}
+          </button>
         {/each}
       </div>
     {/if}
@@ -288,11 +290,11 @@
                 aria-hidden="true"
               ></span>
               <FileUp aria-hidden="true" />
-              <span
-                ><strong>{t('wordDocument')}</strong><small
-                  >{t('wordDocumentDescription')}</small
-                ></span
-              >
+              <span>
+                <strong>{t('wordDocument')}</strong><small>
+                  {t('wordDocumentDescription')}
+                </small>
+              </span>
               <Plus class="element-palette-add" aria-hidden="true" />
             </button>
           </div>
@@ -319,9 +321,9 @@
                 onpointerdown={(event) => startPointer(event, element.kind)}
                 onclick={() => pick(element.kind)}
               >
-                <span class="element-palette-drag"
-                  ><GripVertical aria-hidden="true" /></span
-                >
+                <span class="element-palette-drag">
+                  <GripVertical aria-hidden="true" />
+                </span>
                 {#if element.kind === 'paragraph'}<Pilcrow aria-hidden="true" />
                 {:else if element.kind === 'heading2'}<Heading2
                     aria-hidden="true"
@@ -362,13 +364,13 @@
                     aria-hidden="true"
                   />
                 {:else}<Users aria-hidden="true" />{/if}
-                <span
-                  ><strong>{elementLabel(element)}</strong><small
-                    >{disabled(element.kind)
+                <span>
+                  <strong>{elementLabel(element)}</strong><small>
+                    {disabled(element.kind)
                       ? t('alreadyOnPage')
-                      : elementDescription(element)}</small
-                  ></span
-                >
+                      : elementDescription(element)}
+                  </small>
+                </span>
                 <Plus class="element-palette-add" aria-hidden="true" />
               </button>
             {/each}

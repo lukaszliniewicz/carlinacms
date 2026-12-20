@@ -67,13 +67,13 @@
   };
 </script>
 
-<svelte:head
-  ><title
+<svelte:head>
+  <title
     >{data.editorName
       ? t('pageTitle', { editorName: data.editorName })
       : t('pageTitleFallback')}</title
-  ></svelte:head
->
+  >
+</svelte:head>
 <header class="admin-page-heading">
   <div>
     <p class="eyebrow">{t('eyebrow')}</p>
@@ -186,11 +186,11 @@
               value={data.ownAuthor?.personReference ?? ''}
             />
           {/if}
-          <button class="button-secondary" type="submit"
-            >{t('saveProfileInLanguage', {
+          <button class="button-secondary" type="submit">
+            {t('saveProfileInLanguage', {
               language: localeName(locale.code)
-            })}</button
-          >
+            })}
+          </button>
         </form>
       {/each}
     </div>
@@ -219,12 +219,12 @@
       />
     </div>
     <div class="field">
-      <label for="article-slug"
-        >{t('addressAfter', {
+      <label for="article-slug">
+        {t('addressAfter', {
           code: data.primaryLocale,
           newsSlug: data.newsSlug
-        })}</label
-      ><input
+        })}
+      </label><input
         id="article-slug"
         name="slug"
         value={form?.values?.slug ?? ''}
@@ -236,12 +236,12 @@
     <div class="field">
       <label for="article-attribution">{t('authorship')}</label>
       <select id="article-attribution" name="attributionMode">
-        {#if data.ownAuthor}<option value="profile" selected
-            >{t('fullAuthorProfile')}</option
-          >{/if}
-        <option value="byline" selected={!data.ownAuthor}
-          >{t('nameOnly')}</option
-        >
+        {#if data.ownAuthor}<option value="profile" selected>
+            {t('fullAuthorProfile')}
+          </option>{/if}
+        <option value="byline" selected={!data.ownAuthor}>
+          {t('nameOnly')}
+        </option>
         <option value="none">{t('noAuthorAttribution')}</option>
       </select>
     </div>
@@ -273,13 +273,13 @@
         required>{form?.values?.introduction ?? ''}</textarea
       >
     </div>
-    <label class="checkbox-field"
-      ><input type="checkbox" name="featured" />
-      {t('featureThisArticle')}</label
-    >
-    <button class="button-primary" type="submit"
-      >{t('createArticleDraft')}</button
-    >
+    <label class="checkbox-field">
+      <input type="checkbox" name="featured" />
+      {t('featureThisArticle')}
+    </label>
+    <button class="button-primary" type="submit">
+      {t('createArticleDraft')}
+    </button>
   </form>
 </section>
 
@@ -297,15 +297,15 @@
         <article class:archived-entry={Boolean(group.entry?.archivedAt)}>
           <header>
             <div>
-              <span class="language-chip"
-                >{group.entry?.featured
+              <span class="language-chip">
+                {group.entry?.featured
                   ? group.entry?.archivedAt
                     ? t('featuredArchived')
                     : t('featuredArticle')
                   : group.entry?.archivedAt
                     ? t('archived')
-                    : t('article')}</span
-              >
+                    : t('article')}
+              </span>
               <h3>{source?.h1 ?? t('originalMissing')}</h3>
               {#if group.entry?.firstPublishedAt}<p>
                   {t('firstPublished', {
@@ -317,8 +317,10 @@
                 class="button-secondary"
                 href={resolve(
                   `/admin/edit/${source.locale}/${source.slug}` as `/${string}`
-                )}>{t('openSideBySide')}</a
-              >{/if}
+                )}
+              >
+                {t('openSideBySide')}
+              </a>{/if}
           </header>
           <form method="POST" action="?/metadata" class="article-metadata-form">
             <input type="hidden" name="pageGroupId" value={group.id} /><input
@@ -326,58 +328,62 @@
               name="lockVersion"
               value={group.entry?.lockVersion ?? 1}
             />
-            <label
-              >{t('authorship')}
+            <label>
+              {t('authorship')}
               <select name="attributionMode">
                 <option
                   value="none"
                   selected={group.entry?.attributionMode === 'none'}
-                  >{t('noAuthorAttribution')}</option
                 >
+                  {t('noAuthorAttribution')}
+                </option>
                 <option
                   value="byline"
                   selected={group.entry?.attributionMode === 'byline' ||
                     (!group.entry?.attributionMode && group.entry?.authorName)}
-                  >{t('nameOnly')}</option
                 >
+                  {t('nameOnly')}
+                </option>
                 <option
                   value="profile"
                   selected={group.entry?.attributionMode === 'profile'}
-                  >{t('fullAuthorProfile')}</option
                 >
+                  {t('fullAuthorProfile')}
+                </option>
               </select>
             </label>
-            <label
-              >{t('authorProfile')}
+            <label>
+              {t('authorProfile')}
               <select name="authorProfileId">
                 <option value="">{t('noProfile')}</option>
                 {#each data.authors as author (author.id)}
                   <option
                     value={author.id}
                     selected={author.id === group.entry?.authorProfileId}
-                    >{authorLabel(author)}</option
                   >
+                    {authorLabel(author)}
+                  </option>
                 {/each}
               </select>
             </label>
-            <label
-              >{t('authorNameWithoutProfile')}<input
+            <label>
+              {t('authorNameWithoutProfile')}<input
                 name="authorName"
                 value={group.entry?.authorName ?? ''}
                 maxlength="180"
-              /></label
-            >
-            <label class="checkbox-field"
-              ><input
+              />
+            </label>
+            <label class="checkbox-field">
+              <input
                 type="checkbox"
                 name="featured"
                 checked={group.entry?.featured}
               />
-              {t('featured')}</label
-            >
-            <button class="button-secondary" type="submit"
-              >{t('saveArticleDetails')}</button
-            >
+              {t('featured')}
+            </label>
+            <button class="button-secondary" type="submit">
+              {t('saveArticleDetails')}
+            </button>
           </form>
           <div class="article-locale-list">
             {#each data.locales as locale (locale.code)}
@@ -390,26 +396,34 @@
                 )}
                 <section>
                   <div>
-                    <strong>{localeName(locale.code, 'standalone')}</strong
-                    ><span
+                    <strong>
+                      {localeName(locale.code, 'standalone')}
+                    </strong><span
                       class={`status-pill status-${page.isLive ? 'published' : 'draft'}`}
-                      >{page.isLive
+                    >
+                      {page.isLive
                         ? page.hasUnpublishedChanges
                           ? t('publishedWithDraftChanges')
                           : t('published')
-                        : t('notPublished')}</span
-                    ><span>/{page.locale}/{data.newsSlug}/{page.slug}</span>
+                        : t('notPublished')}
+                    </span><span>
+                      /{page.locale}/{data.newsSlug}/{page.slug}
+                    </span>
                   </div>
                   <div class="paired-actions">
                     <a
                       href={resolve(
                         `/admin/edit/${page.locale}/${page.slug}${page.sourcePageId ? '?translation=1' : ''}` as `/${string}`
-                      )}>{common('edit')}</a
-                    ><a
+                      )}
+                    >
+                      {common('edit')}
+                    </a><a
                       href={resolve(
                         `/${page.locale}/${data.newsSlug}/${page.slug}?edit=1` as `/${string}`
-                      )}>{t('preview')}</a
+                      )}
                     >
+                      {t('preview')}
+                    </a>
                   </div>
                   {#if schedule}<p class="schedule-notice">
                       {t('scheduledFor', {
@@ -429,9 +443,9 @@
                         type="hidden"
                         name="scheduleVersion"
                         value={page.scheduleVersion ?? schedule.version ?? 0}
-                      /><button class="text-button" type="submit"
-                        >{t('cancelSchedule')}</button
-                      >
+                      /><button class="text-button" type="submit">
+                        {t('cancelSchedule')}
+                      </button>
                     </form>
                   {:else if data.canPublish ?? data.isAdmin}<form
                       method="POST"
@@ -451,20 +465,21 @@
                         type="hidden"
                         name="scheduleVersion"
                         value={page.scheduleVersion ?? 0}
-                      /><input type="hidden" name="publishAtIso" /><label
-                        >{t('publishAtLocalTime')}<input
+                      /><input type="hidden" name="publishAtIso" /><label>
+                        {t('publishAtLocalTime')}<input
                           type="datetime-local"
                           name="publishAt"
                           required
-                        /></label
-                      >{#if translationNeedsReview && data.translationReviewPolicy === 'advisory'}<label
+                        />
+                      </label>{#if translationNeedsReview && data.translationReviewPolicy === 'advisory'}<label
                           class="check-field"
-                          ><input
+                        >
+                          <input
                             type="checkbox"
                             name="reviewDecision"
                             value="publish_anyway"
-                          /><span>{t('scheduleDespiteReview')}</span></label
-                        >{:else if translationNeedsReview && data.translationReviewPolicy === 'required'}<p
+                          /><span>{t('scheduleDespiteReview')}</span>
+                        </label>{:else if translationNeedsReview && data.translationReviewPolicy === 'required'}<p
                           class="schedule-notice"
                         >
                           {t('completeTranslationReview')}
@@ -473,8 +488,9 @@
                         type="submit"
                         disabled={translationNeedsReview &&
                           data.translationReviewPolicy === 'required'}
-                        >{t('schedule')}</button
                       >
+                        {t('schedule')}
+                      </button>
                     </form>{/if}
                   {#if (data.canPublish ?? data.isAdmin) && page.isLive}<form
                       method="POST"
@@ -488,18 +504,19 @@
                         type="hidden"
                         name="lockVersion"
                         value={page.lockVersion}
-                      /><button class="text-button danger-text" type="submit"
-                        >{t('unpublish')}</button
-                      >
+                      /><button class="text-button danger-text" type="submit">
+                        {t('unpublish')}
+                      </button>
                     </form>{/if}
                 </section>
               {:else if source && locale.code !== data.primaryLocale}
                 <section>
                   <div>
-                    <strong>{localeName(locale.code, 'standalone')}</strong
-                    ><span class="translation-pill translation-missing"
-                      >{t('noTranslationYet')}</span
-                    >
+                    <strong>
+                      {localeName(locale.code, 'standalone')}
+                    </strong><span class="translation-pill translation-missing">
+                      {t('noTranslationYet')}
+                    </span>
                   </div>
                   <form
                     method="POST"
@@ -515,12 +532,12 @@
                       name="targetLocale"
                       value={locale.code}
                     />
-                    <label for={`article-slug-${group.id}-${locale.code}`}
-                      >{t('addressAfter', {
+                    <label for={`article-slug-${group.id}-${locale.code}`}>
+                      {t('addressAfter', {
                         code: locale.code,
                         newsSlug: data.newsSlug
-                      })}</label
-                    >
+                      })}
+                    </label>
                     <input
                       id={`article-slug-${group.id}-${locale.code}`}
                       name="targetSlug"
@@ -528,11 +545,11 @@
                       placeholder={t('translatedAddressPlaceholder')}
                       required
                     />
-                    <button class="button-secondary" type="submit"
-                      >{t('createTranslationInLanguage', {
+                    <button class="button-secondary" type="submit">
+                      {t('createTranslationInLanguage', {
                         language: localeName(locale.code)
-                      })}</button
-                    >
+                      })}
+                    </button>
                   </form>
                 </section>
               {/if}
@@ -550,11 +567,11 @@
                 type="hidden"
                 name="archived"
                 value={group.entry?.archivedAt ? 'false' : 'true'}
-              /><button class="text-button danger-text" type="submit"
-                >{group.entry?.archivedAt
+              /><button class="text-button danger-text" type="submit">
+                {group.entry?.archivedAt
                   ? t('restoreArticle')
-                  : t('archiveArticle')}</button
-              >
+                  : t('archiveArticle')}
+              </button>
             </form>{/if}
         </article>
       {/each}

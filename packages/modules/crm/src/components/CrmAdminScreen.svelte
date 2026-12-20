@@ -437,8 +437,9 @@
   <a
     class="button-secondary"
     href={resolve(crmHref({ clearParty: true }) as `/${string}`)}
-    >{t('newParty')}</a
   >
+    {t('newParty')}
+  </a>
 </header>
 
 {#if data.error}<p class="error-summary" role="alert">{data.error}</p>{/if}
@@ -481,8 +482,7 @@
     <details>
       <summary>{t('submittedRelationships')}</summary>
       <ul>
-        {#each form.relationshipValues.relationships ?? [] as relationship, index (index)}<li
-          >
+        {#each form.relationshipValues.relationships ?? [] as relationship, index (index)}<li>
             <code>{relationship.relationType || t('emptyType')}</code> →
             <code>{relationship.targetPartyId || t('emptyParty')}</code>
           </li>{/each}
@@ -501,22 +501,24 @@
       <span>{t('partiesShown', { count: data.page?.items?.length ?? 0 })}</span>
     </header>
     <form method="GET" class="crm-filters">
-      <label
-        >{t('kindLabel')}<select name="kind" value={data.filters?.kind ?? ''}
-          ><option value="">{t('all')}</option><option value="person"
-            >{t('people')}</option
-          ><option value="organization">{t('organisations')}</option></select
-        ></label
-      >
-      <label
-        >{t('stateLabel')}<select name="state" value={data.filters?.state ?? ''}
-          ><option value="">{t('all')}</option><option value="active"
-            >{t('stateActive')}</option
-          ><option value="restricted">{t('stateRestricted')}</option><option
-            value="anonymized">{t('stateAnonymised')}</option
-          ><option value="merged">{t('stateMerged')}</option></select
-        ></label
-      >
+      <label>
+        {t('kindLabel')}<select name="kind" value={data.filters?.kind ?? ''}>
+          <option value="">{t('all')}</option><option value="person">
+            {t('people')}
+          </option><option value="organization">{t('organisations')}</option>
+        </select>
+      </label>
+      <label>
+        {t('stateLabel')}<select name="state" value={data.filters?.state ?? ''}>
+          <option value="">{t('all')}</option><option value="active">
+            {t('stateActive')}
+          </option><option value="restricted">
+            {t('stateRestricted')}
+          </option><option value="anonymized">
+            {t('stateAnonymised')}
+          </option><option value="merged">{t('stateMerged')}</option>
+        </select>
+      </label>
       {#if data.filters?.limit}<input
           type="hidden"
           name="limit"
@@ -531,14 +533,15 @@
             <a
               class:current={party.id === data.selected?.id}
               href={resolve(crmHref({ partyId: party.id }) as `/${string}`)}
-              ><span
-                ><strong>{party.displayName}</strong><small
-                  >{partyKindLabel(party.kind)}</small
-                ></span
-              ><span class="crm-state" data-state={party.state}
-                >{partyStateLabel(party.state)}</span
-              ></a
             >
+              <span>
+                <strong>{party.displayName}</strong><small>
+                  {partyKindLabel(party.kind)}
+                </small>
+              </span><span class="crm-state" data-state={party.state}>
+                {partyStateLabel(party.state)}
+              </span>
+            </a>
           </li>
         {/each}
       </ul>
@@ -547,8 +550,10 @@
         class="button-secondary"
         href={resolve(
           crmHref({ cursor: data.page.nextCursor }) as `/${string}`
-        )}>{t('loadMore')}</a
-      >{/if}
+        )}
+      >
+        {t('loadMore')}
+      </a>{/if}
   </aside>
 
   <main class="crm-editor" aria-live="polite">
@@ -579,8 +584,10 @@
                   crmHref({
                     partyId: data.selected.canonicalPartyId
                   }) as `/${string}`
-                )}>{t('openSurvivingParty')}</a
-              >{/if}
+                )}
+              >
+                {t('openSurvivingParty')}
+              </a>{/if}
           </aside>
         {/if}
         <form
@@ -599,13 +606,11 @@
             {@render PartyFields(editDraft)}
           </fieldset>
           {#if data.selected.editable}<div class="editor-actions">
-              <button class="button-primary" type="submit"
-                >{t('saveChanges')}</button
-              ><span
-                >{partyDirty
-                  ? t('unsavedPartyChanges')
-                  : t('savedVersion')}</span
-              >
+              <button class="button-primary" type="submit">
+                {t('saveChanges')}
+              </button><span>
+                {partyDirty ? t('unsavedPartyChanges') : t('savedVersion')}
+              </span>
             </div>{/if}
         </form>
       </section>
@@ -625,13 +630,13 @@
             {#each data.interactions?.items ?? [] as interaction (interaction.id)}
               <li>
                 <header>
-                  <strong>{interaction.title}</strong><small
-                    >{interactionKindLabel(interaction.kind)} ·
-                    <time datetime={interaction.occurredAt}
-                      >{format.date(interaction.occurredAt, utcTime)}</time
-                    >
-                    · {interaction.actorId ?? t('systemActor')}</small
-                  >
+                  <strong>{interaction.title}</strong><small>
+                    {interactionKindLabel(interaction.kind)} ·
+                    <time datetime={interaction.occurredAt}>
+                      {format.date(interaction.occurredAt, utcTime)}
+                    </time>
+                    · {interaction.actorId ?? t('systemActor')}
+                  </small>
                 </header>
                 <p>{interaction.body}</p>
               </li>
@@ -646,8 +651,10 @@
                   partyId: data.selected.id,
                   interactionCursor: data.interactions.nextCursor
                 }) as `/${string}`
-              )}>{t('loadMore')}</a
-            >{/if}
+              )}
+            >
+              {t('loadMore')}
+            </a>{/if}
           <form
             method="POST"
             action="?/createInteraction"
@@ -661,26 +668,26 @@
               value={form?.noteValues?.interactionRequestId ??
                 data.interactionRequestId}
             />
-            <label
-              >{t('noteTitle')}<input
+            <label>
+              {t('noteTitle')}<input
                 name="interactionTitle"
                 bind:value={noteDraft.title}
                 required
                 maxlength="255"
-              /></label
-            >
-            <label
-              >{t('noteBody')}<textarea
+              />
+            </label>
+            <label>
+              {t('noteBody')}<textarea
                 name="interactionBody"
                 bind:value={noteDraft.body}
                 required
                 maxlength="12000"
-                rows="5"></textarea></label
-            >
+                rows="5"></textarea>
+            </label>
             <div class="editor-actions">
-              <button class="button-primary" type="submit"
-                >{t('addNote')}</button
-              ><span>{noteDirty ? t('unsavedNote') : ''}</span>
+              <button class="button-primary" type="submit">
+                {t('addNote')}
+              </button><span>{noteDirty ? t('unsavedNote') : ''}</span>
             </div>
           </form>
         </section>
@@ -713,15 +720,14 @@
                   </p>
                   {#if data.associations.configurationDrift.tagKeyCount}
                     <details>
-                      <summary
-                        >{t('legacyTagKeys', {
+                      <summary>
+                        {t('legacyTagKeys', {
                           count:
                             data.associations.configurationDrift.tagKeyCount
-                        })}</summary
-                      >
+                        })}
+                      </summary>
                       <ul>
-                        {#each data.associations.configurationDrift.tagKeys as key (key)}<li
-                          >
+                        {#each data.associations.configurationDrift.tagKeys as key (key)}<li>
                             <code>{key}</code>
                           </li>{/each}
                       </ul>
@@ -729,16 +735,15 @@
                   {/if}
                   {#if data.associations.configurationDrift.outgoingRelationshipTypeCount}
                     <details>
-                      <summary
-                        >{t('legacyOutgoingRelationshipTypes', {
+                      <summary>
+                        {t('legacyOutgoingRelationshipTypes', {
                           count:
                             data.associations.configurationDrift
                               .outgoingRelationshipTypeCount
-                        })}</summary
-                      >
+                        })}
+                      </summary>
                       <ul>
-                        {#each data.associations.configurationDrift.outgoingRelationshipTypes as key (key)}<li
-                          >
+                        {#each data.associations.configurationDrift.outgoingRelationshipTypes as key (key)}<li>
                             <code>{key}</code>
                           </li>{/each}
                       </ul>
@@ -746,16 +751,15 @@
                   {/if}
                   {#if data.associations.configurationDrift.incomingRelationshipTypeCount}
                     <details>
-                      <summary
-                        >{t('legacyIncomingRelationshipTypes', {
+                      <summary>
+                        {t('legacyIncomingRelationshipTypes', {
                           count:
                             data.associations.configurationDrift
                               .incomingRelationshipTypeCount
-                        })}</summary
-                      >
+                        })}
+                      </summary>
                       <ul>
-                        {#each data.associations.configurationDrift.incomingRelationshipTypes as key (key)}<li
-                          >
+                        {#each data.associations.configurationDrift.incomingRelationshipTypes as key (key)}<li>
                             <code>{key}</code>
                           </li>{/each}
                       </ul>
@@ -786,43 +790,43 @@
                       name="associationRecoveryRequired"
                       value="true"
                     />
-                    <label class="check-field"
-                      ><input
+                    <label class="check-field">
+                      <input
                         type="checkbox"
                         name="associationRecoveryReviewed"
                         value="true"
                         required
-                      />{t('tagReviewLabel')}</label
-                    >
+                      />{t('tagReviewLabel')}
+                    </label>
                   {/if}
                   <fieldset>
                     <legend>
                       {t('tagsLegend', { count: tagDraft.length })}
                     </legend>
                     {#each data.associations.tagOptions ?? [] as tag (tag.key)}
-                      <label class="tag-option"
-                        ><input
+                      <label class="tag-option">
+                        <input
                           type="checkbox"
                           name="tagKey"
                           value={tag.key}
                           checked={tagDraft.includes(tag.key)}
                           onchange={(event) => toggleTag(event, tag.key)}
-                        />{tag.label}</label
-                      >
+                        />{tag.label}
+                      </label>
                     {:else}<p class="crm-empty-state">
                         {t('noTagsConfigured')}
                       </p>{/each}
                   </fieldset>
                   <div class="editor-actions">
-                    <button class="button-primary" type="submit"
-                      >{t('saveTags')}</button
-                    ><span
-                      >{tagRecoveryRequiresReview
+                    <button class="button-primary" type="submit">
+                      {t('saveTags')}
+                    </button><span>
+                      {tagRecoveryRequiresReview
                         ? t('confirmTagReviewOrChange')
                         : tagDirty
                           ? t('unsavedTagChanges')
-                          : ''}</span
-                    >
+                          : ''}
+                    </span>
                   </div>
                 </form>
               {/if}
@@ -852,14 +856,14 @@
                       name="associationRecoveryRequired"
                       value="true"
                     />
-                    <label class="check-field"
-                      ><input
+                    <label class="check-field">
+                      <input
                         type="checkbox"
                         name="associationRecoveryReviewed"
                         value="true"
                         required
-                      />{t('relationshipReviewLabel')}</label
-                    >
+                      />{t('relationshipReviewLabel')}
+                    </label>
                   {/if}
                   <fieldset>
                     <legend>
@@ -869,38 +873,44 @@
                     </legend>
                     {#each relationshipDraft as relationship, index (relationship)}
                       <div class="crm-row association-row">
-                        <label
-                          >{t('relationshipLabel')}<select
+                        <label>
+                          {t('relationshipLabel')}<select
                             name="relationshipType"
                             bind:value={relationship.relationType}
-                            ><option value="" disabled
-                              >{t('chooseRelationship')}</option
-                            >{#each data.associations.relationshipTypeOptions ?? [] as type (type.key)}<option
-                                value={type.key}>{type.sourceLabel}</option
-                              >{/each}</select
-                          ></label
-                        >
-                        <label
-                          >{t('activeParty')}<select
+                          >
+                            <option value="" disabled>
+                              {t('chooseRelationship')}
+                            </option>{#each data.associations.relationshipTypeOptions ?? [] as type (type.key)}<option
+                                value={type.key}
+                              >
+                                {type.sourceLabel}
+                              </option>{/each}
+                          </select>
+                        </label>
+                        <label>
+                          {t('activeParty')}<select
                             name="relationshipTargetPartyId"
                             bind:value={relationship.targetPartyId}
-                            ><option value="" disabled
-                              >{t('chooseParty')}</option
-                            >{#each relationshipParties() as party (party.id)}<option
+                          >
+                            <option value="" disabled>
+                              {t('chooseParty')}
+                            </option>{#each relationshipParties() as party (party.id)}<option
                                 value={party.id}
-                                >{t('partyWithKind', {
+                              >
+                                {t('partyWithKind', {
                                   name: party.displayName,
                                   kind: partyKindLabel(party.kind)
-                                })}</option
-                              >{/each}</select
-                          ></label
-                        >
+                                })}
+                              </option>{/each}
+                          </select>
+                        </label>
                         <div class="row-actions">
                           <button
                             type="button"
                             onclick={() => removeRelationship(index)}
-                            >{t('removeRelationship')}</button
                           >
+                            {t('removeRelationship')}
+                          </button>
                         </div>
                       </div>
                     {:else}<p class="crm-empty-state">
@@ -909,27 +919,28 @@
                     <button
                       type="button"
                       class="button-secondary"
-                      onclick={addRelationship}>{t('addRelationship')}</button
+                      onclick={addRelationship}
                     >
+                      {t('addRelationship')}
+                    </button>
                   </fieldset>
                   <div class="editor-actions">
-                    <button class="button-primary" type="submit"
-                      >{t('saveRelationships')}</button
-                    ><span
-                      >{relationshipRecoveryRequiresReview
+                    <button class="button-primary" type="submit">
+                      {t('saveRelationships')}
+                    </button><span>
+                      {relationshipRecoveryRequiresReview
                         ? t('confirmRelationshipReviewOrChange')
                         : relationshipDirty
                           ? t('unsavedRelationshipChanges')
-                          : ''}</span
-                    >
+                          : ''}
+                    </span>
                   </div>
                 </form>
               {/if}
               <div class="crm-incoming">
                 <h3>{t('incomingRelationshipsHeading')}</h3>
                 <ul>
-                  {#each data.associations.incoming ?? [] as link (`${link.relationType}:${link.relatedPartyId}`)}<li
-                    >
+                  {#each data.associations.incoming ?? [] as link (`${link.relationType}:${link.relatedPartyId}`)}<li>
                       <strong>{link.label}</strong> · {link.relatedDisplayName}
                       <small>({partyKindLabel(link.relatedKind)})</small>
                     </li>{:else}<li class="crm-empty-state">
@@ -969,8 +980,9 @@
               <article>
                 <h3>{t('survivingPartyHeading')}</h3>
                 <p>
-                  <strong>{survivor?.displayName ?? t('activeParty')}</strong
-                  ><br />{t('kindVersionSummary', {
+                  <strong>
+                    {survivor?.displayName ?? t('activeParty')}
+                  </strong><br />{t('kindVersionSummary', {
                     kind: partyKindLabel(survivor?.kind ?? data.selected.kind)
                   })}
                 </p>
@@ -1070,18 +1082,18 @@
                 name="requestId"
                 value={form.mergeReview.requestId}
               />
-              <label class="check-field"
-                ><input
+              <label class="check-field">
+                <input
                   type="checkbox"
                   name="mergeAcknowledged"
                   value="true"
                   required
-                />{t('mergeAcknowledgement')}</label
-              >
+                />{t('mergeAcknowledgement')}
+              </label>
               <div class="editor-actions">
-                <button class="button-danger" type="submit"
-                  >{t('applyMerge')}</button
-                >
+                <button class="button-danger" type="submit">
+                  {t('applyMerge')}
+                </button>
               </div>
             </form>
           {:else}
@@ -1097,50 +1109,53 @@
                 value={form?.mergeValues?.prepareRequestId ??
                   data.mergePrepareRequestId}
               />
-              <label
-                >{t(
+              <label>
+                {t(
                   data.selected.kind === 'person'
                     ? 'mergeWithActivePerson'
                     : 'mergeWithActiveOrganisation'
-                )}<select name="candidatePartyId" required
-                  ><option
+                )}<select name="candidatePartyId" required>
+                  <option
                     value=""
                     selected={!form?.mergeValues?.candidatePartyId}
-                    >{t('chooseActiveParty')}</option
-                  >{#each data.mergeCandidates ?? [] as candidate (candidate.id)}{#if candidate.id !== data.selected.id}<option
+                  >
+                    {t('chooseActiveParty')}
+                  </option>{#each data.mergeCandidates ?? [] as candidate (candidate.id)}{#if candidate.id !== data.selected.id}<option
                         value={candidate.id}
                         selected={form?.mergeValues?.candidatePartyId ===
                           candidate.id}
-                        >{t('candidateVersionOption', {
+                      >
+                        {t('candidateVersionOption', {
                           name: candidate.displayName
-                        })}</option
-                      >{/if}{/each}</select
-                ></label
-              >
+                        })}
+                      </option>{/if}{/each}
+                </select>
+              </label>
               <fieldset>
                 <legend>{t('survivingRecordLegend')}</legend><label
                   class="check-field"
-                  ><input
+                >
+                  <input
                     type="radio"
                     name="survivorChoice"
                     value="selected"
                     checked={form?.mergeValues?.survivorChoice !== 'candidate'}
                   />{t('selectedPartyName', {
                     name: data.selected.displayName
-                  })}</label
-                ><label class="check-field"
-                  ><input
+                  })}
+                </label><label class="check-field">
+                  <input
                     type="radio"
                     name="survivorChoice"
                     value="candidate"
                     checked={form?.mergeValues?.survivorChoice === 'candidate'}
-                  />{t('chosenCandidate')}</label
-                >
+                  />{t('chosenCandidate')}
+                </label>
               </fieldset>
               <div class="editor-actions">
-                <button class="button-danger" type="submit"
-                  >{t('prepareMergeReview')}</button
-                >
+                <button class="button-danger" type="submit">
+                  {t('prepareMergeReview')}
+                </button>
               </div>
             </form>
           {/if}
@@ -1171,10 +1186,12 @@
             <button
               class="button-secondary"
               type="submit"
-              formaction="?/findCandidates">{t('checkExactDuplicates')}</button
-            ><button class="button-primary" type="submit"
-              >{t('createParty')}</button
+              formaction="?/findCandidates"
             >
+              {t('checkExactDuplicates')}
+            </button><button class="button-primary" type="submit">
+              {t('createParty')}
+            </button>
           </div>
         </form>
         {#if form?.data?.length}<section
@@ -1189,8 +1206,10 @@
                       crmHref({
                         partyId: candidate.id
                       }) as `/${string}`
-                    )}>{candidate.displayName}</a
+                    )}
                   >
+                    {candidate.displayName}
+                  </a>
                   · {candidateReasons(candidate.reasonCodes)}
                 </li>{/each}
             </ul>
@@ -1202,178 +1221,204 @@
 
 {#snippet PartyFields(draft: Draft)}
   <fieldset class="crm-party-fields">
-    <legend>{t('partyLegend')}</legend><label
-      >{t('typeLabel')}<select name="kind" bind:value={draft.kind}
-        ><option value="person">{t('person')}</option><option
-          value="organization">{t('organisation')}</option
-        ></select
-      ></label
-    >
+    <legend>{t('partyLegend')}</legend><label>
+      {t('typeLabel')}<select name="kind" bind:value={draft.kind}>
+        <option value="person">{t('person')}</option><option
+          value="organization"
+        >
+          {t('organisation')}
+        </option>
+      </select>
+    </label>
   </fieldset>
   <fieldset class="crm-repeat">
-    <legend>{t('namesLabel')}</legend
-    >{#each draft.names as name, index (name)}<div class="crm-row">
-        <label
-          >{t('displayNameLabel')}<input
+    <legend>
+      {t('namesLabel')}
+    </legend>{#each draft.names as name, index (name)}<div class="crm-row">
+        <label>
+          {t('displayNameLabel')}<input
             name="nameDisplay"
             bind:value={name.display}
             autocomplete="name"
-          /></label
-        ><label
-          >{t('givenNameLabel')}<input
+          />
+        </label><label>
+          {t('givenNameLabel')}<input
             name="nameGiven"
             bind:value={name.given}
             autocomplete="given-name"
-          /></label
-        ><label
-          >{t('familyNameLabel')}<input
+          />
+        </label><label>
+          {t('familyNameLabel')}<input
             name="nameFamily"
             bind:value={name.family}
             autocomplete="family-name"
-          /></label
-        ><label
-          >{t('organisation')}<input
+          />
+        </label><label>
+          {t('organisation')}<input
             name="nameOrganization"
             bind:value={name.organization}
             autocomplete="organization"
-          /></label
-        >
+          />
+        </label>
         <div class="row-actions">
           <button
             type="button"
             onclick={() => (draft.names = move(draft.names, index, -1))}
-            disabled={index === 0}>{t('moveUp')}</button
-          ><button
+            disabled={index === 0}
+          >
+            {t('moveUp')}
+          </button><button
             type="button"
             onclick={() => (draft.names = move(draft.names, index, 1))}
-            disabled={index === draft.names.length - 1}>{t('moveDown')}</button
-          ><button
+            disabled={index === draft.names.length - 1}
+          >
+            {t('moveDown')}
+          </button><button
             type="button"
             onclick={() => (draft.names = remove(draft.names, index))}
-            >{tc('remove')}</button
           >
+            {tc('remove')}
+          </button>
         </div>
       </div>{/each}<button
       type="button"
       class="button-secondary"
-      onclick={() => addName(draft)}>{t('addName')}</button
+      onclick={() => addName(draft)}
     >
+      {t('addName')}
+    </button>
   </fieldset>
   <fieldset class="crm-repeat">
-    <legend>{t('contactPointsLabel')}</legend
-    >{#each draft.contactPoints as contact, index (contact)}<div
+    <legend>
+      {t('contactPointsLabel')}
+    </legend>{#each draft.contactPoints as contact, index (contact)}<div
         class="crm-row"
       >
-        <label
-          >{t('typeLabel')}<select name="contactKind" bind:value={contact.kind}
-            ><option value="email">{t('email')}</option><option value="phone"
-              >{t('phone')}</option
-            ></select
-          ></label
-        ><label
-          >{t('valueLabel')}<input
+        <label>
+          {t('typeLabel')}<select name="contactKind" bind:value={contact.kind}>
+            <option value="email">{t('email')}</option><option value="phone">
+              {t('phone')}
+            </option>
+          </select>
+        </label><label>
+          {t('valueLabel')}<input
             name="contactValue"
             bind:value={contact.value}
             required
             autocomplete={contact.kind === 'email' ? 'email' : 'tel'}
-          /></label
-        ><label class="check-field"
-          ><input
+          />
+        </label><label class="check-field">
+          <input
             type="checkbox"
             name={`contactVerified-${index}`}
             value="true"
             bind:checked={contact.verified}
-          />{t('verifiedLabel')}</label
-        >
+          />{t('verifiedLabel')}
+        </label>
         <div class="row-actions">
           <button
             type="button"
             onclick={() =>
               (draft.contactPoints = move(draft.contactPoints, index, -1))}
-            disabled={index === 0}>{t('moveUp')}</button
-          ><button
+            disabled={index === 0}
+          >
+            {t('moveUp')}
+          </button><button
             type="button"
             onclick={() =>
               (draft.contactPoints = move(draft.contactPoints, index, 1))}
             disabled={index === draft.contactPoints.length - 1}
-            >{t('moveDown')}</button
-          ><button
+          >
+            {t('moveDown')}
+          </button><button
             type="button"
             onclick={() =>
               (draft.contactPoints = remove(draft.contactPoints, index, 0))}
-            >{tc('remove')}</button
           >
+            {tc('remove')}
+          </button>
         </div>
       </div>{/each}<button
       type="button"
       class="button-secondary"
-      onclick={() => addContact(draft)}>{t('addContact')}</button
+      onclick={() => addContact(draft)}
     >
+      {t('addContact')}
+    </button>
   </fieldset>
   <fieldset class="crm-repeat">
-    <legend>{t('addressesLabel')}</legend
-    >{#each draft.addresses as address, index (address)}<div class="crm-row">
-        <label
-          >{t('streetLabel')}<input
+    <legend>
+      {t('addressesLabel')}
+    </legend>{#each draft.addresses as address, index (address)}<div
+        class="crm-row"
+      >
+        <label>
+          {t('streetLabel')}<input
             name="addressStreet"
             bind:value={address.street}
             required
             autocomplete="address-line1"
-          /></label
-        ><label
-          >{t('localityLabel')}<input
+          />
+        </label><label>
+          {t('localityLabel')}<input
             name="addressLocality"
             bind:value={address.locality}
             autocomplete="address-level2"
-          /></label
-        ><label
-          >{t('regionLabel')}<input
+          />
+        </label><label>
+          {t('regionLabel')}<input
             name="addressRegion"
             bind:value={address.region}
             autocomplete="address-level1"
-          /></label
-        ><label
-          >{t('postalCodeLabel')}<input
+          />
+        </label><label>
+          {t('postalCodeLabel')}<input
             name="addressPostalCode"
             bind:value={address.postalCode}
             autocomplete="postal-code"
-          /></label
-        ><label
-          >{t('countryCodeLabel')}<input
+          />
+        </label><label>
+          {t('countryCodeLabel')}<input
             name="addressCountryCode"
             bind:value={address.countryCode}
             required
             maxlength="2"
             autocomplete="country"
-          /></label
-        ><label
-          >{t('addressLabelField')}<input
+          />
+        </label><label>
+          {t('addressLabelField')}<input
             name="addressLabel"
             bind:value={address.label}
-          /></label
-        >
+          />
+        </label>
         <div class="row-actions">
           <button
             type="button"
             onclick={() => (draft.addresses = move(draft.addresses, index, -1))}
-            disabled={index === 0}>{t('moveUp')}</button
-          ><button
+            disabled={index === 0}
+          >
+            {t('moveUp')}
+          </button><button
             type="button"
             onclick={() => (draft.addresses = move(draft.addresses, index, 1))}
             disabled={index === draft.addresses.length - 1}
-            >{t('moveDown')}</button
-          ><button
+          >
+            {t('moveDown')}
+          </button><button
             type="button"
             onclick={() =>
               (draft.addresses = remove(draft.addresses, index, 0))}
-            >{tc('remove')}</button
           >
+            {tc('remove')}
+          </button>
         </div>
       </div>{/each}<button
       type="button"
       class="button-secondary"
-      onclick={() => addAddress(draft)}>{t('addAddress')}</button
+      onclick={() => addAddress(draft)}
     >
+      {t('addAddress')}
+    </button>
   </fieldset>
 {/snippet}
 

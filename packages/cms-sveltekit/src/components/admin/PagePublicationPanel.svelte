@@ -134,9 +134,9 @@
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />
           <div class="field">
-            <label for="page-new-slug"
-              >{t('newAddress', { code: page.locale })}</label
-            >
+            <label for="page-new-slug">
+              {t('newAddress', { code: page.locale })}
+            </label>
             <input
               id="page-new-slug"
               name="slug"
@@ -161,8 +161,9 @@
             class="button-secondary"
             type="submit"
             disabled={unsaved || !newSlug.trim() || newSlug === page.slug}
-            >{t('changeAddress')}</button
           >
+            {t('changeAddress')}
+          </button>
         </form>
       {/if}
     </section>
@@ -198,9 +199,9 @@
               name="scheduleVersion"
               value={publication.scheduleVersion}
             />
-            <button class="text-button" type="submit" disabled={unsaved}
-              >{t('cancelSchedule')}</button
-            >
+            <button class="text-button" type="submit" disabled={unsaved}>
+              {t('cancelSchedule')}
+            </button>
           </form>
         {/if}
       {:else}
@@ -252,8 +253,9 @@
             class="button-secondary"
             type="submit"
             disabled={unsaved || reviewBlocks}
-            >{schedule ? t('reschedule') : t('schedule')}</button
           >
+            {schedule ? t('reschedule') : t('schedule')}
+          </button>
         </form>
       {:else}
         <p class="field-help">{t('publisherOnly')}</p>

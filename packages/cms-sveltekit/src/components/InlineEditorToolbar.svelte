@@ -144,8 +144,8 @@
 >
   {#if notice}<div class="inline-editor-notice">{@render notice()}</div>{/if}
   <div class="inline-editor-state">
-    <strong
-      >{previewing
+    <strong>
+      {previewing
         ? t('previewingLanguage', {
             language: format.languageName(locale)
           })
@@ -155,8 +155,8 @@
             })
           : t('editingLanguage', {
               language: format.languageName(locale)
-            })}</strong
-    >
+            })}
+    </strong>
     <span aria-live="polite">
       {#if pending === 'publish'}<Cloud aria-hidden="true" />{t('publishing')}
       {:else if pending === 'unpublish'}<Cloud aria-hidden="true" />{t(
@@ -178,24 +178,29 @@
     {#if status === 'error' && onretry}<button
         class="inline-editor-retry"
         type="button"
-        onclick={onretry}><RotateCw aria-hidden="true" />{tc('retry')}</button
-      >{:else if onhistory && !previewing}<button
+        onclick={onretry}
+      >
+        <RotateCw aria-hidden="true" />{tc('retry')}
+      </button>{:else if onhistory && !previewing}<button
         class="inline-editor-history"
         type="button"
         aria-haspopup="dialog"
-        onclick={onhistory}><History aria-hidden="true" />{t('history')}</button
-      >{/if}
+        onclick={onhistory}
+      >
+        <History aria-hidden="true" />{t('history')}
+      </button>{/if}
   </div>
   <div class="inline-editor-actions">
     {#if !previewing}
       {#if alternateHref}<a
           href={resolve(`${alternateHref}?edit=1` as `/${string}`)}
           data-sveltekit-reload
-          ><Languages aria-hidden="true" />{format.languageName(
+        >
+          <Languages aria-hidden="true" />{format.languageName(
             alternateHref.split('/')[1] ?? '',
             'standalone'
-          )}</a
-        >{/if}
+          )}
+        </a>{/if}
       {#if translationHref}<a
           class:translation-view-active={translationMode}
           href={resolve(
@@ -204,16 +209,19 @@
               : translationHref) as `/${string}`
           )}
           data-sveltekit-reload
-          ><Columns2 aria-hidden="true" />{translationMode
+        >
+          <Columns2 aria-hidden="true" />{translationMode
             ? t('pageEditing')
-            : t('translateReview')}</a
-        >{/if}
+            : t('translateReview')}
+        </a>{/if}
       {#if onadd}<button
           class="inline-add-element"
           type="button"
           aria-expanded={paletteOpen}
-          onclick={onadd}><Plus aria-hidden="true" />{t('addBlock')}</button
-        >{/if}
+          onclick={onadd}
+        >
+          <Plus aria-hidden="true" />{t('addBlock')}
+        </button>{/if}
       {@render extra?.()}
     {/if}
     <!-- One button in both states, so focus stays on it. -->
@@ -221,10 +229,11 @@
         class="inline-preview-toggle"
         type="button"
         onclick={onpreview}
-        >{#if previewing}<PencilLine aria-hidden="true" />{t(
+      >
+        {#if previewing}<PencilLine aria-hidden="true" />{t(
             'backToEditing'
-          )}{:else}<Eye aria-hidden="true" />{t('preview')}{/if}</button
-      >{/if}
+          )}{:else}<Eye aria-hidden="true" />{t('preview')}{/if}
+      </button>{/if}
     {#if !previewing}
       <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom editor destinations may be external; internal destinations use resolve(). -->
       <a
@@ -232,31 +241,34 @@
           ? resolve(fullEditorHref as `/${string}`)
           : fullEditorHref}
         data-sveltekit-reload
-        ><ExternalLink aria-hidden="true" />{t('fullEditor')}</a
       >
+        <ExternalLink aria-hidden="true" />{t('fullEditor')}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <button type="button" onclick={onsave} disabled={saveBlocked}
-        ><Save aria-hidden="true" />{pairEditing
+      <button type="button" onclick={onsave} disabled={saveBlocked}>
+        <Save aria-hidden="true" />{pairEditing
           ? t('saveBothDrafts')
-          : t('saveDraft')}</button
-      >
+          : t('saveDraft')}
+      </button>
     {/if}
     {#if canPublish ?? isAdmin}<button
         class="inline-publish"
         type="button"
         onclick={onpublish}
         disabled={saveBlocked}
-        ><Send aria-hidden="true" />{pairEditing
+      >
+        <Send aria-hidden="true" />{pairEditing
           ? t('publishBoth')
-          : t('publish')}</button
-      >{/if}
+          : t('publish')}
+      </button>{/if}
     <a
       class="inline-editor-exit"
       href={resolve(`${exitHref}?edit=0` as `/${string}`)}
       data-sveltekit-reload
-      ><X aria-hidden="true" /><span class="visually-hidden"
-        >{t('exitEditing')}</span
-      ></a
     >
+      <X aria-hidden="true" /><span class="visually-hidden">
+        {t('exitEditing')}
+      </span>
+    </a>
   </div>
 </aside>

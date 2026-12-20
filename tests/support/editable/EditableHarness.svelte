@@ -32,9 +32,9 @@
 <EditableSurface id="test.surface">
   <p class="label"><EditableText field="label" value={values.label} /></p>
   <EditableLink field="link" value={values.link}>
-    {#snippet children(link, controls)}<a class="cta" href={link.href}
-        >{link.label}</a
-      >{@render controls?.()}{/snippet}
+    {#snippet children(link, controls)}<a class="cta" href={link.href}>
+        {link.label}
+      </a>{@render controls?.()}{/snippet}
   </EditableLink>
   <EditableMedia field="image" value={values.image}>
     {#snippet children(media, controls)}<figure class="frame">

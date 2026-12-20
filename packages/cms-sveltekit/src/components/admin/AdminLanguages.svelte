@@ -132,9 +132,9 @@
           </h2>
           <p>{t('messagesIntroduction')}</p>
         </div>
-        <a class="text-button" href={resolve('/admin/languages')}
-          >{t('closeMessages')}</a
-        >
+        <a class="text-button" href={resolve('/admin/languages')}>
+          {t('closeMessages')}
+        </a>
       </div>
       <form
         method="POST"
@@ -155,11 +155,11 @@
                   <span>{item.reference || item.key}</span>
                   <code>{item.key}</code>
                   {#if !item.value.trim()}
-                    <span class="language-message-missing"
-                      >{item.suggestion
+                    <span class="language-message-missing">
+                      {item.suggestion
                         ? t('messageSuggested')
-                        : t('messageMissing')}</span
-                    >
+                        : t('messageMissing')}
+                    </span>
                   {/if}
                 </label>
                 <input
@@ -176,12 +176,13 @@
             {/each}
           </fieldset>
         {/each}
-        <button class="button-primary" type="submit">{t('saveMessages')}</button
-        >
+        <button class="button-primary" type="submit">
+          {t('saveMessages')}
+        </button>
         {#if missingCount(editor)}
-          <span class="field-help"
-            >{t('messagesMissing', { count: missingCount(editor) })}</span
-          >
+          <span class="field-help">
+            {t('messagesMissing', { count: missingCount(editor) })}
+          </span>
         {/if}
       </form>
     </section>
@@ -202,10 +203,12 @@
             <span
               class="language-status"
               class:language-live={locale.status === 'active'}
-              >{locale.status === 'active' ? t('live') : t('draft')}</span
             >
-            {#if isPrimary}<span class="language-status">{t('primary')}</span
-              >{/if}
+              {locale.status === 'active' ? t('live') : t('draft')}
+            </span>
+            {#if isPrimary}<span class="language-status">
+                {t('primary')}
+              </span>{/if}
             {#if locale.direction === 'rtl'}<span>{t('rightToLeft')}</span>{/if}
           </p>
         </header>
@@ -230,8 +233,10 @@
                 <a
                   href={resolve(
                     `/admin/languages?messages=${locale.code}#messages` as `/${string}`
-                  )}>{t('editMessages')}</a
+                  )}
                 >
+                  {t('editMessages')}
+                </a>
               </li>
               <li
                 class:language-done={!readiness.missing.includes('navigation')}
@@ -240,8 +245,10 @@
                 <a
                   href={resolve(
                     `/admin/navigation?target=${locale.code}` as `/${string}`
-                  )}>{t('editMenu')}</a
+                  )}
                 >
+                  {t('editMenu')}
+                </a>
               </li>
               {#each otherMissing(readiness) as item (item)}
                 <li>{item}</li>
@@ -265,8 +272,10 @@
               <a
                 href={resolve(
                   `/admin/pages?target=${locale.code}` as `/${string}`
-                )}>{t('translatePages')}</a
+                )}
               >
+                {t('translatePages')}
+              </a>
             </p>
           </div>
         {/if}
@@ -301,15 +310,17 @@
               value={locale.status === 'active' ? 'deactivate' : 'activate'}
             />
             {#if locale.status === 'active'}
-              <button class="button-secondary" type="submit"
-                >{t('returnToDraft')}</button
-              >
+              <button class="button-secondary" type="submit">
+                {t('returnToDraft')}
+              </button>
             {:else}
               <button
                 class="button-primary"
                 type="submit"
-                disabled={!readiness?.ready}>{t('makeLive')}</button
+                disabled={!readiness?.ready}
               >
+                {t('makeLive')}
+              </button>
             {/if}
           </form>
         {/if}

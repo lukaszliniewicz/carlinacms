@@ -39,9 +39,9 @@
     {#if values.text}<p>{values.text}</p>{/if}
     {#if href && values.link?.label}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Editors may link outside the site; paths within it are resolved. -->
-      <a href={linkHref(href)} tabindex={preview ? -1 : undefined}
-        >{values.link.label}<span aria-hidden="true">→</span></a
-      >
+      <a href={linkHref(href)} tabindex={preview ? -1 : undefined}>
+        {values.link.label}<span aria-hidden="true">→</span>
+      </a>
     {/if}
   </div>
   {#if image}

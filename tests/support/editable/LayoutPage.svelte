@@ -63,13 +63,11 @@
                     field="caption"
                     value={slide.caption}
                   />{@render controls?.()}
-                  <span class="slide-count"
-                    ><EditableValue field="slides" value={values.slides}
-                      >{#snippet children(
-                        list
-                      )}{list.length}{/snippet}</EditableValue
-                    ></span
-                  >
+                  <span class="slide-count">
+                    <EditableValue field="slides" value={values.slides}>
+                      {#snippet children(list)}{list.length}{/snippet}
+                    </EditableValue>
+                  </span>
                 </figcaption>
               </figure>{/snippet}
           </EditableCollection>

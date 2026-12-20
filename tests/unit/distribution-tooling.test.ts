@@ -220,6 +220,36 @@ describe('CarlinaCMS distribution tooling', () => {
     expect(workflow).toContain('node-version: 24');
   });
 
+  it('tests both supported Node lines and packs release archives on Node 24', async () => {
+    for (const root of [
+      '.',
+      'apps/reference-site',
+      'packages/cms-cli/template/site'
+    ]) {
+      expect((await manifest(root)).engines.node, root).toBe(
+        '^24.15.0 || >=26.0.0'
+      );
+    }
+    const workflow = await readFile(
+      '.github/workflows/distribution-ci.yml',
+      'utf8'
+    );
+    // The platform and packed-starter jobs run both supported runtime lines.
+    expect(workflow.match(/node: \[24, 26\]/gu)).toHaveLength(2);
+    expect(
+      workflow.match(/node-version: \$\{\{ matrix\.node \}\}/gu)
+    ).toHaveLength(2);
+    // The engine and browser matrices prove engines and the editor, not the
+    // runtime line, and stay on the lower supported line.
+    expect(workflow.match(/node-version: 24\n/gu)).toHaveLength(3);
+    const publish = await readFile(
+      '.github/workflows/publish-packages.yml',
+      'utf8'
+    );
+    expect(publish).toContain('node-version: 24');
+    expect(publish).not.toMatch(/node-version: 26(?:\s|$)/u);
+  });
+
   it('publishes one public immutable release train', async () => {
     const manifests = await Promise.all(
       packageRoots.map((root) => manifest(root))
@@ -241,7 +271,7 @@ describe('CarlinaCMS distribution tooling', () => {
         'https://github.com/lukaszliniewicz/carlinacms/issues'
       );
       expect(item.carlinacms.releaseTrain).toBe('platform');
-      expect(item.engines.node).toBe('>=22');
+      expect(item.engines.node).toBe('^24.15.0 || >=26.0.0');
     }
 
     const changesets = JSON.parse(
@@ -334,8 +364,8 @@ describe('CarlinaCMS distribution tooling', () => {
   it('starts a production build with the site environment', async () => {
     const template = await manifest('packages/cms-cli/template/site');
     expect(template.scripts.start).toBe('node --env-file-if-exists=.env build');
-    // The flag exists from Node 22.9; the starter's minimum is 22.13.
-    expect(template.engines.node).toContain('^22.13.0');
+    // The flag exists from Node 22.9; the starter's minimum is 24.15.
+    expect(template.engines.node).toBe('^24.15.0 || >=26.0.0');
     const readme = await readFile(
       'packages/cms-cli/template/site/README.md',
       'utf8'
@@ -630,12 +660,13 @@ describe('CarlinaCMS distribution tooling', () => {
         'utf8'
       )
     ).not.toMatch(/\bBeyond\b|\bNorthstar\b/);
-    expect(
-      (await manifest('packages/cms-sveltekit')).dependencies
-    ).toMatchObject({
-      '@types/nodemailer': '8.0.1',
-      '@types/sanitize-html': '2.16.1'
+    const engineManifest = await manifest('packages/cms-sveltekit');
+    // nodemailer 10 ships its own types; the separate package is gone.
+    expect(engineManifest.dependencies).toMatchObject({
+      nodemailer: '10.6.8',
+      '@types/sanitize-html': '2.16.2'
     });
+    expect(engineManifest.dependencies).not.toHaveProperty('@types/nodemailer');
     expect(template.devDependencies).not.toHaveProperty('@types/nodemailer');
     expect(template.devDependencies).not.toHaveProperty('@types/sanitize-html');
     // The production server must resolve Sharp from its native package context.

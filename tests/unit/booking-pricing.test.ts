@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   evaluateBookingNightlyRates,
@@ -649,7 +649,7 @@ describe('booking pricing evaluator', () => {
     expect(evaluateBookingPricing(plan(rules), request())).toEqual(expected);
   });
 
-  it('runs bounded property checks for permutation invariance and output invariants', () => {
+  it('runs bounded property checks for permutation invariance and output invariants', async () => {
     const offsets = fc.array(fc.integer({ min: 0, max: 30 }), {
       minLength: 0,
       maxLength: 8
@@ -705,7 +705,7 @@ describe('booking pricing evaluator', () => {
         }
       }
     );
-    fc.assert(property, { numRuns: 120 });
+    await fc.assert(property, { numRuns: 120 });
   });
 
   it('keeps the pricing subpath browser-safe', async () => {

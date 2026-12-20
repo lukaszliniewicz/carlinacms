@@ -61,11 +61,11 @@
 </script>
 
 {#if targets.length > 1}
-  <label class="frontend-target-selector" lang={format.language}
-    >{t('translationLanguage')}<select value={selected} onchange={switchTarget}
-      >{#each targets as target (target.locale)}<option value={target.locale}
-          >{localeName(target.locale)} ({target.locale})</option
-        >{/each}</select
-    ></label
-  >
+  <label class="frontend-target-selector" lang={format.language}>
+    {t('translationLanguage')}<select value={selected} onchange={switchTarget}>
+      {#each targets as target (target.locale)}<option value={target.locale}>
+          {localeName(target.locale)} ({target.locale})
+        </option>{/each}
+    </select>
+  </label>
 {/if}

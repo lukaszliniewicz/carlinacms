@@ -42,9 +42,9 @@
     <ul class="home-posts">
       {#each collections.posts as post (post.id)}
         <li>
-          <time datetime={post.firstPublishedAt}
-            >{date(post.firstPublishedAt)}</time
-          >
+          <time datetime={post.firstPublishedAt}>
+            {date(post.firstPublishedAt)}
+          </time>
           <a href={resolve(post.href as `/${string}`)}>{post.title}</a>
           {#if post.values.summary}<p>{post.values.summary}</p>{/if}
         </li>
@@ -73,10 +73,10 @@
                 sizes="3rem"
               />
             {/if}
-            <span
-              ><strong>{item.values.name}</strong>{#if item.values.role}<br
-                />{item.values.role}{/if}</span
-            >
+            <span>
+              <strong>{item.values.name}</strong>{#if item.values.role}<br
+                />{item.values.role}{/if}
+            </span>
           </figcaption>
         </figure>
       {/each}

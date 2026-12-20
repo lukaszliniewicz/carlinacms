@@ -103,14 +103,16 @@
             value="email_link"
             selected={(form?.values?.provisioningMethod ??
               data.defaultProvisioningMethod) === 'email_link'}
-            >{t('emailLinkOption')}</option
           >
+            {t('emailLinkOption')}
+          </option>
           <option
             value="temporary_password"
             selected={(form?.values?.provisioningMethod ??
               data.defaultProvisioningMethod) === 'temporary_password'}
-            >{t('temporaryPasswordOption')}</option
           >
+            {t('temporaryPasswordOption')}
+          </option>
         </select>
         <p class="field-help">
           {t('temporaryPasswordHelp')}
@@ -180,8 +182,9 @@
                 class:translation-outdated={user.banned}
                 class:translation-current={!user.banned}
                 class="status-pill"
-                >{user.banned ? t('banned') : roleLabel(user.role)}</span
               >
+                {user.banned ? t('banned') : roleLabel(user.role)}
+              </span>
             </td>
             <td>
               {#if user.provisioning?.mustChangePassword}
@@ -193,18 +196,18 @@
                   {t('temporaryPasswordChanged')}
                 </span>
               {:else if user.provisioning?.method === 'email_link'}
-                <span class="status-pill translation-current"
-                  >{t('emailSetup')}</span
-                >
+                <span class="status-pill translation-current">
+                  {t('emailSetup')}
+                </span>
               {:else}
                 <span class="status-pill">{t('existingAccount')}</span>
               {/if}
             </td>
-            <td
-              >{user.twoFactorEnabled
+            <td>
+              {user.twoFactorEnabled
                 ? t('twoFactorEnabled')
-                : t('twoFactorNotConfigured')}</td
-            >
+                : t('twoFactorNotConfigured')}
+            </td>
             <td>
               <form
                 method="POST"
@@ -225,28 +228,35 @@
                   <option
                     value="editor"
                     selected={!['publisher', 'admin'].includes(user.role)}
-                    >{t('roleEditor')}</option
                   >
-                  <option value="publisher" selected={user.role === 'publisher'}
-                    >{t('rolePublisher')}</option
+                    {t('roleEditor')}
+                  </option>
+                  <option
+                    value="publisher"
+                    selected={user.role === 'publisher'}
                   >
-                  <option value="admin" selected={user.role === 'admin'}
-                    >{t('roleAdmin')}</option
-                  >
+                    {t('rolePublisher')}
+                  </option>
+                  <option value="admin" selected={user.role === 'admin'}>
+                    {t('roleAdmin')}
+                  </option>
                 </select>
                 <button
                   class="button-secondary"
                   type="submit"
                   name="banned"
-                  value={String(Boolean(user.banned))}>{t('saveRole')}</button
+                  value={String(Boolean(user.banned))}
                 >
+                  {t('saveRole')}
+                </button>
                 <button
                   class="text-button"
                   type="submit"
                   name="banned"
                   value={user.banned ? 'false' : 'true'}
-                  >{user.banned ? t('unban') : t('ban')}</button
                 >
+                  {user.banned ? t('unban') : t('ban')}
+                </button>
               </form>
             </td>
           </tr>

@@ -6,7 +6,7 @@
   "sideEffects": false,
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "files": [
     "src",
@@ -46,7 +46,7 @@
     "@carlinacms/core": "workspace:0.12.1",
     "@carlinacms/sveltekit": "workspace:0.12.1",
     "drizzle-orm": "0.45.4",
-    "sharp": "0.35.3"
+    "sharp": "0.35.6"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1"

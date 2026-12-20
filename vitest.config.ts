@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
-import { recipeOverlayResolver } from './tests/support/recipe-routes/overlay-resolver';
+import { recipeOverlayResolver } from './tests/support/recipe-routes/overlay-resolver.ts';
 
 export default defineConfig({
   // The resolver only touches imports made from recipe files under

@@ -104,15 +104,18 @@
           type="button"
           onclick={() => notice.undo && act(notice.undo)}
           onkeydown={escape}
-          ><RotateCcw aria-hidden="true" />{common('undo')}</button
-        >{/if}
+        >
+          <RotateCcw aria-hidden="true" />{common('undo')}
+        </button>{/if}
       <button
         class="cms-undo-dismiss"
         type="button"
         aria-label={t('dismiss')}
         onclick={() => act(ondismiss)}
-        onkeydown={escape}><X aria-hidden="true" /></button
+        onkeydown={escape}
       >
+        <X aria-hidden="true" />
+      </button>
     </div>
   {/if}
 </div>

@@ -136,6 +136,26 @@ describe('MCP operation registration', () => {
     );
   });
 
+  it('answers an unregistered tool with a protocol error', async () => {
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    const server = createCmsMcpServer(
+      credential(['content:read']),
+      northstarSiteDefinition,
+      northstarMcpApplication
+    );
+    const client = new Client({ name: 'Unknown tool', version: '1.0.0' });
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    connections.push({ client, server });
+
+    // MCP SDK 2.x reports an unknown tool as a protocol error, not as a tool
+    // result with `isError` set; the JSON-RPC code is Invalid params.
+    await expect(
+      client.callTool({ name: 'northstar_no_such_tool', arguments: {} })
+    ).rejects.toMatchObject({ code: -32602 });
+  });
+
   it('exposes publishing to a publisher credential but not administration', async () => {
     const publisher: ApiCredential = {
       id: 'publisher-credential',

@@ -84,8 +84,10 @@
       class="button-primary"
       href={resolve(
         `/admin/collections/${data.collection.id}/new` as `/${string}`
-      )}><Plus aria-hidden="true" />{t('newRecord', { item: itemName })}</a
+      )}
     >
+      <Plus aria-hidden="true" />{t('newRecord', { item: itemName })}
+    </a>
   {/if}
 </header>
 
@@ -130,25 +132,27 @@
             <a
               href={resolve(
                 `/admin/collections/${data.collection.id}/${record.id}` as `/${string}`
-              )}>{record.title}</a
+              )}
             >
+              {record.title}
+            </a>
             <span class="collection-record-meta">
-              <span class={`status-pill status-${status.tone}`}
-                >{status.text}</span
-              >
+              <span class={`status-pill status-${status.tone}`}>
+                {status.text}
+              </span>
               {#if record.translationStatus === 'outdated'}
-                <span class="translation-pill translation-outdated"
-                  >{t('outdated')}</span
-                >
+                <span class="translation-pill translation-outdated">
+                  {t('outdated')}
+                </span>
               {:else if record.needsReview}
-                <span class="translation-pill translation-needs_review"
-                  >{t('reviewTranslation')}</span
-                >
+                <span class="translation-pill translation-needs_review">
+                  {t('reviewTranslation')}
+                </span>
               {/if}
               {#if record.slug}<code>{record.slug}</code>{/if}
-              {#each record.tags as tag (tag)}<span class="collection-tag"
-                  >{tag}</span
-                >{/each}
+              {#each record.tags as tag (tag)}<span class="collection-tag">
+                  {tag}
+                </span>{/each}
             </span>
           </div>
           {#if data.collection.localized && data.locales.length > 1}
@@ -157,8 +161,9 @@
                 <abbr
                   title={localeName(locale.code)}
                   class:present={record.languages.includes(locale.code)}
-                  >{locale.code}</abbr
                 >
+                  {locale.code}
+                </abbr>
               {/each}
             </span>
           {/if}
@@ -177,8 +182,9 @@
                 class="icon-button"
                 disabled={index === 0}
                 aria-label={t('moveUp', { title: record.title })}
-                ><ArrowUp aria-hidden="true" /></button
               >
+                <ArrowUp aria-hidden="true" />
+              </button>
               <button
                 type="submit"
                 name="direction"
@@ -186,8 +192,9 @@
                 class="icon-button"
                 disabled={index === data.records.length - 1}
                 aria-label={t('moveDown', { title: record.title })}
-                ><ArrowDown aria-hidden="true" /></button
               >
+                <ArrowDown aria-hidden="true" />
+              </button>
             </form>
           {/if}
         </li>

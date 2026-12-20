@@ -254,12 +254,12 @@
             >
               <legend>
                 <span>{field.label}</span>
-                <small
-                  >{t('itemCount', {
+                <small>
+                  {t('itemCount', {
                     count: items.length,
                     label: field.itemLabel
-                  })}</small
-                >
+                  })}
+                </small>
               </legend>
               {#if field.description}
                 <p class="field-help">{field.description}</p>
@@ -285,12 +285,12 @@
                   <article class="structured-collection-item">
                     <header>
                       <div>
-                        <strong
-                          >{t('collectionItemHeading', {
+                        <strong>
+                          {t('collectionItemHeading', {
                             label: field.itemLabel,
                             number: index + 1
-                          })}</strong
-                        >
+                          })}
+                        </strong>
                       </div>
                       {#if structureWritable}
                         <div class="structured-item-actions">

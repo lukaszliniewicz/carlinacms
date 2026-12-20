@@ -112,8 +112,9 @@
           href={resolve(`/${locale}` as `/${string}`)}
           data-sveltekit-reload
           aria-current={currentPath === `/${locale}` ? 'page' : undefined}
-          >{messages.home}</a
         >
+          {messages.home}
+        </a>
       </li>
       {#each primary as item (item.id)}
         <li>
@@ -126,8 +127,10 @@
             rel={item.external ? 'noopener noreferrer' : undefined}
             aria-current={!item.external && currentPath === item.href
               ? 'page'
-              : undefined}>{item.label}</a
+              : undefined}
           >
+            {item.label}
+          </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         </li>
       {/each}
@@ -139,9 +142,9 @@
     {/if}
     {#if languageMode !== 'menu'}
       <div class="language-switcher" aria-label={messages.language}>
-        <span class="language-current" aria-current="page" lang={locale}
-          >{localeName(locale)}</span
-        >
+        <span class="language-current" aria-current="page" lang={locale}>
+          {localeName(locale)}
+        </span>
         {#if alternates[0]}
           <!-- eslint-disable svelte/no-navigation-without-resolve -- variantHref resolves internal paths and preserves external destinations. -->
           <a
@@ -151,25 +154,26 @@
             lang={alternates[0].locale}
             aria-label={interpolateMessage(messages.switchTo, {
               language: localeName(alternates[0].locale)
-            })}>{localeName(alternates[0].locale)}</a
+            })}
           >
+            {localeName(alternates[0].locale)}
+          </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         {/if}
       </div>
     {:else}
       <details class="header-language-menu">
-        <summary aria-label={messages.languageMenu}
-          ><Languages aria-hidden="true" /><span>{locale.toUpperCase()}</span
-          ></summary
-        >
+        <summary aria-label={messages.languageMenu}>
+          <Languages aria-hidden="true" /><span>{locale.toUpperCase()}</span>
+        </summary>
         <div class="header-language-list">
           {#each variants as variant (variant.locale)}
             {#if variant.locale === locale}
-              <span aria-current="page" lang={variant.locale}
-                ><strong>{localeName(variant.locale)}</strong><small
-                  >{messages.current}</small
-                ></span
-              >
+              <span aria-current="page" lang={variant.locale}>
+                <strong>{localeName(variant.locale)}</strong><small>
+                  {messages.current}
+                </small>
+              </span>
             {:else}
               <!-- eslint-disable svelte/no-navigation-without-resolve -- variantHref resolves internal paths and preserves external destinations. -->
               <a
@@ -180,10 +184,11 @@
                 aria-label={interpolateMessage(messages.switchTo, {
                   language: localeName(variant.locale)
                 })}
-                ><strong>{localeName(variant.locale)}</strong><small
-                  >{variant.locale.toUpperCase()}</small
-                ></a
               >
+                <strong>{localeName(variant.locale)}</strong><small>
+                  {variant.locale.toUpperCase()}
+                </small>
+              </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/if}
           {/each}
@@ -196,8 +201,10 @@
           (editMode
             ? `${currentPath}?edit=0`
             : `${currentPath}?edit=1`) as `/${string}`
-        )}>{editMode ? 'Exit editing' : 'Edit page'}</a
-      >{/if}
+        )}
+      >
+        {editMode ? 'Exit editing' : 'Edit page'}
+      </a>{/if}
     <button
       class="mobile-nav-trigger"
       bind:this={trigger}
@@ -226,8 +233,10 @@
         href={resolve(`/${locale}` as `/${string}`)}
         data-sveltekit-reload
         aria-current={currentPath === `/${locale}` ? 'page' : undefined}
-        onclick={close}>{messages.home}</a
+        onclick={close}
       >
+        {messages.home}
+      </a>
     </li>
     {#each primary as item (item.id)}
       <li>
@@ -241,8 +250,10 @@
           aria-current={!item.external && currentPath === item.href
             ? 'page'
             : undefined}
-          onclick={close}>{item.label}</a
+          onclick={close}
         >
+          {item.label}
+        </a>
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       </li>
     {/each}
@@ -254,8 +265,10 @@
               ? `${currentPath}?edit=0`
               : `${currentPath}?edit=1`) as `/${string}`
           )}
-          onclick={close}>{editMode ? 'Exit editing' : 'Edit page'}</a
+          onclick={close}
         >
+          {editMode ? 'Exit editing' : 'Edit page'}
+        </a>
       </li>{/if}
   </ul>
 </nav>
