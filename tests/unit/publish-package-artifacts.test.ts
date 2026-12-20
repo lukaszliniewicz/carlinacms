@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -371,6 +372,32 @@ describe('publishing the verified package archives', () => {
     expect(registryDouble.uploads.map((item) => item.file)).toEqual(
       verified.archives.map((item: { path: string }) => item.path)
     );
+  });
+
+  it('rechecks the archive before retrying a Rekor conflict', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const [first] = verified.archives;
+    const registryDouble = fakeRegistry(
+      {},
+      {
+        publishFailure: (attempt) => {
+          if (attempt !== 1) return undefined;
+          // The file changes while the first, failed upload is in flight.
+          writeFileSync(first.path, 'tampered');
+          return rekorConflict;
+        }
+      }
+    );
+
+    await expect(
+      publishArchives(verified, {
+        npm: registryDouble.npm,
+        log: () => undefined
+      })
+    ).rejects.toThrow(/changed after verification/);
+    expect(registryDouble.publishAttempts()).toBe(1);
+    expect(registryDouble.uploads).toEqual([]);
   });
 
   it('does not retry a publish error that is not a Rekor conflict', async () => {

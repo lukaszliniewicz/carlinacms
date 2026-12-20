@@ -365,20 +365,23 @@ export async function publishArchives(verified, options = {}) {
       continue;
     }
 
-    // Reread immediately before upload so a change after verification is
-    // caught on the file npm is about to read.
-    const bytes = await readFile(archive.path);
-    if (sha256(bytes) !== archive.sha256) {
-      fail(`${archive.file} changed after verification; refusing to publish.`);
-    }
-    const upload = () =>
-      npm([
+    // Reread immediately before every upload, the retry included, so a
+    // change after verification is caught on the file npm is about to read.
+    const upload = async () => {
+      const bytes = await readFile(archive.path);
+      if (sha256(bytes) !== archive.sha256) {
+        fail(
+          `${archive.file} changed after verification; refusing to publish.`
+        );
+      }
+      return npm([
         'publish',
         archive.path,
         '--access=public',
         '--tag=latest',
         ...registryOptions(archive, registry)
       ]);
+    };
     let result = await upload();
     if (!result.ok && isRekorConflict(result)) {
       const stored = await readRegistryIntegrity(archive, registry, npm);
