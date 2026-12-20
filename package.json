@@ -94,7 +94,7 @@
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/server": "2.6.0",
     "@playwright/test": "1.66.1",
-    "@sveltejs/kit": "2.70.1",
+    "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "26.6.12",
     "altcha-lib": "2.10.0",
