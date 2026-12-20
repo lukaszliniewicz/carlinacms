@@ -178,9 +178,11 @@ is enforced the same way.
 
 A profile for the `page` content type offers its page kinds when an editor
 creates a page, after the standard page, once it names them with
-`creation: { label, description }`, and gives a new page its starting
+`creation: { label, labels, description }`, and gives a new page its starting
 structured content with `initialStructuredContent`, which a kind with fixed
-collection items needs. A kind offered this way must be a hyphenated
+collection items needs. `labels` translates the choice into the interface
+languages the site declares, by code, like the labels of a surface or a field.
+A kind offered this way must be a hyphenated
 identifier of at most 32 characters, which profile validation enforces, since
 `create_source_page` takes it that way. Without `creation` a kind stays out of
 the choice, as for one the site seeds or creates only in code; the home page

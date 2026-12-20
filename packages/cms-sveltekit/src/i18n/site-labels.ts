@@ -1,11 +1,12 @@
 /**
  * Site-declared editor wording in the interface language. Surfaces, fields,
- * enum options, collection items and data blocks may carry translations
- * beside their default wording (`labels` beside `label`, `descriptions`
- * beside `description`, `itemLabels` beside `itemLabel`). This returns a copy
- * of a definition, or of a list of them, whose default wording is replaced
- * wherever a translation for `language` exists, so editor components can go
- * on reading `label` and `description`. Anything else is returned unchanged.
+ * enum options, collection items, data blocks and page-creation choices may
+ * carry translations beside their default wording (`labels` beside `label`,
+ * `descriptions` beside `description`, `itemLabels` beside `itemLabel`). This
+ * returns a copy of a definition, or of a list of them, whose default wording
+ * is replaced wherever a translation for `language` exists, so editor
+ * components can go on reading `label` and `description`. Anything else is
+ * returned unchanged.
  */
 const translatedKeys = [
   ['label', 'labels'],

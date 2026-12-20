@@ -79,6 +79,18 @@ describe('the pages list and dashboard in Polish', () => {
         targetLocales: [{ code: 'pl', nativeName: 'Polski' }],
         targetLocale: 'pl',
         isAdmin: true,
+        creatablePageKinds: [
+          { kind: 'standard' },
+          {
+            kind: 'feature-overview',
+            label: 'Feature overview',
+            labels: {
+              de: 'Funktionsübersicht',
+              pl: 'Przegląd funkcji'
+            },
+            description: 'A feature layout.'
+          }
+        ],
         groups: [
           { id: 'group-1', pages: { en: source, pl: targetPage } },
           { id: 'group-2', pages: { en: lonelySource } }
@@ -101,6 +113,8 @@ describe('the pages list and dashboard in Polish', () => {
     expect(host.textContent).toContain('Przetłumacz i sprawdź');
     expect(host.textContent).toContain('Brak tłumaczenia');
     expect(host.textContent).toContain('Utwórz tłumaczenie: polski');
+    expect(host.textContent).toContain('Przegląd funkcji');
+    expect(host.textContent).not.toContain('Feature overview');
     expect(host.textContent).not.toContain('Translate / review');
   });
 

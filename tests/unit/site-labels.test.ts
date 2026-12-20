@@ -344,6 +344,16 @@ describe('the reference site wording', () => {
     walk(northstarSiteModule.blocks, 'blocks');
     walk(northstarCollections, 'collections');
     walk(northstarCallToActionBlock, 'callToAction');
+    for (const profile of northstarSiteModule.pageEditorProfiles) {
+      if (!('creation' in profile) || !profile.creation) continue;
+      walk(
+        {
+          label: profile.creation.label,
+          labels: profile.creation.labels
+        },
+        `pageEditorProfiles.${profile.id}.creation`
+      );
+    }
     expect(missing).toEqual([]);
   });
 });

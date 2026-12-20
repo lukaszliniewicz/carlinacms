@@ -5,6 +5,8 @@ export interface CreatablePageKind {
   readonly kind: string;
   /** Absent for the standard page, whose name is interface text. */
   readonly label?: string;
+  /** The label in other interface languages, by code. */
+  readonly labels?: Readonly<Record<string, string>>;
   readonly description?: string;
 }
 
@@ -62,6 +64,7 @@ export function creatablePageKinds(
       kinds.push({
         kind,
         label: profile.creation.label,
+        ...(profile.creation.labels ? { labels: profile.creation.labels } : {}),
         ...(profile.creation.description
           ? { description: profile.creation.description }
           : {})
