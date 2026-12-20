@@ -23,6 +23,9 @@
     var(--cms-color-background, #f3f1e8)
   );
   --lime: var(--cms-color-accent, #d8ff70);
+  /* The hero keeps its light wash in both schemes, so its ink is fixed. */
+  --hero-ink: #102a2a;
+  --accent-ink: var(--cms-color-accent-contrast, #241a03);
   --radius: var(--cms-shape-radius-medium, 1.25rem);
 }
 
@@ -42,7 +45,7 @@ body {
   background:
     radial-gradient(
       circle at 92% 2%,
-      rgb(216 255 112 / 34%),
+      rgb(216 255 112 / 22%),
       transparent 24rem
     ),
     var(--paper);
@@ -75,7 +78,7 @@ a {
   left: 0.75rem;
   padding: 0.75rem 1rem;
   color: white;
-  background: var(--ink);
+  background: var(--hero-ink);
   border-radius: 0.5rem;
   transform: translateY(-150%);
 }
@@ -157,7 +160,7 @@ a {
   justify-content: center;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgb(255 253 246 / 72%);
+  background: var(--panel);
 }
 
 .page-main {
@@ -169,10 +172,11 @@ a {
   display: grid;
   min-height: 34rem;
   align-items: end;
-  overflow: hidden;
+  overflow: clip;
   padding: clamp(2rem, 7vw, 5.5rem);
   border: 1px solid rgb(16 42 42 / 12%);
   border-radius: clamp(1.5rem, 4vw, 3rem);
+  color: var(--hero-ink);
   background: linear-gradient(
     135deg,
     rgb(134 221 210 / 70%),
@@ -202,7 +206,7 @@ a {
   right: 5rem;
   width: 5rem;
   height: 5rem;
-  background: var(--ink);
+  background: var(--hero-ink);
   clip-path: polygon(
     50% 0,
     59% 41%,
@@ -264,7 +268,7 @@ h1 {
   margin-top: 2rem;
   padding: 0.9rem 1.2rem;
   color: white;
-  background: var(--ink);
+  background: var(--hero-ink);
   border-radius: 999px;
   font-weight: 700;
   text-decoration: none;
@@ -294,7 +298,7 @@ h1 {
   align-self: stretch;
   min-height: 18rem;
   margin: 0;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid rgb(16 42 42 / 14%);
   border-radius: clamp(1rem, 3vw, 2rem);
   background: var(--panel);
@@ -344,7 +348,7 @@ h1 {
 }
 
 .body-copy p {
-  color: #304947;
+  color: var(--muted);
 }
 
 .body-copy a {
@@ -383,6 +387,7 @@ h1 {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
+  color: var(--ink);
 }
 
 .feature-card:nth-child(2) {
@@ -390,7 +395,15 @@ h1 {
 }
 
 .feature-card:nth-child(3) {
+  color: var(--accent-ink);
   background: var(--lime);
+}
+
+/* The tinted cards carry their own ink, so their children inherit it
+   instead of the page's muted text colour. */
+.feature-card:nth-child(2) :is(h2, p, .feature-number),
+.feature-card:nth-child(3) :is(h2, p, .feature-number) {
+  color: inherit;
 }
 
 .feature-number {
@@ -411,7 +424,7 @@ h1 {
 
 .feature-card p {
   margin: 0;
-  color: #36504f;
+  color: var(--muted);
   line-height: 1.55;
 }
 
@@ -483,14 +496,14 @@ h1 {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 0.7rem;
-  background: white;
+  background: var(--paper);
 }
 
 .button-primary {
   min-height: 3rem;
   margin-top: 1.25rem;
   padding-inline: 1.2rem;
-  color: white;
+  color: var(--paper);
   border: 0;
   border-radius: 999px;
   background: var(--ink);
@@ -505,7 +518,7 @@ h1 {
 
 .form-status {
   min-height: 1.5rem;
-  color: #9f2f22;
+  color: var(--cms-color-danger, #9f2f22);
 }
 
 .auth-link {

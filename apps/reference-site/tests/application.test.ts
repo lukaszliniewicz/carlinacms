@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getCmsApplicationContext } from '@carlinacms/core/application-context';
 import { defineCapability } from '@carlinacms/core/capabilities';
+import { pageEditorFieldEnabled } from '@carlinacms/core/page-editor-profile';
+import { resolveTheme } from '@carlinacms/core/theme';
 import { createCapabilityContainer } from '@carlinacms/sveltekit/server/capabilities';
 import {
   getPage,
@@ -54,6 +56,35 @@ describe('Northstar reference consumer', () => {
     expect(context.registry.hasModule('news')).toBe(false);
     expect(context.registry.hasModule('people')).toBe(false);
     expect(context.registry.hasModule('contact')).toBe(false);
+  });
+
+  it('edits the label above the heading through the page-introduction surface', () => {
+    for (const kind of ['standard', 'feature-overview']) {
+      const profile = northstarCmsRegistry.getPageEditorProfile('page', kind);
+      expect(
+        pageEditorFieldEnabled(profile, 'eyebrow', 'admin'),
+        `${kind} hides the core eyebrow`
+      ).toBe(false);
+      expect(
+        pageEditorFieldEnabled(profile, 'eyebrow', 'frontend'),
+        `${kind} hides the core eyebrow`
+      ).toBe(false);
+      expect(pageEditorFieldEnabled(profile, 'heading', 'frontend')).toBe(true);
+    }
+    expect(
+      northstarCmsRegistry
+        .getEditableSurface('northstar.page-intro')
+        ?.fields.map((field) => field.path)
+    ).toContain('eyebrow');
+  });
+
+  it('declares contrast-safe theme pairs for both colour schemes', () => {
+    const resolved = resolveTheme(northstarSiteDefinition.theme);
+    expect(resolved.contrast).toEqual([]);
+    expect(
+      resolved.variables.light['--cms-color-accent-contrast']
+    ).toBeTruthy();
+    expect(resolved.variables.dark['--cms-color-accent-contrast']).toBeTruthy();
   });
 
   it('loads published pages and linked translations from app-owned fallback content', async () => {

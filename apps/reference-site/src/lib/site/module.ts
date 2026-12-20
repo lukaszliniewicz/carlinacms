@@ -21,7 +21,9 @@ export const northstarSiteModule = {
         pageKinds: ['feature-overview']
       },
       fields: {
-        hero: false
+        hero: false,
+        // The hero renders northstar.page-intro's label instead.
+        eyebrow: false
       },
       creation: {
         label: 'Feature overview',
@@ -34,7 +36,24 @@ export const northstarSiteModule = {
       // and calls to action; the cards carry the rest.
       allowedBlocks: ['paragraph', 'heading-2', 'call-to-action'],
       agentGuidance:
-        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields. The body allows paragraphs, level-2 headings and calls to action only.'
+        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields. The body allows paragraphs, level-2 headings and calls to action only. Edit the label above the heading through the Northstar page-introduction surface, not the core eyebrow field.'
+    },
+    {
+      id: 'northstar.standard-page-editor',
+      moduleId: 'northstar',
+      label: 'Standard page editor',
+      description:
+        'The regular page layout, whose label above the heading is edited through the Northstar page-introduction surface.',
+      appliesTo: {
+        contentTypeId: 'page',
+        pageKinds: ['standard']
+      },
+      fields: {
+        // The hero renders northstar.page-intro's label instead.
+        eyebrow: false
+      },
+      agentGuidance:
+        'Edit the label above the heading through the Northstar page-introduction surface, not the core eyebrow field.'
     }
   ],
   editableSurfaces: [

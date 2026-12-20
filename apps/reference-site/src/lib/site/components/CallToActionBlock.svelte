@@ -92,11 +92,13 @@
     font-size: clamp(1.5rem, 3vw, 2.1rem);
     letter-spacing: -0.035em;
     line-height: 1.1;
+    color: inherit;
   }
 
   .call-to-action p {
     margin: 0.8rem 0 0;
     line-height: 1.55;
+    color: inherit;
   }
 
   .call-to-action a {
