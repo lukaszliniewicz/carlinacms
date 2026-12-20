@@ -97,6 +97,8 @@ function replaceText(
   text: string
 ) {
   return (async () => {
+    // A field becomes editable once the page has hydrated.
+    await expect(locator).toBeEditable();
     await locator.click();
     await page.keyboard.press('Control+A');
     await page.keyboard.type(text);

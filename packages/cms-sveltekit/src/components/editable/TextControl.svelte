@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { useInterfaceFormat } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import type { EditableAddress } from './context';
   import { insideFieldPanel, useEditDraft } from './edit-draft.svelte';
@@ -57,6 +57,13 @@
   const initial = untrack(() => current);
   let element = $state<HTMLElement>();
   let focused = $state(false);
+  // The server's HTML is not editable: text typed before the page hydrates
+  // would be lost when Svelte takes the element over.
+  let hydrated = $state(false);
+  onMount(() => {
+    hydrated = true;
+  });
+  const live = $derived(hydrated && !draft.previewing);
   let length = $state(untrack(() => current.length));
 
   const listed = !insideFieldPanel();
@@ -139,10 +146,10 @@
       use:plainTextEditing
       class="cms-edit-text-value"
       class:cms-edit-text-multiline={multiline}
-      contenteditable={draft.previewing ? 'false' : 'plaintext-only'}
+      contenteditable={live ? 'plaintext-only' : 'false'}
       role="textbox"
-      tabindex={draft.previewing ? -1 : 0}
-      aria-readonly={draft.previewing ? 'true' : undefined}
+      tabindex={live ? 0 : -1}
+      aria-readonly={live ? undefined : 'true'}
       spellcheck="true"
       aria-label={field.label}
       aria-multiline={multiline}
