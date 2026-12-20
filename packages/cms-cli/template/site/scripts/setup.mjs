@@ -18,7 +18,8 @@ function usage() {
 
 Prepares a local installation:
   1. writes .env from .env.example when it is missing (a random auth secret,
-     the compose database, ./var/media) and fills blank values in an existing one;
+     the compose database, ./var/media), fills blank values in an existing
+     one, and records a DATABASE_URL supplied in the environment;
   2. starts the compose.yaml database, unless DATABASE_URL names another local
      database or --no-compose is given;
   3. generates the initial Drizzle migration when the site has none yet, then
@@ -128,23 +129,36 @@ async function prepareEnvironment() {
   }
   const source = await readFile('.env', 'utf8');
   const current = parse(source);
-  const suppliedDatabase = Boolean(process.env.DATABASE_URL?.trim());
-  const introducesDatabase = !suppliedDatabase && !current.DATABASE_URL?.trim();
+  const suppliedDatabase = process.env.DATABASE_URL?.trim();
+  // A database is introduced when .env has none yet, whether it comes from the
+  // environment or from compose.
+  const introducesDatabase = !current.DATABASE_URL?.trim();
   const secret = current.BETTER_AUTH_SECRET?.trim();
   const fills = {
     MEDIA_ROOT: './var/media',
-    ...(introducesDatabase ? { DATABASE_URL: composeDatabaseUrl } : {}),
+    ...(introducesDatabase && !suppliedDatabase
+      ? { DATABASE_URL: composeDatabaseUrl }
+      : {}),
     ...(!secret || secret.startsWith('replace-with')
       ? { BETTER_AUTH_SECRET: randomBytes(32).toString('base64url') }
       : {})
   };
-  // Content fallback serves seed content without a database; with one it
-  // would hide a missing baseline.
-  const forced = introducesDatabase ? { ALLOW_CONTENT_FALLBACK: 'false' } : {};
+  // A DATABASE_URL given for this run is written to .env too, so a later
+  // `pnpm start` uses the same database. Its value is never printed.
+  const forced = {
+    ...(suppliedDatabase ? { DATABASE_URL: suppliedDatabase } : {}),
+    // Content fallback serves seed content without a database; with one it
+    // would hide a missing baseline.
+    ...(introducesDatabase ? { ALLOW_CONTENT_FALLBACK: 'false' } : {})
+  };
   const updated = fillEnvironment(source, fills, forced);
   if (updated !== source) {
     await writeFile('.env', updated, 'utf8');
-    console.log('Filled blank values in .env.');
+    console.log(
+      suppliedDatabase
+        ? 'Updated .env with the supplied DATABASE_URL and any blank values.'
+        : 'Filled blank values in .env.'
+    );
   }
   return parse(updated);
 }

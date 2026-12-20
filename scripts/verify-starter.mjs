@@ -1687,7 +1687,11 @@ try {
         generatedEnvironment
       ) ||
       !/^MEDIA_ROOT=\.\/var\/media$/mu.test(generatedEnvironment) ||
-      generatedEnvironment.includes(starterDatabaseUrl)
+      !generatedEnvironment
+        .split(/\r?\n/u)
+        .includes(`DATABASE_URL=${starterDatabaseUrl}`) ||
+      firstSetup.stdout.includes(starterDatabaseUrl) ||
+      firstSetup.stderr.includes(starterDatabaseUrl)
     ) {
       throw new Error('Setup wrote an unexpected .env.');
     }
