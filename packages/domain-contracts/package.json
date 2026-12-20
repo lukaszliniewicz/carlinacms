@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/domain-contracts",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Framework-independent CRM, Booking, Payments and Calendar capability contracts for CarlinaCMS modules and integrations.",
   "type": "module",
   "sideEffects": false,
@@ -31,6 +31,6 @@
     "./calendar-channel-capabilities": "./src/calendar-channel-capabilities.ts"
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.12.1"
+    "@carlinacms/core": "workspace:0.13.0"
   }
 }

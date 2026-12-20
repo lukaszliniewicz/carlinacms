@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/integration-icalendar",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "description": "Server-only, privacy-minimal iCalendar availability feed adapter for CarlinaCMS Calendar.",
   "type": "module",
   "sideEffects": false,
@@ -41,10 +41,10 @@
     }
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.12.1",
-    "@carlinacms/domain-contracts": "workspace:0.12.1",
-    "@carlinacms/module-calendar": "workspace:0.12.1",
-    "@carlinacms/sveltekit": "workspace:0.12.1",
+    "@carlinacms/core": "workspace:0.13.0",
+    "@carlinacms/domain-contracts": "workspace:0.13.0",
+    "@carlinacms/module-calendar": "workspace:0.13.0",
+    "@carlinacms/sveltekit": "workspace:0.13.0",
     "ical.js": "2.2.1"
   }
 }
