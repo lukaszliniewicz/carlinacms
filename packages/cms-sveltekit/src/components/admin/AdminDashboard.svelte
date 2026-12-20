@@ -64,8 +64,9 @@
   <a
     class="button-secondary"
     href={resolve(`/${data.primaryLocale}` as `/${string}`)}
-    >{t('viewWebsite')}</a
   >
+    {t('viewWebsite')}
+  </a>
 </header>
 
 <section class="dashboard-stats" aria-label={t('contentStatus')}>
@@ -132,13 +133,13 @@
           : t('indexingDisabled')}
       </strong>
       <p>
-        <a href={resolve(data.presentation.robotsPath as `/${string}`)}
-          >robots.txt</a
-        >
+        <a href={resolve(data.presentation.robotsPath as `/${string}`)}>
+          robots.txt
+        </a>
         ·
-        <a href={resolve(data.presentation.sitemapPath as `/${string}`)}
-          >sitemap.xml</a
-        >
+        <a href={resolve(data.presentation.sitemapPath as `/${string}`)}>
+          sitemap.xml
+        </a>
       </p>
       <a href={resolve('/admin/seo')}>{t('manageSearchEngines')}</a>
     </article>
@@ -183,9 +184,9 @@
           >
             {publicationLabel(item)}
           </span>
-          {#if item.needsReview}<span class="review-dot"
-              >{t('needsReview')}</span
-            >{/if}
+          {#if item.needsReview}<span class="review-dot">
+              {t('needsReview')}
+            </span>{/if}
         </div>
         <h3>{item.h1}</h3>
         <p>

@@ -75,8 +75,9 @@
     onclick={() => (editing = true)}
     aria-label={t('editContactFormText')}
     lang={format.language}
-    ><Pencil aria-hidden="true" />{t('messageForm')}</button
   >
+    <Pencil aria-hidden="true" />{t('messageForm')}
+  </button>
 {:else if editing}
   <section
     class="contact-settings-dialog"
@@ -90,11 +91,11 @@
           <h2 id="form-settings-heading">{t('messageForm')}</h2>
           <p>{t('formEditorDescription')}</p>
         </div>
-        <button type="button" onclick={() => (editing = false)}
-          ><X aria-hidden="true" /><span class="visually-hidden"
-            >{t('closeFormEditor')}</span
-          ></button
-        >
+        <button type="button" onclick={() => (editing = false)}>
+          <X aria-hidden="true" /><span class="visually-hidden">
+            {t('closeFormEditor')}
+          </span>
+        </button>
       </header>
       <fieldset>
         <legend>{t('formTextLegend')}</legend>
@@ -149,10 +150,11 @@
         type="button"
         onclick={saveFormSettings}
         disabled={saving}
-        ><Save aria-hidden="true" />{saving
-          ? common('saving')
-          : t('saveFormText')}</button
       >
+        <Save aria-hidden="true" />{saving
+          ? common('saving')
+          : t('saveFormText')}
+      </button>
     </div>
   </section>
 {/if}

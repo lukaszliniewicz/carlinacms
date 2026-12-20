@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
-  // Vite 8.1/Oxc cannot discover tsconfig from absolute Windows paths.
+  // Vite 8/Oxc cannot discover tsconfig from absolute Windows paths.
   oxc: process.platform === 'win32' ? ({ tsconfig: false } as any) : undefined,
   resolve: {
     alias: {

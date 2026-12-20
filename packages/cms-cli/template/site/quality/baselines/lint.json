@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "lint",
-  "version": "eslint@10.11.0,@eslint/js@10.0.1,typescript-eslint@8.70.1,eslint-plugin-svelte@3.23.0",
+  "version": "eslint@10.17.0,@eslint/js@10.0.1,typescript-eslint@8.76.0,eslint-plugin-svelte@3.24.1",
   "owner": "CarlinaCMS maintainer",
   "reason": "Initial typed ESLint and Svelte rollout: historical Svelte reactivity/navigation/key conventions, deliberate control-character rejection regexes, and legacy unused or exception-handling diagnostics. Review each exact finding when touching its source; this is not a rule-level suppression.",
   "createdAt": "2026-09-23",

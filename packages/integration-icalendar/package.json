@@ -6,7 +6,7 @@
   "sideEffects": false,
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^24.15.0 || >=26.0.0"
   },
   "files": [
     "src",

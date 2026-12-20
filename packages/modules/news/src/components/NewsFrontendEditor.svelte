@@ -96,10 +96,9 @@
 >
   <div class="news-editor-summary">
     <div>
-      <Newspaper aria-hidden="true" /><span
-        ><strong>{t('newsEditing')}</strong><small>{t('draftsVisible')}</small
-        ></span
-      >
+      <Newspaper aria-hidden="true" /><span>
+        <strong>{t('newsEditing')}</strong><small>{t('draftsVisible')}</small>
+      </span>
     </div>
     <button
       class="button-primary"
@@ -148,14 +147,16 @@
           </div>
         </div>
         <div class="field">
-          <label for="frontend-article-attribution">{t('authorship')}</label
-          ><select
+          <label for="frontend-article-attribution">
+            {t('authorship')}
+          </label><select
             id="frontend-article-attribution"
             bind:value={attributionMode}
-            ><option value="byline">{t('nameOnly')}</option><option value="none"
-              >{t('noAuthorAttribution')}</option
-            ></select
           >
+            <option value="byline">{t('nameOnly')}</option><option value="none">
+              {t('noAuthorAttribution')}
+            </option>
+          </select>
         </div>
         <div class="field">
           <label for="frontend-article-author">{t('authorByline')}</label><input
@@ -165,8 +166,9 @@
           />
         </div>
         <div class="field news-introduction-field">
-          <label for="frontend-article-introduction">{t('introduction')}</label
-          ><textarea
+          <label for="frontend-article-introduction">
+            {t('introduction')}
+          </label><textarea
             id="frontend-article-introduction"
             bind:value={introduction}
             rows="4"
@@ -175,16 +177,16 @@
         </div>
       </div>
       <div class="news-create-actions">
-        <label class="checkbox-field"
-          ><input type="checkbox" bind:checked={featured} /><span
-            >{t('featureThisArticle')}</span
-          ></label
-        >
-        <button class="button-primary" type="submit" disabled={busy}
-          ><Plus aria-hidden="true" />{busy
+        <label class="checkbox-field">
+          <input type="checkbox" bind:checked={featured} /><span>
+            {t('featureThisArticle')}
+          </span>
+        </label>
+        <button class="button-primary" type="submit" disabled={busy}>
+          <Plus aria-hidden="true" />{busy
             ? t('creating')
-            : t('createAndEditArticle')}</button
-        >
+            : t('createAndEditArticle')}
+        </button>
       </div>
       {#if message}<p class="form-status" role="alert">{message}</p>{/if}
       <p class="news-publish-help">

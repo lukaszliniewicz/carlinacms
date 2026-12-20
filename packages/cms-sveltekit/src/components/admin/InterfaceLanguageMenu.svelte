@@ -60,9 +60,9 @@
     if (enhanced) event.preventDefault();
   }}
 >
-  <label class="visually-hidden" for="interface-language-choice"
-    >{t('interfaceLanguage')}</label
-  >
+  <label class="visually-hidden" for="interface-language-choice">
+    {t('interfaceLanguage')}
+  </label>
   <select
     id="interface-language-choice"
     name="language"
@@ -71,9 +71,9 @@
     onchange={(event) => void choose(event.currentTarget.value)}
   >
     {#each interfaceLanguages as language (language)}
-      <option value={language} lang={language}
-        >{interfaceLanguageNames[language]}</option
-      >
+      <option value={language} lang={language}>
+        {interfaceLanguageNames[language]}
+      </option>
     {/each}
   </select>
   <input type="hidden" name="return" value={returnPath} />
@@ -81,9 +81,9 @@
     <button type="submit">{t('changeInterfaceLanguage')}</button>
   {/if}
   {#if failed}
-    <span class="interface-language-error" role="status"
-      >{t('unexpectedResponse')}</span
-    >
+    <span class="interface-language-error" role="status">
+      {t('unexpectedResponse')}
+    </span>
   {/if}
 </form>
 

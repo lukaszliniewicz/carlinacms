@@ -85,14 +85,14 @@
 </script>
 
 {#snippet preview(media: EditableMediaValue, controls: Snippet | undefined)}
-  <span class="cms-edit-panel-media"
-    ><img
+  <span class="cms-edit-panel-media">
+    <img
       class="cms-edit-panel-preview"
       src={media.src}
       alt={media.alt ?? ''}
       style:object-position={`${media.focalX ?? 50}% ${media.focalY ?? 50}%`}
-    />{@render controls?.()}</span
-  >
+    />{@render controls?.()}
+  </span>
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape closes the panel from anywhere inside it) -->
@@ -117,24 +117,24 @@
         {t('moreFieldsDescription')}
       </p>
     </div>
-    <button type="button" class="cms-edit-panel-close" onclick={onclose}
-      ><X aria-hidden="true" /><span class="visually-hidden"
-        >{common('close')}</span
-      ></button
-    >
+    <button type="button" class="cms-edit-panel-close" onclick={onclose}>
+      <X aria-hidden="true" /><span class="visually-hidden">
+        {common('close')}
+      </span>
+    </button>
   </header>
 
   {#each fields.page as field (field)}
     {@const address = { field }}
     {#if field === 'heading' || field === 'introduction' || field === 'eyebrow'}
       <div class="field" data-editor-field={anchorAt(address)}>
-        <label for={`${uid}-${field}`}
-          >{field === 'heading'
+        <label for={`${uid}-${field}`}>
+          {field === 'heading'
             ? t('pageHeading')
             : field === 'eyebrow'
               ? t('labelAboveHeading')
-              : t('introduction')}</label
-        >
+              : t('introduction')}
+        </label>
         <FieldIssues id={`${uid}-${field}-issues`} issues={issuesAt(address)} />
         {#if field === 'heading' || field === 'eyebrow'}
           <input

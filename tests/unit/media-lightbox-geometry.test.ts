@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   clampLightboxZoom,
   fitLightboxImage,
@@ -58,9 +58,9 @@ describe('media lightbox zoom geometry', () => {
     }
   });
 
-  it('preserves aspect ratio and fits within both the viewport and natural size', () => {
+  it('preserves aspect ratio and fits within both the viewport and natural size', async () => {
     const dimension = fc.integer({ min: 1, max: 10000 });
-    fc.assert(
+    await fc.assert(
       fc.property(
         dimension,
         dimension,
@@ -109,10 +109,10 @@ describe('media lightbox zoom geometry', () => {
     ).toEqual({ x: 100, y: 100 });
   });
 
-  it('keeps the same media coordinate under the pointer in either zoom direction', () => {
+  it('keeps the same media coordinate under the pointer in either zoom direction', async () => {
     const coordinate = fc.integer({ min: -2000, max: 2000 });
     const point = fc.record({ x: coordinate, y: coordinate });
-    fc.assert(
+    await fc.assert(
       fc.property(
         point,
         point,

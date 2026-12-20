@@ -222,10 +222,10 @@
             height={brand.logo.height}
           />
         {/if}
-        <span
-          >{brand?.editorName ??
-            t('editorName', { site: brand?.name ?? 'CarlinaCMS' })}</span
-        >
+        <span>
+          {brand?.editorName ??
+            t('editorName', { site: brand?.name ?? 'CarlinaCMS' })}
+        </span>
       </a>
       <button
         class="sidebar-collapse-button"
@@ -238,9 +238,9 @@
         {#if collapsed}<PanelLeftOpen
             aria-hidden="true"
           />{:else}<PanelLeftClose aria-hidden="true" />{/if}
-        <span class="visually-hidden"
-          >{collapsed ? t('expandMenu') : t('collapseMenu')}</span
-        >
+        <span class="visually-hidden">
+          {collapsed ? t('expandMenu') : t('collapseMenu')}
+        </span>
       </button>
     </div>
     <div>

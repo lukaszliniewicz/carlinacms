@@ -238,9 +238,9 @@
           style:top={`${draft.focalY}%`}
           aria-hidden="true"
         ></span>
-        {#if repositioning}<span class="reposition-instruction"
-            ><Move aria-hidden="true" />{t('repositionInstruction')}</span
-          >{/if}
+        {#if repositioning}<span class="reposition-instruction">
+            <Move aria-hidden="true" />{t('repositionInstruction')}
+          </span>{/if}
       </div>
       <div class="reposition-controls">
         <button
@@ -249,10 +249,11 @@
           type="button"
           aria-pressed={repositioning}
           onclick={() => (repositioning = !repositioning)}
-          ><Move aria-hidden="true" />{repositioning
-            ? t('finishRepositioning')
-            : t('repositionMedia')}</button
         >
+          <Move aria-hidden="true" />{repositioning
+            ? t('finishRepositioning')
+            : t('repositionMedia')}
+        </button>
         {#if repositioning}
           <div class="nudge-pad" aria-label={t('movePointByOnePercent')}>
             <button
@@ -262,10 +263,11 @@
               onpointerleave={stopNudge}
               onpointercancel={stopNudge}
               onclick={() => nudge(0, -1)}
-              ><ArrowUp aria-hidden="true" /><span class="visually-hidden"
-                >{t('movePointUp')}</span
-              ></button
             >
+              <ArrowUp aria-hidden="true" /><span class="visually-hidden">
+                {t('movePointUp')}
+              </span>
+            </button>
             <button
               type="button"
               onpointerdown={() => startNudge(-1, 0)}
@@ -273,10 +275,11 @@
               onpointerleave={stopNudge}
               onpointercancel={stopNudge}
               onclick={() => nudge(-1, 0)}
-              ><ArrowLeft aria-hidden="true" /><span class="visually-hidden"
-                >{t('movePointLeft')}</span
-              ></button
             >
+              <ArrowLeft aria-hidden="true" /><span class="visually-hidden">
+                {t('movePointLeft')}
+              </span>
+            </button>
             <output>{draft.focalX}, {draft.focalY}</output>
             <button
               type="button"
@@ -285,10 +288,11 @@
               onpointerleave={stopNudge}
               onpointercancel={stopNudge}
               onclick={() => nudge(1, 0)}
-              ><ArrowRight aria-hidden="true" /><span class="visually-hidden"
-                >{t('movePointRight')}</span
-              ></button
             >
+              <ArrowRight aria-hidden="true" /><span class="visually-hidden">
+                {t('movePointRight')}
+              </span>
+            </button>
             <button
               type="button"
               onpointerdown={() => startNudge(0, 1)}
@@ -296,10 +300,11 @@
               onpointerleave={stopNudge}
               onpointercancel={stopNudge}
               onclick={() => nudge(0, 1)}
-              ><ArrowDown aria-hidden="true" /><span class="visually-hidden"
-                >{t('movePointDown')}</span
-              ></button
             >
+              <ArrowDown aria-hidden="true" /><span class="visually-hidden">
+                {t('movePointDown')}
+              </span>
+            </button>
           </div>
         {/if}
       </div>
@@ -329,9 +334,9 @@
 
     <div class="two-column-fields">
       <div class="field">
-        <label for="media-alt-source"
-          >{t('originalImageDescription', { language: sourceLabel })}</label
-        >
+        <label for="media-alt-source">
+          {t('originalImageDescription', { language: sourceLabel })}
+        </label>
         ><textarea
           id="media-alt-source"
           lang={sourceLocale}
@@ -339,11 +344,11 @@
           rows="3"></textarea>
       </div>
       {#if targetLocale !== sourceLocale}<div class="field">
-          <label for="media-alt-target"
-            >{t('translationImageDescription', {
+          <label for="media-alt-target">
+            {t('translationImageDescription', {
               language: targetLabel
-            })}</label
-          >
+            })}
+          </label>
           ><textarea
             id="media-alt-target"
             lang={targetLocale}
@@ -362,44 +367,48 @@
           href={draft.sourceUrl}
           target="_blank"
           rel="noopener noreferrer external"
-          >{t('viewOriginalMediaAndLicence')}</a
         >
+          {t('viewOriginalMediaAndLicence')}
+        </a>
       </p>{/if}
-    <label class="check-field"
-      ><input type="checkbox" bind:checked={draft.creditPending} /><span
-        >{t('creditPending')}</span
-      ></label
-    >
+    <label class="check-field">
+      <input type="checkbox" bind:checked={draft.creditPending} /><span>
+        {t('creditPending')}
+      </span>
+    </label>
     {#if isVisual}<div class="focal-coordinates">
-        <label
-          >{panels('keepInViewAcross')}
+        <label>
+          {panels('keepInViewAcross')}
           <input type="range" min="0" max="100" bind:value={draft.focalX} />
-          <output>{draft.focalX}%</output></label
-        ><label
-          >{panels('keepInViewDown')}
+          <output>{draft.focalX}%</output>
+        </label><label>
+          {panels('keepInViewDown')}
           <input type="range" min="0" max="100" bind:value={draft.focalY} />
-          <output>{draft.focalY}%</output></label
-        >
+          <output>{draft.focalY}%</output>
+        </label>
       </div>{/if}
-    <label class="field media-asset-url"
-      >{t('assetAddress')}<input readonly value={`/media/${draft.id}`} /></label
-    >
+    <label class="field media-asset-url">
+      {t('assetAddress')}<input readonly value={`/media/${draft.id}`} />
+    </label>
     <p class="form-status" aria-live="polite">{message}</p>
     <div class="media-modal-actions">
       <button
         class="button-secondary"
         type="button"
         onclick={close}
-        disabled={saving}>{common('cancel')}</button
-      ><button
+        disabled={saving}
+      >
+        {common('cancel')}
+      </button><button
         class="button-primary"
         type="button"
         onclick={save}
         disabled={saving}
-        ><Save aria-hidden="true" />{saving
-          ? common('saving')
-          : t('saveMediaDetails')}</button
       >
+        <Save aria-hidden="true" />{saving
+          ? common('saving')
+          : t('saveMediaDetails')}
+      </button>
     </div>
   </div>
 </EditorDialog>

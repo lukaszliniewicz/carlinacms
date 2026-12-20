@@ -1,4 +1,4 @@
-import { ESLint, type Linter } from 'eslint';
+import { ESLint } from 'eslint';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -46,7 +46,7 @@ function isRestrictedGlobalEntry(
   );
 }
 
-function restrictedGlobals(config: Linter.Config): string[] {
+function restrictedGlobals(config: ESLint.CalculatedConfig): string[] {
   const rule: unknown = config.rules?.['no-restricted-globals'];
   const entries: unknown[] = Array.isArray(rule) ? rule.slice(1) : [];
   return entries.filter(isRestrictedGlobalEntry).map((entry) => entry.name);
@@ -55,7 +55,7 @@ function restrictedGlobals(config: Linter.Config): string[] {
 async function configForFile(
   eslint: ESLint,
   filePath: string
-): Promise<Linter.Config> {
+): Promise<ESLint.CalculatedConfig> {
   const config = await eslint.calculateConfigForFile(filePath);
   if (!config) throw new Error(`ESLint produced no config for ${filePath}`);
   return config;

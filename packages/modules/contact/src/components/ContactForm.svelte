@@ -84,8 +84,7 @@
     <div class="error-summary" tabindex="-1" bind:this={summary} role="alert">
       <strong>{t.summary}</strong>
       <ul>
-        {#each Object.entries(form.fieldErrors) as [field, messages] (field)}<li
-          >
+        {#each Object.entries(form.fieldErrors) as [field, messages] (field)}<li>
             <a href={`#${field}`}>{(messages as string[])[0]}</a>
           </li>{/each}
       </ul>
@@ -152,8 +151,9 @@
       </div>
     </div>
     <div class="field">
-      <label for="message">{t.message} <span>({t.required})</span></label
-      ><textarea
+      <label for="message">
+        {t.message} <span>({t.required})</span>
+      </label><textarea
         id="message"
         name="message"
         rows="9"
@@ -176,13 +176,15 @@
         href={privacyHref.startsWith('/') && !privacyHref.startsWith('//')
           ? resolve(privacyHref as `/${string}`)
           : privacyHref}
-        data-sveltekit-reload>{messages.privacyNotice}</a
+        data-sveltekit-reload
       >
+        {messages.privacyNotice}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </p>
-    <button class="button-primary" type="submit"
-      >{t.submit}<Send aria-hidden="true" size={19} /></button
-    >
+    <button class="button-primary" type="submit">
+      {t.submit}<Send aria-hidden="true" size={19} />
+    </button>
   </form>
 </section>
 

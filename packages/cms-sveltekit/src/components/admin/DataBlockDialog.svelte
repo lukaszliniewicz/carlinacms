@@ -235,15 +235,17 @@
                       disabled={index === 0}
                       aria-label={ts('moveItemUp', { label: itemLabel })}
                       onclick={() => moveItem(field, index, -1)}
-                      ><ArrowUp aria-hidden="true" /></button
                     >
+                      <ArrowUp aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       disabled={index === items(field).length - 1}
                       aria-label={ts('moveItemDown', { label: itemLabel })}
                       onclick={() => moveItem(field, index, 1)}
-                      ><ArrowDown aria-hidden="true" /></button
                     >
+                      <ArrowDown aria-hidden="true" />
+                    </button>
                   {/if}
                   {#if field.capabilities.count}
                     <button
@@ -252,8 +254,9 @@
                         items(field).length <= field.minItems}
                       aria-label={ts('removeItem', { label: itemLabel })}
                       onclick={() => removeItem(field, item.id)}
-                      ><Trash2 aria-hidden="true" /></button
                     >
+                      <Trash2 aria-hidden="true" />
+                    </button>
                   {/if}
                 </div>
               </div>
@@ -264,9 +267,9 @@
                 {#if itemControl && itemField.localization !== 'code-owned'}
                   <div class="data-block-field">
                     {#if itemControl.kind !== 'boolean'}
-                      <span class="data-block-field-label"
-                        >{itemControl.label}</span
-                      >
+                      <span class="data-block-field-label">
+                        {itemControl.label}
+                      </span>
                     {/if}
                     <StructuredValueControl
                       definition={itemControl}
@@ -293,10 +296,11 @@
               type="button"
               class="button-secondary"
               onclick={() => addItem(field)}
-              ><Plus aria-hidden="true" />{ts('addItem', {
-                label: field.itemLabel
-              })}</button
             >
+              <Plus aria-hidden="true" />{ts('addItem', {
+                label: field.itemLabel
+              })}
+            </button>
           {/if}
         </fieldset>
       {/if}
@@ -307,11 +311,11 @@
           {t('fixBeforeSaving', { count: errorCount })}
         </p>
       {/if}
-      <button class="button-primary" type="submit"
-        ><Save aria-hidden="true" />{editing
+      <button class="button-primary" type="submit">
+        <Save aria-hidden="true" />{editing
           ? t('updateBlock')
-          : t('placeBlock')}</button
-      >
+          : t('placeBlock')}
+      </button>
     </div>
   </form>
 </EditorDialog>

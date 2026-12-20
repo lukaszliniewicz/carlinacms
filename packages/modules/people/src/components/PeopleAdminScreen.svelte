@@ -145,13 +145,13 @@
   });
 </script>
 
-<svelte:head
-  ><title
+<svelte:head>
+  <title
     >{t('adminPageTitle', {
       editor: data.editorName ?? t('cmsEditor')
     })}</title
-  ></svelte:head
->
+  >
+</svelte:head>
 <header class="admin-page-heading">
   <div>
     <p class="eyebrow">{t('peopleEyebrow')}</p>
@@ -160,19 +160,22 @@
       {t('teamTranslationsIntroduction')}
     </p>
   </div>
-  {#if data.targetLocales.length === 1}<span class="language-chip"
-      >{localeName(data.targetLocales[0].code, 'standalone')}</span
-    >{:else if data.targetLocales.length > 1}<label
+  {#if data.targetLocales.length === 1}<span class="language-chip">
+      {localeName(data.targetLocales[0].code, 'standalone')}
+    </span>{:else if data.targetLocales.length > 1}<label
       class="target-locale-selector"
-      >{editorChrome('translationLanguage')}<select
+    >
+      {editorChrome('translationLanguage')}<select
         value={data.targetLocale}
         onchange={switchTarget}
-        >{#each data.targetLocales as target (target.code)}<option
+      >
+        {#each data.targetLocales as target (target.code)}<option
             value={target.code}
-            >{localeName(target.code, 'standalone')} ({target.code})</option
-          >{/each}</select
-      ></label
-    >{/if}
+          >
+            {localeName(target.code, 'standalone')} ({target.code})
+          </option>{/each}
+      </select>
+    </label>{/if}
 </header>
 <p class="form-status" aria-live="polite">{form?.message ?? ''}</p>
 
@@ -185,33 +188,29 @@
     {@const target = pair.members[data.targetLocale]}
     <details ontoggle={(event) => setPairOpen(pair.key, event)}>
       <summary>
-        <span class="team-pair-summary"
-          ><img src={portraitSource(pair)} alt="" /><span
-            ><strong
-              >{source?.name ?? target?.name ?? t('unnamedPerson')}</strong
-            ><small
-              >{data.targetLocale
+        <span class="team-pair-summary">
+          <img src={portraitSource(pair)} alt="" /><span>
+            <strong>
+              {source?.name ?? target?.name ?? t('unnamedPerson')}
+            </strong><small>
+              {data.targetLocale
                 ? t('pairLanguages', {
                     original: localeName(data.primaryLocale),
                     translation: localeName(data.targetLocale)
                   })
                 : pageEditor('originalSide', {
                     language: localeName(data.primaryLocale)
-                  })}</small
-            ></span
-          ></span
-        >
-        <span class="team-pair-status"
-          ><span
-            >{data.primaryLocale.toUpperCase()} · {memberStatusLabel(
-              source
-            )}</span
-          >{#if data.targetLocale}<Languages aria-hidden="true" /><span
-              >{data.targetLocale.toUpperCase()} · {memberStatusLabel(
-                target
-              )}</span
-            >{/if}</span
-        >
+                  })}
+            </small>
+          </span>
+        </span>
+        <span class="team-pair-status">
+          <span>
+            {data.primaryLocale.toUpperCase()} · {memberStatusLabel(source)}
+          </span>{#if data.targetLocale}<Languages aria-hidden="true" /><span>
+              {data.targetLocale.toUpperCase()} · {memberStatusLabel(target)}
+            </span>{/if}
+        </span>
       </summary>
       {#if openPairs[pair.key]}
         <div class="team-translation-grid">
@@ -222,15 +221,16 @@
             >
               <header>
                 <div>
-                  <span class="translation-column-kicker"
-                    >{column.locale.toUpperCase()}</span
-                  >
+                  <span class="translation-column-kicker">
+                    {column.locale.toUpperCase()}
+                  </span>
                   <h3>{column.label}</h3>
                 </div>
                 <span
                   class={`status-pill ${column.member?.status === 'published' ? 'status-published' : 'status-draft'}`}
-                  >{memberStatusLabel(column.member)}</span
                 >
+                  {memberStatusLabel(column.member)}
+                </span>
               </header>
               {#if column.member}
                 <form
@@ -251,9 +251,9 @@
                   />
                   <input type="hidden" name="reviewDecision" value="" />
                   <div class="field">
-                    <label for={`name-${column.member.id}`}
-                      >{t('nameLabel')}</label
-                    ><input
+                    <label for={`name-${column.member.id}`}>
+                      {t('nameLabel')}
+                    </label><input
                       id={`name-${column.member.id}`}
                       name="name"
                       value={column.member.name}
@@ -261,9 +261,9 @@
                     />
                   </div>
                   <div class="field">
-                    <label for={`summary-${column.member.id}`}
-                      >{t('conciseSummaryLabel')}</label
-                    ><textarea
+                    <label for={`summary-${column.member.id}`}>
+                      {t('conciseSummaryLabel')}
+                    </label><textarea
                       id={`summary-${column.member.id}`}
                       name="summary"
                       rows="5"
@@ -271,9 +271,9 @@
                     >
                   </div>
                   <div class="field team-biography-pair-editor">
-                    <span class="field-label"
-                      >{t('completeBiographyLabel')}</span
-                    ><RichTextEditor
+                    <span class="field-label">
+                      {t('completeBiographyLabel')}
+                    </span><RichTextEditor
                       value={column.member.biographyHtml}
                       name="biographyHtml"
                       locale={column.locale}
@@ -281,9 +281,9 @@
                     />
                   </div>
                   <div class="field">
-                    <label for={`alt-${column.member.id}`}
-                      >{t('portraitDescriptionLabel')}</label
-                    ><input
+                    <label for={`alt-${column.member.id}`}>
+                      {t('portraitDescriptionLabel')}
+                    </label><input
                       id={`alt-${column.member.id}`}
                       name="portraitAlt"
                       value={column.member.portraitAlt}
@@ -291,12 +291,12 @@
                     />
                   </div>
                   {#if column.member.sourceMemberId}
-                    <label class="check-field"
-                      ><input
+                    <label class="check-field">
+                      <input
                         type="checkbox"
                         name="markTranslationReviewed"
-                      /><span>{t('reviewedCurrentSource')}</span></label
-                    >
+                      /><span>{t('reviewedCurrentSource')}</span>
+                    </label>
                     {#if reviewPending(column.member)}
                       <p class="translation-review-note">
                         {column.member.translationStatus === 'outdated'
@@ -305,13 +305,13 @@
                       </p>
                     {/if}
                   {:else}
-                    <label class="check-field"
-                      ><input
+                    <label class="check-field">
+                      <input
                         type="checkbox"
                         name="needsReview"
                         checked={column.member.needsReview}
-                      /><span>{t('needsEditorialReview')}</span></label
-                    >
+                      /><span>{t('needsEditorialReview')}</span>
+                    </label>
                   {/if}
                   <div class="editor-actions">
                     <button
@@ -319,16 +319,19 @@
                       type="submit"
                       name="intent"
                       value="save"
-                      >{t('saveDraftInLanguage', {
-                        language: localeName(column.locale)
-                      })}</button
                     >
+                      {t('saveDraftInLanguage', {
+                        language: localeName(column.locale)
+                      })}
+                    </button>
                     <button
                       class="button-primary"
                       type="submit"
                       name="intent"
-                      value="publish">{t('publish')}</button
+                      value="publish"
                     >
+                      {t('publish')}
+                    </button>
                   </div>
                 </form>
               {:else if column.counterpart && column.locale !== data.primaryLocale}
@@ -359,11 +362,11 @@
                       type="hidden"
                       name="targetLocale"
                       value={column.locale}
-                    /><button class="button-primary" type="submit"
-                      ><Plus aria-hidden="true" />{t('createDraftInLanguage', {
+                    /><button class="button-primary" type="submit">
+                      <Plus aria-hidden="true" />{t('createDraftInLanguage', {
                         language: localeName(column.locale)
-                      })}</button
-                    >
+                      })}
+                    </button>
                   </form>
                 </div>
               {:else}<p class="error-summary">

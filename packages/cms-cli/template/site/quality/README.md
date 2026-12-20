@@ -5,8 +5,8 @@ check, supplemental TypeScript checking, typed ESLint with Svelte rules, Knip,
 dependency-cruiser, Prettier, actionlint, ShellCheck and local Markdown file links. Existing tests, builds,
 packed-consumer checks and database checks remain separate requirements.
 
-Use Node 22.13 or newer within 22.x, Node 24.x, or Node 26 or newer for
-the development tools. CI uses the current Node 22 release.
+Use Node 24.15 or newer within 24.x, or Node 26 or newer for the development
+tools. CI uses Node 24.
 Install dependencies with the frozen pnpm lockfile. On Linux x86_64,
 `bash quality/install-tools.sh` installs checksum-pinned actionlint 1.7.12 and
 ShellCheck 0.11.0 under `.temp/quality-tools`. Other platforms need those same

@@ -8,9 +8,9 @@
   const { href }: { href: `/${string}` } = $props();
 </script>
 
-<a class="article-read-more" href={resolve(href)}
-  >{t('editArticle')}<span aria-hidden="true">&nbsp;→</span></a
->
+<a class="article-read-more" href={resolve(href)}>
+  {t('editArticle')}<span aria-hidden="true">&nbsp;→</span>
+</a>
 
 <style>
   .article-read-more {

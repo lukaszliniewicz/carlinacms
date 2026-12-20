@@ -468,16 +468,18 @@
         aria-selected={source === 'library'}
         class:active={source === 'library'}
         onclick={() => (source = 'library')}
-        ><Images aria-hidden="true" />{t('mediaLibrary')}</button
       >
+        <Images aria-hidden="true" />{t('mediaLibrary')}
+      </button>
       {#if acceptsImages}<button
           type="button"
           role="tab"
           aria-selected={source === 'openverse'}
           class:active={source === 'openverse'}
           onclick={() => (source = 'openverse')}
-          ><Search aria-hidden="true" />{t('searchOpenverse')}</button
-        >{/if}
+        >
+          <Search aria-hidden="true" />{t('searchOpenverse')}
+        </button>{/if}
     </div>
   {/if}
 
@@ -566,9 +568,9 @@
                   style:object-position={`${asset.focalX}% ${asset.focalY}%`}
                 />
               {:else}
-                <span class="media-picker-file-preview"
-                  ><FileText aria-hidden="true" /></span
-                >
+                <span class="media-picker-file-preview">
+                  <FileText aria-hidden="true" />
+                </span>
               {/if}
               <span>{asset.filename}</span>
               {#if selectedIds.includes(asset.id)}<Check
@@ -583,8 +585,10 @@
               aria-label={t('focusAndDescribeAsset', {
                 filename: asset.filename
               })}
-              title={t('focusAndDescribe')}><Crop aria-hidden="true" /></button
+              title={t('focusAndDescribe')}
             >
+              <Crop aria-hidden="true" />
+            </button>
           </article>
         {/each}
       </div>
@@ -633,21 +637,22 @@
             class="button-primary"
             type="submit"
             disabled={openverseLoading}
-            >{#if openverseLoading}<LoaderCircle
+          >
+            {#if openverseLoading}<LoaderCircle
                 class="spin"
                 aria-hidden="true"
-              />{:else}<Search aria-hidden="true" />{/if}{t('search')}</button
-          >
+              />{:else}<Search aria-hidden="true" />{/if}{t('search')}
+          </button>
         </div>
       </form>
       <details class="openverse-credentials">
-        <summary
-          ><KeyRound aria-hidden="true" /><span
-            ><strong>{t('openverseCredentials')}</strong><small
-              >{t('openverseCredentialsOptional')}</small
-            ></span
-          ></summary
-        >
+        <summary>
+          <KeyRound aria-hidden="true" /><span>
+            <strong>{t('openverseCredentials')}</strong><small>
+              {t('openverseCredentialsOptional')}
+            </small>
+          </span>
+        </summary>
         <div class="two-column-fields">
           <div class="field">
             <label for="openverse-client-id">{t('clientId')}</label><input
@@ -658,8 +663,9 @@
             />
           </div>
           <div class="field">
-            <label for="openverse-client-secret">{t('clientSecret')}</label
-            ><input
+            <label for="openverse-client-secret">
+              {t('clientSecret')}
+            </label><input
               id="openverse-client-secret"
               bind:value={openverseClientSecret}
               type="password"
@@ -683,13 +689,13 @@
               total: openversePageCount
             })}
           </p>
-          <span class={`openverse-auth ${credentialSource}`}
-            >{credentialSource === 'anonymous'
+          <span class={`openverse-auth ${credentialSource}`}>
+            {credentialSource === 'anonymous'
               ? t('anonymousApi')
               : credentialSource === 'server'
                 ? t('siteApiCredentials')
-                : t('yourApiCredentials')}</span
-          >
+                : t('yourApiCredentials')}
+          </span>
         </div>
         <div class="openverse-grid" aria-busy={openverseLoading}>
           {#each openverseResults as image (image.id)}
@@ -711,13 +717,15 @@
                   rel="noopener noreferrer external"
                   aria-label={t('viewAtSource', { title: image.title })}
                   title={t('viewOriginalAndLicence')}
-                  ><ExternalLink aria-hidden="true" /></a
                 >
+                  <ExternalLink aria-hidden="true" />
+                </a>
                 <button
                   type="button"
                   onclick={() => importOpenverse(image)}
                   disabled={Boolean(importingId)}
-                  >{#if importingId === image.id}<LoaderCircle
+                >
+                  {#if importingId === image.id}<LoaderCircle
                       class="spin"
                       aria-hidden="true"
                     />{t('importing')}{:else}<Upload
@@ -726,8 +734,8 @@
                       ? t('importToLibrary')
                       : allowMultiple
                         ? t('importAndAdd')
-                        : t('importAndUse')}{/if}</button
-                >
+                        : t('importAndUse')}{/if}
+                </button>
               </div>
             </article>
           {/each}
@@ -742,28 +750,30 @@
               type="button"
               disabled={openverseLoading || openversePage <= 1}
               onclick={() => searchOpenverse(openversePage - 1)}
-              ><ArrowLeft aria-hidden="true" />{t('previous')}</button
             >
-            <span
-              >{t('pageOf', {
+              <ArrowLeft aria-hidden="true" />{t('previous')}
+            </button>
+            <span>
+              {t('pageOf', {
                 page: openversePage,
                 total: openversePageCount
-              })}</span
-            >
+              })}
+            </span>
             <button
               class="button-secondary"
               type="button"
               disabled={openverseLoading || openversePage >= openversePageCount}
               onclick={() => searchOpenverse(openversePage + 1)}
-              >{t('next')}<ArrowRight aria-hidden="true" /></button
             >
+              {t('next')}<ArrowRight aria-hidden="true" />
+            </button>
           </nav>
         {/if}
       {:else if !openverseLoading && !openverseMessage}
         <div class="openverse-empty">
-          <Search aria-hidden="true" /><strong
-            >{t('openverseEmptyHeading')}</strong
-          >
+          <Search aria-hidden="true" /><strong>
+            {t('openverseEmptyHeading')}
+          </strong>
           <p>
             {t('openverseEmptyHelp')}
           </p>

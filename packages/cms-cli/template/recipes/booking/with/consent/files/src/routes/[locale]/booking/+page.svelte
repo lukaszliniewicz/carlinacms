@@ -160,9 +160,9 @@
       {#if form.formError}<p>{message(formErrorMessageKey())}</p>{/if}
       {#if form.fieldErrors}<ul>
           {#each Object.entries(form.fieldErrors) as [field, code] (field)}<li>
-              <a href={`#${errorTarget(field)}`}
-                >{message(errorMessageKey(code))}</a
-              >
+              <a href={`#${errorTarget(field)}`}>
+                {message(errorMessageKey(code))}
+              </a>
             </li>{/each}
         </ul>{/if}
     </section>
@@ -311,10 +311,10 @@
         language={data.locale}
         unavailableMessage={abuseUnavailableMessage}
       />
-      <button class="booking-submit" type="submit"
-        >{message(data.messageKeys.offerContinue)}
-        <span aria-hidden="true">→</span></button
-      >
+      <button class="booking-submit" type="submit">
+        {message(data.messageKeys.offerContinue)}
+        <span aria-hidden="true">→</span>
+      </button>
     </form>
   {:else}
     <section class="booking-review" aria-labelledby="booking-review-title">
@@ -387,12 +387,12 @@
               {message(data.messageKeys.reviewSecurityDepositNone)}
             </p>{:else}
             <p>
-              <strong
-                >{amount(
+              <strong>
+                {amount(
                   data.review.securityDeposit.amountMinor,
                   data.review.quote.currency
-                )}</strong
-              >
+                )}
+              </strong>
             </p>
             <p>
               {template(data.messageKeys.reviewSecurityDepositTerms, {
@@ -404,17 +404,17 @@
       {/if}
       <p class="booking-review-expiry">
         {message(data.messageKeys.reviewExpiresAt)}
-        <time datetime={data.review.expiresAt}
-          >{exactTime(data.review.expiresAt)}</time
-        >
+        <time datetime={data.review.expiresAt}>
+          {exactTime(data.review.expiresAt)}
+        </time>
       </p>
     </section>
 
     <details class="booking-change-stay">
-      <summary
-        >{message(data.messageKeys.reviewReplace)}
-        <span aria-hidden="true">＋</span></summary
-      >
+      <summary>
+        {message(data.messageKeys.reviewReplace)}
+        <span aria-hidden="true">＋</span>
+      </summary>
       <form
         method="POST"
         action={data.offerAction}
@@ -509,10 +509,10 @@
           language={data.locale}
           unavailableMessage={abuseUnavailableMessage}
         />
-        <button class="booking-submit secondary" type="submit"
-          >{message(data.messageKeys.reviewReplace)}
-          <span aria-hidden="true">↻</span></button
-        >
+        <button class="booking-submit secondary" type="submit">
+          {message(data.messageKeys.reviewReplace)}
+          <span aria-hidden="true">↻</span>
+        </button>
       </form>
     </details>
 
@@ -549,9 +549,9 @@
         <p>{message(data.messageKeys.reviewManualAddress)}</p>
         <div class="booking-grid booking-grid-two">
           <div class="booking-field">
-            <label for={data.fields.givenName}
-              >{message(data.messageKeys.givenName)}</label
-            ><input
+            <label for={data.fields.givenName}>
+              {message(data.messageKeys.givenName)}
+            </label><input
               id={data.fields.givenName}
               name={data.fields.givenName}
               type="text"
@@ -573,9 +573,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.familyName}
-              >{message(data.messageKeys.familyName)}</label
-            ><input
+            <label for={data.fields.familyName}>
+              {message(data.messageKeys.familyName)}
+            </label><input
               id={data.fields.familyName}
               name={data.fields.familyName}
               type="text"
@@ -597,9 +597,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.email}
-              >{message(data.messageKeys.email)}</label
-            ><input
+            <label for={data.fields.email}>
+              {message(data.messageKeys.email)}
+            </label><input
               id={data.fields.email}
               name={data.fields.email}
               type="email"
@@ -619,9 +619,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.phone}
-              >{message(data.messageKeys.phone)}</label
-            ><input
+            <label for={data.fields.phone}>
+              {message(data.messageKeys.phone)}
+            </label><input
               id={data.fields.phone}
               name={data.fields.phone}
               type="tel"
@@ -643,9 +643,9 @@
               </p>{/if}
           </div>
           <div class="booking-field booking-field-wide">
-            <label for={data.fields.streetAddress}
-              >{message(data.messageKeys.streetAddress)}</label
-            ><input
+            <label for={data.fields.streetAddress}>
+              {message(data.messageKeys.streetAddress)}
+            </label><input
               id={data.fields.streetAddress}
               name={data.fields.streetAddress}
               type="text"
@@ -669,9 +669,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.postalCode}
-              >{message(data.messageKeys.postalCode)}</label
-            ><input
+            <label for={data.fields.postalCode}>
+              {message(data.messageKeys.postalCode)}
+            </label><input
               id={data.fields.postalCode}
               name={data.fields.postalCode}
               type="text"
@@ -693,9 +693,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.locality}
-              >{message(data.messageKeys.locality)}</label
-            ><input
+            <label for={data.fields.locality}>
+              {message(data.messageKeys.locality)}
+            </label><input
               id={data.fields.locality}
               name={data.fields.locality}
               type="text"
@@ -717,10 +717,10 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.region}
-              >{message(data.messageKeys.region)}
-              <span>({message(data.messageKeys.optional)})</span></label
-            ><input
+            <label for={data.fields.region}>
+              {message(data.messageKeys.region)}
+              <span>({message(data.messageKeys.optional)})</span>
+            </label><input
               id={data.fields.region}
               name={data.fields.region}
               type="text"
@@ -739,9 +739,9 @@
               </p>{/if}
           </div>
           <div class="booking-field">
-            <label for={data.fields.countryCode}
-              >{message(data.messageKeys.countryCode)}</label
-            ><input
+            <label for={data.fields.countryCode}>
+              {message(data.messageKeys.countryCode)}
+            </label><input
               id={data.fields.countryCode}
               name={data.fields.countryCode}
               type="text"
@@ -765,10 +765,10 @@
               </p>{/if}
           </div>
           <div class="booking-field booking-field-wide">
-            <label for={data.fields.specialWishes}
-              >{message(data.messageKeys.specialWishes)}
-              <span>({message(data.messageKeys.optional)})</span></label
-            ><textarea
+            <label for={data.fields.specialWishes}>
+              {message(data.messageKeys.specialWishes)}
+              <span>({message(data.messageKeys.optional)})</span>
+            </label><textarea
               id={data.fields.specialWishes}
               name={data.fields.specialWishes}
               maxlength={data.bounds.specialWishesCharacters}
@@ -807,8 +807,8 @@
             value={document.locale}
           />
           {#if document.requirementCode === 'terms'}
-            <label class="booking-checkbox" for="booking-terms"
-              ><input
+            <label class="booking-checkbox" for="booking-terms">
+              <input
                 id="booking-terms"
                 type="checkbox"
                 name={document.fields.evidence}
@@ -821,17 +821,16 @@
                 aria-describedby={fieldError(document.fields.evidence)
                   ? errorId(document.fields.evidence)
                   : undefined}
-              /><span>{message(data.messageKeys.termsAcknowledgement)}</span
-              ></label
-            >
+              /><span>{message(data.messageKeys.termsAcknowledgement)}</span>
+            </label>
             {#if fieldError(document.fields.evidence)}<p
                 id={errorId(document.fields.evidence)}
                 class="field-error"
               >
                 {message(errorMessageKey(fieldError(document.fields.evidence)))}
-              </p>{/if}<a href={document.href}
-              >{message(data.messageKeys.termsLink)}</a
-            >
+              </p>{/if}<a href={document.href}>
+              {message(data.messageKeys.termsLink)}
+            </a>
           {:else}
             <input
               type="hidden"
@@ -840,8 +839,9 @@
             />
             <p>
               {message(data.messageKeys.privacyNotice)}
-              <a href={document.href}>{message(data.messageKeys.privacyLink)}</a
-              >
+              <a href={document.href}>
+                {message(data.messageKeys.privacyLink)}
+              </a>
             </p>
           {/if}
         {/each}
@@ -854,10 +854,10 @@
         language={data.locale}
         unavailableMessage={abuseUnavailableMessage}
       />
-      <button class="booking-submit" type="submit"
-        >{message(data.messageKeys.reviewContinue)}
-        <span aria-hidden="true">→</span></button
-      >
+      <button class="booking-submit" type="submit">
+        {message(data.messageKeys.reviewContinue)}
+        <span aria-hidden="true">→</span>
+      </button>
     </form>
   {/if}
 </main>

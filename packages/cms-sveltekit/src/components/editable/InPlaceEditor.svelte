@@ -478,10 +478,11 @@
       class="cms-edit-more"
       aria-expanded={panelOpen}
       onclick={() => (panelOpen = !panelOpen)}
-      ><ListPlus aria-hidden="true" />{t('moreFieldsWithCount', {
-        count: unplaced.count
-      })}</button
     >
+      <ListPlus aria-hidden="true" />{t('moreFieldsWithCount', {
+        count: unplaced.count
+      })}
+    </button>
   {/if}
 {/snippet}
 

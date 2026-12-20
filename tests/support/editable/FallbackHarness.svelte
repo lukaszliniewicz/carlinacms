@@ -20,8 +20,9 @@
 <EditShell {data}>
   <EditableSurface id="test.surface">
     <EditableLink field="link" value={values.link}>
-      {#snippet children(link)}<a class="cta" href={link.href}>{link.label}</a
-        >{/snippet}
+      {#snippet children(link)}<a class="cta" href={link.href}>
+          {link.label}
+        </a>{/snippet}
     </EditableLink>
     <EditableMedia field="image" value={values.image}>
       {#snippet children(media)}<img

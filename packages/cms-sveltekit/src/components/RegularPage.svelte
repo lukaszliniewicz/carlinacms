@@ -660,8 +660,9 @@
               lang={format.language}
               onclick={() => open('h1')}
               aria-label={t('editPageHeading')}
-              ><Pencil aria-hidden="true" />{t('heading')}</button
-            >{/if}
+            >
+              <Pencil aria-hidden="true" />{t('heading')}
+            </button>{/if}
           {#if editing === 'h1' && headingEnabled}<input
               class="inline-heading-input"
               bind:value={h1}
@@ -683,8 +684,9 @@
               lang={format.language}
               onclick={() => open('introduction')}
               aria-label={t('editIntroduction')}
-              ><Pencil aria-hidden="true" />{te('introduction')}</button
-            >{/if}
+            >
+              <Pencil aria-hidden="true" />{te('introduction')}
+            </button>{/if}
           {#if editing === 'introduction' && introductionEnabled}<textarea
               class="inline-introduction-input"
               bind:value={introduction}
@@ -700,8 +702,10 @@
         </div>
         {#if page.needsReview && user}<span
             class="review-badge"
-            lang={format.language}>{t('editorialReviewNeeded')}</span
-          >{/if}
+            lang={format.language}
+          >
+            {t('editorialReviewNeeded')}
+          </span>{/if}
       </div>
       {#if heroSrc || (editMode && heroEnabled)}
         <figure
@@ -734,8 +738,9 @@
               aria-haspopup="dialog"
               onclick={() => open('hero')}
               aria-label={t('changeHeroImageOrLayout')}
-              ><ImageIcon aria-hidden="true" />{t('heroSettings')}</button
-            >{/if}
+            >
+              <ImageIcon aria-hidden="true" />{t('heroSettings')}
+            </button>{/if}
           {#if editing === 'hero' && heroEnabled}
             {#await editorDialogComponent then EditorDialog}
               {#if EditorDialog}
@@ -779,8 +784,9 @@
             aria-haspopup="dialog"
             onclick={() => open('hero')}
             aria-label={t('changeHeroImageOrLayout')}
-            ><ImageIcon aria-hidden="true" />{t('heroSettings')}</button
-          >{/if}
+          >
+            <ImageIcon aria-hidden="true" />{t('heroSettings')}
+          </button>{/if}
       {/if}
     </section>
   {/if}

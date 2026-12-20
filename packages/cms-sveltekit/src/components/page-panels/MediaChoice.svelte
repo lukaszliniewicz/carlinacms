@@ -192,15 +192,16 @@
             type="button"
             aria-describedby={mediaIssues.length ? mediaIssueId : undefined}
             onclick={() => (choosing = true)}
-            ><ImagePlus aria-hidden="true" />{value.mediaId
-              ? text.replace
-              : text.choose}</button
           >
+            <ImagePlus aria-hidden="true" />{value.mediaId
+              ? text.replace
+              : text.choose}
+          </button>
         {/if}
         {#if value.mediaId}
-          <button class="button-secondary" type="button" onclick={remove}
-            ><Trash2 aria-hidden="true" />{text.remove}</button
-          >
+          <button class="button-secondary" type="button" onclick={remove}>
+            <Trash2 aria-hidden="true" />{text.remove}
+          </button>
         {/if}
       </div>
     {/if}
@@ -235,8 +236,8 @@
   {/if}
   {#if value.mediaId}
     {#if decorative}
-      <label class="media-choice-check"
-        ><input
+      <label class="media-choice-check">
+        <input
           type="checkbox"
           name={names.decorative}
           value="true"
@@ -244,13 +245,13 @@
           disabled={readonly}
           onchange={(event) =>
             onchange({ decorative: event.currentTarget.checked })}
-        /><span>{t('decorativeOnly')}</span></label
-      >
+        /><span>{t('decorativeOnly')}</span>
+      </label>
     {/if}
     {#if focus}
       <div class="media-choice-focus">
-        <label
-          >{t('keepInViewAcross')}
+        <label>
+          {t('keepInViewAcross')}
           <input
             type="range"
             name={names.focalX}
@@ -260,9 +261,9 @@
             disabled={readonly}
             oninput={(event) =>
               onchange({ focalX: Number(event.currentTarget.value) })}
-          /> <output>{value.focalX ?? 50}%</output></label
-        ><label
-          >{t('keepInViewDown')}
+          /> <output>{value.focalX ?? 50}%</output>
+        </label><label>
+          {t('keepInViewDown')}
           <input
             type="range"
             name={names.focalY}
@@ -272,8 +273,8 @@
             disabled={readonly}
             oninput={(event) =>
               onchange({ focalY: Number(event.currentTarget.value) })}
-          /> <output>{value.focalY ?? 50}%</output></label
-        >
+          /> <output>{value.focalY ?? 50}%</output>
+        </label>
       </div>
     {/if}
   {/if}

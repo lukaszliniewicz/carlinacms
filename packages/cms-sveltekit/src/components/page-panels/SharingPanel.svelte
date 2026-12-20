@@ -74,9 +74,9 @@
     role="group"
     aria-labelledby={`${uid}-image`}
   >
-    <span class="sharing-panel-label" id={`${uid}-image`}
-      >{t('sharedImage')}</span
-    >
+    <span class="sharing-panel-label" id={`${uid}-image`}>
+      {t('sharedImage')}
+    </span>
     {#if imageHelp}<p class="sharing-panel-help">{imageHelp}</p>{/if}
     <MediaChoice
       text={{

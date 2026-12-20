@@ -214,8 +214,10 @@
           target.kind === 'restore' && returnTo?.startsWith('history-preview')
             ? { kind: 'preview', revision: target.revision }
             : { kind: 'list' }
-        )}>{common('cancel')}</button
+        )}
     >
+      {common('cancel')}
+    </button>
     <button
       class="button-danger"
       type="button"
@@ -227,15 +229,16 @@
             ? `${base}/revert`
             : `${base}/revisions/${encodeURIComponent(target.revision.id)}/restore`
         )}
-      >{#if sending}{target.kind === 'revert'
+    >
+      {#if sending}{target.kind === 'revert'
           ? t('reverting')
           : t('restoring')}{:else if target.kind === 'revert'}<Undo2
           aria-hidden="true"
         />{t('revertDraft')}{:else}<RotateCcw aria-hidden="true" />{t(
           'restoreVersion',
           { number: target.revision.revisionNumber }
-        )}{/if}</button
-    >
+        )}{/if}
+    </button>
   {/if}
 {/snippet}
 
@@ -263,8 +266,9 @@
           class="button-secondary"
           type="button"
           onclick={() => show({ kind: 'revert' }, 'history-revert')}
-          ><Undo2 aria-hidden="true" />{t('revertToPublished')}</button
         >
+          <Undo2 aria-hidden="true" />{t('revertToPublished')}
+        </button>
       {:else}
         <p>{t('draftMatches')}</p>
       {/if}
@@ -284,17 +288,17 @@
         {#each revisions as revision (revision.id)}
           <li>
             <div class="history-entry">
-              <strong
-                >{t('version', { number: revision.revisionNumber })}</strong
-              >
-              <span class="history-meta"
-                >{when(revision.createdAt)} · {author(revision)}</span
-              >
-              {#if revision.changes.length}<span class="history-changes"
-                  >{format.list(
+              <strong>
+                {t('version', { number: revision.revisionNumber })}
+              </strong>
+              <span class="history-meta">
+                {when(revision.createdAt)} · {author(revision)}
+              </span>
+              {#if revision.changes.length}<span class="history-changes">
+                  {format.list(
                     revision.changes.map((change) => changeLabel(change))
-                  )}</span
-                >{/if}
+                  )}
+                </span>{/if}
             </div>
             <div class="history-actions">
               <button
@@ -305,8 +309,9 @@
                   number: revision.revisionNumber
                 })}
                 onclick={() => preview(revision)}
-                ><Eye aria-hidden="true" />{t('preview')}</button
               >
+                <Eye aria-hidden="true" />{t('preview')}
+              </button>
               {#if isAdmin}<button
                   id={`history-restore-${revision.id}`}
                   class="button-secondary"
@@ -318,8 +323,10 @@
                     show(
                       { kind: 'restore', revision },
                       `history-restore-${revision.id}`
-                    )}><RotateCcw aria-hidden="true" />{t('restore')}</button
-                >{/if}
+                    )}
+                >
+                  <RotateCcw aria-hidden="true" />{t('restore')}
+                </button>{/if}
             </div>
           </li>
         {/each}
@@ -334,14 +341,16 @@
           class="button-secondary"
           type="button"
           onclick={() => show({ kind: 'list' })}
-          ><ArrowLeft aria-hidden="true" />{t('allVersions')}</button
         >
+          <ArrowLeft aria-hidden="true" />{t('allVersions')}
+        </button>
         {#if isAdmin}<button
             class="button-secondary"
             type="button"
             onclick={() => show({ kind: 'restore', revision })}
-            ><RotateCcw aria-hidden="true" />{t('restoreThisVersion')}</button
-          >{/if}
+          >
+            <RotateCcw aria-hidden="true" />{t('restoreThisVersion')}
+          </button>{/if}
       </div>
       {#if snapshotProblem}
         <p class="history-problem" role="alert">{snapshotProblem}</p>

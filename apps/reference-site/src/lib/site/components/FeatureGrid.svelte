@@ -23,9 +23,9 @@
         {#snippet item(card, _index, controls)}
           <article class="feature-card">
             {@render controls?.()}
-            <span class="feature-number"
-              ><EditableText field="number" value={card.number} /></span
-            >
+            <span class="feature-number">
+              <EditableText field="number" value={card.number} />
+            </span>
             <h2><EditableText field="title" value={card.title} /></h2>
             <p><EditableText field="description" value={card.description} /></p>
           </article>

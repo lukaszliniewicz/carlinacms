@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "tool": "format",
-  "version": "prettier@3.9.9,prettier-plugin-svelte@4.1.1",
+  "version": "prettier@3.10.3,prettier-plugin-svelte@4.2.0",
   "owner": "CarlinaCMS maintainer",
   "reason": "Initial formatter rollout: historical source files not modified in this adoption retain their exact byte hashes. Every changed or new file must use Prettier; remove entries as files are formatted.",
   "createdAt": "2026-09-23",

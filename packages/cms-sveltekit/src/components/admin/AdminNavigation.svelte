@@ -146,17 +146,17 @@
     </p>
   </div>
   {#if data.targetLocales.length === 1}
-    <span class="language-chip"
-      >{localeName(data.targetLocales[0]!.code, 'standalone')}</span
-    >
+    <span class="language-chip">
+      {localeName(data.targetLocales[0]!.code, 'standalone')}
+    </span>
   {:else if data.targetLocales.length > 1}
     <label class="target-locale-selector">
       {t('translationLanguage')}
       <select value={data.targetLocale} onchange={switchTarget}>
         {#each data.targetLocales as target (target.code)}
-          <option value={target.code}
-            >{localeName(target.code, 'standalone')} ({target.code})</option
-          >
+          <option value={target.code}>
+            {localeName(target.code, 'standalone')} ({target.code})
+          </option>
         {/each}
       </select>
     </label>
@@ -188,8 +188,9 @@
             {defaultLabel(`menu.area.${area.id}_description`, area.description)}
           </p>{/if}
       </div>
-      {#if area.maxItems}<span>{t('maximum', { count: area.maxItems })}</span
-        >{/if}
+      {#if area.maxItems}<span>
+          {t('maximum', { count: area.maxItems })}
+        </span>{/if}
     </div>
     <div class="navigation-manager">
       {#each groupsFor(area.id) as group (group.id)}
@@ -250,18 +251,18 @@
                     <input type="hidden" name="id" value={item.id} />
                     <button type="submit" name="direction" value="up">
                       <ArrowUp aria-hidden="true" />
-                      <span class="visually-hidden"
-                        >{t('moveUp', { label: item.label })}</span
-                      >
+                      <span class="visually-hidden">
+                        {t('moveUp', { label: item.label })}
+                      </span>
                     </button>
                   </form>
                   <form method="POST" action="?/move" use:enhance>
                     <input type="hidden" name="id" value={item.id} />
                     <button type="submit" name="direction" value="down">
                       <ArrowDown aria-hidden="true" />
-                      <span class="visually-hidden"
-                        >{t('moveDown', { label: item.label })}</span
-                      >
+                      <span class="visually-hidden">
+                        {t('moveDown', { label: item.label })}
+                      </span>
                     </button>
                   </form>
                   <form method="POST" action="?/remove" use:enhance>
@@ -280,9 +281,9 @@
                       }}
                     >
                       <Trash2 aria-hidden="true" />
-                      <span class="visually-hidden"
-                        >{t('removeItem', { label: item.label })}</span
-                      >
+                      <span class="visually-hidden">
+                        {t('removeItem', { label: item.label })}
+                      </span>
                     </button>
                   </form>
                 </div>
@@ -304,9 +305,9 @@
                     value={group.id}
                   />
                   <div class="field">
-                    <label for={missingLabelId}
-                      >{t('translationLinkText')}</label
-                    >
+                    <label for={missingLabelId}>
+                      {t('translationLinkText')}
+                    </label>
                     <input
                       id={missingLabelId}
                       name="label"
@@ -315,9 +316,9 @@
                     />
                   </div>
                   <div class="field">
-                    <label for={missingHrefId}
-                      >{t('translationDestination')}</label
-                    >
+                    <label for={missingHrefId}>
+                      {t('translationDestination')}
+                    </label>
                     <input
                       id={missingHrefId}
                       name="href"

@@ -30,8 +30,9 @@
 <SiteCollectionShell {data} seo={data.post.seo}>
   <article class="post">
     <header class="collection-heading">
-      <time datetime={post.firstPublishedAt}>{date(post.firstPublishedAt)}</time
-      >
+      <time datetime={post.firstPublishedAt}>
+        {date(post.firstPublishedAt)}
+      </time>
       <h1>{post.title}</h1>
       {#if post.values.summary}<p class="post-summary">
           {post.values.summary}
@@ -43,8 +44,10 @@
               class="post-tag"
               href={resolve(
                 `/${data.locale}/posts?tag=${encodeURIComponent(tag)}` as `/${string}`
-              )}>{tag}</a
+              )}
             >
+              {tag}
+            </a>
           {/each}
         </p>
       {/if}

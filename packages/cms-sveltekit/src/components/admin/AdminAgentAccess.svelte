@@ -143,8 +143,9 @@
         class="button-secondary"
         type="button"
         onclick={() => copy(form.appPassword, 'token')}
-        >{copied === 'token' ? t('copied') : t('copy')}</button
       >
+        {copied === 'token' ? t('copied') : t('copy')}
+      </button>
     </div>
     <p>{t('appPasswordStorage')}</p>
   </section>
@@ -171,8 +172,9 @@
       class="button-secondary"
       type="button"
       onclick={() => copy(data.connection.endpoint, 'endpoint')}
-      >{copied === 'endpoint' ? t('copied') : t('copy')}</button
     >
+      {copied === 'endpoint' ? t('copied') : t('copy')}
+    </button>
   </div>
 
   <div class="client-tabs" role="tablist" aria-label={t('agentApps')}>
@@ -183,8 +185,9 @@
         aria-selected={selectedClient === key}
         class:active={selectedClient === key}
         onclick={() => (selectedClient = key as typeof selectedClient)}
-        >{entry.name}</button
       >
+        {entry.name}
+      </button>
     {/each}
   </div>
   <div class="client-config" role="tabpanel">
@@ -208,10 +211,9 @@
         type="button"
         onclick={testDiscovery}
         disabled={discoveryState === 'testing'}
-        >{discoveryState === 'testing'
-          ? t('checking')
-          : t('testConnection')}</button
       >
+        {discoveryState === 'testing' ? t('checking') : t('testConnection')}
+      </button>
     </div>
     {#if discoveryMessage}
       <p
@@ -249,26 +251,29 @@
         type="button"
         class:active={selectedProfile === 'reader'}
         onclick={() => chooseProfile('reader')}
-        ><strong>{t('readerPreset')}</strong><span
-          >{t('readerPresetDescription')}</span
-        ></button
       >
+        <strong>{t('readerPreset')}</strong><span>
+          {t('readerPresetDescription')}
+        </span>
+      </button>
       <button
         type="button"
         class:active={selectedProfile === 'editor'}
         onclick={() => chooseProfile('editor')}
-        ><strong>{t('draftEditorPreset')}</strong><span
-          >{t('draftEditorPresetDescription')}</span
-        ></button
       >
+        <strong>{t('draftEditorPreset')}</strong><span>
+          {t('draftEditorPresetDescription')}
+        </span>
+      </button>
       <button
         type="button"
         class:active={selectedProfile === 'full-content'}
         onclick={() => chooseProfile('full-content')}
-        ><strong>{t('fullAccessPreset')}</strong><span
-          >{t('fullAccessPresetDescription')}</span
-        ></button
       >
+        <strong>{t('fullAccessPreset')}</strong><span>
+          {t('fullAccessPresetDescription')}
+        </span>
+      </button>
     </div>
     <fieldset class="scope-grid">
       <legend>{t('permissions')}</legend>
@@ -310,9 +315,9 @@
         />
       </div>
     </div>
-    <button class="button-primary" type="submit"
-      >{t('createAppPassword')}</button
-    >
+    <button class="button-primary" type="submit">
+      {t('createAppPassword')}
+    </button>
   </form>
 </section>
 
@@ -334,9 +339,9 @@
         </div>
         <form method="POST" action="?/revokeOAuth">
           <input type="hidden" name="id" value={consent.id} />
-          <button class="button-secondary" type="submit"
-            >{t('revokeAccess')}</button
-          >
+          <button class="button-secondary" type="submit">
+            {t('revokeAccess')}
+          </button>
         </form>
       </article>
     {/each}
@@ -373,8 +378,9 @@
         {:else}
           <form method="POST" action="?/revoke">
             <input type="hidden" name="id" value={key.id} />
-            <button class="button-secondary" type="submit">{t('revoke')}</button
-            >
+            <button class="button-secondary" type="submit">
+              {t('revoke')}
+            </button>
           </form>
         {/if}
       </article>

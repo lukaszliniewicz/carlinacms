@@ -136,9 +136,9 @@
     <div class="field">
       <label for={`${uid}-language`}>{t('language')}</label>
       <select id={`${uid}-language`} bind:this={select} bind:value={choice}>
-        {#each offered as language (language)}<option value={language}
-            >{label(language)}</option
-          >{/each}
+        {#each offered as language (language)}<option value={language}>
+            {label(language)}
+          </option>{/each}
         <option value={OTHER}>{t('anotherLanguage')}</option>
       </select>
     </div>
@@ -173,8 +173,10 @@
           onclick={() => {
             onremove();
             onclose();
-          }}>{t('removeMark')}</button
-        >{/if}
+          }}
+        >
+          {t('removeMark')}
+        </button>{/if}
       <button class="button-primary" type="submit">{t('apply')}</button>
     </div>
   </form>

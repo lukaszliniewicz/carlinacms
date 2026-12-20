@@ -155,7 +155,8 @@
     class:cms-edit-invalid={issues.length > 0}
     data-editor-field={field.anchor}
     lang={format.language}
-    ><span
+  >
+    <span
       bind:this={element}
       use:plainTextEditing={live}
       class="cms-edit-text-value"
@@ -179,11 +180,15 @@
       onfocus={() => (focused = true)}
       onblur={() => (focused = false)}
       oninput={input}
-      onkeydown={keydown}>{initial}</span
-    >{#if focused && maxLength}<span
+      onkeydown={keydown}
+    >
+      {initial}
+    </span>{#if focused && maxLength}<span
         class="cms-edit-counter"
         class:cms-edit-counter-over={length > maxLength}
         id={counterId}
-        aria-live="polite">{length} / {maxLength}</span
-      >{/if}<FieldIssues id={issueId} {issues} /></span
-  >{:else}{value}{/if}
+        aria-live="polite"
+      >
+        {length} / {maxLength}
+      </span>{/if}<FieldIssues id={issueId} {issues} />
+  </span>{:else}{value}{/if}

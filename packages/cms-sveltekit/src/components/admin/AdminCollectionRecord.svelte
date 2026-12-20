@@ -183,31 +183,34 @@
       href={resolve(
         `/admin/collections/${data.collection.id}${data.collection.localized ? `?locale=${data.record.locale}` : ''}` as `/${string}`
       )}
-      ><ArrowLeft aria-hidden="true" />{t('backToList', {
-        collection: labels.label
-      })}</a
     >
+      <ArrowLeft aria-hidden="true" />{t('backToList', {
+        collection: labels.label
+      })}
+    </a>
     <h1>{title}</h1>
     <p class="collection-record-state">
       {#if data.publication}
-        <span class="status-pill status-published"
-          >{data.record.status === 'published'
+        <span class="status-pill status-published">
+          {data.record.status === 'published'
             ? t('live')
-            : t('liveWithChanges')}</span
-        >
-        <span
-          >{t('publishedOn', {
+            : t('liveWithChanges')}
+        </span>
+        <span>
+          {t('publishedOn', {
             date: format.date(data.publication.publishedAt, {
               dateStyle: 'medium'
             })
-          })}</span
-        >
+          })}
+        </span>
         {#if data.publication.href}
           <a
             href={resolve(data.publication.href as `/${string}`)}
             target="_blank"
-            rel="noopener">{t('viewLive')}<ExternalLink aria-hidden="true" /></a
+            rel="noopener"
           >
+            {t('viewLive')}<ExternalLink aria-hidden="true" />
+          </a>
         {/if}
       {:else}
         <span class="status-pill status-draft">{t('notPublished')}</span>
@@ -278,9 +281,9 @@
             aria-describedby="collection-slug-help"
             aria-invalid={form?.field === 'slug' || undefined}
           />
-          <small id="collection-slug-help"
-            >{t('slugHelp', { example: 'spring-update' })}</small
-          >
+          <small id="collection-slug-help">
+            {t('slugHelp', { example: 'spring-update' })}
+          </small>
         </label>
       {/if}
       {#if data.collection.tags}
@@ -310,16 +313,18 @@
         {t('fixIssues', { count: errorCount })}
       </p>
     {/if}
-    <button class="button-secondary" type="submit" disabled={busy}
-      ><Save aria-hidden="true" />{t('saveDraft')}</button
-    >
+    <button class="button-secondary" type="submit" disabled={busy}>
+      <Save aria-hidden="true" />{t('saveDraft')}
+    </button>
     {#if data.canPublish && !isNew}
       <button
         class="button-primary"
         type="submit"
         formaction="?/publish"
-        disabled={busy}><Send aria-hidden="true" />{t('publish')}</button
+        disabled={busy}
       >
+        <Send aria-hidden="true" />{t('publish')}
+      </button>
     {/if}
   </div>
 </form>
@@ -336,10 +341,11 @@
               href={resolve(
                 `/admin/collections/${data.collection.id}/${id}` as `/${string}`
               )}
-              >{id === data.record.sourceId
-                ? t('sourceRecord', { language: localeName(locale.code) })
-                : localeName(locale.code)}</a
             >
+              {id === data.record.sourceId
+                ? t('sourceRecord', { language: localeName(locale.code) })
+                : localeName(locale.code)}
+            </a>
           </li>
         {/if}
       {/each}
@@ -352,11 +358,11 @@
           name="sourceLockVersion"
           value={data.record.lockVersion}
         />
-        <button class="button-secondary" type="submit" disabled={busy}
-          ><Languages aria-hidden="true" />{t('translate', {
+        <button class="button-secondary" type="submit" disabled={busy}>
+          <Languages aria-hidden="true" />{t('translate', {
             language: localeName(locale.code)
-          })}</button
-        >
+          })}
+        </button>
       </form>
     {/each}
   </section>
@@ -375,9 +381,9 @@
           name="lockVersion"
           value={data.record.lockVersion}
         />
-        <button class="button-secondary" type="submit" disabled={busy}
-          >{t('unpublish')}</button
-        >
+        <button class="button-secondary" type="submit" disabled={busy}>
+          {t('unpublish')}
+        </button>
       </form>
     {/if}
     {#if data.isAdmin}
@@ -391,9 +397,9 @@
           name="lockVersion"
           value={data.record.lockVersion}
         />
-        <button class="button-danger" type="submit" disabled={busy}
-          >{t('remove')}</button
-        >
+        <button class="button-danger" type="submit" disabled={busy}>
+          {t('remove')}
+        </button>
       </form>
     {/if}
   </section>

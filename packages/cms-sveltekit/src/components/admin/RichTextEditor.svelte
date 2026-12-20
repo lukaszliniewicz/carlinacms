@@ -2565,176 +2565,195 @@
           onclick={() => {
             insertionTarget = null;
             paletteOpen = !paletteOpen;
-          }}><Plus aria-hidden="true" /><span>{t('addBlock')}</span></button
-        >{/if}
-      <span class="current-block-label"
-        ><GripVertical aria-hidden="true" /><strong>{blockState.label}</strong
-        ><span
-          >{blockState.count
-            ? blockState.index + 1
-            : 0}/{blockState.count}</span
-        ></span
-      >
+          }}
+        >
+          <Plus aria-hidden="true" /><span>{t('addBlock')}</span>
+        </button>{/if}
+      <span class="current-block-label">
+        <GripVertical aria-hidden="true" /><strong>
+          {blockState.label}
+        </strong><span>
+          {blockState.count ? blockState.index + 1 : 0}/{blockState.count}
+        </span>
+      </span>
       <div class="block-format-actions" aria-label={t('formatGroupLabel')}>
         <button
           type="button"
           onclick={() => command(setBlockType(schema.nodes.paragraph))}
-          ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
-            >{t('transformParagraph')}</span
-          ></button
         >
+          <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+            {t('transformParagraph')}
+          </span>
+        </button>
         {#if allows('heading-2')}<button
             type="button"
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
-            ><Heading2 aria-hidden="true" /><span class="visually-hidden"
-              >{t('transformHeading2')}</span
-            ></button
-          >{/if}
+          >
+            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+              {t('transformHeading2')}
+            </span>
+          </button>{/if}
         {#if allows('heading-3')}<button
             type="button"
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
-            ><Heading3 aria-hidden="true" /><span class="visually-hidden"
-              >{t('transformHeading3')}</span
-            ></button
-          >{/if}
+          >
+            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+              {t('transformHeading3')}
+            </span>
+          </button>{/if}
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
-          ><Bold aria-hidden="true" /><span class="visually-hidden"
-            >{t('bold')}</span
-          ></button
         >
+          <Bold aria-hidden="true" /><span class="visually-hidden">
+            {t('bold')}
+          </span>
+        </button>
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
-          ><Italic aria-hidden="true" /><span class="visually-hidden"
-            >{t('italic')}</span
-          ></button
         >
+          <Italic aria-hidden="true" /><span class="visually-hidden">
+            {t('italic')}
+          </span>
+        </button>
         {#if allows('bullet-list')}<button
             type="button"
             onclick={() => command(wrapInList(schema.nodes.bullet_list))}
-            ><List aria-hidden="true" /><span class="visually-hidden"
-              >{t('bulletedList')}</span
-            ></button
-          >{/if}
+          >
+            <List aria-hidden="true" /><span class="visually-hidden">
+              {t('bulletedList')}
+            </span>
+          </button>{/if}
         {#if allows('ordered-list')}<button
             type="button"
             onclick={() => command(wrapInList(schema.nodes.ordered_list))}
-            ><ListOrdered aria-hidden="true" /><span class="visually-hidden"
-              >{t('numberedList')}</span
-            ></button
-          >{/if}
+          >
+            <ListOrdered aria-hidden="true" /><span class="visually-hidden">
+              {t('numberedList')}
+            </span>
+          </button>{/if}
         {#if allows('blockquote')}<button
             type="button"
             onclick={() => command(wrapIn(schema.nodes.blockquote))}
-            ><Quote aria-hidden="true" /><span class="visually-hidden"
-              >{t('blockquote')}</span
-            ></button
-          >{/if}
+          >
+            <Quote aria-hidden="true" /><span class="visually-hidden">
+              {t('blockquote')}
+            </span>
+          </button>{/if}
         <button
           type="button"
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
-          ><Link aria-hidden="true" /><span class="visually-hidden"
-            >{t('addOrEditLink')}</span
-          ></button
         >
-        <button type="button" onclick={addLanguage}
-          ><Languages aria-hidden="true" /><span class="visually-hidden"
-            >{t('markLanguageChange')}</span
-          ></button
-        >
+          <Link aria-hidden="true" /><span class="visually-hidden">
+            {t('addOrEditLink')}
+          </span>
+        </button>
+        <button type="button" onclick={addLanguage}>
+          <Languages aria-hidden="true" /><span class="visually-hidden">
+            {t('markLanguageChange')}
+          </span>
+        </button>
         {#if tableActive}
           <button
             type="button"
             onclick={() => command(addRowAfter)}
             title={t('tableAddRowBelow')}
-            ><ListPlus aria-hidden="true" /><span class="visually-hidden"
-              >{t('tableAddRowBelow')}</span
-            ></button
           >
+            <ListPlus aria-hidden="true" /><span class="visually-hidden">
+              {t('tableAddRowBelow')}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => command(deleteRow)}
             title={t('tableDeleteRow')}
-            ><ListX aria-hidden="true" /><span class="visually-hidden"
-              >{t('tableDeleteRow')}</span
-            ></button
           >
+            <ListX aria-hidden="true" /><span class="visually-hidden">
+              {t('tableDeleteRow')}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => command(addColumnAfter)}
             title={t('tableAddColumnRight')}
-            ><Columns3 aria-hidden="true" /><span class="visually-hidden"
-              >{t('tableAddColumnRight')}</span
-            ></button
           >
+            <Columns3 aria-hidden="true" /><span class="visually-hidden">
+              {t('tableAddColumnRight')}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => command(deleteColumn)}
             title={t('tableDeleteColumn')}
-            ><Trash2 aria-hidden="true" /><span class="visually-hidden"
-              >{t('tableDeleteColumn')}</span
-            ></button
           >
+            <Trash2 aria-hidden="true" /><span class="visually-hidden">
+              {t('tableDeleteColumn')}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => command(toggleHeaderRow)}
             title={t('tableToggleHeaderRow')}
-            ><PanelTop aria-hidden="true" /><span class="visually-hidden"
-              >{t('tableToggleHeaderRow')}</span
-            ></button
           >
+            <PanelTop aria-hidden="true" /><span class="visually-hidden">
+              {t('tableToggleHeaderRow')}
+            </span>
+          </button>
         {/if}
-        <button type="button" onclick={() => command(undo)}
-          ><Undo2 aria-hidden="true" /><span class="visually-hidden"
-            >{tc('undo')}</span
-          ></button
-        >
-        <button type="button" onclick={() => command(redo)}
-          ><Redo2 aria-hidden="true" /><span class="visually-hidden"
-            >{t('redo')}</span
-          ></button
-        >
+        <button type="button" onclick={() => command(undo)}>
+          <Undo2 aria-hidden="true" /><span class="visually-hidden">
+            {tc('undo')}
+          </span>
+        </button>
+        <button type="button" onclick={() => command(redo)}>
+          <Redo2 aria-hidden="true" /><span class="visually-hidden">
+            {t('redo')}
+          </span>
+        </button>
         {#if translation && activeBlock.editable}<button
             type="button"
             onclick={() => editBlockAt(activeBlock.index)}
             title={t('editBlockSettings')}
-            ><Pencil aria-hidden="true" /><span class="visually-hidden"
-              >{t('editBlockLabel', { label: activeBlock.label })}</span
-            ></button
-          >{/if}
+          >
+            <Pencil aria-hidden="true" /><span class="visually-hidden">
+              {t('editBlockLabel', { label: activeBlock.label })}
+            </span>
+          </button>{/if}
       </div>
       {#if !translation}<span class="toolbar-divider" aria-hidden="true"></span>
         <button
           type="button"
           onclick={() => moveCurrentBlock(-1)}
           disabled={blockState.index <= 0}
-          ><ArrowUp aria-hidden="true" /><span class="visually-hidden"
-            >{t('moveCurrentBlockUp')}</span
-          ></button
         >
+          <ArrowUp aria-hidden="true" /><span class="visually-hidden">
+            {t('moveCurrentBlockUp')}
+          </span>
+        </button>
         <button
           type="button"
           onclick={() => moveCurrentBlock(1)}
           disabled={!blockState.count ||
             blockState.index >= blockState.count - 1}
-          ><ArrowDown aria-hidden="true" /><span class="visually-hidden"
-            >{t('moveCurrentBlockDown')}</span
-          ></button
         >
+          <ArrowDown aria-hidden="true" /><span class="visually-hidden">
+            {t('moveCurrentBlockDown')}
+          </span>
+        </button>
         <button
           class="block-delete-button"
           type="button"
           onclick={deleteCurrentBlock}
           disabled={!blockState.count}
-          ><Trash2 aria-hidden="true" /><span class="visually-hidden"
-            >{t('removeCurrentBlock')}</span
-          ></button
-        >{/if}
+        >
+          <Trash2 aria-hidden="true" /><span class="visually-hidden">
+            {t('removeCurrentBlock')}
+          </span>
+        </button>{/if}
     </div>
   </div>
 {/if}
@@ -2788,43 +2807,47 @@
         }}
         ondragend={finishBlockDrag}
         title={t('dragToReorderBlock', { label: activeBlock.label })}
-        ><GripVertical aria-hidden="true" /><span>{activeBlock.label}</span
-        ></button
       >
+        <GripVertical aria-hidden="true" /><span>{activeBlock.label}</span>
+      </button>
       {#if activeBlock.duplicable}<button
           type="button"
           onclick={() => duplicateBlock(activeBlock.index)}
           title={t('duplicateBlockTitle')}
-          ><Copy aria-hidden="true" /><span class="visually-hidden"
-            >{t('duplicateBlockLabel', { label: activeBlock.label })}</span
-          ></button
-        >{/if}
+        >
+          <Copy aria-hidden="true" /><span class="visually-hidden">
+            {t('duplicateBlockLabel', { label: activeBlock.label })}
+          </span>
+        </button>{/if}
       <button
         type="button"
         aria-expanded={paletteOpen}
         onclick={() => openInserter(activeBlock.index, 'below')}
         title={t('openBlockPalette')}
-        ><Plus aria-hidden="true" /><span class="visually-hidden"
-          >{t('addBlockNearLabel', { label: activeBlock.label })}</span
-        ></button
       >
+        <Plus aria-hidden="true" /><span class="visually-hidden">
+          {t('addBlockNearLabel', { label: activeBlock.label })}
+        </span>
+      </button>
       {#if activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
           title={t('editBlockSettings')}
-          ><Pencil aria-hidden="true" /><span class="visually-hidden"
-            >{t('editBlockLabel', { label: activeBlock.label })}</span
-          ></button
-        >{/if}
+        >
+          <Pencil aria-hidden="true" /><span class="visually-hidden">
+            {t('editBlockLabel', { label: activeBlock.label })}
+          </span>
+        </button>{/if}
       <button
         type="button"
         aria-expanded={moreOpen}
         onclick={() => (moreOpen = !moreOpen)}
         title={t('moreBlockActions')}
-        ><Ellipsis aria-hidden="true" /><span class="visually-hidden"
-          >{t('moreActionsForLabel', { label: activeBlock.label })}</span
-        ></button
       >
+        <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+          {t('moreActionsForLabel', { label: activeBlock.label })}
+        </span>
+      </button>
       {#if moreOpen}
         <div
           class="inline-block-more"
@@ -2832,40 +2855,43 @@
           aria-label={t('moreBlockActions')}
         >
           {#if activeBlock.type === 'table'}
-            <button type="button" onclick={() => command(addRowAfter)}
-              ><ListPlus aria-hidden="true" />{t('addRowBelow')}</button
-            >
-            <button type="button" onclick={() => command(deleteRow)}
-              ><ListX aria-hidden="true" />{t('deleteRowMenu')}</button
-            >
-            <button type="button" onclick={() => command(addColumnAfter)}
-              ><Columns3 aria-hidden="true" />{t('addColumnMenu')}</button
-            >
-            <button type="button" onclick={() => command(deleteColumn)}
-              ><Trash2 aria-hidden="true" />{t('deleteColumnMenu')}</button
-            >
-            <button type="button" onclick={() => command(toggleHeaderRow)}
-              ><PanelTop aria-hidden="true" />{t('toggleHeaderRowMenu')}</button
-            >
+            <button type="button" onclick={() => command(addRowAfter)}>
+              <ListPlus aria-hidden="true" />{t('addRowBelow')}
+            </button>
+            <button type="button" onclick={() => command(deleteRow)}>
+              <ListX aria-hidden="true" />{t('deleteRowMenu')}
+            </button>
+            <button type="button" onclick={() => command(addColumnAfter)}>
+              <Columns3 aria-hidden="true" />{t('addColumnMenu')}
+            </button>
+            <button type="button" onclick={() => command(deleteColumn)}>
+              <Trash2 aria-hidden="true" />{t('deleteColumnMenu')}
+            </button>
+            <button type="button" onclick={() => command(toggleHeaderRow)}>
+              <PanelTop aria-hidden="true" />{t('toggleHeaderRowMenu')}
+            </button>
           {/if}
           <button
             type="button"
             onclick={() => moveBlock(activeBlock.index, -1)}
             disabled={activeBlock.index === 0}
-            ><ArrowUp aria-hidden="true" />{t('moveUp')}</button
           >
+            <ArrowUp aria-hidden="true" />{t('moveUp')}
+          </button>
           <button
             type="button"
             onclick={() => moveBlock(activeBlock.index, 1)}
             disabled={activeBlock.index >= activeBlock.count - 1}
-            ><ArrowDown aria-hidden="true" />{t('moveDown')}</button
           >
+            <ArrowDown aria-hidden="true" />{t('moveDown')}
+          </button>
           <button
             class="danger"
             type="button"
             onclick={() => deleteBlock(activeBlock.index)}
-            ><Trash2 aria-hidden="true" />{t('deleteBlockMenu')}</button
           >
+            <Trash2 aria-hidden="true" />{t('deleteBlockMenu')}
+          </button>
         </div>
       {/if}
     </div>
@@ -2888,76 +2914,84 @@
         {#if allows('paragraph')}<button
             type="button"
             onclick={() => command(setBlockType(schema.nodes.paragraph))}
-            ><Pilcrow aria-hidden="true" /><span class="visually-hidden"
-              >{t('textParagraph')}</span
-            ></button
-          >{/if}
+          >
+            <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+              {t('textParagraph')}
+            </span>
+          </button>{/if}
         {#if allows('heading-2')}<button
             type="button"
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
-            ><Heading2 aria-hidden="true" /><span class="visually-hidden"
-              >{t('headingLevel2')}</span
-            ></button
-          >{/if}
+          >
+            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+              {t('headingLevel2')}
+            </span>
+          </button>{/if}
         {#if allows('heading-3')}<button
             type="button"
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
-            ><Heading3 aria-hidden="true" /><span class="visually-hidden"
-              >{t('headingLevel3')}</span
-            ></button
-          >{/if}
+          >
+            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+              {t('headingLevel3')}
+            </span>
+          </button>{/if}
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
-          ><Bold aria-hidden="true" /><span class="visually-hidden"
-            >{t('bold')}</span
-          ></button
         >
+          <Bold aria-hidden="true" /><span class="visually-hidden">
+            {t('bold')}
+          </span>
+        </button>
         <button
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
-          ><Italic aria-hidden="true" /><span class="visually-hidden"
-            >{t('italic')}</span
-          ></button
         >
+          <Italic aria-hidden="true" /><span class="visually-hidden">
+            {t('italic')}
+          </span>
+        </button>
         <button
           type="button"
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
-          ><Link aria-hidden="true" /><span class="visually-hidden"
-            >{t('addOrEditLink')}</span
-          ></button
         >
+          <Link aria-hidden="true" /><span class="visually-hidden">
+            {t('addOrEditLink')}
+          </span>
+        </button>
       {/if}
-      <button type="button" onclick={() => command(undo)}
-        ><Undo2 aria-hidden="true" /><span class="visually-hidden"
-          >{tc('undo')}</span
-        ></button
-      >
-      <button type="button" onclick={() => command(redo)}
-        ><Redo2 aria-hidden="true" /><span class="visually-hidden"
-          >{t('redo')}</span
-        ></button
-      >
+      <button type="button" onclick={() => command(undo)}>
+        <Undo2 aria-hidden="true" /><span class="visually-hidden">
+          {tc('undo')}
+        </span>
+      </button>
+      <button type="button" onclick={() => command(redo)}>
+        <Redo2 aria-hidden="true" /><span class="visually-hidden">
+          {t('redo')}
+        </span>
+      </button>
       {#if translation && activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
           title={t('editBlockSettings')}
-          ><Pencil aria-hidden="true" /><span class="visually-hidden"
-            >{t('editBlockLabel', { label: activeBlock.label })}</span
-          ></button
-        >{/if}
+        >
+          <Pencil aria-hidden="true" /><span class="visually-hidden">
+            {t('editBlockLabel', { label: activeBlock.label })}
+          </span>
+        </button>{/if}
       {#if textFormattingAvailable}<button
           type="button"
           aria-expanded={textMoreOpen}
           onclick={() => (textMoreOpen = !textMoreOpen)}
           title={t('moreFormatting')}
-          ><Ellipsis aria-hidden="true" /><span class="visually-hidden"
-            >{t('moreFormatting')}</span
-          ></button
-        >{/if}
+        >
+          <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+            {t('moreFormatting')}
+          </span>
+        </button>{/if}
       {#if textFormattingAvailable && textMoreOpen}
         <div
           class="inline-text-more"
@@ -2969,29 +3003,37 @@
               onclick={() => {
                 command(wrapInList(schema.nodes.bullet_list));
                 textMoreOpen = false;
-              }}><List aria-hidden="true" />{t('bulletedList')}</button
-            >{/if}
+              }}
+            >
+              <List aria-hidden="true" />{t('bulletedList')}
+            </button>{/if}
           {#if allows('ordered-list')}<button
               type="button"
               onclick={() => {
                 command(wrapInList(schema.nodes.ordered_list));
                 textMoreOpen = false;
-              }}><ListOrdered aria-hidden="true" />{t('numberedList')}</button
-            >{/if}
+              }}
+            >
+              <ListOrdered aria-hidden="true" />{t('numberedList')}
+            </button>{/if}
           {#if allows('blockquote')}<button
               type="button"
               onclick={() => {
                 command(wrapIn(schema.nodes.blockquote));
                 textMoreOpen = false;
-              }}><Quote aria-hidden="true" />{t('blockquote')}</button
-            >{/if}
+              }}
+            >
+              <Quote aria-hidden="true" />{t('blockquote')}
+            </button>{/if}
           <button
             type="button"
             onclick={() => {
               addLanguage();
               textMoreOpen = false;
-            }}><Languages aria-hidden="true" />{t('languageChange')}</button
+            }}
           >
+            <Languages aria-hidden="true" />{t('languageChange')}
+          </button>
         </div>
       {/if}
     </div>
@@ -3104,11 +3146,11 @@
             {/if}
             <div>
               <div class="field">
-                <label for="figure-alt"
-                  >{figureItem.kind === 'video'
+                <label for="figure-alt">
+                  {figureItem.kind === 'video'
                     ? t('videoLabelLocalized')
-                    : t('alternativeTextLocalized')}</label
-                ><input id="figure-alt" bind:value={figureItem.alt} />
+                    : t('alternativeTextLocalized')}
+                </label><input id="figure-alt" bind:value={figureItem.alt} />
               </div>
               <div class="field">
                 <label for="figure-caption">{t('captionLabel')}</label><input
@@ -3117,16 +3159,24 @@
                 />
               </div>
               <div class="field">
-                <label for="figure-aspect">{t('reservedAspectRatio')}</label
-                ><select id="figure-aspect" bind:value={figureItem.aspect}
-                  ><option value="auto">{t('aspectAuto')}</option><option
-                    value="16-9">{t('aspectWide')}</option
-                  ><option value="4-3">{t('aspectLandscape')}</option><option
-                    value="3-2">{t('aspectPhoto')}</option
-                  ><option value="1-1">{t('aspectSquare')}</option><option
-                    value="9-16">{t('aspectPortrait')}</option
-                  ></select
+                <label for="figure-aspect">
+                  {t('reservedAspectRatio')}
+                </label><select
+                  id="figure-aspect"
+                  bind:value={figureItem.aspect}
                 >
+                  <option value="auto">{t('aspectAuto')}</option><option
+                    value="16-9"
+                  >
+                    {t('aspectWide')}
+                  </option><option value="4-3">
+                    {t('aspectLandscape')}
+                  </option><option value="3-2">
+                    {t('aspectPhoto')}
+                  </option><option value="1-1">
+                    {t('aspectSquare')}
+                  </option><option value="9-16">{t('aspectPortrait')}</option>
+                </select>
               </div>
             </div>
           </div>
@@ -3134,9 +3184,9 @@
             <div class="content-block-card">
               <div class="two-column-fields">
                 <div class="field">
-                  <label for="figure-captions-language"
-                    >{t('captionLanguage')}</label
-                  ><input
+                  <label for="figure-captions-language">
+                    {t('captionLanguage')}
+                  </label><input
                     id="figure-captions-language"
                     bind:value={figureItem.captionsLocale}
                     placeholder="en"
@@ -3144,8 +3194,9 @@
                   />
                 </div>
                 <div class="field">
-                  <label for="figure-captions-label">{t('trackLabel')}</label
-                  ><input
+                  <label for="figure-captions-label">
+                    {t('trackLabel')}
+                  </label><input
                     id="figure-captions-label"
                     bind:value={figureItem.captionsLabel}
                     placeholder={defaultCaptionsLabel}
@@ -3179,8 +3230,9 @@
           type="button"
           onclick={saveFigure}
           disabled={!figureItem || !videoAccessibilityReady(figureItem)}
-          ><Save aria-hidden="true" />{t('placeMedia')}</button
         >
+          <Save aria-hidden="true" />{t('placeMedia')}
+        </button>
       {:else if dialog === 'mermaid'}
         <div class="field">
           <label for="mermaid-source">{t('mermaidDefinition')}</label>
@@ -3227,17 +3279,21 @@
           onclick={saveMermaid}
           disabled={!mermaidValid}
           title={mermaidValid ? t('placeDiagram') : mermaidMessage}
-          ><Save aria-hidden="true" />{t('placeDiagram')}</button
         >
+          <Save aria-hidden="true" />{t('placeDiagram')}
+        </button>
       {:else if dialog === 'highlight'}
         <div class="field">
           <label for="highlight-accent">{t('accentLabel')}</label><select
             id="highlight-accent"
             bind:value={highlight.accent}
-            ><option value="blue">{t('accentBlue')}</option><option
-              value="yellow">{t('accentYellow')}</option
-            ><option value="soft">{t('accentSoft')}</option></select
           >
+            <option value="blue">{t('accentBlue')}</option><option
+              value="yellow"
+            >
+              {t('accentYellow')}
+            </option><option value="soft">{t('accentSoft')}</option>
+          </select>
         </div>
         <div class="field">
           <label for="highlight-kicker">{t('kickerLabel')}</label><input
@@ -3267,8 +3323,9 @@
             />
           </div>
           <div class="field">
-            <label for="highlight-href">{t('optionalLinkDestination')}</label
-            ><input id="highlight-href" bind:value={highlight.href} />
+            <label for="highlight-href">
+              {t('optionalLinkDestination')}
+            </label><input id="highlight-href" bind:value={highlight.href} />
           </div>
         </div>
         <button
@@ -3276,17 +3333,21 @@
           type="button"
           onclick={saveHighlight}
           disabled={!highlight.heading || !highlight.text}
-          ><Save aria-hidden="true" />{t('placeHighlight')}</button
         >
+          <Save aria-hidden="true" />{t('placeHighlight')}
+        </button>
       {:else if dialog === 'quote'}
         <div class="field">
           <label for="quote-accent">{t('accentLabel')}</label><select
             id="quote-accent"
             bind:value={quoteCard.accent}
-            ><option value="yellow">{t('accentYellow')}</option><option
-              value="blue">{t('accentBlue')}</option
-            ><option value="soft">{t('accentSoft')}</option></select
           >
+            <option value="yellow">{t('accentYellow')}</option><option
+              value="blue"
+            >
+              {t('accentBlue')}
+            </option><option value="soft">{t('accentSoft')}</option>
+          </select>
         </div>
         <div class="field">
           <label for="quote-text">{t('quotationLabel')}</label><textarea
@@ -3306,8 +3367,9 @@
           type="button"
           onclick={saveQuote}
           disabled={!quoteCard.quote}
-          ><Save aria-hidden="true" />{t('placeQuoteCard')}</button
         >
+          <Save aria-hidden="true" />{t('placeQuoteCard')}
+        </button>
       {:else}
         <div class="field">
           <label for="gallery-label">{t('galleryLabelField')}</label><input
@@ -3340,9 +3402,9 @@
                   <input id={`gallery-alt-${index}`} bind:value={item.alt} />
                 </div>
                 <div class="field">
-                  <label for={`gallery-caption-${index}`}
-                    >{t('captionLabel')}</label
-                  >
+                  <label for={`gallery-caption-${index}`}>
+                    {t('captionLabel')}
+                  </label>
                   <input
                     id={`gallery-caption-${index}`}
                     bind:value={item.caption}
@@ -3350,9 +3412,9 @@
                 </div>
                 {#if item.kind === 'video'}
                   <div class="field">
-                    <label for={`gallery-captions-src-${index}`}
-                      >{t('webvttUrl')}</label
-                    >
+                    <label for={`gallery-captions-src-${index}`}>
+                      {t('webvttUrl')}
+                    </label>
                     <input
                       id={`gallery-captions-src-${index}`}
                       bind:value={item.captionsSrc}
@@ -3362,9 +3424,9 @@
                   </div>
                   <div class="two-column-fields">
                     <div class="field">
-                      <label for={`gallery-captions-language-${index}`}
-                        >{t('captionLanguage')}</label
-                      >
+                      <label for={`gallery-captions-language-${index}`}>
+                        {t('captionLanguage')}
+                      </label>
                       <input
                         id={`gallery-captions-language-${index}`}
                         bind:value={item.captionsLocale}
@@ -3372,9 +3434,9 @@
                       />
                     </div>
                     <div class="field">
-                      <label for={`gallery-captions-label-${index}`}
-                        >{t('trackLabel')}</label
-                      >
+                      <label for={`gallery-captions-label-${index}`}>
+                        {t('trackLabel')}
+                      </label>
                       <input
                         id={`gallery-captions-label-${index}`}
                         bind:value={item.captionsLabel}
@@ -3401,9 +3463,9 @@
                     ))}
                 >
                   <Trash2 aria-hidden="true" />
-                  <span class="visually-hidden"
-                    >{t('removeMediaFromGallery')}</span
-                  >
+                  <span class="visually-hidden">
+                    {t('removeMediaFromGallery')}
+                  </span>
                 </button>
               </li>
             {/each}
@@ -3425,10 +3487,11 @@
           disabled={!galleryItems.length ||
             !galleryLabel ||
             galleryItems.some((item) => !videoAccessibilityReady(item))}
-          ><Save aria-hidden="true" />{t('placeGallery', {
-            count: galleryItems.length
-          })}</button
         >
+          <Save aria-hidden="true" />{t('placeGallery', {
+            count: galleryItems.length
+          })}
+        </button>
       {/if}
     </div>
   </EditorDialog>

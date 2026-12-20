@@ -83,10 +83,10 @@
       >
         <strong>{readiness.ready ? t('ready') : t('notReady')}</strong>
         <span>{t('modeLabel')} <code>{readiness.mode}</code></span>
-        <span
-          >{t('optionalPurposesLabel')}
-          <code>{readiness.optionalPurposeCount}</code></span
-        >
+        <span>
+          {t('optionalPurposesLabel')}
+          <code>{readiness.optionalPurposeCount}</code>
+        </span>
         {#if readiness.policyVersion}
           <span>{t('policyLabel')} <code>{readiness.policyVersion}</code></span>
         {/if}
@@ -96,22 +96,22 @@
           {#each readiness.diagnostics as diagnostic, index (index)}
             <li>
               <code>{diagnostic.reasonCode}</code>
-              {#if diagnostic.purposeCode}<span
-                  >{t('diagnosticPurposeLabel')}
-                  <code>{diagnostic.purposeCode}</code></span
-                >{/if}
-              {#if diagnostic.documentCode}<span
-                  >{t('diagnosticDocumentLabel')}
-                  <code>{diagnostic.documentCode}</code></span
-                >{/if}
-              {#if diagnostic.locale}<span
-                  >{t('diagnosticLanguageLabel')}
-                  <code>{diagnostic.locale}</code></span
-                >{/if}
-              {#if diagnostic.gateId}<span
-                  >{t('diagnosticGateLabel')}
-                  <code>{diagnostic.gateId}</code></span
-                >{/if}
+              {#if diagnostic.purposeCode}<span>
+                  {t('diagnosticPurposeLabel')}
+                  <code>{diagnostic.purposeCode}</code>
+                </span>{/if}
+              {#if diagnostic.documentCode}<span>
+                  {t('diagnosticDocumentLabel')}
+                  <code>{diagnostic.documentCode}</code>
+                </span>{/if}
+              {#if diagnostic.locale}<span>
+                  {t('diagnosticLanguageLabel')}
+                  <code>{diagnostic.locale}</code>
+                </span>{/if}
+              {#if diagnostic.gateId}<span>
+                  {t('diagnosticGateLabel')}
+                  <code>{diagnostic.gateId}</code>
+                </span>{/if}
             </li>
           {/each}
         </ul>
@@ -143,10 +143,10 @@
           {/each}
         </select>
       </label>
-      <label class="checkbox"
-        ><input name="enabled" type="checkbox" checked />
-        {t('enabledLabel')}</label
-      >
+      <label class="checkbox">
+        <input name="enabled" type="checkbox" checked />
+        {t('enabledLabel')}
+      </label>
       <button type="submit">{t('createDocument')}</button>
     </form>
   </section>
@@ -167,11 +167,11 @@
             <code>{document.code}</code>
             <h3>{kindLabel(document.kind)}</h3>
           </div>
-          <span
-            >{document.enabled
+          <span>
+            {document.enabled
               ? t('documentEnabledState')
-              : t('documentDisabledState')}</span
-          >
+              : t('documentDisabledState')}
+          </span>
         </header>
 
         <form method="POST" action="?/updateDocument" class="form-grid compact">
@@ -190,10 +190,10 @@
               {/each}
             </select>
           </label>
-          <label class="checkbox"
-            ><input name="enabled" type="checkbox" checked={document.enabled} />
-            {t('enabledLabel')}</label
-          >
+          <label class="checkbox">
+            <input name="enabled" type="checkbox" checked={document.enabled} />
+            {t('enabledLabel')}
+          </label>
           <button type="submit">{t('saveDocumentState')}</button>
         </form>
 
@@ -281,11 +281,11 @@
                       >{localization?.bodyHtml ?? ''}</textarea
                     >
                   </label>
-                  <button type="submit"
-                    >{t('saveLocalizationDraft', {
+                  <button type="submit">
+                    {t('saveLocalizationDraft', {
                       language: format.languageName(locale)
-                    })}</button
-                  >
+                    })}
+                  </button>
                 </form>
               {/each}
 
@@ -356,24 +356,22 @@
     {#if catalogue.purposes.length}
       <div class="table-wrap">
         <table>
-          <thead
-            ><tr
-              ><th>{t('codeHeader')}</th><th>{t('categoryHeader')}</th><th
-                >{t('policyHeader')}</th
-              ><th>{t('stateHeader')}</th><th>{t('orderHeader')}</th></tr
-            ></thead
-          >
+          <thead>
+            <tr>
+              <th>{t('codeHeader')}</th><th>{t('categoryHeader')}</th><th>
+                {t('policyHeader')}
+              </th><th>{t('stateHeader')}</th><th>{t('orderHeader')}</th>
+            </tr>
+          </thead>
           <tbody>
             {#each catalogue.purposes as purpose (purpose.code)}
               <tr>
-                <td><code>{purpose.code}</code></td><td
-                  >{purpose.categoryCode}</td
-                >
-                <td>{purpose.policyCode}</td><td
-                  >{purpose.active
-                    ? t('purposeActive')
-                    : t('purposeInactive')}</td
-                >
+                <td><code>{purpose.code}</code></td><td>
+                  {purpose.categoryCode}
+                </td>
+                <td>{purpose.policyCode}</td><td>
+                  {purpose.active ? t('purposeActive') : t('purposeInactive')}
+                </td>
                 <td>{purpose.sortOrder}</td>
               </tr>
             {/each}

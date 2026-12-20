@@ -162,10 +162,10 @@
             name="refundBasisPoints"
             value={preview.refundBasisPoints}
           />{/if}
-        <label
-          ><input type="checkbox" name="confirmation" value="cancel" required />
-          <span>{t('cancellationAttest')}</span></label
-        >
+        <label>
+          <input type="checkbox" name="confirmation" value="cancel" required />
+          <span>{t('cancellationAttest')}</span>
+        </label>
         <button type="submit">{t('cancellationConfirm')}</button>
       </form>
     {:else}
@@ -176,27 +176,27 @@
         <input type="hidden" name="reservationId" value={selected.id} />
         <input type="hidden" name="expectedVersion" value={selected.version} />
         <input type="hidden" name="requestId" value={data.mutationRequestId} />
-        <label
-          >{t('cancellationReason')}
+        <label>
+          {t('cancellationReason')}
           <select name="resolutionReason">
             <option value="policy">{t('cancellationPolicyReason')}</option>
             <option value="mutual-agreement">{t('cancellationMutual')}</option>
-            <option value="neither-party-responsible"
-              >{t('cancellationNoFault')}</option
-            >
-            <option value="operator-non-performance"
-              >{t('cancellationOperatorFault')}</option
-            >
+            <option value="neither-party-responsible">
+              {t('cancellationNoFault')}
+            </option>
+            <option value="operator-non-performance">
+              {t('cancellationOperatorFault')}
+            </option>
           </select>
         </label>
-        <label
-          >{t('cancellationEvidence')}<input
+        <label>
+          {t('cancellationEvidence')}<input
             name="evidenceReference"
             minlength="4"
             maxlength="120"
             pattern="[A-Za-z0-9][A-Za-z0-9._:-]*"
-          /></label
-        >
+          />
+        </label>
         <p>{t('cancellationEvidenceHint')}</p>
         <button type="submit">{t('cancellationPreview')}</button>
       </form>
@@ -205,8 +205,10 @@
       <a
         href={resolve(
           `/admin/booking/reservations?reservationId=${encodeURIComponent(selected.id)}#reservation-detail`
-        )}>{t('cancellationRefresh')}</a
+        )}
       >
+        {t('cancellationRefresh')}
+      </a>
     {/if}
   </section>
 {/if}

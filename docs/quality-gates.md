@@ -26,7 +26,7 @@ checks. The [operator guide](../quality/README.md) describes installation,
 exact baselines and diagnostics. Root and starter helpers are byte-identical;
 installations own their copies and independent baselines after creation.
 
-Use Node 22.13+ in the 22 line, Node 24, or Node 26+ for development and the pinned
+Use Node 24.15+ in the 24 line, or Node 26+, for development and the pinned
 pnpm version. Keep published package runtime requirements separate. Frozen installs
 and exact tool versions are mandatory. The current stack is supported; adding
 Biome/Oxlint/another formatter would duplicate enforcement without a demonstrated
@@ -226,5 +226,5 @@ No local static, test, packing or preparation command authorizes live mutation.
 - [Svelte formatting](https://github.com/sveltejs/prettier-plugin-svelte)
 - [Knip entry points](https://knip.dev/explanations/entry-files)
 - [Dependency rules](https://github.com/sverweij/dependency-cruiser/blob/v18.4.0/doc/rules-reference.md)
-- [Vitest coverage](https://v4.vitest.dev/guide/coverage)
+- [Vitest coverage](https://vitest.dev/guide/coverage)
 - [Playwright accessibility](https://playwright.dev/docs/accessibility-testing)

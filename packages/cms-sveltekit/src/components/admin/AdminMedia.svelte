@@ -175,9 +175,9 @@
       {t('translationLanguage')}
       <select value={data.targetLocale} onchange={switchTarget}>
         {#each data.targetLocales as target (target.code)}
-          <option value={target.code}
-            >{localeName(target.code, 'standalone')} ({target.code})</option
-          >
+          <option value={target.code}>
+            {localeName(target.code, 'standalone')} ({target.code})
+          </option>
         {/each}
       </select>
     </label>
@@ -260,8 +260,9 @@
         onclick={() => (openverseOpen = true)}
         aria-haspopup="dialog"
         aria-controls="openverse-search-dialog"
-        ><Search aria-hidden="true" />{picker('searchOpenverse')}</button
       >
+        <Search aria-hidden="true" />{picker('searchOpenverse')}
+      </button>
     </div>
   </div>
 </section>
@@ -347,8 +348,10 @@
               aria-label={t('deletePermanentlyLabel', {
                 filename: asset.originalFilename
               })}
-              title={common('delete')}><Trash2 aria-hidden="true" /></button
+              title={common('delete')}
             >
+              <Trash2 aria-hidden="true" />
+            </button>
           </form>
         {/if}
         <div class="media-card-summary">
@@ -372,9 +375,9 @@
           {asset.mimeType.startsWith('image/') ||
           asset.mimeType.startsWith('video/')
             ? picker('focusAndDescribe')
-            : t('editDescriptions')}<span class="visually-hidden"
-            >: {asset.originalFilename}</span
-          >
+            : t('editDescriptions')}<span class="visually-hidden">
+            : {asset.originalFilename}
+          </span>
         </button>
       </article>
     {/each}

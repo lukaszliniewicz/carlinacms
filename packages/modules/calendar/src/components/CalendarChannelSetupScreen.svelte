@@ -34,9 +34,9 @@
 </svelte:head>
 
 <main class="channel-setup" aria-labelledby="channel-setup-title">
-  <a class="back" href={resolve('/admin/calendar' as `/${string}`)}
-    >{t('setupBack')}</a
-  >
+  <a class="back" href={resolve('/admin/calendar' as `/${string}`)}>
+    {t('setupBack')}
+  </a>
 
   <header>
     <p class="eyebrow">{t('setupEyebrow')}</p>
@@ -63,9 +63,9 @@
             <span class="number">{String(index + 1).padStart(2, '0')}</span>
             <div class="channel-copy">
               <strong>{channel.label}</strong>
-              <span
-                >{channel.providerLabel} · {directionLabel(channel.direction)} · {channel.timezone}</span
-              >
+              <span>
+                {channel.providerLabel} · {directionLabel(channel.direction)} · {channel.timezone}
+              </span>
             </div>
             {#if channel.installed}
               <span class="installed">{t('connected')}</span>

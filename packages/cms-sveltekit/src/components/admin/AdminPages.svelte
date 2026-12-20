@@ -150,9 +150,9 @@
       <input id="new-title" name="h1" value={form?.values?.h1 ?? ''} required />
     </div>
     <div class="field">
-      <label for="new-slug"
-        >{t('addressAfter', { code: data.primaryLocale })}</label
-      >
+      <label for="new-slug">
+        {t('addressAfter', { code: data.primaryLocale })}
+      </label>
       <input
         id="new-slug"
         name="slug"
@@ -188,9 +188,9 @@
         >{form?.values?.introduction ?? ''}</textarea
       >
     </div>
-    <button class="button-primary" type="submit"
-      >{t('createOriginalDraft')}</button
-    >
+    <button class="button-primary" type="submit">
+      {t('createOriginalDraft')}
+    </button>
   </form>
 </section>
 
@@ -247,8 +247,10 @@
                 <a
                   href={resolve(
                     `${localizedPath(source)}?edit=1` as `/${string}`
-                  )}>{t('editOnPage')}</a
+                  )}
                 >
+                  {t('editOnPage')}
+                </a>
                 <a
                   href={resolve(
                     `/admin/edit/${source.locale}/${source.slug || '_home'}` as `/${string}`

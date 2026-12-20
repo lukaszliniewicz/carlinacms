@@ -124,8 +124,9 @@
           formaction="?/toggle"
           name="active"
           value={entry.active ? 'false' : 'true'}
-          >{entry.active ? t('deactivate') : t('activate')}</button
         >
+          {entry.active ? t('deactivate') : t('activate')}
+        </button>
       </form>
     {/each}
   </div>

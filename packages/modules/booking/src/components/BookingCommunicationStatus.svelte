@@ -69,31 +69,33 @@
       aria-label={t('communicationTitle')}
     >
       <table>
-        <thead
-          ><tr
-            ><th scope="col">{t('communicationReservation')}</th><th scope="col"
-              >{t('communicationKind')}</th
-            ><th scope="col">{t('communicationState')}</th><th scope="col"
-              >{t('communicationAttempts')}</th
-            ></tr
-          ></thead
-        >
+        <thead>
+          <tr>
+            <th scope="col">{t('communicationReservation')}</th><th scope="col">
+              {t('communicationKind')}
+            </th><th scope="col">{t('communicationState')}</th><th scope="col">
+              {t('communicationAttempts')}
+            </th>
+          </tr>
+        </thead>
         <tbody>
           {#each items as item (item.dispatchId)}
             <tr>
-              <td
-                ><a
+              <td>
+                <a
                   href={resolve(
                     `/admin/booking/reservations?reservationId=${encodeURIComponent(item.reservationId)}`
-                  )}>{item.reservationId}</a
-                ></td
-              >
+                  )}
+                >
+                  {item.reservationId}
+                </a>
+              </td>
               <td>{topic(item.topic)}</td>
-              <td
-                >{state(item.state)}{#if item.needsReview}<strong>
-                    · {t('communicationNeedsReview')}</strong
-                  >{/if}</td
-              >
+              <td>
+                {state(item.state)}{#if item.needsReview}<strong>
+                    · {t('communicationNeedsReview')}
+                  </strong>{/if}
+              </td>
               <td>{format.number(item.attempts)}</td>
             </tr>
           {/each}

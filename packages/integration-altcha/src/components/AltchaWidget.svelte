@@ -51,7 +51,7 @@
 
 <div class="carlinacms-altcha">
   <svelte:element
-    this={"altcha-widget"}
+    this={'altcha-widget'}
     bind:this={widget}
     challenge={challengeUrl}
     name={responseField}

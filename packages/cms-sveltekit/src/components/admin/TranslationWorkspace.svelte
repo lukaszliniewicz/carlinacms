@@ -979,31 +979,32 @@
         class={editBoth ? 'button-primary' : 'button-secondary'}
         type="button"
         onclick={toggleEditBoth}
-        ><Pencil aria-hidden="true" />{editBoth
-          ? t('editingBothPages')
-          : t('editBothPages')}</button
-      ><label class="check-field"
-        ><input type="checkbox" bind:checked={needsAttentionOnly} /><span
-          >{t('needsAttentionOnly')}</span
-        ></label
       >
+        <Pencil aria-hidden="true" />{editBoth
+          ? t('editingBothPages')
+          : t('editBothPages')}
+      </button><label class="check-field">
+        <input type="checkbox" bind:checked={needsAttentionOnly} /><span>
+          {t('needsAttentionOnly')}
+        </span>
+      </label>
     </div>
   </header>
 
   <div class="translation-column-labels" aria-hidden="true">
-    <strong
-      >{editBoth
+    <strong>
+      {editBoth
         ? t('originalEditableColumn', {
             language: localeName(source.locale)
           })
         : t('originalReadOnlyColumn', {
             language: localeName(source.locale)
-          })}</strong
-    ><strong
-      >{t('translationEditableColumn', {
+          })}
+    </strong><strong>
+      {t('translationEditableColumn', {
         language: localeName(target.locale)
-      })}</strong
-    >
+      })}
+    </strong>
   </div>
   <div class="translation-workspace-sections">
     {#each fieldSections as section (section.id)}
@@ -1015,17 +1016,17 @@
           (openFieldSections[section.id] = event.currentTarget.open)}
       >
         <summary>
-          <span class="translation-section-summary-copy"
-            ><strong>{section.title}</strong><small>{section.description}</small
-            ></span
-          >
+          <span class="translation-section-summary-copy">
+            <strong>{section.title}</strong><small>{section.description}</small>
+          </span>
           <span
             class:complete={attentionCount === 0}
             class="translation-section-summary-status"
-            >{attentionCount === 0
-              ? t('allReviewed')
-              : t('needAttention', { count: attentionCount })}</span
           >
+            {attentionCount === 0
+              ? t('allReviewed')
+              : t('needAttention', { count: attentionCount })}
+          </span>
         </summary>
         {#if openFieldSections[section.id]}
           <div class="translation-workspace-section-content">
@@ -1033,8 +1034,10 @@
               <article class="translation-unit translation-hero-unit">
                 <header>
                   <strong>{t('heroImagePreview')}</strong><span
-                    class="translation-unit-status">{t('pageSetting')}</span
+                    class="translation-unit-status"
                   >
+                    {t('pageSetting')}
+                  </span>
                 </header>
                 <div class="translation-unit-columns">
                   <div
@@ -1045,9 +1048,9 @@
                         alt=""
                         style={`object-position: ${source.heroFocalX ?? 50}% ${source.heroFocalY ?? 50}%`}
                       />{:else}<div class="translation-hero-placeholder">
-                        <ImageIcon aria-hidden="true" /><span
-                          >{t('noHeroInOriginal')}</span
-                        >
+                        <ImageIcon aria-hidden="true" /><span>
+                          {t('noHeroInOriginal')}
+                        </span>
                       </div>{/if}
                     <p>
                       <strong>{t('originalLabel')}</strong>
@@ -1066,9 +1069,9 @@
                         alt=""
                         style={`object-position: ${targetHero.focalX}% ${targetHero.focalY}%`}
                       />{:else}<div class="translation-hero-placeholder">
-                        <ImageIcon aria-hidden="true" /><span
-                          >{t('noHeroInTranslation')}</span
-                        >
+                        <ImageIcon aria-hidden="true" /><span>
+                          {t('noHeroInTranslation')}
+                        </span>
                       </div>{/if}
                     <p>
                       <strong>{t('translationLabel')}</strong>
@@ -1079,11 +1082,11 @@
                         : draft.heroAlt || t('noImageDescription')}
                     </p>
                     {#if onedithero}<div class="translation-unit-actions">
-                        <button type="button" onclick={onedithero}
-                          ><Pencil aria-hidden="true" />{t(
+                        <button type="button" onclick={onedithero}>
+                          <Pencil aria-hidden="true" />{t(
                             'changeHeroInTranslation'
-                          )}</button
-                        >
+                          )}
+                        </button>
                       </div>{/if}
                   </div>
                 </div>
@@ -1097,13 +1100,13 @@
                     class={`translation-unit translation-unit-${unitStatus(state?.status)}`}
                   >
                     <header>
-                      <strong id={`${uid}-${field.key}-label`}
-                        >{field.label}</strong
-                      >
+                      <strong id={`${uid}-${field.key}-label`}>
+                        {field.label}
+                      </strong>
                       <div class="translation-unit-header-actions">
-                        <span class="translation-unit-status"
-                          >{statusLabel(state?.status)}</span
-                        >
+                        <span class="translation-unit-status">
+                          {statusLabel(state?.status)}
+                        </span>
                         {#if needsAttention(state?.status)}
                           <button
                             class="translation-review-action"
@@ -1113,8 +1116,9 @@
                               label: field.label
                             })}
                             title={t('markAsReviewed')}
-                            ><Check aria-hidden="true" /></button
                           >
+                            <Check aria-hidden="true" />
+                          </button>
                         {/if}
                       </div>
                     </header>
@@ -1122,8 +1126,10 @@
                       <div class="translation-source-value">
                         <span
                           id={`${uid}-${field.key}-source`}
-                          class="visually-hidden">{t('originalLabel')}</span
+                          class="visually-hidden"
                         >
+                          {t('originalLabel')}
+                        </span>
                         {#if editBoth}
                           {#if field.options}<select
                               aria-labelledby={`${uid}-${field.key}-label ${uid}-${field.key}-source`}
@@ -1133,10 +1139,13 @@
                                   field.key,
                                   event.currentTarget.value
                                 )}
-                              >{#each field.options as option (option.value)}<option
-                                  value={option.value}>{option.label}</option
-                                >{/each}</select
-                            >{:else if field.multiline}<textarea
+                            >
+                              {#each field.options as option (option.value)}<option
+                                  value={option.value}
+                                >
+                                  {option.label}
+                                </option>{/each}
+                            </select>{:else if field.multiline}<textarea
                               aria-labelledby={`${uid}-${field.key}-label ${uid}-${field.key}-source`}
                               rows={field.key === 'introduction' ? 4 : 3}
                               maxlength={field.max}
@@ -1160,8 +1169,7 @@
                         {:else}<p>
                             {sourceDraft[field.key] || t('noValueInOriginal')}
                           </p>{/if}
-                        {#if state?.status === 'outdated' && state.sourceSnapshot !== undefined}<details
-                          >
+                        {#if state?.status === 'outdated' && state.sourceSnapshot !== undefined}<details>
                             <summary>{t('previousOriginalUsed')}</summary>
                             <p>{state.sourceSnapshot || t('emptyValue')}</p>
                           </details>{/if}
@@ -1169,18 +1177,23 @@
                       <div class="translation-target-value">
                         <span
                           id={`${uid}-${field.key}-target`}
-                          class="visually-hidden">{t('translationLabel')}</span
+                          class="visually-hidden"
                         >
+                          {t('translationLabel')}
+                        </span>
                         {#if field.options}<select
                             aria-labelledby={`${uid}-${field.key}-label ${uid}-${field.key}-target`}
                             name={field.key}
                             value={draft[field.key]}
                             onchange={(event) =>
                               updateField(field.key, event.currentTarget.value)}
-                            >{#each field.options as option (option.value)}<option
-                                value={option.value}>{option.label}</option
-                              >{/each}</select
-                          >{:else if field.multiline}<textarea
+                          >
+                            {#each field.options as option (option.value)}<option
+                                value={option.value}
+                              >
+                                {option.label}
+                              </option>{/each}
+                          </select>{:else if field.multiline}<textarea
                             aria-labelledby={`${uid}-${field.key}-label ${uid}-${field.key}-target`}
                             name={field.key}
                             rows={field.key === 'introduction' ? 4 : 3}
@@ -1202,10 +1215,9 @@
                           <button
                             type="button"
                             onclick={() => copyField(field.key)}
-                            ><Copy aria-hidden="true" />{t(
-                              'copyFromOriginal'
-                            )}</button
                           >
+                            <Copy aria-hidden="true" />{t('copyFromOriginal')}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1240,18 +1252,19 @@
         bind:open={bodySectionOpen}
       >
         <summary>
-          <span class="translation-section-summary-copy"
-            ><strong>{t('bodyBlocksTitle')}</strong><small
-              >{t('bodyBlocksDescription')}</small
-            ></span
-          >
+          <span class="translation-section-summary-copy">
+            <strong>{t('bodyBlocksTitle')}</strong><small>
+              {t('bodyBlocksDescription')}
+            </small>
+          </span>
           <span
             class:complete={bodyAttentionCount === 0}
             class="translation-section-summary-status"
-            >{bodyAttentionCount === 0
-              ? t('allReviewed')
-              : t('needAttention', { count: bodyAttentionCount })}</span
           >
+            {bodyAttentionCount === 0
+              ? t('allReviewed')
+              : t('needAttention', { count: bodyAttentionCount })}
+          </span>
         </summary>
         {#if bodySectionOpen}
           <div class="translation-workspace-section-content">
@@ -1262,8 +1275,9 @@
                 type="button"
                 aria-expanded={paletteOpen}
                 onclick={() => (paletteOpen = !paletteOpen)}
-                ><Plus aria-hidden="true" />{t('addElement')}</button
               >
+                <Plus aria-hidden="true" />{t('addElement')}
+              </button>
             </div>
             <ElementPalette
               open={paletteOpen}
@@ -1325,9 +1339,9 @@
                     <header>
                       <strong>{blockDisplayLabel(sourceBlock)}</strong>
                       <div class="translation-unit-header-actions">
-                        <span class="translation-unit-status"
-                          >{statusLabel(state?.status)}</span
-                        >
+                        <span class="translation-unit-status">
+                          {statusLabel(state?.status)}
+                        </span>
                         {#if targetId && needsAttention(state?.status)}
                           <button
                             class="translation-review-action"
@@ -1337,8 +1351,9 @@
                               label: blockDisplayLabel(sourceBlock)
                             })}
                             title={t('markAsReviewed')}
-                            ><Check aria-hidden="true" /></button
                           >
+                            <Check aria-hidden="true" />
+                          </button>
                         {/if}
                       </div>
                     </header>
@@ -1350,27 +1365,29 @@
                         data-counterpart-id={targetId ?? ''}
                       >
                         <div class="translation-target-order">
-                          <strong
-                            >{t('originalPosition', {
+                          <strong>
+                            {t('originalPosition', {
                               number: sourceIndex(sourceBlock.id) + 1,
                               total: sourceBlocks.length
-                            })}</strong
-                          >
+                            })}
+                          </strong>
                           {#if editBoth}<div>
                               <button
                                 type="button"
                                 onclick={() => moveSource(sourceBlock.id, -1)}
                                 disabled={sourceIndex(sourceBlock.id) <= 0}
                                 title={t('moveUpInOriginal')}
-                                ><ArrowUp aria-hidden="true" /></button
-                              ><button
+                              >
+                                <ArrowUp aria-hidden="true" />
+                              </button><button
                                 type="button"
                                 onclick={() => moveSource(sourceBlock.id, 1)}
                                 disabled={sourceIndex(sourceBlock.id) >=
                                   sourceBlocks.length - 1}
                                 title={t('moveDownInOriginal')}
-                                ><ArrowDown aria-hidden="true" /></button
                               >
+                                <ArrowDown aria-hidden="true" />
+                              </button>
                             </div>{/if}
                         </div>
                         {#if editBoth}
@@ -1378,11 +1395,11 @@
                             <div class="translation-managed-widget">
                               <Users aria-hidden="true" />
                               <div>
-                                <strong
-                                  >{managedLabel(
+                                <strong>
+                                  {managedLabel(
                                     managedDefinition(sourceManaged)?.label
-                                  )}</strong
-                                >
+                                  )}
+                                </strong>
                                 <p>{t('managedOriginalLinked')}</p>
                               </div>
                               {#if managedDefinition(sourceManaged)?.adminPath}<a
@@ -1392,9 +1409,10 @@
                                   )}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  >{t('editManagedContent')}
-                                  <ExternalLink aria-hidden="true" /></a
-                                >{/if}
+                                >
+                                  {t('editManagedContent')}
+                                  <ExternalLink aria-hidden="true" />
+                                </a>{/if}
                             </div>
                           {:else}
                             <RichTextEditor
@@ -1418,20 +1436,21 @@
                               class="danger"
                               type="button"
                               onclick={() => removeSource(sourceBlock.id)}
-                              ><Trash2 aria-hidden="true" />{t(
-                                'removeFromOriginal'
-                              )}</button
                             >
+                              <Trash2 aria-hidden="true" />{t(
+                                'removeFromOriginal'
+                              )}
+                            </button>
                           </div>
                         {:else if sourceManaged}
                           <div class="translation-managed-widget">
                             <Users aria-hidden="true" />
                             <div>
-                              <strong
-                                >{managedLabel(
+                              <strong>
+                                {managedLabel(
                                   managedDefinition(sourceManaged)?.label
-                                )}</strong
-                              >
+                                )}
+                              </strong>
                               <p>{t('managedOriginalReadOnly')}</p>
                             </div>
                             {#if managedDefinition(sourceManaged)?.adminPath}<a
@@ -1441,16 +1460,16 @@
                                 )}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                >{t('editManagedContent')}
-                                <ExternalLink aria-hidden="true" /></a
-                              >{/if}
+                              >
+                                {t('editManagedContent')}
+                                <ExternalLink aria-hidden="true" />
+                              </a>{/if}
                           </div>
                         {:else}<div class="translation-readonly-content">
                             <!-- eslint-disable-next-line svelte/no-at-html-tags -- Persisted rich text and source snapshots follow the CMS sanitization contract. -->
                             {@html sourceBlock.html}
                           </div>{/if}
-                        {#if state?.status === 'outdated' && state.sourceSnapshot}<details
-                          >
+                        {#if state?.status === 'outdated' && state.sourceSnapshot}<details>
                             <summary>{t('previousOriginalUsed')}</summary>
                             <div class="rendered-content">
                               <!-- eslint-disable-next-line svelte/no-at-html-tags -- Persisted rich text and source snapshots follow the CMS sanitization contract. -->
@@ -1466,38 +1485,40 @@
                       >
                         {#if pairedTarget && targetId}
                           <div class="translation-target-order">
-                            <strong
-                              >{t('translationPosition', {
+                            <strong>
+                              {t('translationPosition', {
                                 number: targetIndex(targetId) + 1,
                                 total: targetBlocks.length
-                              })}</strong
-                            >
+                              })}
+                            </strong>
                             <div>
                               <button
                                 type="button"
                                 onclick={() => moveTarget(targetId, -1)}
                                 disabled={targetIndex(targetId) <= 0}
                                 title={t('moveUpInTranslation')}
-                                ><ArrowUp aria-hidden="true" /></button
-                              ><button
+                              >
+                                <ArrowUp aria-hidden="true" />
+                              </button><button
                                 type="button"
                                 onclick={() => moveTarget(targetId, 1)}
                                 disabled={targetIndex(targetId) >=
                                   targetBlocks.length - 1}
                                 title={t('moveDownInTranslation')}
-                                ><ArrowDown aria-hidden="true" /></button
                               >
+                                <ArrowDown aria-hidden="true" />
+                              </button>
                             </div>
                           </div>
                           {#if targetManaged}
                             <div class="translation-managed-widget">
                               <Users aria-hidden="true" />
                               <div>
-                                <strong
-                                  >{managedLabel(
+                                <strong>
+                                  {managedLabel(
                                     managedDefinition(targetManaged)?.label
-                                  )}</strong
-                                >
+                                  )}
+                                </strong>
                                 <p>
                                   {managedDefinition(targetManaged)
                                     ?.translationGuidance ??
@@ -1511,9 +1532,10 @@
                                   )}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  >{t('editManagedContent')}
-                                  <ExternalLink aria-hidden="true" /></a
-                                >{/if}
+                                >
+                                  {t('editManagedContent')}
+                                  <ExternalLink aria-hidden="true" />
+                                </a>{/if}
                             </div>
                           {:else}
                             <RichTextEditor
@@ -1534,17 +1556,19 @@
                             <button
                               type="button"
                               onclick={() => copyBlock(sourceBlock, targetId)}
-                              ><RotateCcw aria-hidden="true" />{t(
+                            >
+                              <RotateCcw aria-hidden="true" />{t(
                                 'copyFromOriginal'
-                              )}</button
-                            ><button
+                              )}
+                            </button><button
                               class="danger"
                               type="button"
                               onclick={() => removeTarget(targetId)}
-                              ><Trash2 aria-hidden="true" />{t(
-                                'removeFromTranslation'
-                              )}</button
                             >
+                              <Trash2 aria-hidden="true" />{t(
+                                'removeFromTranslation'
+                              )}
+                            </button>
                           </div>
                         {:else}<div class="translation-missing-target">
                             <p>{t('missingTranslationText')}</p>
@@ -1552,10 +1576,11 @@
                               class="button-primary"
                               type="button"
                               onclick={() => createTarget(sourceBlock)}
-                              ><Plus aria-hidden="true" />{t(
-                                'createTranslation'
-                              )}</button
                             >
+                              <Plus aria-hidden="true" />{t(
+                                'createTranslation'
+                              )}
+                            </button>
                           </div>{/if}
                       </div>
                     </div>
@@ -1571,27 +1596,28 @@
                     class={`translation-unit ${orphanState ? 'translation-unit-outdated' : 'translation-unit-target-only'}`}
                   >
                     <header>
-                      <strong
-                        >{orphanState
+                      <strong>
+                        {orphanState
                           ? t('originalRemoved')
                           : t('translationOnlyBlock', {
                               label: blockDisplayLabel(orphan)
-                            })}</strong
-                      >
+                            })}
+                      </strong>
                       <div class="translation-unit-header-actions">
-                        <span class="translation-unit-status"
-                          >{orphanState
+                        <span class="translation-unit-status">
+                          {orphanState
                             ? statusLabel('outdated')
-                            : t('translationOnlyStatus')}</span
-                        >
+                            : t('translationOnlyStatus')}
+                        </span>
                         {#if orphanState}<button
                             class="translation-review-action"
                             type="button"
                             onclick={() => keepTargetOnly(orphan.id)}
                             aria-label={t('keepBlockOnlyInTranslation')}
                             title={t('keepOnlyInTranslation')}
-                            ><Check aria-hidden="true" /></button
-                          >{/if}
+                          >
+                            <Check aria-hidden="true" />
+                          </button>{/if}
                       </div>
                     </header>
                     <div class="translation-unit-columns">
@@ -1614,36 +1640,38 @@
                         data-block-id={orphan.id}
                       >
                         <div class="translation-target-order">
-                          <strong
-                            >{t('translationPosition', {
+                          <strong>
+                            {t('translationPosition', {
                               number: targetIndex(orphan.id) + 1,
                               total: targetBlocks.length
-                            })}</strong
-                          >
+                            })}
+                          </strong>
                           <div>
                             <button
                               type="button"
                               onclick={() => moveTarget(orphan.id, -1)}
                               disabled={targetIndex(orphan.id) <= 0}
-                              ><ArrowUp aria-hidden="true" /></button
-                            ><button
+                            >
+                              <ArrowUp aria-hidden="true" />
+                            </button><button
                               type="button"
                               onclick={() => moveTarget(orphan.id, 1)}
                               disabled={targetIndex(orphan.id) >=
                                 targetBlocks.length - 1}
-                              ><ArrowDown aria-hidden="true" /></button
                             >
+                              <ArrowDown aria-hidden="true" />
+                            </button>
                           </div>
                         </div>
                         {#if orphanManaged}
                           <div class="translation-managed-widget">
                             <Users aria-hidden="true" />
                             <div>
-                              <strong
-                                >{managedLabel(
+                              <strong>
+                                {managedLabel(
                                   managedDefinition(orphanManaged)?.label
-                                )}</strong
-                              >
+                                )}
+                              </strong>
                               <p>{t('managedTranslationOnly')}</p>
                             </div>
                             {#if managedDefinition(orphanManaged)?.adminPath}<a
@@ -1653,9 +1681,10 @@
                                 )}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                >{t('editManagedContent')}
-                                <ExternalLink aria-hidden="true" /></a
-                              >{/if}
+                              >
+                                {t('editManagedContent')}
+                                <ExternalLink aria-hidden="true" />
+                              </a>{/if}
                           </div>
                         {:else}
                           <RichTextEditor
@@ -1677,10 +1706,11 @@
                             class="danger"
                             type="button"
                             onclick={() => removeTarget(orphan.id)}
-                            ><Trash2 aria-hidden="true" />{t(
-                              'removeFromTranslation'
-                            )}</button
                           >
+                            <Trash2 aria-hidden="true" />{t(
+                              'removeFromTranslation'
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>

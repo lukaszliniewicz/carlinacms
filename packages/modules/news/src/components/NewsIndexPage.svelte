@@ -95,7 +95,8 @@
               href={resolve(articleHref as `/${string}`)}
               tabindex="-1"
               aria-hidden="true"
-              ><ResponsiveImage
+            >
+              <ResponsiveImage
                 src={article.hero}
                 source={article.heroMedia}
                 alt=""
@@ -105,17 +106,17 @@
                   ? '(min-width: 900px) 55vw, 100vw'
                   : '(min-width: 900px) 30vw, 100vw'}
                 loading={index < 3 ? 'eager' : 'lazy'}
-              /></a
-            >{/if}
+              />
+            </a>{/if}
           <div class="article-card-copy">
             <p class="article-card-meta">
-              <time datetime={article.firstPublishedAt}
-                >{formatDate(article.firstPublishedAt)}</time
-              >{#if article.authorName}<span
-                  >{interpolateMessage(data.messages.byAuthor, {
+              <time datetime={article.firstPublishedAt}>
+                {formatDate(article.firstPublishedAt)}
+              </time>{#if article.authorName}<span>
+                  {interpolateMessage(data.messages.byAuthor, {
                     name: article.authorName
-                  })}</span
-                >{/if}
+                  })}
+                </span>{/if}
             </p>
             <h2>
               <a href={resolve(articleHref as `/${string}`)}>{article.title}</a>
@@ -131,10 +132,9 @@
               <a
                 class="article-read-more"
                 href={resolve(articleHref as `/${string}`)}
-                >{data.messages.readArticle}<span aria-hidden="true">
-                  →</span
-                ></a
               >
+                {data.messages.readArticle}<span aria-hidden="true"> →</span>
+              </a>
             {/if}
           </div>
         </article>
@@ -150,8 +150,10 @@
             (indexPath +
               `?cursor=${encodeURIComponent(data.nextCursor)}`) as `/${string}`
           )}
-          rel="next">{data.messages.olderArticles}</a
+          rel="next"
         >
+          {data.messages.olderArticles}
+        </a>
       </nav>{/if}
   {:else}<p class="news-empty">{data.messages.noArticles}</p>{/if}
 </main>

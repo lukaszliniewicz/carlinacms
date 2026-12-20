@@ -806,8 +806,9 @@
             class="text-button"
             type="button"
             onclick={() => session.retry()}
-            ><RotateCw aria-hidden="true" />{common('retry')}</button
-          >{/if}
+          >
+            <RotateCw aria-hidden="true" />{common('retry')}
+          </button>{/if}
       </div>
     </div>
     <div class="editor-actions">
@@ -815,69 +816,81 @@
           class="button-secondary"
           type="button"
           onclick={() => (translationMode = !translationMode)}
-          >{#if translationMode}<FilePenLine aria-hidden="true" />{t(
+        >
+          {#if translationMode}<FilePenLine aria-hidden="true" />{t(
               'standardEditor'
-            )}{:else}<Columns2 aria-hidden="true" />{t(
-              'translationView'
-            )}{/if}</button
-        >{:else if translationTarget}<a
+            )}{:else}<Columns2 aria-hidden="true" />{t('translationView')}{/if}
+        </button>{:else if translationTarget}<a
           class="button-secondary"
           href={resolve(
             `/admin/edit/${translationTarget.locale}/${translationTarget.slug || '_home'}?translation=1`
-          )}><Columns2 aria-hidden="true" />{t('translateReview')}</a
-        >{/if}
+          )}
+        >
+          <Columns2 aria-hidden="true" />{t('translateReview')}
+        </a>{/if}
       <!-- The draft as visitors will see it, in the site's own layout. -->
       <a
         class="button-secondary"
         href={resolve(`${localizedPath(page)}?edit=1&preview=1` as Pathname)}
-        data-sveltekit-reload><Eye aria-hidden="true" />{t('preview')}</a
+        data-sveltekit-reload
       >
+        <Eye aria-hidden="true" />{t('preview')}
+      </a>
       {#if isAdmin}<a
           class="button-secondary"
           href={resolve(`/admin/revisions/${page.id}`)}
-          ><History aria-hidden="true" />{t('history')}</a
-        >{/if}
+        >
+          <History aria-hidden="true" />{t('history')}
+        </a>{/if}
       {#if source && sourceDraftDirty}
         <button
           class="button-secondary"
           type="submit"
           name="intent"
           value="save"
-          disabled={actionsDisabled}>{t('saveBothDrafts')}</button
+          disabled={actionsDisabled}
         >
+          {t('saveBothDrafts')}
+        </button>
         {#if mayPublish}<button
             class="button-secondary"
             type="button"
             onclick={() => publishPage('publish-source')}
             disabled={actionsDisabled}
-            ><Send aria-hidden="true" />{t('publishOriginal')}</button
-          ><button
+          >
+            <Send aria-hidden="true" />{t('publishOriginal')}
+          </button><button
             class="button-secondary"
             type="button"
             onclick={() => publishPage('publish-target')}
             disabled={actionsDisabled}
-            ><Send aria-hidden="true" />{t('publishTranslation')}</button
-          ><button
+          >
+            <Send aria-hidden="true" />{t('publishTranslation')}
+          </button><button
             class="button-primary"
             type="button"
             onclick={() => publishPage('publish-both')}
             disabled={actionsDisabled}
-            ><Send aria-hidden="true" />{t('publishBoth')}</button
-          >{/if}
+          >
+            <Send aria-hidden="true" />{t('publishBoth')}
+          </button>{/if}
       {:else}
         <button
           class="button-secondary"
           type="submit"
           name="intent"
           value="save"
-          disabled={actionsDisabled}>{t('saveDraft')}</button
-        >{#if mayPublish}<button
+          disabled={actionsDisabled}
+        >
+          {t('saveDraft')}
+        </button>{#if mayPublish}<button
             class="button-primary"
             type="button"
             onclick={() => publishPage()}
             disabled={actionsDisabled}
-            ><Send aria-hidden="true" />{t('publish')}</button
-          >{/if}
+          >
+            <Send aria-hidden="true" />{t('publish')}
+          </button>{/if}
       {/if}
       {#if mayPublish && session.isLive}
         <button
@@ -957,12 +970,15 @@
         <a
           class="button-secondary"
           href={resolve(moduleNotice.href as Pathname)}
-          >{moduleNotice.label} <ExternalLink aria-hidden="true" /></a
         >
+          {moduleNotice.label}
+          <ExternalLink aria-hidden="true" />
+        </a>
       {:else}
-        <a class="button-secondary" href={moduleNotice.href} rel="external"
-          >{moduleNotice.label} <ExternalLink aria-hidden="true" /></a
-        >
+        <a class="button-secondary" href={moduleNotice.href} rel="external">
+          {moduleNotice.label}
+          <ExternalLink aria-hidden="true" />
+        </a>
       {/if}
     </section>
   {/if}

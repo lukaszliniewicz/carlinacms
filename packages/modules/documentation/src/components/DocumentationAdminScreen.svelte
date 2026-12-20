@@ -164,10 +164,10 @@
       <legend>{t('audienceLegend')}</legend>
       <div class="checkbox-row">
         {#each audienceOptions() as audience (audience[0])}
-          <label
-            ><input type="checkbox" name="audiences" value={audience[0]} />
-            {audience[1]}</label
-          >
+          <label>
+            <input type="checkbox" name="audiences" value={audience[0]} />
+            {audience[1]}
+          </label>
         {/each}
       </div>
     </fieldset>
@@ -206,9 +206,9 @@
               {node.title}
             </span>
             <span class="status-badge">{publicationLabel(node.status)}</span>
-            {#if node.navigationHidden}<span class="status-badge"
-                >{t('hidden')}</span
-              >{/if}
+            {#if node.navigationHidden}<span class="status-badge">
+                {t('hidden')}
+              </span>{/if}
             {#if node.hierarchyIssue}
               <span class="status-badge status-badge-danger">
                 {node.hierarchyIssue === 'cycle'
@@ -309,16 +309,16 @@
                   </h3>
                   {#if page}
                     <p>
-                      <span class="status-badge"
-                        >{publicationLabel(page.status)}</span
-                      >
-                      <span class="status-badge"
-                        >{translationStatusLabel(page.translationStatus)}</span
-                      >
+                      <span class="status-badge">
+                        {publicationLabel(page.status)}
+                      </span>
+                      <span class="status-badge">
+                        {translationStatusLabel(page.translationStatus)}
+                      </span>
                       {#if page.needsReview}
-                        <span class="status-badge status-badge-danger"
-                          >{t('reviewRequired')}</span
-                        >
+                        <span class="status-badge status-badge-danger">
+                          {t('reviewRequired')}
+                        </span>
                       {/if}
                     </p>
                     <a

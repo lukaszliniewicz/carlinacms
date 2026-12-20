@@ -119,9 +119,9 @@
   {#if help || remaining <= 20}
     <p class="page-panel-help" id={helpId}>
       {help}{#if remaining <= 20}
-        <span class="page-panel-count"
-          >{t('charactersLeft', { count: remaining })}</span
-        >{/if}
+        <span class="page-panel-count">
+          {t('charactersLeft', { count: remaining })}
+        </span>{/if}
     </p>
   {/if}
 </div>

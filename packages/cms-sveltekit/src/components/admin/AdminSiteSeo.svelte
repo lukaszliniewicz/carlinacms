@@ -143,9 +143,9 @@
               />
             </div>
             <div class="field">
-              <label for={`seo-title-${locale.code}`}
-                >{t('titleTemplate')}</label
-              >
+              <label for={`seo-title-${locale.code}`}>
+                {t('titleTemplate')}
+              </label>
               <input
                 id={`seo-title-${locale.code}`}
                 bind:value={value.titleTemplate}
@@ -242,17 +242,19 @@
       <div>
         <dt>{t('indexing')}</dt>
         <dd>
-          <a href={data.status.robots} target="_blank"
-            >{t('open')} <ExternalLink aria-hidden="true" /></a
-          >
+          <a href={data.status.robots} target="_blank">
+            {t('open')}
+            <ExternalLink aria-hidden="true" />
+          </a>
         </dd>
       </div>
       <div>
         <dt>{t('siteMap')}</dt>
         <dd>
-          <a href={data.status.sitemap} target="_blank"
-            >{t('open')} <ExternalLink aria-hidden="true" /></a
-          >
+          <a href={data.status.sitemap} target="_blank">
+            {t('open')}
+            <ExternalLink aria-hidden="true" />
+          </a>
         </dd>
       </div>
       <div>

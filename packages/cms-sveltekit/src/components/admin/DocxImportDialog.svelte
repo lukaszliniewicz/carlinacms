@@ -151,11 +151,11 @@
           class="spin"
           aria-hidden="true"
         />{:else}<FileUp aria-hidden="true" />{/if}
-      <span
-        ><strong>{filename || t('chooseFileLabel')}</strong><small
-          >{t('fileHint')}</small
-        ></span
-      >
+      <span>
+        <strong>{filename || t('chooseFileLabel')}</strong><small>
+          {t('fileHint')}
+        </small>
+      </span>
       <input
         bind:this={fileInput}
         type="file"
@@ -175,21 +175,21 @@
       >
         <h3 id="docx-preview-heading">{t('structuralPreview')}</h3>
         <div class="docx-import-stats">
-          <span
-            ><FileText aria-hidden="true" />{t('statsBlocks', {
+          <span>
+            <FileText aria-hidden="true" />{t('statsBlocks', {
               count: preview.approximateBlocks
-            })}</span
-          >
-          <span
-            ><Table2 aria-hidden="true" />{t('statsTables', {
+            })}
+          </span>
+          <span>
+            <Table2 aria-hidden="true" />{t('statsTables', {
               count: preview.tables
-            })}</span
-          >
-          <span
-            ><ImageIcon aria-hidden="true" />{t('statsImages', {
+            })}
+          </span>
+          <span>
+            <ImageIcon aria-hidden="true" />{t('statsImages', {
               count: preview.images
-            })}</span
-          >
+            })}
+          </span>
         </div>
         {#if preview.excerpt}<p class="docx-import-excerpt">
             {preview.excerpt}{preview.excerpt.length === 360 ? '…' : ''}
@@ -198,11 +198,11 @@
           <div class="docx-import-warnings">
             <AlertTriangle aria-hidden="true" />
             <div>
-              <strong
-                >{t('mammothNotes', {
+              <strong>
+                {t('mammothNotes', {
                   count: conversion.messages.length
-                })}</strong
-              >
+                })}
+              </strong>
               <ul>
                 {#each conversion.messages as warning, index (index)}<li>
                     {warning}
@@ -217,8 +217,10 @@
           class="button-secondary"
           type="button"
           onclick={onclose}
-          disabled={importing}>{tc('cancel')}</button
+          disabled={importing}
         >
+          {tc('cancel')}
+        </button>
         <button
           class="button-primary"
           type="button"

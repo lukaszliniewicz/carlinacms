@@ -82,14 +82,17 @@
             <button
               type="button"
               class="editor-issue-link"
-              onclick={() => onfocus(issue.target!)}>{issueText(issue)}</button
+              onclick={() => onfocus(issue.target!)}
             >
+              {issueText(issue)}
+            </button>
           {:else}
             <span>{issueText(issue)}</span>
             {#if issue.target && elsewhere}
               <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external destinations are kept. -->
-              <a href={elsewhereHref} data-sveltekit-reload>{elsewhere.label}</a
-              >
+              <a href={elsewhereHref} data-sveltekit-reload>
+                {elsewhere.label}
+              </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/if}
           {/if}

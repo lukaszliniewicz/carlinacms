@@ -568,17 +568,18 @@
               : messages.chooseDeparture)}
         </p>
         {#if selectedNights !== undefined}
-          <span class="booking-night-count" aria-live="polite"
-            >{formatNights(selectedNights)}</span
-          >
+          <span class="booking-night-count" aria-live="polite">
+            {formatNights(selectedNights)}
+          </span>
         {/if}
       </div>
       <button
         type="button"
         onclick={clearDates}
         disabled={!arrivalValue && !departureValue}
-        >{messages.clearDates}</button
       >
+        {messages.clearDates}
+      </button>
     </div>
     <div
       class="booking-calendar-frame"
@@ -590,14 +591,18 @@
           class="previous"
           type="button"
           aria-label={messages.previousMonth}
-          onclick={() => changeMonth(-1)}>←</button
+          onclick={() => changeMonth(-1)}
         >
+          ←
+        </button>
         <button
           class="next"
           type="button"
           aria-label={messages.nextMonth}
-          onclick={() => changeMonth(1)}>→</button
+          onclick={() => changeMonth(1)}
         >
+          →
+        </button>
       </div>
       <div class="booking-calendar-months">
         {#each visibleMonths as month, monthIndex (`${month.year}-${month.month}`)}
@@ -608,11 +613,13 @@
             <h3>{monthLabel(month)}</h3>
             <table>
               <thead>
-                <tr
-                  >{#each weekdays as weekday, weekdayIndex (weekdayIndex)}<th
-                      scope="col"><abbr title={weekday}>{weekday}</abbr></th
-                    >{/each}</tr
-                >
+                <tr>
+                  {#each weekdays as weekday, weekdayIndex (weekdayIndex)}<th
+                      scope="col"
+                    >
+                      <abbr title={weekday}>{weekday}</abbr>
+                    </th>{/each}
+                </tr>
               </thead>
               <tbody>
                 {#each Array.from({ length: 6 }, (_, row) => row) as row (row)}
@@ -650,12 +657,12 @@
                             onkeydown={(event) =>
                               onCalendarKeydown(event, date)}
                           >
-                            <span class="booking-day-number"
-                              >{Number(date.slice(8, 10))}</span
-                            >
-                            {#if nightlyRate}<span class="booking-day-rate"
-                                >{nightlyRate}</span
-                              >{/if}
+                            <span class="booking-day-number">
+                              {Number(date.slice(8, 10))}
+                            </span>
+                            {#if nightlyRate}<span class="booking-day-rate">
+                                {nightlyRate}
+                              </span>{/if}
                           </button>
                         {/if}
                       </td>
@@ -669,19 +676,18 @@
       </div>
     </div>
     <footer class="booking-calendar-legend">
-      <span
-        ><i class="available" aria-hidden="true"></i>{messages.available}</span
-      >
-      <span
-        ><i class="unavailable" aria-hidden="true"
-        ></i>{messages.unavailable}</span
-      >
+      <span>
+        <i class="available" aria-hidden="true"></i>{messages.available}
+      </span>
+      <span>
+        <i class="unavailable" aria-hidden="true"></i>{messages.unavailable}
+      </span>
       {#if availability.contractVersion === 'booking-public-availability-v2' && formatNightlyRate && messages.nightlyRate}
         <span class="booking-rate-meaning">{messages.nightlyRate}</span>
       {/if}
-      <time datetime={availability.generatedAt}
-        >{messages.availabilityUpdated}</time
-      >
+      <time datetime={availability.generatedAt}>
+        {messages.availabilityUpdated}
+      </time>
     </footer>
   {/if}
 </section>

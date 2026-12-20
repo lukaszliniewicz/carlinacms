@@ -386,8 +386,9 @@
           class="button-primary"
           type="button"
           onclick={addMember}
-          ><Plus aria-hidden="true" />{t('addMember')}</button
-        >{/if}
+        >
+          <Plus aria-hidden="true" />{t('addMember')}
+        </button>{/if}
     </div>
     {#if message}<p class="form-status team-editor-status" aria-live="polite">
         {message}
@@ -453,39 +454,43 @@
               draggingIndex = null;
               dropIndex = null;
             }}
-            ><GripVertical aria-hidden="true" /><span class="visually-hidden"
-              >{t('dragToReorder', { name: member.name })}</span
-            ></button
           >
+            <GripVertical aria-hidden="true" /><span class="visually-hidden">
+              {t('dragToReorder', { name: member.name })}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => moveMember(index, -1)}
             disabled={index === 0}
-            ><ChevronUp aria-hidden="true" /><span class="visually-hidden"
-              >{t('moveUp', { name: member.name })}</span
-            ></button
           >
+            <ChevronUp aria-hidden="true" /><span class="visually-hidden">
+              {t('moveUp', { name: member.name })}
+            </span>
+          </button>
           <button
             type="button"
             onclick={() => moveMember(index, 1)}
             disabled={index === localMembers.length - 1}
-            ><ChevronDown aria-hidden="true" /><span class="visually-hidden"
-              >{t('moveDown', { name: member.name })}</span
-            ></button
           >
-          <button type="button" onclick={() => openMember(member)}
-            ><Pencil aria-hidden="true" /><span class="visually-hidden"
-              >{t('editPerson', { name: member.name })}</span
-            ></button
-          >
+            <ChevronDown aria-hidden="true" /><span class="visually-hidden">
+              {t('moveDown', { name: member.name })}
+            </span>
+          </button>
+          <button type="button" onclick={() => openMember(member)}>
+            <Pencil aria-hidden="true" /><span class="visually-hidden">
+              {t('editPerson', { name: member.name })}
+            </span>
+          </button>
           {#if isAdmin}<button
               class="danger"
               type="button"
               onclick={() => removeMember(member)}
-              ><Trash2 aria-hidden="true" /><span class="visually-hidden"
-                >{t('removePerson', { name: member.name })}</span
-              ></button
-            >{/if}
+            >
+              <Trash2 aria-hidden="true" /><span class="visually-hidden">
+                {t('removePerson', { name: member.name })}
+              </span>
+            </button>{/if}
         </div>
       {/if}
       <figure>
@@ -506,9 +511,9 @@
       </figure>
       <div>
         <h2>{member.name}</h2>
-        {#if editMode && member.status === 'draft'}<span class="draft-badge"
-            >{t('statusDraft')}</span
-          >{/if}
+        {#if editMode && member.status === 'draft'}<span class="draft-badge">
+            {t('statusDraft')}
+          </span>{/if}
         <p>{member.summary}</p>
         {#if member.needsReview}<p class="review-note">
             {member.translationStatus === 'outdated'
@@ -518,8 +523,9 @@
         <details>
           <summary
             aria-label={`${resolvedMessages.readBiography}: ${member.name}`}
-            >{resolvedMessages.readBiography} — {member.name}</summary
           >
+            {resolvedMessages.readBiography} — {member.name}
+          </summary>
           <div class="biography">
             <!-- eslint-disable-next-line svelte/no-at-html-tags -- People biography HTML follows the server sanitization contract. -->
             {@html member.biographyHtml}
@@ -545,9 +551,9 @@
     <div class="content-block-card">
       <header>
         <div>
-          <span class="eyebrow"
-            >{isNew ? t('newTeamMember') : t('teamMember')}</span
-          >
+          <span class="eyebrow">
+            {isNew ? t('newTeamMember') : t('teamMember')}
+          </span>
           <h2 id="team-editor-heading">
             {isNew
               ? t('addPersonHeading')
@@ -557,11 +563,11 @@
             {t('editorHelp')}
           </p>
         </div>
-        <button type="button" onclick={closeEditor}
-          ><X aria-hidden="true" /><span class="visually-hidden"
-            >{t('closeTeamEditor')}</span
-          ></button
-        >
+        <button type="button" onclick={closeEditor}>
+          <X aria-hidden="true" /><span class="visually-hidden">
+            {t('closeTeamEditor')}
+          </span>
+        </button>
       </header>
       <div class="team-editor-grid">
         <div>
@@ -573,8 +579,9 @@
             />
           </div>
           <div class="field">
-            <label for="team-summary">{t('conciseSummaryLabel')}</label
-            ><textarea
+            <label for="team-summary">
+              {t('conciseSummaryLabel')}
+            </label><textarea
               id="team-summary"
               bind:value={draft.summary}
               rows="5"
@@ -587,11 +594,11 @@
               required
             />
           </div>
-          {#if draft.sourceMemberId}<label class="check-field"
-              ><input type="checkbox" bind:checked={draft.needsReview} /><span
-                >{t('translationStillNeedsReview')}</span
-              ></label
-            >{/if}
+          {#if draft.sourceMemberId}<label class="check-field">
+              <input type="checkbox" bind:checked={draft.needsReview} /><span>
+                {t('translationStillNeedsReview')}
+              </span>
+            </label>{/if}
         </div>
         <div>
           <span class="field-label">{t('portraitLabel')}</span>
@@ -611,8 +618,9 @@
         </div>
       </div>
       <div class="field team-biography-editor">
-        <span class="field-label">{t('completeBiographyLabel')}</span
-        ><RichTextEditor
+        <span class="field-label">
+          {t('completeBiographyLabel')}
+        </span><RichTextEditor
           value={draft.biographyHtml}
           {locale}
           variant="compact"
@@ -628,16 +636,16 @@
           type="button"
           onclick={() => saveMember('save')}
           disabled={busy}
-          ><Save aria-hidden="true" />{busy
-            ? common('saving')
-            : t('saveDraft')}</button
-        >{#if canPublish ?? isAdmin}<button
+        >
+          <Save aria-hidden="true" />{busy ? common('saving') : t('saveDraft')}
+        </button>{#if canPublish ?? isAdmin}<button
             class="button-primary"
             type="button"
             onclick={() => saveMember('publish')}
             disabled={busy}
-            ><Save aria-hidden="true" />{t('saveAndPublish')}</button
-          >{/if}
+          >
+            <Save aria-hidden="true" />{t('saveAndPublish')}
+          </button>{/if}
       </div>
     </div>
   </dialog>

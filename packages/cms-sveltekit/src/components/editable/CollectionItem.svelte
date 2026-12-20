@@ -57,8 +57,12 @@
 </script>
 
 {#snippet controls()}
-  <span class="cms-edit-item-controls" lang={format.language} bind:this={anchor}
-    ><StructuredCollectionControls
+  <span
+    class="cms-edit-item-controls"
+    lang={format.language}
+    bind:this={anchor}
+  >
+    <StructuredCollectionControls
       {surface}
       {collection}
       {layout}
@@ -66,8 +70,8 @@
       role={draft.role}
       itemId={entry.id}
       onchange={(next, change) => draft.changeCollection(next, change)}
-    /></span
-  >
+    />
+  </span>
 {/snippet}
 
 <!-- A fixed list, whose items cannot move or go, gets no controls. -->

@@ -67,8 +67,8 @@
       </div>
     {/if}
     {#each options as option (option.value)}
-      <label
-        ><input
+      <label>
+        <input
           type="radio"
           name="heroVariant"
           id={`${uid}-${option.value}`}
@@ -79,13 +79,14 @@
             : undefined}
           onchange={() =>
             onchange({ variant: option.value as HeroPanelValue['variant'] })}
-        /><span
-          ><strong>{optionLabel(option)}</strong
-          >{#if optionDescription(option)}<small
-              >{optionDescription(option)}</small
-            >{/if}</span
-        ></label
-      >
+        /><span>
+          <strong>
+            {optionLabel(option)}
+          </strong>{#if optionDescription(option)}<small>
+              {optionDescription(option)}
+            </small>{/if}
+        </span>
+      </label>
     {/each}
   </fieldset>
   <MediaChoice

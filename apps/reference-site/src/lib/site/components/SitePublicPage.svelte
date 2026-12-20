@@ -85,9 +85,9 @@
       >
         {#snippet children(link, controls)}
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Editors may link outside the site; paths within it are resolved. -->
-          <a class="hero-cta" href={linkHref(link.href)}
-            >{link.label ?? link.href}<span aria-hidden="true">→</span></a
-          >{@render controls?.()}
+          <a class="hero-cta" href={linkHref(link.href)}>
+            {link.label ?? link.href}<span aria-hidden="true">→</span>
+          </a>{@render controls?.()}
         {/snippet}
       </EditableLink>
     </div>

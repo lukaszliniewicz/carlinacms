@@ -47,11 +47,9 @@
           ? 'Nie udało się uruchomić zabezpieczenia formularza.'
           : 'The form security check could not be loaded.'}
       />
-      <button type="submit"
-        >{data.locale === 'pl'
-          ? 'Przejdź do płatności'
-          : 'Continue to payment'}</button
-      >
+      <button type="submit">
+        {data.locale === 'pl' ? 'Przejdź do płatności' : 'Continue to payment'}
+      </button>
     </form>
   {/if}
 </main>
