@@ -44,7 +44,7 @@
     "svelte": "5.60.2"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "5.5.7",
+    "@sveltejs/adapter-node": "6.0.7",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "26.6.12",
     "dotenv": "18.0.10",
