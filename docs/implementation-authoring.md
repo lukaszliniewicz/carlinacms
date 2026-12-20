@@ -178,9 +178,11 @@ is enforced the same way.
 
 A profile for the `page` content type offers its page kinds when an editor
 creates a page, after the standard page, once it names them with
-`creation: { label, description }`, and gives a new page its starting
+`creation: { label, labels, description }`, and gives a new page its starting
 structured content with `initialStructuredContent`, which a kind with fixed
-collection items needs. A kind offered this way must be a hyphenated
+collection items needs. `labels` translates the choice into the interface
+languages the site declares, by code, like the labels of a surface or a field.
+A kind offered this way must be a hyphenated
 identifier of at most 32 characters, which profile validation enforces, since
 `create_source_page` takes it that way. Without `creation` a kind stays out of
 the choice, as for one the site seeds or creates only in code; the home page
@@ -249,7 +251,10 @@ rules both transports out. The registry rejects an empty reason, a reason
 beside the adapter it explains, and a reason on an operation whose policy
 already rules the transport out. `findOperationTransportGaps` lists what is
 neither declared nor explained, and the platform's parity test holds
-first-party modules to a list of known gaps that may only shrink. A declared
+first-party modules to a list of known gaps that may only shrink. A module
+may state one reason for all its operations when it is true for each, and an
+operation with a further constraint, such as a required operator attestation,
+names that in its own reason. A declared
 adapter is not yet a reachable route or tool; see below.
 
 Preserve site namespaces and existing tool names. Everything a role can do in

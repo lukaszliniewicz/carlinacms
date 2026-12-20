@@ -319,7 +319,7 @@ const identifierPattern = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 const languageCodePattern = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 /** Absent, or language codes each naming non-empty wording. */
-function validTranslations(value: unknown): boolean {
+export function isValidEditorTextTranslations(value: unknown): boolean {
   if (value === undefined) return true;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   return Object.entries(value).every(
@@ -900,9 +900,10 @@ function validateFieldDefinition(
     throw new Error(`${label} needs a label.`);
   }
   if (
-    !validTranslations(field.labels) ||
-    !validTranslations(field.descriptions) ||
-    (field.kind === 'collection' && !validTranslations(field.itemLabels))
+    !isValidEditorTextTranslations(field.labels) ||
+    !isValidEditorTextTranslations(field.descriptions) ||
+    (field.kind === 'collection' &&
+      !isValidEditorTextTranslations(field.itemLabels))
   ) {
     throw new Error(`${label} has invalid translated labels.`);
   }
@@ -1025,7 +1026,7 @@ function validateFieldDefinition(
           typeof option.label !== 'string' ||
           !option.value.trim() ||
           !option.label.trim() ||
-          !validTranslations(option.labels)
+          !isValidEditorTextTranslations(option.labels)
       ) ||
       new Set(field.options.map((option) => option.value)).size !==
         field.options.length
@@ -1132,8 +1133,8 @@ export function validateEditableSurfaceDefinition(
     );
   }
   if (
-    !validTranslations(surface.labels) ||
-    !validTranslations(surface.descriptions)
+    !isValidEditorTextTranslations(surface.labels) ||
+    !isValidEditorTextTranslations(surface.descriptions)
   ) {
     throw new Error(
       `Editable surface "${surface.id}" has invalid translated labels.`

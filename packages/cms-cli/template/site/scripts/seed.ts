@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import '../src/lib/site/application';
 import { createHash } from 'node:crypto';
-import { count, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import type { CorePageContent } from '@carlinacms/core/content-types';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
 import {
@@ -15,6 +15,7 @@ import {
   pagePublications,
   pages as pageTable,
   redirects as redirectTable,
+  revisions,
   seedRuns,
   siteSettings
 } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -98,6 +99,11 @@ function linkedMedia(page: SitePage, ids: Map<string, string>): LinkedMedia {
 }
 
 /** The publication snapshot: the page as the full tier's reader maps it. */
+/** The id of the revision the seed records when it first publishes a page. */
+function seedRevisionId(pageId: string) {
+  return `rev-${createHash('sha256').update(pageId).digest('hex').slice(0, 32)}`;
+}
+
 function snapshotOf(page: SitePage, linked: LinkedMedia): SitePage {
   return {
     ...page,
@@ -233,6 +239,27 @@ async function writePage(
           publishedAt
         }
       });
+    // The publication is the page's first recorded revision too, so History
+    // has something to show for a seeded page. An existing revision is kept.
+    const [latest] = await tx
+      .select({ revisionNumber: revisions.revisionNumber })
+      .from(revisions)
+      .where(
+        and(eq(revisions.entityType, 'page'), eq(revisions.entityId, page.id))
+      )
+      .orderBy(desc(revisions.revisionNumber))
+      .limit(1);
+    if (!latest) {
+      await tx.insert(revisions).values({
+        id: seedRevisionId(page.id),
+        entityType: 'page',
+        entityId: page.id,
+        locale: page.locale,
+        revisionNumber: 1,
+        snapshot,
+        createdAt: publishedAt
+      });
+    }
   } else {
     // A page the files now mark as a draft leaves the site.
     await tx
@@ -287,6 +314,22 @@ async function linkPageMedia(
       .update(pagePublications)
       .set({ snapshot })
       .where(eq(pagePublications.pageId, page.id));
+  }
+  // The first seed recorded the publication as revision 1 before the media
+  // existed. Complete that revision too, so restoring it keeps the images;
+  // revisions an editor created have other ids and are left alone.
+  const [seeded] = await tx
+    .select({ snapshot: revisions.snapshot })
+    .from(revisions)
+    .where(eq(revisions.id, seedRevisionId(page.id)))
+    .limit(1);
+  if (seeded) {
+    await tx
+      .update(revisions)
+      .set({
+        snapshot: snapshotOf(fromJsonColumn<SitePage>(seeded.snapshot), linked)
+      })
+      .where(eq(revisions.id, seedRevisionId(page.id)));
   }
   await recordMediaUsages(tx, { ...row, heroMediaId, socialMediaId }, snapshot);
   return true;

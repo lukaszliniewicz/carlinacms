@@ -46,7 +46,11 @@ const siteModule = {
   ],
   pageEditorProfiles: [
     profile('feature', ['feature'], {
-      creation: { label: 'Feature', description: 'Cards below the copy.' }
+      creation: {
+        label: 'Feature',
+        labels: { de: 'Funktion', pl: 'Funkcja' },
+        description: 'Cards below the copy.'
+      }
     }),
     profile('legal', ['legal']),
     profile('home', ['home']),
@@ -66,6 +70,7 @@ describe('page kinds offered at creation', () => {
       {
         kind: 'feature',
         label: 'Feature',
+        labels: { de: 'Funktion', pl: 'Funkcja' },
         description: 'Cards below the copy.'
       }
     ]);
@@ -114,6 +119,14 @@ describe('page kinds offered at creation', () => {
         profile('ok', ['ok'], { creation: { label: 'OK' } }) as never
       )
     ).not.toThrow();
+    for (const labels of [{ de: ' ' }, { German: 'Überschrift' }, { de: 1 }])
+      expect(() =>
+        validatePageEditorProfileDefinition(
+          profile('labels', ['labels'], {
+            creation: { label: 'Labels', labels }
+          }) as never
+        )
+      ).toThrow(/invalid creation label/u);
     // A kind offered at creation must be one the creation API accepts.
     for (const kind of ['campaign.v2', `k${'x'.repeat(32)}`])
       expect(() =>

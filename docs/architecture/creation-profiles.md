@@ -11,7 +11,9 @@ schema. Generated files become installation-owned code.
 A recipe is `packages/cms-cli/template/recipes/<id>/recipe.json` plus any route
 or library files it ships. It declares the module's dependency, its registry
 entry, its admin screens, its schema export, its contribution and its schema
-adoption (`site-history`, with the module's migration ids). The four
+adoption (`site-history`, with the module's migration ids). It may also name
+files earlier releases wrote and it no longer does (`retiredFiles`), which
+`add` and `upgrade` report without deleting them. The four
 composition files a site lists modules in are rendered from the selected set:
 
 | File | Rendered from |

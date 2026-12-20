@@ -41,7 +41,9 @@ bare `pnpm setup` is pnpm's command for its own installation. It writes `.env`
 (a random auth secret, the `compose.yaml` database and `./var/media`), starts
 that database, generates the initial Drizzle migration, applies it, creates the
 site baseline and seed content, and creates the first administrator, whose email
-it never invents. It prints a one-time password; sign in at `/admin/login` and
+it never invents. A `DATABASE_URL` supplied in the environment is written to
+`.env` as well, so a later `pnpm start` uses the same database; its value is
+never printed. It prints a one-time password; sign in at `/admin/login` and
 choose a new one. Every step can be repeated, and it refuses a database that is
 not on this machine. Review and commit `drizzle/` before deploying: it is the
 site's migration history. Then run `pnpm carlinacms:doctor`,

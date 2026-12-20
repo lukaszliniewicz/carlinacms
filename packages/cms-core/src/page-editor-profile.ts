@@ -1,4 +1,7 @@
-import type { StructuredContentPayload } from './editable-surfaces';
+import {
+  isValidEditorTextTranslations,
+  type StructuredContentPayload
+} from './editable-surfaces';
 
 export const PAGE_EDITOR_FIELD_IDS = [
   'heading',
@@ -22,6 +25,8 @@ export interface PageEditorFieldAvailability {
 /** The name a page kind is offered under when a page is created. */
 export interface PageKindCreation {
   readonly label: string;
+  /** The label in other interface languages, by code, for example `de`. */
+  readonly labels?: Readonly<Record<string, string>>;
   readonly description?: string;
   /**
    * Structured content a new page of this kind starts with, such as the
@@ -198,6 +203,7 @@ export function validatePageEditorProfileDefinition(
       typeof profile.creation !== 'object' ||
       typeof profile.creation.label !== 'string' ||
       !profile.creation.label.trim() ||
+      !isValidEditorTextTranslations(profile.creation.labels) ||
       (profile.creation.description !== undefined &&
         (typeof profile.creation.description !== 'string' ||
           !profile.creation.description.trim())))

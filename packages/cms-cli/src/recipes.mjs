@@ -134,7 +134,8 @@ const FRAGMENT_KEYS = new Set([
   'schemaExports',
   'contributions',
   'contributionPatches',
-  'files'
+  'files',
+  'retiredFiles'
 ]);
 
 function validateStringMap(value, label, check) {
@@ -351,6 +352,12 @@ function validateFragment(value, label, platformVersion) {
     };
   });
   if (files.length > MAX_FILES) fail(`${label} has too many files.`);
+  const retiredFiles = (value.retiredFiles ?? []).map((entry, index) =>
+    safeRelativePath(entry, `${label} retiredFiles[${index}]`)
+  );
+  if (new Set(retiredFiles).size !== retiredFiles.length) {
+    fail(`${label} names a retired file twice.`);
+  }
   return {
     dependencies,
     schemaOwners,
@@ -361,7 +368,8 @@ function validateFragment(value, label, platformVersion) {
     schemaExports,
     contributions,
     contributionPatches,
-    files
+    files,
+    retiredFiles
   };
 }
 
@@ -715,6 +723,7 @@ export async function renderRecipeSet(catalogue, selection) {
   const patches = [];
   const files = new Map();
   const fileOwners = new Map();
+  const retiredFiles = new Map();
   for (const { recipe, fragment, label, subpath } of fragments) {
     mergeInto(dependencies, fragment.dependencies, `${label} dependencies`);
     for (const [owner, entry] of Object.entries(fragment.schemaOwners)) {
@@ -756,6 +765,11 @@ export async function renderRecipeSet(catalogue, selection) {
       });
       fileOwners.set(file.target, [
         ...new Set([...(fileOwners.get(file.target) ?? []), recipe.id])
+      ]);
+    }
+    for (const target of fragment.retiredFiles) {
+      retiredFiles.set(target, [
+        ...new Set([...(retiredFiles.get(target) ?? []), recipe.id])
       ]);
     }
   }
@@ -803,7 +817,8 @@ export async function renderRecipeSet(catalogue, selection) {
     env: sortedObject(env),
     scripts: sortedObject(scripts),
     files: output,
-    fileOwners
+    fileOwners,
+    retiredFiles
   };
 }
 
@@ -1114,9 +1129,18 @@ export async function applyRecipes({
   }
   for (const paths of Object.values(overwrittenByRecipe)) paths.sort();
   const recorded = recordedRecipeOutput(packageManifest);
-  const retiredFiles = recorded.files.filter(
-    (relative) => !next.files.has(relative)
+  const retired = new Set(
+    recorded.files.filter((relative) => !next.files.has(relative))
   );
+  // A recipe names files earlier releases wrote and it no longer does. They
+  // are reported only while they exist; nothing is deleted.
+  for (const relative of next.retiredFiles.keys()) {
+    if (next.files.has(relative)) continue;
+    if (await metadata(path.join(targetDirectory, ...relative.split('/')))) {
+      retired.add(relative);
+    }
+  }
+  const retiredFiles = [...retired].sort();
   const retiredDependencies = recorded.dependencies.filter(
     (name) => next.dependencies[name] === undefined
   );
@@ -1353,7 +1377,8 @@ export async function recordedRecipeDifferences({
     platformVersion
   );
   const installed = legacyOrRecorded(packageManifest, catalogue);
-  if (installed.ids.length === 0) return { ids: [], files: [] };
+  if (installed.ids.length === 0)
+    return { ids: [], files: [], retiredFiles: [] };
   const ids = resolveRecipeSet(catalogue, installed.ids);
   const rendered = await renderRecipeSet(catalogue, ids);
   const files = [];
@@ -1373,9 +1398,30 @@ export async function recordedRecipeDifferences({
       });
     }
   }
+  // Files the last recorded apply wrote, or an earlier release of a selected
+  // recipe wrote, that the current recipes no longer write. Only those still
+  // on disk are named: there is nothing left to remove otherwise.
+  const retired = new Set(
+    recordedRecipeOutput(packageManifest).files.filter(
+      (relative) => !rendered.files.has(relative)
+    )
+  );
+  for (const relative of rendered.retiredFiles.keys()) {
+    if (!rendered.files.has(relative)) retired.add(relative);
+  }
+  const retiredFiles = [];
+  for (const relative of [...retired].sort()) {
+    if (await metadata(path.join(projectDirectory, ...relative.split('/')))) {
+      retiredFiles.push({
+        path: relative,
+        recipes: rendered.retiredFiles.get(relative) ?? []
+      });
+    }
+  }
   return {
     ids,
-    files: files.sort((left, right) => left.path.localeCompare(right.path))
+    files: files.sort((left, right) => left.path.localeCompare(right.path)),
+    retiredFiles
   };
 }
 

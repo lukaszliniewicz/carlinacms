@@ -4,10 +4,12 @@
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import {
+    currentInterfaceLanguage,
     useInterfaceFormat,
     useInterfaceText,
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import { editorChromeText } from '../editor-chrome.text';
   import { pageEditorText } from './page-editor.text';
   import { pagesText } from './pages.text';
@@ -28,9 +30,17 @@
     form?: any;
   } = $props();
   let dirty = $state(false);
-  type CreatableKind = { kind: string; label?: string; description?: string };
+  type CreatableKind = {
+    kind: string;
+    label?: string;
+    labels?: Record<string, string>;
+    description?: string;
+  };
   const creatableKinds = $derived(
-    (data.creatablePageKinds ?? []) as CreatableKind[]
+    localizeSiteLabels(
+      (data.creatablePageKinds ?? []) as CreatableKind[],
+      currentInterfaceLanguage()
+    )
   );
   // A refused form keeps the kind it asked for.
   let chosenKind = $state(untrack(() => form?.values?.kind ?? 'standard'));

@@ -4,8 +4,9 @@
 images as JSON. Every part of the site reads the same files:
 
 - the full tier's seed (`pnpm db:seed`, also run by `pnpm run setup`) writes
-  them to the database once, and from then the database is the source of
-  truth that editors change in `/admin`;
+  them to the database once, records a first revision for each page it
+  publishes, and from then the database is the source of truth that editors
+  change in `/admin`;
 - development without a database, and the static tier's build, serve them
   directly;
 - `pnpm content:verify` checks them in a second, without a build or a

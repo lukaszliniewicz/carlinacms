@@ -62,6 +62,31 @@ describe('operation transport parity', () => {
     expect(findOperationTransportGaps(operations)).toEqual([]);
   });
 
+  it('writes a non-empty reason for every omitted transport', () => {
+    const missing: string[] = [];
+    for (const operation of operations) {
+      for (const transport of ['rest', 'mcp'] as const) {
+        const reason = operation.adapters?.omitted?.[transport];
+        if (reason !== undefined && reason.trim() === '') {
+          missing.push(`${operation.id} ${transport}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('names the attestation when REST is omitted for an attested operation', () => {
+    const unattributed = operations
+      .filter(
+        (operation) =>
+          operation.policy.attestation === 'operator' &&
+          !operation.adapters?.rest &&
+          !/attestation/u.test(operation.adapters?.omitted?.rest ?? '')
+      )
+      .map((operation) => operation.id);
+    expect(unattributed).toEqual([]);
+  });
+
   it('covers every first-party module and integration package', () => {
     const packages = [
       ...readdirSync('packages/modules').map((name) => `modules/${name}`),

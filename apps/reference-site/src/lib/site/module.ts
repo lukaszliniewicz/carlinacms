@@ -27,6 +27,10 @@ export const northstarSiteModule = {
       },
       creation: {
         label: 'Feature overview',
+        labels: {
+          de: 'Funktionsübersicht',
+          pl: 'Przegląd funkcji'
+        },
         description:
           'A feature layout with numbered cards below the page copy, and no hero image.',
         // The three cards are fixed, so a new page starts with them to edit.
