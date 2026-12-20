@@ -41,6 +41,7 @@ import {
 import { projectBookingPublicReservationResumeReview } from './public-reservation-coordinator';
 import {
   assertBookingPublicExtraFields,
+  bookingPublicServices,
   mergeBookingPublicData,
   type BookingPublicFlow,
   type BookingPublicMergedData,
@@ -100,11 +101,11 @@ export function createBookingPublicPage<
 
     try {
       const runtime = bookingPublicReservationRuntime(
-        options.composition.services(options.contribution),
+        bookingPublicServices(options, 'Booking is temporarily unavailable.'),
         locale
       );
       const abuse = bookingAbuseProtection(
-        options.composition.services(options.contribution)
+        bookingPublicServices(options, 'Booking is temporarily unavailable.')
       );
       const legal = await publishedBookingLegalDocuments(
         locale,

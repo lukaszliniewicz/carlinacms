@@ -445,6 +445,25 @@ describe('site composition engine', () => {
     );
     expect(() => composition.configure()).toThrow('Site configuration failed');
     expect(environment).toHaveBeenCalledTimes(1);
+
+    // The outcome is cached, but every caller gets its own Error so a later
+    // caller does not see the first caller's stack; the cached one is the cause.
+    const failure = (run: () => void): Error => {
+      try {
+        run();
+      } catch (cause) {
+        if (cause instanceof Error) return cause;
+      }
+      throw new Error('expected a configuration failure');
+    };
+    const first = failure(() => composition.configure());
+    const second = failure(() => composition.configure());
+    expect(second).not.toBe(first);
+    expect(second.message).toBe(first.message);
+    expect(second.cause).toBe(first.cause);
+    expect(second.cause).toBeInstanceOf(Error);
+    expect((second.cause as Error).message).toContain('"alpha": first failure');
+    expect(environment).toHaveBeenCalledTimes(1);
   });
 
   it('rejects key material repeated across domains without leaking the key', () => {

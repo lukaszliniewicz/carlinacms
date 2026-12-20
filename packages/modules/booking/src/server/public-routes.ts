@@ -14,6 +14,7 @@ import {
   bookingPublicReservationRuntime,
   type BookingServices
 } from './contribution';
+import { bookingPublicServices } from './public-route-options';
 import type { BookingPublicReservationPaymentStatus } from './public-reservation-resume';
 
 /**
@@ -74,7 +75,7 @@ export function createBookingAbuseChallenge(options: BookingRouteSite) {
       const locale = params.locale;
       if (!locale || !(await getSiteLocale(locale))) return rejected(404);
       const abuse = bookingAbuseProtection(
-        options.composition.services(options.contribution)
+        bookingPublicServices(options, 'Booking is temporarily unavailable.')
       );
       if (!abuse.isChallengeRequest(request)) return rejected(403);
       const protocols = url.searchParams.getAll('protocol');
@@ -154,7 +155,10 @@ export function createBookingPaymentReturnPage<TPresentation>(
       };
     };
     try {
-      const services = options.composition.services(options.contribution);
+      const services = bookingPublicServices(
+        options,
+        'Payment status is temporarily unavailable.'
+      );
       const runtime = bookingPublicReservationRuntime(services);
       const cookie = readUniquePublicProtocolCookie(
         request.headers.get('cookie'),
@@ -235,7 +239,10 @@ export function createBookingPaymentReturnRedirect(
     });
     try {
       await options.beforeReturn?.({ request, terminal });
-      const services = options.composition.services(options.contribution);
+      const services = bookingPublicServices(
+        options,
+        'Payment is temporarily unavailable.'
+      );
       const runtime = bookingPublicReservationRuntime(services);
       const cookie = readUniquePublicProtocolCookie(
         request.headers.get('cookie'),

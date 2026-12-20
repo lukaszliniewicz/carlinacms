@@ -16,10 +16,7 @@ import {
   invalidateServerCache,
   memoizeServer
 } from '@carlinacms/sveltekit/server/server-cache';
-import {
-  defaultNewsConfiguration,
-  readNewsConfiguration
-} from '../configuration';
+import { defaultNewsConfiguration } from '../configuration';
 import { newsConfiguration } from './db-schema';
 import { NEWS_SLUG_PATTERN, normalizeNewsSlug } from '../paths';
 import type { NewsConfiguration } from '../types';
@@ -45,32 +42,30 @@ type NewsConfigurationResult =
 async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
   if (db) {
     try {
-      // The legacy columns are read in this release because the previous
-      // release writes only them; copying them into the News row once, in the
-      // migration, would leave a 0.10.0 write after the copy unread. This
-      // also keeps reads working while news_configuration is absent (a
-      // code-first deploy, or a migration rolled back before the code). One
-      // statement, so the settings and the lock version a save sends back
-      // always come from the same committed state. Every installation of this
-      // release has the legacy columns: the engine's site_configuration schema
-      // declares them until the contract train, which drops them only after
-      // reads have switched to the News row. The migration's columns-absent
-      // branches serve that later state.
+      // The News row is the source of truth for the settings, and the site
+      // row supplies the lock version a save sends back. One statement, so
+      // both come from the same committed state. A missing News row reads as
+      // the defaults: a code-first deploy before the re-sync migration, or a
+      // site that never saved News settings. The legacy columns stay in
+      // site_configuration for a rollback to the previous release, which
+      // reads them, but nothing here reads them any more.
       const [row] = await db
         .select({
           lockVersion: siteConfiguration.lockVersion,
-          enabled: siteConfiguration.legacyModuleEnabled,
-          slug: siteConfiguration.legacyModuleSlug
+          enabled: newsConfiguration.enabled,
+          slug: newsConfiguration.slug
         })
         .from(siteConfiguration)
+        .leftJoin(
+          newsConfiguration,
+          eq(newsConfiguration.id, siteConfiguration.id)
+        )
         .where(eq(siteConfiguration.id, 'site'))
         .limit(1);
       if (row) {
         return {
-          ...readNewsConfiguration({
-            newsEnabled: row.enabled,
-            newsSlug: row.slug
-          }),
+          enabled: row.enabled ?? defaultNewsConfiguration.enabled,
+          slug: normalizeNewsSlug(row.slug ?? defaultNewsConfiguration.slug),
           lockVersion: row.lockVersion
         };
       }
@@ -94,11 +89,10 @@ export function getNewsConfiguration(): Promise<StoredNewsConfiguration> {
  * row, and saves write it together with the core settings under the site
  * configuration's lock version.
  *
- * This release reads the legacy compatibility columns in `site_configuration`
- * because the previous release writes only them; the News row is kept in step
- * by every save so the next release can switch reads to it. The dual write
- * stays in one transaction under the row lock, which also keeps a code
- * rollback to the previous release correct.
+ * Reads use the News row. Saves still write the legacy compatibility columns
+ * in `site_configuration` as well, because the previous release reads only
+ * them, so a code rollback keeps serving the same settings. The dual write
+ * stays in one transaction under the row lock.
  */
 export async function updateNewsConfiguration(
   input: Record<string, unknown>,
@@ -155,14 +149,26 @@ export async function updateNewsConfiguration(
         };
       }
 
-      // The locked row's legacy columns are the source of truth in this
-      // release: a value the previous release wrote after the migration's
-      // copy must survive a save that changes another setting, so read it
-      // here rather than from the News row this save is about to overwrite.
-      const currentNews = readNewsConfiguration({
-        newsEnabled: current.legacyModuleEnabled,
-        newsSlug: current.legacyModuleSlug
-      });
+      // The News row is what readers see, so a save that changes only one
+      // setting starts from it, or from the defaults readers are shown when
+      // a site has never saved News settings and has no row yet.
+      const [storedNews] = await tx
+        .select({
+          enabled: newsConfiguration.enabled,
+          slug: newsConfiguration.slug
+        })
+        .from(newsConfiguration)
+        .where(eq(newsConfiguration.id, current.id))
+        .limit(1);
+      const currentNews = storedNews
+        ? {
+            enabled: storedNews.enabled,
+            slug: normalizeNewsSlug(storedNews.slug)
+          }
+        : {
+            enabled: defaultNewsConfiguration.enabled,
+            slug: defaultNewsConfiguration.slug
+          };
       const requestedSlug =
         input.newsSlug === undefined
           ? currentNews.slug
@@ -207,10 +213,9 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
-          // The legacy columns stay for one release and are what this release
-          // reads; writing them with the News row in this transaction keeps a
-          // code rollback to the previous release correct and the News row in
-          // step for the next release's read switch.
+          // The legacy columns stay for one release, read by the previous
+          // release; writing them with the News row in this transaction keeps
+          // a code rollback correct.
           legacyModuleEnabled: newsEnabled,
           legacyModuleSlug: newsSlug,
           translationReviewPolicy,

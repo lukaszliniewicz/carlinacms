@@ -123,6 +123,9 @@ Every preflight/postflight/adoption/post-rollback validator emits exactly one ty
 aggregate result row. Reject missing or multiple candidates; selecting the last
 `ok` row can accept an embedded predecessor oracle. Diagnostic sets use distinct
 aliases. Preflight/post-rollback must reject an already-applied successor shape.
+A temporary guard table gives its guard column a `PRIMARY KEY`: MySQL's
+`sql_require_primary_key` rejects the table without one, and several released
+migrations predate that rule.
 
 Execute real catalogs and SQL validators that throw. Preliminary failure may
 start guarded recovery; final validation must succeed before completion is

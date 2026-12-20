@@ -93,18 +93,22 @@ describe('Consent public surface', () => {
     expect(Object.isFrozen(namespace?.defaultMessages)).toBe(true);
     expect(Object.isFrozen(namespace?.defaultMessages?.en)).toBe(true);
     expect(Object.isFrozen(namespace?.defaultMessages?.pl)).toBe(true);
+    expect(Object.isFrozen(namespace?.defaultMessages?.de)).toBe(true);
     expect(
       fallbackConsentLocaleMessages('pl')['consent.preferences.title']
     ).toBe('Ustawienia prywatności');
+    expect(
+      fallbackConsentLocaleMessages('de')['consent.preferences.title']
+    ).toBe('Datenschutzeinstellungen');
     expect(fallbackConsentLocaleMessages('fr')).toEqual(
       defaultConsentLocaleMessages.en
     );
-    expect(new Set(Object.keys(defaultConsentLocaleMessages.en))).toEqual(
-      new Set(consentLocaleMessageKeys)
-    );
-    expect(new Set(Object.keys(defaultConsentLocaleMessages.pl))).toEqual(
-      new Set(consentLocaleMessageKeys)
-    );
+    for (const locale of ['en', 'pl', 'de'] as const) {
+      expect(
+        new Set(Object.keys(defaultConsentLocaleMessages[locale]!)),
+        locale
+      ).toEqual(new Set(consentLocaleMessageKeys));
+    }
     expect(new Set(Object.values(consentPreferenceMessageKeys))).toEqual(
       new Set(consentLocaleMessageKeys)
     );

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { error, type Cookies } from '@sveltejs/kit';
+import { error, isHttpError, isRedirect, type Cookies } from '@sveltejs/kit';
 import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 import type {
@@ -382,7 +382,7 @@ export function createConsentPreferencePage(
     return { policyHref, noticeTemplates };
   }
 
-  return async function load({
+  async function loadPreferencePage({
     params,
     request,
     cookies,
@@ -502,6 +502,17 @@ export function createConsentPreferencePage(
       },
       messageKeys: consentPreferenceMessageKeys
     };
+  }
+
+  return async function load(event: ConsentPreferencePageEvent) {
+    try {
+      return await loadPreferencePage(event);
+    } catch (cause) {
+      // An invalid site configuration would otherwise be an unhandled 500.
+      // The route's own answers and redirects pass through unchanged.
+      if (isHttpError(cause) || isRedirect(cause)) throw cause;
+      throw error(503, 'Consent is temporarily unavailable.');
+    }
   };
 }
 
@@ -552,40 +563,47 @@ export function createConsentDocumentPage(options: ConsentRouteSite) {
       return notFound();
     }
 
-    const result = await options.composition
-      .services(options.contribution)
-      .evidence.readPublishedDocumentVersion({
-        documentCode: documentCode as ConsentCatalogueCode,
-        versionLabel,
-        locale
-      });
+    try {
+      const result = await options.composition
+        .services(options.contribution)
+        .evidence.readPublishedDocumentVersion({
+          documentCode: documentCode as ConsentCatalogueCode,
+          versionLabel,
+          locale
+        });
 
-    if (!result.ok) {
-      // A storage failure is the only condition that may disclose an operational
-      // error. Draft, future, retired, missing, and unavailable localizations
-      // all deliberately have the same public 404 response.
-      if (result.status === 503 && result.code === 'unavailable') {
-        throw error(503, 'Legal document storage is unavailable.');
+      if (!result.ok) {
+        // A storage failure is the only condition that may disclose an operational
+        // error. Draft, future, retired, missing, and unavailable localizations
+        // all deliberately have the same public 404 response.
+        if (result.status === 503 && result.code === 'unavailable') {
+          throw error(503, 'Legal document storage is unavailable.');
+        }
+        return notFound();
       }
-      return notFound();
-    }
 
-    if (
-      result.data.documentCode !== documentCode ||
-      result.data.versionLabel !== versionLabel ||
-      result.data.locale !== locale
-    ) {
-      return notFound();
-    }
-
-    return {
-      document: {
-        documentCode: result.data.documentCode,
-        versionLabel: result.data.versionLabel,
-        locale: result.data.locale,
-        title: result.data.title,
-        bodyHtml: result.data.bodyHtml
+      if (
+        result.data.documentCode !== documentCode ||
+        result.data.versionLabel !== versionLabel ||
+        result.data.locale !== locale
+      ) {
+        return notFound();
       }
-    };
+
+      return {
+        document: {
+          documentCode: result.data.documentCode,
+          versionLabel: result.data.versionLabel,
+          locale: result.data.locale,
+          title: result.data.title,
+          bodyHtml: result.data.bodyHtml
+        }
+      };
+    } catch (cause) {
+      // An invalid site configuration would otherwise be an unhandled 500.
+      // The route's own answers and redirects pass through unchanged.
+      if (isHttpError(cause) || isRedirect(cause)) throw cause;
+      throw error(503, 'Consent is temporarily unavailable.');
+    }
   };
 }
