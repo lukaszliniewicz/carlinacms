@@ -181,8 +181,26 @@ from an older one. Choose **create column** for every prompt; the backfill
 below moves the data. Review the generated SQL. It creates the three new
 tables, adds the new columns, and drops `public` and `type` at the end.
 
-Insert this backfill after the last `ALTER TABLE oauth_client ADD` statement
-and before the first `ALTER TABLE oauth_client DROP COLUMN` statement:
+The migration makes the token and consent timestamps, and the access-token
+value, `NOT NULL`. Better Auth 1.6 always fills them, but the 1.6 columns
+allowed `NULL`, and MySQL cannot roll back a half-applied migration. Put this
+guard before the first `MODIFY COLUMN` statement. It removes tokens that
+cannot be used (1.6 already treats a token without an expiry as inactive) and
+dates undated rows:
+
+```sql
+DELETE FROM oauth_refresh_token WHERE expires_at IS NULL;
+DELETE FROM oauth_access_token WHERE token IS NULL OR expires_at IS NULL;
+UPDATE oauth_refresh_token SET created_at = CURRENT_TIMESTAMP(3) WHERE created_at IS NULL;
+UPDATE oauth_access_token SET created_at = CURRENT_TIMESTAMP(3) WHERE created_at IS NULL;
+UPDATE oauth_consent SET created_at = COALESCE(updated_at, CURRENT_TIMESTAMP(3)) WHERE created_at IS NULL;
+UPDATE oauth_consent SET updated_at = created_at WHERE updated_at IS NULL;
+```
+
+Separate the statements with `--> statement-breakpoint`, as in the rest of the
+generated file. Then insert this backfill after the last
+`ALTER TABLE oauth_client ADD` statement and before the first
+`ALTER TABLE oauth_client DROP COLUMN` statement:
 
 ```sql
 UPDATE oauth_client
@@ -223,6 +241,10 @@ SELECT client_id, application_type, token_endpoint_auth_method
 FROM oauth_client
 ORDER BY client_id;
 ```
+
+The migration drops `oauth_client.public` and `oauth_client.type`, which 0.12
+reads, so returning a migrated site to 0.12 means restoring the backup taken
+before it, not reverting the code alone.
 
 A site created from the 0.13.0 template already has the new shape in its
 initial migration and needs no backfill.

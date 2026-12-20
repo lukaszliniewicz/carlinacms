@@ -34,6 +34,17 @@ CREATE TABLE `oauth_resource` (
 	CONSTRAINT `oauth_resource_identifier_unique` UNIQUE(`identifier`)
 );
 --> statement-breakpoint
+-- Better Auth 1.7 makes the token and consent timestamps NOT NULL. 1.6
+-- always fills them and treats a token without an expiry as inactive, so a
+-- row missing one is a leftover: an unusable token is removed (its access
+-- tokens follow the refresh token) and a missing timestamp is filled, so the
+-- column changes below cannot stop half-way on an existing row.
+DELETE FROM `oauth_refresh_token` WHERE `expires_at` IS NULL;--> statement-breakpoint
+DELETE FROM `oauth_access_token` WHERE `token` IS NULL OR `expires_at` IS NULL;--> statement-breakpoint
+UPDATE `oauth_refresh_token` SET `created_at` = CURRENT_TIMESTAMP(3) WHERE `created_at` IS NULL;--> statement-breakpoint
+UPDATE `oauth_access_token` SET `created_at` = CURRENT_TIMESTAMP(3) WHERE `created_at` IS NULL;--> statement-breakpoint
+UPDATE `oauth_consent` SET `created_at` = COALESCE(`updated_at`, CURRENT_TIMESTAMP(3)) WHERE `created_at` IS NULL;--> statement-breakpoint
+UPDATE `oauth_consent` SET `updated_at` = `created_at` WHERE `updated_at` IS NULL;--> statement-breakpoint
 ALTER TABLE `oauth_access_token` MODIFY COLUMN `token` varchar(255) NOT NULL;--> statement-breakpoint
 ALTER TABLE `oauth_access_token` MODIFY COLUMN `expires_at` timestamp(3) NOT NULL;--> statement-breakpoint
 ALTER TABLE `oauth_access_token` MODIFY COLUMN `created_at` timestamp(3) NOT NULL;--> statement-breakpoint

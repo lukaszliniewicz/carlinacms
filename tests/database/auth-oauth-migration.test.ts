@@ -201,6 +201,38 @@ beforeAll(async () => {
     [publicClientId]
   );
 
+  // Leftovers the 1.6 columns allowed: a refresh token without an expiry and
+  // the access token it issued, an access token without a value, and rows
+  // without timestamps. 1.7 makes those columns NOT NULL.
+  await connection.query(
+    `INSERT INTO oauth_refresh_token
+       (id, token, client_id, session_id, user_id, expires_at, created_at, scopes)
+     VALUES
+       ('refresh-unexpiring', 'stored-unexpiring', ?, NULL, 'user-1', NULL,
+        NOW(3), '["content:read"]'),
+       ('refresh-undated', 'stored-undated', ?, NULL, 'user-1',
+        NOW(3) + INTERVAL 30 DAY, NULL, '["content:read"]')`,
+    [publicClientId, publicClientId]
+  );
+  await connection.query(
+    `INSERT INTO oauth_access_token
+       (id, token, client_id, session_id, user_id, refresh_id, expires_at,
+        created_at, scopes)
+     VALUES
+       ('access-from-unexpiring', 'stored-from-unexpiring', ?, NULL, 'user-1',
+        'refresh-unexpiring', NOW(3) + INTERVAL 1 HOUR, NOW(3), '["content:read"]'),
+       ('access-without-value', NULL, ?, NULL, 'user-1', NULL,
+        NOW(3) + INTERVAL 1 HOUR, NOW(3), '["content:read"]'),
+       ('access-undated', 'stored-undated-access', ?, NULL, 'user-1', NULL,
+        NOW(3) + INTERVAL 1 HOUR, NULL, '["content:read"]')`,
+    [publicClientId, publicClientId, publicClientId]
+  );
+  await connection.query(
+    `INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
+     VALUES ('consent-undated', ?, 'user-1', '["content:read"]', NULL, NULL)`,
+    [confidentialClientId]
+  );
+
   await applyThrough(
     connection,
     '0011_dapper_captain_cross',
@@ -272,12 +304,48 @@ describe('the 0.13.0 auth migration', () => {
       connection,
       'SELECT COUNT(*) AS count FROM oauth_consent'
     );
-    expect(consents[0].count).toBe(1);
-    const refreshTokens = await selectRows<{ count: number }>(
+    expect(consents[0].count).toBe(2);
+    const refreshTokens = await selectRows<{ id: string }>(
       connection,
-      'SELECT COUNT(*) AS count FROM oauth_refresh_token'
+      'SELECT id FROM oauth_refresh_token ORDER BY id'
     );
-    expect(refreshTokens[0].count).toBe(1);
+    expect(refreshTokens.map((row) => row.id)).toEqual([
+      'refresh-1',
+      'refresh-undated'
+    ]);
+  });
+
+  it('removes unusable tokens and dates undated rows before tightening the columns', async () => {
+    const accessTokens = await selectRows<{ id: string }>(
+      connection,
+      'SELECT id FROM oauth_access_token ORDER BY id'
+    );
+    expect(accessTokens.map((row) => row.id)).toEqual([
+      'access-1',
+      'access-undated'
+    ]);
+    for (const [table, columns] of [
+      ['oauth_access_token', ['token', 'expires_at', 'created_at']],
+      ['oauth_refresh_token', ['expires_at', 'created_at']],
+      ['oauth_consent', ['created_at', 'updated_at']]
+    ] as const) {
+      const described = await selectRows<{ Field: string; Null: string }>(
+        connection,
+        `SHOW COLUMNS FROM ${table}`
+      );
+      for (const column of columns) {
+        expect(
+          described.find((entry) => entry.Field === column)?.Null,
+          `${table}.${column}`
+        ).toBe('NO');
+      }
+    }
+    const consent = await selectRows<{ created_at: Date; updated_at: Date }>(
+      connection,
+      "SELECT created_at, updated_at FROM oauth_consent WHERE id = 'consent-undated'"
+    );
+    expect(consent[0].created_at).toBeInstanceOf(Date);
+    expect(consent[0].updated_at).toEqual(consent[0].created_at);
   });
 
   it('still authenticates both clients at the token endpoint', async () => {

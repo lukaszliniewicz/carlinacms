@@ -13,15 +13,18 @@ valid replacement. `zod` moves to 4.6.7 across the train, because better-auth
 1.7's IP validation uses the `z.validate` helper added in 4.6.
 
 Site work: the auth tables stay in each site's own Drizzle history. Regenerate
-the site's migration from the new auth schema, insert the `oauth_client`
-backfill from the upgrade guide before the migration drops `public` and `type`,
-and apply it from a restore-checked backup. Existing agents keep their
+the site's migration from the new auth schema, insert the guard and the
+`oauth_client` backfill from the upgrade guide, and apply it from a
+restore-checked backup. Returning to 0.12 afterwards means restoring that
+backup, since the migration drops columns 0.12 reads. Existing agents keep their
 registration; an agent holding a 1.6 refresh token that does not request the
 resource when refreshing may need to reconnect and authorise again.
 
 Migration: a site-owned Drizzle migration adds `oauth_resource`,
 `oauth_client_resource`, `oauth_client_assertion`, the new token, consent,
-client and `jwks` columns, backfills `application_type`,
+client and `jwks` columns, removes tokens without a value or an expiry and
+dates undated token and consent rows before their columns become `NOT NULL`,
+backfills `application_type`,
 `token_endpoint_auth_method` and `client_credentials_scopes` from the legacy
 `type` and `public` columns, and then drops those two columns. Fresh sites
 contain the shape in their initial migration.
