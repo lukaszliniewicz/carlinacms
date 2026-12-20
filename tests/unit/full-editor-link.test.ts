@@ -135,5 +135,8 @@ describe('the "Full editor" link', () => {
       }
     });
     expect(fullEditorHref(target)).toBe('/admin/edit/en/_home');
+    // The edit view loads the rich text editor lazily; let that load finish
+    // before the test environment is torn down.
+    await import('@carlinacms/sveltekit/components/admin/RichTextEditor.svelte');
   });
 });
