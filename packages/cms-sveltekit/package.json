@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/sveltekit",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "SvelteKit application, editor, localization, SEO, authentication, and persistence foundation for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -73,7 +73,7 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.6.35",
-    "@carlinacms/core": "workspace:0.12.0",
+    "@carlinacms/core": "workspace:0.12.1",
     "@lucide/svelte": "1.24.0",
     "@types/jsdom": "28.0.3",
     "@types/nodemailer": "8.0.1",

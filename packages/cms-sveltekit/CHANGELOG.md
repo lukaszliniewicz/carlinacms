@@ -1,5 +1,40 @@
 # @carlinacms/sveltekit
 
+## 0.12.1
+
+### Patch Changes
+
+- [#66](https://github.com/lukaszliniewicz/carlinacms/pull/66) [`4b760f1`](https://github.com/lukaszliniewicz/carlinacms/commit/4b760f189d695c0099b462be099a4a99a5899599) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Keep every `@carlinacms/*` package in the SSR bundle under `vite dev`.
+  vite-plugin-svelte lists the dependencies of a site's Svelte packages, such as
+  the Calendar and CRM modules, as SSR externals before any other plugin's config
+  runs, and Vite gives an exactly listed external precedence over `noExternal`
+  without checking its file type. A site with those modules (the full starter
+  profile, for example) therefore answered 500 on `/admin/login` under
+  `vite dev`, with `ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING` for
+  `@carlinacms/domain-contracts`, which ships TypeScript. `carlinaCms()` now
+  removes every CMS package from each server environment's external list once
+  all `config` hooks have run, whatever order the plugins are in. Production
+  builds were not affected.
+
+  Site work: a site that added `ssr: { noExternal: [/^@carlinacms\//] }` to its
+  `vite.config.ts` to work around this may remove it.
+
+  Migration: None.
+
+- [#66](https://github.com/lukaszliniewicz/carlinacms/pull/66) [`4b760f1`](https://github.com/lukaszliniewicz/carlinacms/commit/4b760f189d695c0099b462be099a4a99a5899599) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The confirmation after saving or publishing a page ("Draft saved.", "Page
+  published.", and the translation view's "Both drafts saved." and its two
+  publishing variants) now carries a stable code, so the in-place editor, the
+  page editor and the translation view show it in the interface language. It was
+  English in every interface. REST and MCP answers keep the English `message`
+  and gain the `code`.
+
+  Site work: none required.
+
+  Migration: None.
+
+- Updated dependencies []:
+  - @carlinacms/core@0.12.1
+
 ## 0.12.0
 
 ### Minor Changes

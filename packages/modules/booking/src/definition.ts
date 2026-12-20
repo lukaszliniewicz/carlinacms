@@ -86,7 +86,7 @@ export const bookingCmsModule = {
   id: 'booking',
   label: 'Booking',
   version: '1.0.0',
-  engineVersion: '^0.12.0',
+  engineVersion: '^0.12.1',
   dependencies: [
     { id: 'core', version: '^1.0.0' },
     { id: 'crm', version: '^1.0.0' }

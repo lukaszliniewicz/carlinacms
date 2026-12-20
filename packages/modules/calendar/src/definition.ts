@@ -68,7 +68,7 @@ export const calendarCmsModule = {
   id: 'calendar',
   label: 'Calendar',
   version: '1.0.0',
-  engineVersion: '^0.12.0',
+  engineVersion: '^0.12.1',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   operations: [
     operation(

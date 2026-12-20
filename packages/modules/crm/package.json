@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-crm",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Reusable private party directory and customer relationship foundation for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -43,10 +43,10 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.12.0",
-    "@carlinacms/core": "workspace:0.12.0",
-    "@carlinacms/domain-contracts": "workspace:0.12.0",
-    "@carlinacms/sveltekit": "workspace:0.12.0",
+    "@carlinacms/agent": "workspace:0.12.1",
+    "@carlinacms/core": "workspace:0.12.1",
+    "@carlinacms/domain-contracts": "workspace:0.12.1",
+    "@carlinacms/sveltekit": "workspace:0.12.1",
     "drizzle-orm": "0.45.4",
     "libphonenumber-js": "1.13.18",
     "zod": "4.4.3"

@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/cli",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Create, inspect, and prepare safe upgrades for CarlinaCMS installations.",
   "type": "module",
   "license": "MIT",
