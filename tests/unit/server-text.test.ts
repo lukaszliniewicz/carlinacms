@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   serverCode,
+  serverTextCatalogue,
   serverTextParts,
   translateDefaultLabel,
   translateServerText
@@ -138,6 +140,65 @@ describe('translating a server message by its code', () => {
         'pl'
       )
     ).toBe('Nie można odczytać tego diagramu: Parse error on line 2.');
+  });
+
+  it('translates the confirmations the page writers send after saving or publishing', () => {
+    const confirmations = [
+      ['page.draft_saved', 'Draft saved.', 'Entwurf gespeichert.'],
+      ['page.published', 'Page published.', 'Seite veröffentlicht.'],
+      [
+        'page.pair_drafts_saved',
+        'Both drafts saved.',
+        'Beide Entwürfe gespeichert.'
+      ],
+      [
+        'page.pair_published',
+        'Both pages published.',
+        'Beide Seiten veröffentlicht.'
+      ],
+      [
+        'page.pair_saved_selected_published',
+        'Page pair saved and selected page published.',
+        'Seitenpaar gespeichert und die ausgewählte Seite veröffentlicht.'
+      ]
+    ] as const;
+    const writers = [
+      'packages/cms-sveltekit/src/server/content/page-writer.ts',
+      'packages/cms-sveltekit/src/server/content/page-pair-writer.ts'
+    ]
+      .map((path) => readFileSync(path, 'utf8'))
+      .join('\n');
+    for (const [code, message, german] of confirmations) {
+      // The writer sends the code, so the editor can show it translated.
+      expect(writers).toContain(`'${code}'`);
+      expect(translateServerText({ code, message }, 'en')).toBe(message);
+      expect(translateServerText({ code, message }, 'de')).toBe(german);
+      expect(translateServerText({ code, message }, 'pl')).not.toBe(message);
+    }
+  });
+
+  it('knows every page code the page writers send, in each language', () => {
+    const codes = new Set<string>();
+    for (const file of readdirSync(
+      'packages/cms-sveltekit/src/server/content'
+    )) {
+      if (!file.endsWith('.ts')) continue;
+      const source = readFileSync(
+        `packages/cms-sveltekit/src/server/content/${file}`,
+        'utf8'
+      );
+      for (const [, code] of source.matchAll(/code: '(page\.[a-z_]+)'/g)) {
+        codes.add(code!);
+      }
+    }
+    expect(codes.size).toBeGreaterThan(0);
+    const missing = [...codes].filter(
+      (code) =>
+        serverTextCatalogue.en[code] === undefined ||
+        serverTextCatalogue.pl[code] === undefined ||
+        serverTextCatalogue.de[code] === undefined
+    );
+    expect(missing).toEqual([]);
   });
 
   it('chooses Polish plural forms for page field lengths', () => {

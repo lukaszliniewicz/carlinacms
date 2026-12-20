@@ -65,6 +65,12 @@ export const pageServerText = defineInterfaceText({
     'page.not_scheduled': 'This page has no scheduled publication.',
     'page.schedule_changed_elsewhere':
       'The scheduled publication changed elsewhere. Read the page again before scheduling or cancelling.',
+    'page.draft_saved': 'Draft saved.',
+    'page.published': 'Page published.',
+    'page.pair_drafts_saved': 'Both drafts saved.',
+    'page.pair_published': 'Both pages published.',
+    'page.pair_saved_selected_published':
+      'Page pair saved and selected page published.',
     'page.scheduled': 'The saved draft is scheduled for publication.',
     'page.schedule_cancelled': 'The scheduled publication was cancelled.',
     'page.lock_version_required': 'Reload the page and try again.',
@@ -251,6 +257,12 @@ export const pageServerText = defineInterfaceText({
     'page.not_scheduled': 'Ta strona nie ma zaplanowanej publikacji.',
     'page.schedule_changed_elsewhere':
       'Zaplanowana publikacja została zmieniona w innym miejscu. Wczytaj stronę ponownie, zanim zaplanujesz lub anulujesz publikację.',
+    'page.draft_saved': 'Wersja robocza zapisana.',
+    'page.published': 'Strona opublikowana.',
+    'page.pair_drafts_saved': 'Obie wersje robocze zapisane.',
+    'page.pair_published': 'Obie strony opublikowane.',
+    'page.pair_saved_selected_published':
+      'Para stron zapisana, a wybrana strona opublikowana.',
     'page.scheduled':
       'Zapisana wersja robocza została zaplanowana do publikacji.',
     'page.schedule_cancelled': 'Zaplanowana publikacja została anulowana.',
@@ -452,6 +464,12 @@ export const pageServerText = defineInterfaceText({
     'page.not_scheduled': 'Für diese Seite ist keine Veröffentlichung geplant.',
     'page.schedule_changed_elsewhere':
       'Die geplante Veröffentlichung wurde an anderer Stelle geändert. Laden Sie die Seite neu, bevor Sie planen oder abbrechen.',
+    'page.draft_saved': 'Entwurf gespeichert.',
+    'page.published': 'Seite veröffentlicht.',
+    'page.pair_drafts_saved': 'Beide Entwürfe gespeichert.',
+    'page.pair_published': 'Beide Seiten veröffentlicht.',
+    'page.pair_saved_selected_published':
+      'Seitenpaar gespeichert und die ausgewählte Seite veröffentlicht.',
     'page.scheduled':
       'Der gespeicherte Entwurf ist zur Veröffentlichung geplant.',
     'page.schedule_cancelled':
