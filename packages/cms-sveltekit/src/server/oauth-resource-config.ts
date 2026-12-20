@@ -19,8 +19,9 @@ export function agentResource(origin = configuredOrigin()) {
 }
 
 /**
- * Better Auth 1.6 must use one OAuth resource audience. Its resource indicator
- * is allow-listed but is not bound to the original grant until Better Auth 1.7.
+ * The protected resources the OAuth provider issues tokens for. The agent
+ * endpoint is the only one: clients request it with the RFC 8707 `resource`
+ * parameter, and the provider records it on tokens and consents.
  */
 export function agentResourceAudiences(origin = configuredOrigin()) {
   return [agentResource(origin)];

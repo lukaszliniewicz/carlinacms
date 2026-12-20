@@ -40,12 +40,15 @@ describe('editor authentication resilience', () => {
 
     const auth = createCmsAuth(northstarSiteDefinition);
     const context = await auth.$context;
-    const user = await context.internalAdapter.createUser({
-      email: 'auth-resilience@example.test',
-      name: 'Auth Resilience',
-      emailVerified: true,
-      role: 'admin'
-    });
+    const user = await context.internalAdapter.createUser(
+      {
+        email: 'auth-resilience@example.test',
+        name: 'Auth Resilience',
+        emailVerified: true,
+        role: 'admin'
+      },
+      { method: 'admin' }
+    );
     const session = await context.internalAdapter.createSession(user.id, false);
     expect(session).toBeTruthy();
 

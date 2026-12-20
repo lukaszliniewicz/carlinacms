@@ -18,7 +18,7 @@ function getResourceClient() {
 }
 
 export async function verifyAgentAccessToken(token: string) {
-  return getResourceClient().verifyAccessToken(token, {
+  return getResourceClient().verifyBearerToken(token, {
     verifyOptions: { audience: agentResource() }
   });
 }

@@ -96,15 +96,29 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         allowPublicClientPrelogin: true,
-        validAudiences: agentResourceAudiences(),
+        // Better Auth 1.7 replaces audiences with protected resources. The
+        // agent endpoint is the only one, and every dynamically registered
+        // client is linked to it: per-client resource enforcement rejects a
+        // token request for a resource the client is not linked to.
+        resources: agentResourceAudiences(),
+        clientRegistrationDefaultResources: agentResourceAudiences(),
+        clientRegistrationAllowedResources: agentResourceAudiences(),
+        // Existing clients registered before 1.7 have no
+        // `oauth_client_resource` row, and the resource identifier depends on
+        // the deployment origin, so a site migration cannot link them. There
+        // is one resource, and any enabled client may request it.
+        enforcePerClientResources: false,
+        // 1.7 treats a registration without `application_type` as a web client,
+        // which may not use a loopback http redirect. Local agents register one
+        // and omit the field, so let the provider infer native from the URI.
+        clientRegistrationDefaultApplicationType: 'infer',
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']
         },
         clientRegistrationDefaultScopes: DEFAULT_AGENT_SCOPES,
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
-        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS },
-        silenceWarnings: { oauthAuthServerConfig: true }
+        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS }
       })
     ]
   });

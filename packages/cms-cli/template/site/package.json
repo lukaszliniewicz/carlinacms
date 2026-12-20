@@ -46,13 +46,13 @@
     "content:verify": "tsx scripts/content-verify.ts"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.6.35",
+    "@better-auth/oauth-provider": "1.7.31",
     "@carlinacms/agent": "0.12.1",
     "@carlinacms/core": "0.12.1",
     "@carlinacms/media": "0.12.1",
     "@carlinacms/sveltekit": "0.12.1",
     "@sveltejs/kit": "2.70.1",
-    "better-auth": "1.6.35",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "prosemirror-model": "1.25.11",
     "prosemirror-state": "1.4.4",

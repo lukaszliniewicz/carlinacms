@@ -54,15 +54,23 @@ export function createCmsSchemaAuth(siteDefinition: SiteDefinition) {
         allowDynamicClientRegistration: true,
         allowUnauthenticatedClientRegistration: true,
         allowPublicClientPrelogin: true,
-        validAudiences: agentResourceAudiences(),
+        // Keep in step with server/auth.ts: the generated schema must see the
+        // same provider configuration the runtime uses.
+        resources: agentResourceAudiences(),
+        clientRegistrationDefaultResources: agentResourceAudiences(),
+        clientRegistrationAllowedResources: agentResourceAudiences(),
+        enforcePerClientResources: false,
+        // 1.7 treats a registration without `application_type` as a web client,
+        // which may not use a loopback http redirect. Local agents register one
+        // and omit the field, so let the provider infer native from the URI.
+        clientRegistrationDefaultApplicationType: 'infer',
         scopes: [...API_SCOPES, 'offline_access'],
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']
         },
         clientRegistrationDefaultScopes: DEFAULT_AGENT_SCOPES,
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
-        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS },
-        silenceWarnings: { oauthAuthServerConfig: true }
+        scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS }
       })
     ]
   });

@@ -26,7 +26,10 @@ describe('boundedArray', () => {
     const plain = z
       .strictObject({ items: z.array(element).max(3) })
       .safeParse({ items: invalid });
-    expect(plain.error?.issues.length).toBeGreaterThan(1_000);
+    // zod 4.6 checks an array's maximum before it parses elements, so the
+    // plain schema now also reports a single issue. The helper keeps that
+    // guarantee with its own guard rather than relying on the zod version.
+    expect(plain.error?.issues.length).toBe(1);
   });
 
   it('keeps a required key required', () => {

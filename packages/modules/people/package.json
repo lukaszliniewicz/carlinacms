@@ -46,7 +46,7 @@
     "@lucide/svelte": "1.24.0",
     "@modelcontextprotocol/server": "2.0.0-beta.4",
     "drizzle-orm": "0.45.4",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1",
