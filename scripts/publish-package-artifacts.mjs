@@ -298,6 +298,17 @@ async function readRegistryIntegrity(archive, registry, npm) {
   return typeof parsed === 'string' ? parsed : undefined;
 }
 
+// npm reports a retried transparency-log upload as TLOG_CREATE_ENTRY_ERROR
+// with HTTP 409 once Rekor already holds an equivalent entry. The tarball may
+// have reached the registry before the publish aborted, so the caller checks
+// the version before deciding whether another upload is safe.
+function isRekorConflict(result) {
+  const output = [result.stderr, result.stdout, result.message]
+    .filter(Boolean)
+    .join('\n');
+  return /\bTLOG_CREATE_ENTRY_ERROR\b/.test(output) && /\b409\b/.test(output);
+}
+
 // npmjs accepts an upload with 202 and processes it before the version
 // appears, which takes a few minutes. Poll until it does.
 const defaultWait = {
@@ -354,19 +365,47 @@ export async function publishArchives(verified, options = {}) {
       continue;
     }
 
-    // Reread immediately before upload so a change after verification is
-    // caught on the file npm is about to read.
-    const bytes = await readFile(archive.path);
-    if (sha256(bytes) !== archive.sha256) {
-      fail(`${archive.file} changed after verification; refusing to publish.`);
+    // Reread immediately before every upload, the retry included, so a
+    // change after verification is caught on the file npm is about to read.
+    const upload = async () => {
+      const bytes = await readFile(archive.path);
+      if (sha256(bytes) !== archive.sha256) {
+        fail(
+          `${archive.file} changed after verification; refusing to publish.`
+        );
+      }
+      return npm([
+        'publish',
+        archive.path,
+        '--access=public',
+        '--tag=latest',
+        ...registryOptions(archive, registry)
+      ]);
+    };
+    let result = await upload();
+    if (!result.ok && isRekorConflict(result)) {
+      const stored = await readRegistryIntegrity(archive, registry, npm);
+      if (stored !== undefined) {
+        if (stored !== archive.integrity) {
+          fail(
+            `${label} is already on the registry with different bytes ` +
+              `(${stored}, verified archive ${archive.integrity}). ` +
+              'Published versions are immutable; release a new version.'
+          );
+        }
+        published.push(label);
+        log(
+          `✓ ${label} published (${archive.integrity}); the upload had already ` +
+            'reached the registry when its Rekor entry conflicted'
+        );
+        continue;
+      }
+      log(
+        `↻ ${label} hit a Rekor conflict and is not on the registry; ` +
+          'retrying the publish once'
+      );
+      result = await upload();
     }
-    const result = await npm([
-      'publish',
-      archive.path,
-      '--access=public',
-      '--tag=latest',
-      ...registryOptions(archive, registry)
-    ]);
     if (!result.ok) {
       fail(
         `npm publish ${archive.file} failed: ` +

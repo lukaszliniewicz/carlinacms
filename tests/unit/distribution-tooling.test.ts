@@ -192,7 +192,7 @@ describe('CarlinaCMS distribution tooling', () => {
     );
     // Publication uploads the verified archives; it must never repack them.
     expect(root.scripts['release:publish']).toBe(
-      'node scripts/publish-package-artifacts.mjs && changeset tag'
+      'node scripts/publish-package-artifacts.mjs && changeset git-tag'
     );
     expect(root.scripts['release:publish']).not.toContain('changeset publish');
     expect(workflow).toContain('node scripts/publish-package-artifacts.mjs');

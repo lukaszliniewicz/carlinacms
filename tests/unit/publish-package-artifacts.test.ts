@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -27,6 +28,15 @@ function sha256(bytes: Buffer) {
 function integrity(bytes: Buffer) {
   return `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 }
+
+const rekorConflict = {
+  ok: false as const,
+  stdout: '',
+  stderr:
+    'npm error code TLOG_CREATE_ENTRY_ERROR\n' +
+    'npm error TLOG_CREATE_ENTRY_ERROR error creating tlog entry - (409) ' +
+    'an equivalent entry already exists in the transparency log\n'
+};
 
 /** Builds one tar stream; gzip level is the only thing a Node change varies. */
 async function pack(
@@ -105,6 +115,12 @@ function fakeRegistry(
   behaviour: {
     storeAs?: (bytes: Buffer) => string;
     hiddenReads?: number;
+    publishFailure?: (
+      attempt: number,
+      arguments_: string[]
+    ) =>
+      | { ok: false; stdout: string; stderr: string; message?: string }
+      | undefined;
   } = {}
 ) {
   const stored = new Map(Object.entries(initial));
@@ -112,6 +128,7 @@ function fakeRegistry(
   // Uploaded versions stay invisible for this many reads, as npmjs does
   // while it processes a new upload.
   const hidden = new Map<string, number>();
+  let attempts = 0;
   const npm = async (arguments_: string[]) => {
     if (arguments_[0] === 'view') {
       const remaining = hidden.get(arguments_[1]) ?? 0;
@@ -121,6 +138,9 @@ function fakeRegistry(
         ? { ok: false, stdout: '{"error":{"code":"E404"}}', stderr: '' }
         : { ok: true, stdout: JSON.stringify(value) };
     }
+    attempts += 1;
+    const failure = behaviour.publishFailure?.(attempts, arguments_);
+    if (failure) return failure;
     const file = arguments_[1];
     const bytes = await readFile(file);
     uploads.push({ file, sha256: sha256(bytes) });
@@ -141,7 +161,12 @@ function fakeRegistry(
     );
     return { ok: true, stdout: '' };
   };
-  return { npm, stored, uploads };
+  return {
+    npm,
+    stored,
+    uploads,
+    publishAttempts: () => attempts
+  };
 }
 
 afterEach(async () => {
@@ -288,6 +313,115 @@ describe('publishing the verified package archives', () => {
       publishArchives(verified, { npm: repacked.npm, log: () => undefined })
     ).rejects.toThrow(/already on the registry with different bytes/);
     expect(repacked.uploads).toEqual([]);
+  });
+
+  it('counts an upload the registry already holds after a Rekor conflict', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const [first, second] = verified.archives;
+    const registryDouble = fakeRegistry(
+      {},
+      {
+        publishFailure: (attempt) => {
+          if (attempt !== 1) return undefined;
+          // The failed upload had reached the registry before npm aborted on
+          // the duplicate transparency-log entry.
+          registryDouble.stored.set(
+            `${first.name}@${first.version}`,
+            first.integrity
+          );
+          return rekorConflict;
+        }
+      }
+    );
+
+    const result = await publishArchives(verified, {
+      npm: registryDouble.npm,
+      log: () => undefined
+    });
+
+    expect(result.published).toEqual([
+      `${first.name}@${first.version}`,
+      `${second.name}@${second.version}`
+    ]);
+    // The first archive needed one attempt, the second one; no retry.
+    expect(registryDouble.publishAttempts()).toBe(2);
+    expect(registryDouble.uploads.map((item) => item.file)).toEqual([
+      second.path
+    ]);
+  });
+
+  it('retries a Rekor conflict once when the version is not on the registry', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const registryDouble = fakeRegistry(
+      {},
+      {
+        publishFailure: (attempt) => (attempt === 1 ? rekorConflict : undefined)
+      }
+    );
+
+    const result = await publishArchives(verified, {
+      npm: registryDouble.npm,
+      log: () => undefined
+    });
+
+    expect(result.published).toHaveLength(2);
+    // First archive: failed attempt plus one retry; second archive: one try.
+    expect(registryDouble.publishAttempts()).toBe(3);
+    expect(registryDouble.uploads.map((item) => item.file)).toEqual(
+      verified.archives.map((item: { path: string }) => item.path)
+    );
+  });
+
+  it('rechecks the archive before retrying a Rekor conflict', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const [first] = verified.archives;
+    const registryDouble = fakeRegistry(
+      {},
+      {
+        publishFailure: (attempt) => {
+          if (attempt !== 1) return undefined;
+          // The file changes while the first, failed upload is in flight.
+          writeFileSync(first.path, 'tampered');
+          return rekorConflict;
+        }
+      }
+    );
+
+    await expect(
+      publishArchives(verified, {
+        npm: registryDouble.npm,
+        log: () => undefined
+      })
+    ).rejects.toThrow(/changed after verification/);
+    expect(registryDouble.publishAttempts()).toBe(1);
+    expect(registryDouble.uploads).toEqual([]);
+  });
+
+  it('does not retry a publish error that is not a Rekor conflict', async () => {
+    const { directory } = await createArchiveSet();
+    const verified = await verify(directory);
+    const registryDouble = fakeRegistry(
+      {},
+      {
+        publishFailure: () => ({
+          ok: false,
+          stdout: '',
+          stderr: 'npm error code E403\nnpm error 403 Forbidden\n'
+        })
+      }
+    );
+
+    await expect(
+      publishArchives(verified, {
+        npm: registryDouble.npm,
+        log: () => undefined
+      })
+    ).rejects.toThrow(/npm publish .* failed: npm error code E403/);
+    expect(registryDouble.publishAttempts()).toBe(1);
+    expect(registryDouble.uploads).toEqual([]);
   });
 
   it('fails when the registry stores different bytes than were uploaded', async () => {
