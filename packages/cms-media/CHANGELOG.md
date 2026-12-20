@@ -1,5 +1,14 @@
 # @carlinacms/media
 
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies [[`4b760f1`](https://github.com/lukaszliniewicz/carlinacms/commit/4b760f189d695c0099b462be099a4a99a5899599), [`4b760f1`](https://github.com/lukaszliniewicz/carlinacms/commit/4b760f189d695c0099b462be099a4a99a5899599)]:
+  - @carlinacms/sveltekit@0.12.1
+  - @carlinacms/agent@0.12.1
+  - @carlinacms/core@0.12.1
+
 ## 0.12.0
 
 ### Minor Changes
