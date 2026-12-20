@@ -52,7 +52,7 @@
     "@carlinacms/core": "workspace:0.12.1",
     "@carlinacms/sveltekit": "workspace:0.12.1",
     "@modelcontextprotocol/server": "2.0.0-beta.4",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1"

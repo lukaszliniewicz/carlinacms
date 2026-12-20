@@ -49,7 +49,7 @@
     "@carlinacms/sveltekit": "workspace:0.12.1",
     "drizzle-orm": "0.45.4",
     "libphonenumber-js": "1.13.18",
-    "zod": "4.4.3"
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.70.1",

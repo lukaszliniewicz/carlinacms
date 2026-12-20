@@ -9,7 +9,8 @@ client registrations link to and that tokens carry as their audience. The
 access-token verifier is `verifyBearerToken`, and the removed `validAudiences`
 and `silenceWarnings` options are gone. The new release also fixes
 GHSA-392p-2q2v-4372, where concurrent refreshes of one token could each mint a
-valid replacement.
+valid replacement. `zod` moves to 4.6.7 across the train, because better-auth
+1.7's IP validation uses the `z.validate` helper added in 4.6.
 
 Site work: the auth tables stay in each site's own Drizzle history. Regenerate
 the site's migration from the new auth schema, insert the `oauth_client`

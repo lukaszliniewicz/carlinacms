@@ -2,10 +2,11 @@ import { z } from 'zod';
 
 /**
  * An array schema that refuses an over-long array before it parses a single
- * element. zod checks `max` only after every element, so an oversized array
- * of invalid elements costs one issue per element; this costs one. The
- * advertised JSON Schema is the plain array's, `maxItems` and an object's
- * `required` included, in both input and output mode.
+ * element, with its own length guard rather than relying on the order zod
+ * happens to check in. zod 4.6 checks `max` first as well; earlier versions
+ * parsed every element and cost one issue per element. The advertised JSON
+ * Schema is the plain array's, `maxItems` and an object's `required`
+ * included, in both input and output mode.
  */
 export function boundedArray<T extends z.ZodType>(
   element: T,
