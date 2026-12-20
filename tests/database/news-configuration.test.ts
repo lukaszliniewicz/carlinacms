@@ -127,7 +127,10 @@ async function siteLockVersion(): Promise<number> {
   return Number(row.lockVersion);
 }
 
-/** The legacy columns a code rollback to the previous release reads. */
+/**
+ * The legacy site_configuration columns. Releases before 0.12.0 read them;
+ * this release leaves them as the last of those releases wrote them.
+ */
 async function legacyNews(): Promise<{
   enabled: boolean;
   slug: string;
@@ -242,7 +245,7 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: false, slug: 'journal' }
     ]);
-    // A code rollback to the previous release reads these columns.
+    // The legacy columns keep the previous release's write.
     expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     expect(await siteLockVersion()).toBe(before.lockVersion + 1);
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
@@ -306,7 +309,8 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: true, slug: 'updates' }
     ]);
-    expect(await legacyNews()).toEqual({ enabled: true, slug: 'updates' });
+    // A save no longer writes the legacy columns.
+    expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     expect(await siteLockVersion()).toBe(current.lockVersion + 1);
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: true,
@@ -347,7 +351,7 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: true, slug: 'updates' }
     ]);
-    expect(await legacyNews()).toEqual({ enabled: true, slug: 'updates' });
+    expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
   });
 
@@ -368,9 +372,17 @@ describe('News configuration', () => {
     await applyNewsMigration('0002-news-configuration.sql');
     await applyNewsMigration('0003-news-configuration-resync.sql');
     engine.invalidateNewsCache();
+    // 0003 re-syncs from the legacy columns, which this release no longer
+    // writes, so re-running the News migrations brings back the last setting
+    // an older release saved. A rollback after 0.13.0 restores the backup
+    // instead.
     expect(await newsRows()).toEqual([
-      { id: 'site', enabled: true, slug: 'updates' }
+      { id: 'site', enabled: false, slug: 'journal' }
     ]);
-    await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
+    await expect(engine.getNewsConfiguration()).resolves.toEqual({
+      enabled: false,
+      slug: 'journal',
+      lockVersion: before.lockVersion
+    });
   });
 });

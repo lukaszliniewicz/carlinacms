@@ -13,6 +13,10 @@ export const siteConfiguration = mysqlTable('site_configuration', {
   primaryLocale: varchar('primary_locale', { length: 35 })
     .notNull()
     .default('en'),
+  // Since 0.13.0 no code writes or reads these, apart from News migration 0003,
+  // which re-syncs news_configuration from them. They stay declared until the
+  // 0.14.0 migration drops them, so a site's next drizzle-kit snapshot does not
+  // drop them first.
   legacyModuleEnabled: boolean('news_enabled').notNull().default(true),
   legacyModuleSlug: varchar('news_slug', { length: 180 })
     .notNull()

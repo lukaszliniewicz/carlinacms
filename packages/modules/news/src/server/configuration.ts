@@ -213,11 +213,9 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
-          // The legacy columns stay for one release, read by the previous
-          // release; writing them with the News row in this transaction keeps
-          // a code rollback correct.
-          legacyModuleEnabled: newsEnabled,
-          legacyModuleSlug: newsSlug,
+          // The legacy site_configuration columns are no longer written: the
+          // previous release (0.12) reads the News row too, and 0.14.0 drops
+          // them.
           translationReviewPolicy,
           lockVersion: nextVersion,
           updatedAt: new Date()
