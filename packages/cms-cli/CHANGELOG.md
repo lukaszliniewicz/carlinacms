@@ -1,5 +1,94 @@
 # @carlinacms/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- [#73](https://github.com/lukaszliniewicz/carlinacms/pull/73) [`d163a39`](https://github.com/lukaszliniewicz/carlinacms/commit/d163a39dabdefa08ed8b2528a1cb6c7997f5b33a) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Raise `engines` to `^24.15.0 || >=26.0.0` in every published package and move
+  the runtime dependencies to their current minors: MCP SDK 2.6.0, nodemailer
+  10, devalue 6, jsdom 31, `@lucide/svelte` 1.94, ProseMirror, mysql2, sharp,
+  sanitize-html, altcha, google-auth-library and libphonenumber-js. nodemailer
+  10 ships its own types, so `@types/nodemailer` leaves the dependency tree.
+  
+  The MCP SDK 2.x line is the stable release of the API the packages already
+  use, with no import changes. A call to an unknown tool now fails with a
+  JSON-RPC protocol error (Invalid params, -32602) instead of returning a tool
+  result with `isError`; a client that inspects `isError` for that case handles
+  the error instead.
+  
+  Site work: run Node 24.15 or later, or Node 26 or later, and reinstall. Node 22
+  is no longer supported. Site tests move to Vitest 5 and jsdom 31 as the
+  test-stack note describes. Svelte stays on 5.60.2 for this release: Svelte
+  5.62 deprecates `use:` actions, `class:` directives and runes-mode `{@const}`,
+  which the package sources still use, so its move waits for that migration.
+  
+  Migration: None.
+
+### Patch Changes
+
+- [#70](https://github.com/lukaszliniewicz/carlinacms/pull/70) [`7592818`](https://github.com/lukaszliniewicz/carlinacms/commit/759281858148a2676c35b0a186a2421528dd7cbb) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Generate starter sites with pnpm 12.30.1 in the site manifest and CI
+  workflow, matching the platform release tooling.
+  
+  Migration: None.
+
+- [#71](https://github.com/lukaszliniewicz/carlinacms/pull/71) [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - `carlinacms upgrade` and `carlinacms add` now report recipe files that earlier
+  releases wrote and the current recipes no longer write, without deleting them.
+  A recipe declares them in `retiredFiles`, so the 0.10-era
+  `src/lib/site/server/booking-payment-return-locale.ts` from the Stripe Checkout
+  recipe is named on a site that still has it. The report says each file can be
+  removed once the site no longer imports it. Files recorded in
+  `carlinacms.recipeOutput` are still named as before.
+  
+  Site work: none required. Nothing is deleted, and a site removes a named file
+  only after checking that nothing imports it.
+  
+  Migration: None.
+
+- [#71](https://github.com/lukaszliniewicz/carlinacms/pull/71) [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The generated site's seed now records a first revision for every page it
+  publishes, alongside the publication, so History shows the seeded version
+  instead of explaining that the page has none. An existing revision is kept, and
+  a repeated seed does not add another. The reference site's seed does the same.
+  
+  Site work: none required. A site that has already applied its seed keeps its
+  records; a fresh seed records the revisions.
+  
+  Migration: None.
+
+- [#71](https://github.com/lukaszliniewicz/carlinacms/pull/71) [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - `pnpm run setup` now records a `DATABASE_URL` supplied in the environment in
+  the site's `.env`, so a later `pnpm start` uses the same database instead of
+  starting without one. A value already written in `.env` is replaced by the
+  supplied one, because it is the database this run prepares. The value is never
+  printed, and it is written nowhere except `.env`.
+  
+  Site work: none required for a new site. An existing site keeps its own
+  `scripts/setup.mjs` and may copy the updated one from the current template.
+  
+  Migration: None.
+
+- [#73](https://github.com/lukaszliniewicz/carlinacms/pull/73) [`d163a39`](https://github.com/lukaszliniewicz/carlinacms/commit/d163a39dabdefa08ed8b2528a1cb6c7997f5b33a) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Generate starter sites with Vitest 5.1 and follow its migration contracts.
+  Property tests import `* as fc` and await `fc.assert`.
+  
+  Vitest 5 clears every mock's recorded calls before each test (`clearMocks`
+  now defaults to true). The platform's suites keep their assertions in the
+  tests that record the calls, so no test needed a configuration opt-out.
+  
+  Site work: move site tests to Vitest 5.1. In property tests use `import * as
+  fc` and `await fc.assert`; a test that inspects mock calls recorded in
+  `beforeAll` or at module scope must record them where it asserts. jsdom 31.3
+  and fast-check 5 arrive with the packages and the site's own test stack.
+  
+  Migration: None.
+
+- [#73](https://github.com/lukaszliniewicz/carlinacms/pull/73) [`d163a39`](https://github.com/lukaszliniewicz/carlinacms/commit/d163a39dabdefa08ed8b2528a1cb6c7997f5b33a) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The starter template declares `"types": ["node"]` in its tsconfig and checks
+  with svelte-check 4.8.1. TypeScript 7 defaults `types` to an empty list, so the
+  explicit entry keeps the site's server globals when the compiler moves.
+  TypeScript itself stays on 6.0.
+  
+  Site work: move to TypeScript 6.0 and add `"types": ["node"]` to the site's
+  tsconfig, then run svelte-check 4.8.1.
+  
+  Migration: None.
+
 ## 0.12.1
 
 ## 0.12.0

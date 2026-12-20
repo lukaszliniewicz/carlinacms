@@ -1,5 +1,110 @@
 # @carlinacms/sveltekit
 
+## 0.13.0
+
+### Minor Changes
+
+- [#72](https://github.com/lukaszliniewicz/carlinacms/pull/72) [`1600ce0`](https://github.com/lukaszliniewicz/carlinacms/commit/1600ce0297e7eef8752f274c80e7753b6e3f9344) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Move the engine to better-auth 1.7.31 and `@better-auth/oauth-provider`
+  1.7.31. The OAuth provider replaces its audience list with protected
+  resources, so the agent endpoint `<origin>/api/mcp` is now a resource that new
+  client registrations link to and that tokens carry as their audience. The
+  access-token verifier is `verifyBearerToken`, and the removed `validAudiences`
+  and `silenceWarnings` options are gone. A dynamic registration that omits
+  `application_type` is classified from its redirect URIs, so a local agent with
+  a loopback callback still registers as a native client, as it did with 1.6. The new release also fixes
+  GHSA-392p-2q2v-4372, where concurrent refreshes of one token could each mint a
+  valid replacement. `zod` moves to 4.6.7 across the train, because better-auth
+  1.7's IP validation uses the `z.validate` helper added in 4.6.
+  
+  Site work: the auth tables stay in each site's own Drizzle history. Regenerate
+  the site's migration from the new auth schema, insert the guard and the
+  `oauth_client` backfill from the upgrade guide, and apply it from a
+  restore-checked backup. Returning to 0.12 afterwards means restoring that
+  backup, since the migration drops columns 0.12 reads. Existing agents keep their
+  registration; an agent holding a 1.6 refresh token that does not request the
+  resource when refreshing may need to reconnect and authorise again.
+  
+  Migration: a site-owned Drizzle migration adds `oauth_resource`,
+  `oauth_client_resource`, `oauth_client_assertion`, the new token, consent,
+  client and `jwks` columns, removes tokens without a value or an expiry and
+  dates undated token and consent rows before their columns become `NOT NULL`,
+  backfills `application_type`,
+  `token_endpoint_auth_method` and `client_credentials_scopes` from the legacy
+  `type` and `public` columns, and then drops those two columns. Fresh sites
+  contain the shape in their initial migration.
+
+- [#73](https://github.com/lukaszliniewicz/carlinacms/pull/73) [`d163a39`](https://github.com/lukaszliniewicz/carlinacms/commit/d163a39dabdefa08ed8b2528a1cb6c7997f5b33a) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Raise `engines` to `^24.15.0 || >=26.0.0` in every published package and move
+  the runtime dependencies to their current minors: MCP SDK 2.6.0, nodemailer
+  10, devalue 6, jsdom 31, `@lucide/svelte` 1.94, ProseMirror, mysql2, sharp,
+  sanitize-html, altcha, google-auth-library and libphonenumber-js. nodemailer
+  10 ships its own types, so `@types/nodemailer` leaves the dependency tree.
+  
+  The MCP SDK 2.x line is the stable release of the API the packages already
+  use, with no import changes. A call to an unknown tool now fails with a
+  JSON-RPC protocol error (Invalid params, -32602) instead of returning a tool
+  result with `isError`; a client that inspects `isError` for that case handles
+  the error instead.
+  
+  Site work: run Node 24.15 or later, or Node 26 or later, and reinstall. Node 22
+  is no longer supported. Site tests move to Vitest 5 and jsdom 31 as the
+  test-stack note describes. Svelte stays on 5.60.2 for this release: Svelte
+  5.62 deprecates `use:` actions, `class:` directives and runes-mode `{@const}`,
+  which the package sources still use, so its move waits for that migration.
+  
+  Migration: None.
+
+### Patch Changes
+
+- [#69](https://github.com/lukaszliniewicz/carlinacms/pull/69) [`0ec0fba`](https://github.com/lukaszliniewicz/carlinacms/commit/0ec0fba7c882e1bfeeed3d3c72815799cd8008ff) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Editor polish for collections and lists:
+  
+  - Collection screens call their entries items, and the messages the server
+    sends about collections and their items (validation, titles, slugs, tags,
+    save conflicts and refusals such as a missing item or language) now carry a
+    code and appear in the editor's language, in English, Polish and German.
+    Every refusal from the localized record store has a `record.*` code, so the
+    People module's API answers carry one too; its own wording is unchanged.
+  - A list item's move buttons follow the list's layout: left and right when the
+    items sit side by side, up and down when they stack. Their labels name the
+    item and are translated.
+  - In More fields, a list item's heading adds its first text, for example
+    "Feature 2: Fast setup".
+  - The list controls, the draft conflict notice and the editor issue summary
+    carry their styles with their script. A site that loads its edit view on
+    demand no longer links those stylesheets on every public page, and the public
+    bundle gate now fails when the edit view would add one.
+  - The admin header's theme button is labelled in the editor's language.
+  
+  Site work: none required.
+  
+  Migration: None.
+
+- [#68](https://github.com/lukaszliniewicz/carlinacms/pull/68) [`3099ef9`](https://github.com/lukaszliniewicz/carlinacms/commit/3099ef9f0912cff193c719e3ea9790354dc4d258) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Saving the News settings no longer writes the legacy
+  `site_configuration.news_enabled` and `news_slug` columns. Since 0.12.0 every
+  release reads the setting from `news_configuration`, so the columns are stale
+  from now on; the core schema still declares them so that a site's next
+  `drizzle-kit generate` does not drop them, and 0.14.0 drops them with a package
+  migration.
+  
+  Site work: none required. After this release, returning to code older than
+  0.12.0, or rolling back and re-applying News migrations `0002` and `0003`,
+  would bring back the last setting an older release saved, so restore the
+  pre-upgrade backup instead.
+  
+  Migration: None.
+
+- [#71](https://github.com/lukaszliniewicz/carlinacms/pull/71) [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A page-editor profile's creation label now takes translations. `creation.labels`
+  accepts interface language codes beside `creation.label`, the same way a
+  surface, field, enum option, collection or data block does, and the new-page
+  chooser shows the label for the editor's interface language. The reference site
+  declares German and Polish for its feature-overview choice.
+  
+  Site work: none required. A site that wants a translated choice adds `labels`
+  to the profile's `creation` entry.
+  
+  Migration: None.
+- Updated dependencies [[`d163a39`](https://github.com/lukaszliniewicz/carlinacms/commit/d163a39dabdefa08ed8b2528a1cb6c7997f5b33a), [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769), [`538d06f`](https://github.com/lukaszliniewicz/carlinacms/commit/538d06f79bbb711eacfafda798638aac20e95769)]:
+  - @carlinacms/core@0.13.0
+
 ## 0.12.1
 
 ### Patch Changes

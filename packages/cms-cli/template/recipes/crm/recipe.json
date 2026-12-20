@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "id": "crm",
-  "platformVersion": "0.12.1",
+  "platformVersion": "0.13.0",
   "summary": "Private contact and organisation directory (CRM) for administrators.",
   "rank": 10,
   "requires": [],
   "dependencies": {
-    "@carlinacms/module-crm": "0.12.1"
+    "@carlinacms/module-crm": "0.13.0"
   },
   "schemaOwners": {
     "@carlinacms/module-crm": {
