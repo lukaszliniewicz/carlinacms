@@ -94,9 +94,9 @@ pnpm changeset
 ```
 
 The GitHub changelog adapter resolves commit and contributor metadata while
-versioning. The source repository is public, so no token is required for
-reads; expose one only if local versioning hits GitHub API rate limits. With
-an authenticated GitHub CLI:
+versioning and requires `GITHUB_TOKEN`, even though the source repository is
+public. `pnpm release:version` stops before changing any file when the
+variable is unset. With an authenticated GitHub CLI:
 
 ```powershell
 $env:GITHUB_TOKEN = gh auth token
@@ -114,8 +114,9 @@ environment variable after versioning.
 From an up-to-date, clean `main`, create a branch, run
 `pnpm release:version`, review the result, run `pnpm release:verify`, and open
 a pull request with the synchronized version change once the applicable scoped
-gates below pass. Merge it after CI, then publish from `main`. The version
-command:
+gates below pass. The command requires at least one pending changeset:
+Changesets 3 exits with status 1 when there is nothing to version. Merge the
+version pull request after CI, then publish from `main`. The version command:
 
 1. advances the complete fixed release train;
 2. generates changelogs;
@@ -239,8 +240,8 @@ by hand before accepting the runner's archives or repacking locally on the
 matching Node); it never publishes silently.
 
 After publication the workflow runs Changesets' idempotent tag pass
-(`changeset tag`). This safely preserves tags that already exist while creating
-any missing package tags.
+(`changeset git-tag`). This safely preserves tags that already exist while
+creating any missing package tags.
 
 GitHub Actions checks out a workflow-dispatch commit in detached-HEAD mode.
 The workflow configures a dedicated local Git identity before Changesets
