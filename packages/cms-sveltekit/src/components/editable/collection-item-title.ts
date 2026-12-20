@@ -1,0 +1,25 @@
+import type { EditableCollectionFieldDefinition } from '@carlinacms/core/editable-surfaces';
+
+const TITLE_LENGTH = 48;
+
+/**
+ * Names a list item by its first text field that has a value, shortened to
+ * fit a heading, so a panel can say "Feature 2: Fast setup" rather than a
+ * bare number. An item with no text yet has no title.
+ */
+export function collectionItemTitle(
+  collection: Pick<EditableCollectionFieldDefinition, 'fields'>,
+  item: Readonly<Record<string, unknown>>
+): string {
+  for (const field of collection.fields) {
+    if (field.kind !== 'text') continue;
+    const value = item[field.path];
+    if (typeof value !== 'string') continue;
+    const text = value.replace(/\s+/gu, ' ').trim();
+    if (!text) continue;
+    return text.length > TITLE_LENGTH
+      ? `${text.slice(0, TITLE_LENGTH - 1).trimEnd()}…`
+      : text;
+  }
+  return '';
+}

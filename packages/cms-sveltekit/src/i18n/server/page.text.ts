@@ -47,7 +47,7 @@ export const pageServerText = defineInterfaceText({
     'page.kind_not_creatable':
       'Choose a kind of page this site offers for new pages.',
     'page.slug_collection_route':
-      'A collection publishes its records under {path}, so a page there would clash with it. Choose another address.',
+      'A collection publishes its items under {path}, so a page there would clash with it. Choose another address.',
     'page.slug_redirected':
       'A redirect already leaves from {path}, so a page there could not be reached. Remove the redirect first or choose another address.',
     'page.change_slug_not_allowed':

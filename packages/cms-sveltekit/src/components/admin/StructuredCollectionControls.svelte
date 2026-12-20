@@ -1,6 +1,23 @@
+<!--
+  Edit-only, so its styles travel with its script: a site that loads its edit
+  view on demand would otherwise link this stylesheet on every public page,
+  because SvelteKit links the CSS of a page's dynamic imports eagerly.
+-->
+<svelte:options css="injected" />
+
 <script lang="ts">
   import { tick } from 'svelte';
-  import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
+  import {
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    ArrowUp,
+    Plus,
+    Trash2
+  } from '@lucide/svelte';
+  import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { collectionControlsText } from './collection-controls.text';
+  import type { CollectionLayout } from '../editable/collection-layout';
   import type {
     EditableCollectionFieldDefinition,
     EditableSurfaceDefinition,
@@ -22,6 +39,7 @@
     role = 'editor',
     itemId,
     label,
+    layout = 'column',
     onchange
   }: {
     surface: EditableSurfaceDefinition;
@@ -30,6 +48,12 @@
     role?: StructuredEditorRole;
     itemId?: string;
     label?: string;
+    /**
+     * How the items sit on the page, so the move arrows point the way an item
+     * moves: a column moves up and down, a row left and right, and a row the
+     * layout reverses (right to left, say) moves the other way.
+     */
+    layout?: CollectionLayout;
     /** `removed` names the item a removal took away. */
     onchange: (
       value: StructuredContentPayload,
@@ -45,6 +69,23 @@
   );
   let up = $state<HTMLButtonElement>();
   let down = $state<HTMLButtonElement>();
+  const t = useInterfaceText(collectionControlsText);
+  const directions = $derived(
+    layout === 'row'
+      ? ({ earlier: 'moveLeft', later: 'moveRight' } as const)
+      : layout === 'row-reverse'
+        ? ({ earlier: 'moveRight', later: 'moveLeft' } as const)
+        : ({ earlier: 'moveUp', later: 'moveDown' } as const)
+  );
+  const arrows = {
+    moveUp: ArrowUp,
+    moveDown: ArrowDown,
+    moveLeft: ArrowLeft,
+    moveRight: ArrowRight
+  };
+  const Earlier = $derived(arrows[directions.earlier]);
+  const Later = $derived(arrows[directions.later]);
+  const item = $derived({ item: collection.itemLabel });
 
   async function move(id: string, direction: -1 | 1) {
     onchange(
@@ -69,19 +110,19 @@
           bind:this={up}
           type="button"
           disabled={index <= 0}
-          aria-label={`Move ${collection.itemLabel} up`}
+          aria-label={t(directions.earlier, item)}
           onclick={() => move(itemId, -1)}
         >
-          <ArrowUp aria-hidden="true" />
+          <Earlier aria-hidden="true" />
         </button>
         <button
           bind:this={down}
           type="button"
           disabled={index < 0 || index >= items.length - 1}
-          aria-label={`Move ${collection.itemLabel} down`}
+          aria-label={t(directions.later, item)}
           onclick={() => move(itemId, 1)}
         >
-          <ArrowDown aria-hidden="true" />
+          <Later aria-hidden="true" />
         </button>
       {/if}
       {#if collection.capabilities.count}
@@ -90,7 +131,7 @@
           type="button"
           disabled={collection.minItems !== undefined &&
             items.length <= collection.minItems}
-          aria-label={`Remove ${collection.itemLabel}`}
+          aria-label={t('remove', item)}
           onclick={() =>
             onchange(
               removeStructuredCollectionItem(
@@ -115,7 +156,7 @@
           onchange(addStructuredCollectionItem(value, surface, collection))}
       >
         <Plus aria-hidden="true" />
-        {label ?? `Add ${collection.itemLabel}`}
+        {label ?? t('add', item)}
       </button>
     {/if}
   </div>

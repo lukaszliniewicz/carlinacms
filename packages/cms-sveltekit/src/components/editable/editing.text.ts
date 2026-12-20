@@ -26,6 +26,7 @@ export const editingText = defineInterfaceText({
     removed: '{label} removed.',
     sharedImageRemoved: 'Shared image removed.',
     itemHeading: '{label} {number}',
+    itemHeadingNamed: '{label} {number}: {title}',
     leavePage: 'Leave this page and discard unsaved changes?',
     discardAndLoad:
       'Discard your unsaved changes and load the version saved in the other session?',
@@ -61,6 +62,7 @@ export const editingText = defineInterfaceText({
     removed: '{label}: usunięto.',
     sharedImageRemoved: 'Usunięto obraz do udostępniania.',
     itemHeading: '{label} {number}',
+    itemHeadingNamed: '{label} {number}: {title}',
     leavePage: 'Opuścić tę stronę i odrzucić niezapisane zmiany?',
     discardAndLoad:
       'Odrzucić niezapisane zmiany i wczytać wersję zapisaną w innej sesji?',
@@ -97,6 +99,7 @@ export const editingText = defineInterfaceText({
     removed: '{label} wurde entfernt.',
     sharedImageRemoved: 'Das Bild zum Teilen wurde entfernt.',
     itemHeading: '{label} {number}',
+    itemHeadingNamed: '{label} {number}: {title}',
     leavePage: 'Diese Seite verlassen und ungespeicherte Änderungen verwerfen?',
     discardAndLoad:
       'Möchten Sie Ihre ungespeicherten Änderungen verwerfen und die Version laden, die in der anderen Sitzung gespeichert wurde?',

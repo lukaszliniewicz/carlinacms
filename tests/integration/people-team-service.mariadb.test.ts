@@ -2223,21 +2223,24 @@ describe('People team service MariaDB behaviour', () => {
     ).resolves.toEqual({
       ok: false,
       status: 404,
-      message: 'Team member not found.'
+      message: 'Team member not found.',
+      code: 'record.not_found'
     });
     await expect(
       engine.service.getTeamMember('missing-team-member')
     ).resolves.toEqual({
       ok: false,
       status: 404,
-      message: 'Team member not found.'
+      message: 'Team member not found.',
+      code: 'record.not_found'
     });
     await expect(
       engine.service.deleteTeamMember('missing-team-member', 1, adminActor)
     ).resolves.toEqual({
       ok: false,
       status: 404,
-      message: 'Team member not found.'
+      message: 'Team member not found.',
+      code: 'record.not_found'
     });
     expect(
       await scalar<{ audits: number }>(

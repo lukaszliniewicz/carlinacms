@@ -238,7 +238,7 @@ async function recordPatch(
   }));
   if (!validation.valid || blockIssues.length) {
     return validationFailure(
-      'The record does not match its collection’s fields.',
+      'This item does not match its collection’s fields.',
       {
         code: 'collection.values_invalid',
         issues: [
@@ -253,8 +253,12 @@ async function recordPatch(
   const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
   if (!title || title.length > COLLECTION_TITLE_MAX_LENGTH) {
     return validationFailure(
-      `Give the record a title of at most ${COLLECTION_TITLE_MAX_LENGTH} characters.`,
-      { code: 'collection.title_invalid', field: collection.title }
+      `Give the item a title of at most ${COLLECTION_TITLE_MAX_LENGTH} characters.`,
+      {
+        code: 'collection.title_invalid',
+        field: collection.title,
+        params: { maximum: COLLECTION_TITLE_MAX_LENGTH }
+      }
     );
   }
 
@@ -311,7 +315,7 @@ async function recordPatch(
     if (!collection.route) {
       if (input.slug !== null && input.slug !== '')
         return validationFailure(
-          'This collection has no detail route, so its records take no slug.',
+          'This collection has no detail route, so its items take no slug.',
           { code: 'collection.slug_unsupported', field: 'slug' }
         );
       slug = null;
@@ -329,7 +333,7 @@ async function recordPatch(
     slug = collectionSlug(title) || null;
   }
   if (context.intent === 'publish' && collection.route && !slug) {
-    return validationFailure('Give the record a slug before publishing it.', {
+    return validationFailure('Give the item a slug before publishing it.', {
       code: 'collection.slug_required',
       field: 'slug'
     });

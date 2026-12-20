@@ -1,15 +1,15 @@
 import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 
-/** Words for the collection screens: a collection's records and one record's editor. */
+/** Words for the collection screens: a collection's items and one item's editor. */
 export const collectionsText = defineInterfaceText({
   en: {
     pageTitle: '{collection} | {site} editor',
     recordPageTitle: '{title} | {collection} | {site} editor',
     newRecord: 'New {item}',
-    recordCount: { one: '{count} record', other: '{count} records' },
+    recordCount: { one: '{count} item', other: '{count} items' },
     empty: 'Nothing here yet. Create the first one above.',
     emptyTranslations:
-      'Nothing in this language yet. Open a record in the primary language to translate it.',
+      'Nothing in this language yet. Open an item in the primary language to translate it.',
     language: 'Language',
     live: 'Live',
     liveWithChanges: 'Live, with unpublished changes',
@@ -21,7 +21,7 @@ export const collectionsText = defineInterfaceText({
     manualOrder: 'The order here is the order on the site.',
     backToList: 'All {collection}',
     slug: 'Address',
-    slugHelp: 'The last part of the record’s address, for example {example}.',
+    slugHelp: 'The last part of its address, for example {example}.',
     tags: 'Tags',
     tagsHelp: 'Separate tags with commas.',
     saveDraft: 'Save draft',

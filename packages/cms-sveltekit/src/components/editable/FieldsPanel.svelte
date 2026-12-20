@@ -11,6 +11,7 @@
     useEditDraft,
     type UnplacedFields
   } from './edit-draft.svelte';
+  import { collectionItemTitle } from './collection-item-title';
   import FieldIssues from './FieldIssues.svelte';
   import MediaControl from './MediaControl.svelte';
   import RichTextControl from './RichTextControl.svelte';
@@ -51,6 +52,17 @@
     surfaceId: string,
     collection: EditableCollectionFieldDefinition
   ) => structuredCollectionItems(draft.structured, surfaceId, collection.path);
+  const itemHeading = (
+    collection: EditableCollectionFieldDefinition,
+    item: Record<string, unknown>,
+    index: number
+  ) => {
+    const title = collectionItemTitle(collection, item);
+    const values = { label: collection.itemLabel, number: index + 1 };
+    return title
+      ? t('itemHeadingNamed', { ...values, title })
+      : t('itemHeading', values);
+  };
   const settingsIssues = (key: string) => draft.issuesAt(key);
   const settingsFallbacks = $derived({
     h1: draft.h1,
@@ -173,12 +185,7 @@
             {#each items(surface.id, definition) as item, index (item.id)}
               <div class="cms-edit-panel-item">
                 <div class="cms-edit-panel-item-header">
-                  <strong
-                    >{t('itemHeading', {
-                      label: definition.itemLabel,
-                      number: index + 1
-                    })}</strong
-                  >
+                  <strong>{itemHeading(definition, item, index)}</strong>
                   <StructuredCollectionControls
                     {surface}
                     collection={definition}
@@ -249,12 +256,7 @@
           <legend>{group.collection.label}</legend>
           {#each items(surface.id, group.collection) as item, index (item.id)}
             <div class="cms-edit-panel-item">
-              <strong
-                >{t('itemHeading', {
-                  label: group.collection.itemLabel,
-                  number: index + 1
-                })}</strong
-              >
+              <strong>{itemHeading(group.collection, item, index)}</strong>
               {#each group.fields as itemField (itemField.path)}
                 {@const address = {
                   field: itemField.path,

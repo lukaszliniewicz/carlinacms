@@ -7,6 +7,7 @@
   import StructuredCollectionControls from '../admin/StructuredCollectionControls.svelte';
   import { editableFieldRoleWritable } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import { useInterfaceFormat } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import type { CollectionLayout } from './collection-layout';
   import { provideEditableScope } from './context';
   import { useEditDraft } from './edit-draft.svelte';
 
@@ -16,13 +17,19 @@
     collection,
     entry,
     index,
-    item
+    item,
+    layout = 'column',
+    onanchor
   }: {
     surface: EditableSurfaceDefinition;
     collection: EditableCollectionFieldDefinition;
     entry: { id: string };
     index: number;
     item: Snippet<[any, number, Snippet | undefined]>;
+    /** How the list's items sit on the page, as the list measured it. */
+    layout?: CollectionLayout;
+    /** Tells the list where this item's controls landed, to measure. */
+    onanchor?: (id: string, element: HTMLElement | undefined) => void;
   } = $props();
 
   const draft = useEditDraft();
@@ -30,6 +37,12 @@
   const writable = $derived(editableFieldRoleWritable(collection, draft.role));
   const movable = $derived(writable && collection.capabilities.order);
   const removable = $derived(writable && collection.capabilities.count);
+  let anchor = $state<HTMLElement>();
+  $effect(() => {
+    const id = entry.id;
+    onanchor?.(id, anchor);
+    return () => onanchor?.(id, undefined);
+  });
   provideEditableScope({
     get surface() {
       return surface.id;
@@ -41,10 +54,11 @@
 </script>
 
 {#snippet controls()}
-  <span class="cms-edit-item-controls" lang={format.language}
+  <span class="cms-edit-item-controls" lang={format.language} bind:this={anchor}
     ><StructuredCollectionControls
       {surface}
       {collection}
+      {layout}
       value={draft.structured}
       role={draft.role}
       itemId={entry.id}

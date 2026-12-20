@@ -50,6 +50,7 @@ type Result<T> =
       ok: false;
       status: number;
       message: string;
+      code?: string;
       details?: Record<string, unknown>;
     };
 
@@ -105,7 +106,16 @@ const failure = (result: Extract<Result<unknown>, { ok: false }>) => {
   return fail(result.status, {
     success: false,
     message: result.message,
-    ...(typeof details.code === 'string' ? { code: details.code } : {}),
+    // Validation puts its code in details; the record store's conflicts carry
+    // theirs on the result itself.
+    ...(typeof details.code === 'string'
+      ? { code: details.code }
+      : typeof result.code === 'string'
+        ? { code: result.code }
+        : {}),
+    ...(details.params && typeof details.params === 'object'
+      ? { params: details.params }
+      : {}),
     ...(typeof details.field === 'string' ? { field: details.field } : {}),
     issues
   });

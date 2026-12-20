@@ -8,6 +8,7 @@ import {
 import { agentServerText } from './server/agent.text';
 import { authServerText } from './server/auth.text';
 import { brandServerText } from './server/brand.text';
+import { collectionsServerText } from './server/collections.text';
 import { contentServerText } from './server/content.text';
 import { labelServerText } from './server/labels.text';
 import { localesServerText } from './server/locales.text';
@@ -48,7 +49,8 @@ const catalogues = [
   localesServerText,
   redirectsServerText,
   mediaServerText,
-  agentServerText
+  agentServerText,
+  collectionsServerText
 ] as readonly InterfaceText<string>[];
 
 /** Every server-message catalogue merged into one, keyed by code. */

@@ -294,7 +294,7 @@ export async function changePageSlug(
           return failure(
             409,
             'page.slug_collection_route',
-            'A collection publishes its records under this address. Choose another address.',
+            'A collection publishes its items under this address. Choose another address.',
             slugCollectionRouteDetails(newPath, collection).params
           );
         // The redirect writers lock the whole table, and so does this change,

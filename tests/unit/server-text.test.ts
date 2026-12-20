@@ -201,6 +201,43 @@ describe('translating a server message by its code', () => {
     expect(missing).toEqual([]);
   });
 
+  it('knows every collection and record code the collection screens can show, in each language', () => {
+    const sources = [
+      ...readdirSync('packages/cms-sveltekit/src/server/collections').map(
+        (file) => `packages/cms-sveltekit/src/server/collections/${file}`
+      ),
+      'packages/cms-sveltekit/src/server/records/store.ts'
+    ].filter((file) => file.endsWith('.ts'));
+    const codes = new Set<string>();
+    for (const file of sources) {
+      const source = readFileSync(file, 'utf8');
+      for (const [, code] of source.matchAll(
+        /'((?:collection|record)\.[a-z_]+)'/g
+      )) {
+        codes.add(code!);
+      }
+    }
+    expect(codes.has('record.changed_elsewhere')).toBe(true);
+    expect(codes.has('collection.slug_required')).toBe(true);
+    const missing = [...codes].filter(
+      (code) =>
+        serverTextCatalogue.en[code] === undefined ||
+        serverTextCatalogue.pl[code] === undefined ||
+        serverTextCatalogue.de[code] === undefined
+    );
+    expect(missing).toEqual([]);
+    expect(
+      translateServerText(
+        {
+          code: 'collection.title_invalid',
+          message: 'Give the item a title of at most 200 characters.',
+          params: { maximum: 200 }
+        },
+        'de'
+      )
+    ).toBe('Geben Sie einen Titel mit höchstens 200 Zeichen ein.');
+  });
+
   it('chooses Polish plural forms for page field lengths', () => {
     const at = (count: number) =>
       translateServerText(
