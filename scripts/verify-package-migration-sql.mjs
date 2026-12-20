@@ -3563,6 +3563,9 @@ try {
   );
   const newsIdCharset = idColumn.charset;
   const newsIdCollation = idColumn.collation;
+  // A collation neither News column uses, whatever the database default is.
+  const otherCollation = (collation) =>
+    collation === 'utf8mb4_bin' ? 'utf8mb4_general_ci' : 'utf8mb4_bin';
   await connection.query(files.newsConfigurationResync.apply);
   await check(
     files.newsConfigurationResync.postflight,
@@ -3614,7 +3617,7 @@ try {
   // A slug column whose collation differs from the News row's is refused,
   // and the message names the column to align.
   await connection.query(
-    "ALTER TABLE site_configuration MODIFY news_slug VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'news'"
+    `ALTER TABLE site_configuration MODIFY news_slug VARCHAR(180) CHARACTER SET utf8mb4 COLLATE ${otherCollation(newsSlugCollation)} NOT NULL DEFAULT 'news'`
   );
   const resyncCollationMessage = await check(
     files.newsConfigurationResync.preflight,
@@ -3638,7 +3641,7 @@ try {
   );
   // The same for the id the two tables join on.
   await connection.query(
-    'ALTER TABLE site_configuration MODIFY id VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL'
+    `ALTER TABLE site_configuration MODIFY id VARCHAR(32) CHARACTER SET utf8mb4 COLLATE ${otherCollation(newsIdCollation)} NOT NULL`
   );
   const resyncIdMessage = await check(
     files.newsConfigurationResync.preflight,
