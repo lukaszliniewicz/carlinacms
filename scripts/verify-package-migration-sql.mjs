@@ -3553,6 +3553,16 @@ try {
     1,
     'News re-sync preflight'
   );
+  const [[slugColumn]] = await connection.query(
+    "SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'news_configuration' AND column_name = 'slug'"
+  );
+  const newsSlugCharset = slugColumn.charset;
+  const newsSlugCollation = slugColumn.collation;
+  const [[idColumn]] = await connection.query(
+    "SELECT CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'news_configuration' AND column_name = 'id'"
+  );
+  const newsIdCharset = idColumn.charset;
+  const newsIdCollation = idColumn.collation;
   await connection.query(files.newsConfigurationResync.apply);
   await check(
     files.newsConfigurationResync.postflight,
@@ -3600,6 +3610,53 @@ try {
     newsRow,
     [{ id: 'site', enabled: 0, slug: 'journal' }],
     'News re-sync created the missing row'
+  );
+  // A slug column whose collation differs from the News row's is refused,
+  // and the message names the column to align.
+  await connection.query(
+    "ALTER TABLE site_configuration MODIFY news_slug VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'news'"
+  );
+  const resyncCollationMessage = await check(
+    files.newsConfigurationResync.preflight,
+    0,
+    'News re-sync preflight with a mismatched slug collation'
+  );
+  if (!resyncCollationMessage.includes('site_configuration.news_slug uses')) {
+    throw new Error(
+      `News re-sync preflight named the wrong problem: ${resyncCollationMessage}`
+    );
+  }
+  await connection.query(
+    `ALTER TABLE site_configuration MODIFY news_slug VARCHAR(180) CHARACTER SET ${
+      newsSlugCharset
+    } COLLATE ${newsSlugCollation} NOT NULL DEFAULT 'news'`
+  );
+  await check(
+    files.newsConfigurationResync.preflight,
+    1,
+    'News re-sync preflight after the slug collation is aligned'
+  );
+  // The same for the id the two tables join on.
+  await connection.query(
+    'ALTER TABLE site_configuration MODIFY id VARCHAR(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL'
+  );
+  const resyncIdMessage = await check(
+    files.newsConfigurationResync.preflight,
+    0,
+    'News re-sync preflight with a mismatched id collation'
+  );
+  if (!resyncIdMessage.includes('site_configuration.id uses')) {
+    throw new Error(
+      `News re-sync preflight named the wrong problem: ${resyncIdMessage}`
+    );
+  }
+  await connection.query(
+    `ALTER TABLE site_configuration MODIFY id VARCHAR(32) CHARACTER SET ${newsIdCharset} COLLATE ${newsIdCollation} NOT NULL`
+  );
+  await check(
+    files.newsConfigurationResync.preflight,
+    1,
+    'News re-sync preflight after the id collation is aligned'
   );
   await connection.query(files.newsConfigurationResync.rollback);
   await check(

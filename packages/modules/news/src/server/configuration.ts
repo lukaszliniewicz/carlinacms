@@ -16,10 +16,7 @@ import {
   invalidateServerCache,
   memoizeServer
 } from '@carlinacms/sveltekit/server/server-cache';
-import {
-  defaultNewsConfiguration,
-  readNewsConfiguration
-} from '../configuration';
+import { defaultNewsConfiguration } from '../configuration';
 import { newsConfiguration } from './db-schema';
 import { NEWS_SLUG_PATTERN, normalizeNewsSlug } from '../paths';
 import type { NewsConfiguration } from '../types';
@@ -153,10 +150,8 @@ export async function updateNewsConfiguration(
       }
 
       // The News row is what readers see, so a save that changes only one
-      // setting must start from it rather than from a value a reader is not
-      // shown. Before the re-sync migration has run the row may be missing;
-      // then the legacy columns are the only copy and the fallback keeps a
-      // save from resetting them to the defaults.
+      // setting starts from it, or from the defaults readers are shown when
+      // a site has never saved News settings and has no row yet.
       const [storedNews] = await tx
         .select({
           enabled: newsConfiguration.enabled,
@@ -166,11 +161,14 @@ export async function updateNewsConfiguration(
         .where(eq(newsConfiguration.id, current.id))
         .limit(1);
       const currentNews = storedNews
-        ? { enabled: storedNews.enabled, slug: storedNews.slug }
-        : readNewsConfiguration({
-            newsEnabled: current.legacyModuleEnabled,
-            newsSlug: current.legacyModuleSlug
-          });
+        ? {
+            enabled: storedNews.enabled,
+            slug: normalizeNewsSlug(storedNews.slug)
+          }
+        : {
+            enabled: defaultNewsConfiguration.enabled,
+            slug: defaultNewsConfiguration.slug
+          };
       const requestedSlug =
         input.newsSlug === undefined
           ? currentNews.slug

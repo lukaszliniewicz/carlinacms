@@ -16,11 +16,12 @@ SET @news_legacy_columns := (
 );
 -- updated_at is assigned before enabled and slug: ON DUPLICATE KEY UPDATE
 -- evaluates left to right, so the comparison still sees the stored values.
--- Every target column is qualified because the source table has columns of
--- the same names.
+-- Every column is qualified because both tables have an updated_at, and the
+-- source columns are named directly rather than through VALUES(), which MySQL
+-- deprecates.
 SET @news_resync := IF(
   @news_legacy_columns = 2,
-  'INSERT INTO news_configuration (id, enabled, slug) SELECT id, news_enabled, news_slug FROM site_configuration ON DUPLICATE KEY UPDATE news_configuration.updated_at = IF(news_configuration.enabled <> VALUES(enabled) OR news_configuration.slug <> VALUES(slug), CURRENT_TIMESTAMP, news_configuration.updated_at), news_configuration.enabled = VALUES(enabled), news_configuration.slug = VALUES(slug)',
+  'INSERT INTO news_configuration (id, enabled, slug) SELECT id, news_enabled, news_slug FROM site_configuration ON DUPLICATE KEY UPDATE news_configuration.updated_at = IF(news_configuration.enabled <> site_configuration.news_enabled OR news_configuration.slug <> site_configuration.news_slug, CURRENT_TIMESTAMP, news_configuration.updated_at), news_configuration.enabled = site_configuration.news_enabled, news_configuration.slug = site_configuration.news_slug',
   'DO 0'
 );
 PREPARE news_resync_statement FROM @news_resync;

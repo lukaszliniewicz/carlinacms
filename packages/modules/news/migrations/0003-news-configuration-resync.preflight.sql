@@ -84,7 +84,7 @@ SELECT
         '; restore the missing column or remove this one before re-syncing News configuration.'
       )
     WHEN
-      @news_site_enabled_exists = 2
+      @news_site_enabled_exists = 1
       AND (
         @news_site_id_collation IS NULL
         OR @news_id_collation IS NULL
@@ -99,7 +99,7 @@ SELECT
         ') before re-syncing News configuration.'
       )
     WHEN
-      @news_site_enabled_exists = 2
+      @news_site_enabled_exists = 1
       AND (
         @news_site_slug_collation IS NULL
         OR @news_slug_collation IS NULL

@@ -28,7 +28,9 @@ row on a site that has none. Its preflight refuses a site that holds only one
 legacy column and a site whose legacy and News columns use different
 collations. Its postflight checks that every `site_configuration` row has a
 matching News row. Its rollback restores nothing: the legacy columns stay
-authoritative for any release that ships with them.
+authoritative for any release that ships with them. A code rollback to a
+release before 0.11.0, which writes only the legacy columns, also rolls back
+`0003`, so the next upgrade re-syncs the row.
 
 Site work: an executor-applied installation bumps the News schema version from
 3 to 4 in its `carlinacms.schema.json` and in `package.json`

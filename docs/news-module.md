@@ -197,6 +197,13 @@ primary key is the single `id` column. Its rollback restores nothing: the row
 is derived data and the legacy columns stay authoritative for any release that
 ships with them, so it only checks that the table is still there.
 
+Reading the row is safe only while every release that serves after `0003` also
+writes the row. The previous release (0.11.0) does; 0.10.0 writes only the
+columns. So a code rollback to a release before 0.11.0 also rolls back
+`@carlinacms/module-news:0003`. That rollback changes no data, but it removes
+the ledger entry, so the next upgrade re-syncs the row from whatever the older
+release wrote.
+
 An executor-applied installation bumps the News schema version from 3 to 4 in
 its `carlinacms.schema.json` and in `package.json`
 (`carlinacms.schema.owners`), then runs the reviewed plan; the executor applies
