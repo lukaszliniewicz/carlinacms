@@ -133,7 +133,8 @@ let connection: Connection;
 beforeAll(async () => {
   const target = new URL(testDatabaseUrl);
   connection = await createConnection({
-    host: target.hostname,
+    // URL keeps an IPv6 literal in brackets; the socket wants it bare.
+    host: target.hostname.replace(/^\[|\]$/gu, ''),
     port: Number(target.port || 3306),
     user: decodeURIComponent(target.username),
     password: decodeURIComponent(target.password),

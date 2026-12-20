@@ -77,7 +77,7 @@ try {
         // Schema generation reads the adapter configuration, not the
         // database, so a syntactically valid URL is enough.
         DATABASE_URL:
-          process.env.DATABASE_URL ??
+          process.env.DATABASE_URL ||
           'mysql://schema-generation:schema-generation@127.0.0.1:3306/auth_schema_generation'
       }
     }

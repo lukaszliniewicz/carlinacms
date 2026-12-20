@@ -68,7 +68,7 @@ let pool: Pool;
 beforeAll(async () => {
   const target = new URL(testDatabaseUrl);
   pool = createPool({
-    host: target.hostname,
+    host: target.hostname.replace(/^\[|\]$/gu, ''),
     port: Number(target.port || 3306),
     user: decodeURIComponent(target.username),
     password: decodeURIComponent(target.password),
