@@ -1,6 +1,7 @@
 import type { EditableCollectionFieldDefinition } from '@carlinacms/core/editable-surfaces';
 
 const TITLE_LENGTH = 48;
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
  * Names a list item by its first text field that has a value, shortened to
@@ -17,8 +18,17 @@ export function collectionItemTitle(
     if (typeof value !== 'string') continue;
     const text = value.replace(/\s+/gu, ' ').trim();
     if (!text) continue;
-    return text.length > TITLE_LENGTH
-      ? `${text.slice(0, TITLE_LENGTH - 1).trimEnd()}…`
+    // Count and cut whole characters, so an emoji or an accented letter
+    // built from several code units is never split.
+    const characters = Array.from(
+      graphemes.segment(text),
+      (part) => part.segment
+    );
+    return characters.length > TITLE_LENGTH
+      ? `${characters
+          .slice(0, TITLE_LENGTH - 1)
+          .join('')
+          .trimEnd()}…`
       : text;
   }
   return '';

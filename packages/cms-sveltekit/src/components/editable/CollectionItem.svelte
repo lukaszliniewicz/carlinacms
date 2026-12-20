@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type {
     EditableCollectionFieldDefinition,
     EditableSurfaceDefinition
@@ -40,7 +40,10 @@
   let anchor = $state<HTMLElement>();
   $effect(() => {
     const id = entry.id;
-    onanchor?.(id, anchor);
+    const element = anchor;
+    // Only this item's id and element decide when to report; whatever the
+    // list reads or writes while recording it stays out of this effect.
+    untrack(() => onanchor?.(id, element));
     return () => onanchor?.(id, undefined);
   });
   provideEditableScope({

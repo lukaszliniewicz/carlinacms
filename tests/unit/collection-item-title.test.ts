@@ -36,6 +36,21 @@ describe('naming a list item for the More fields panel', () => {
     expect(title.endsWith('…')).toBe(true);
   });
 
+  it('never splits a character when it shortens', () => {
+    const family = '\u{1F469}\u200D\u{1F469}\u200D\u{1F467}';
+    const title = collectionItemTitle(cards, {
+      id: 'f',
+      title: `${'a'.repeat(46)}\u{1F600}${family}x`
+    });
+    expect(title).toBe(`${'a'.repeat(46)}\u{1F600}…`);
+    expect(
+      collectionItemTitle(cards, {
+        id: 'g',
+        title: `${'a'.repeat(47)}${family}`
+      })
+    ).toBe(`${'a'.repeat(47)}${family}`);
+  });
+
   it('gives an item without text no title', () => {
     expect(collectionItemTitle(cards, { id: 'd' })).toBe('');
     expect(collectionItemTitle(cards, { id: 'e', title: 42 })).toBe('');
