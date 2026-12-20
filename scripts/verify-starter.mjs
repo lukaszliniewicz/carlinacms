@@ -821,6 +821,20 @@ async function verifyContentMediaLinks(seedPrefix) {
   if (snapshot?.hero !== `/media/${asset.id}`) {
     throw new Error('The home page publication does not carry its hero.');
   }
+  // Setup seeds before it imports the media, so the seed's first revision
+  // must be completed when the media is linked, or restoring it drops the
+  // image.
+  const [revision] = await queryStarterDatabase(
+    "SELECT snapshot FROM revisions WHERE entity_type = 'page' AND entity_id = ? AND revision_number = 1",
+    [`${seedPrefix}-home-en`]
+  );
+  const revisionSnapshot =
+    typeof revision?.snapshot === 'string'
+      ? JSON.parse(revision.snapshot)
+      : revision?.snapshot;
+  if (revisionSnapshot?.hero !== `/media/${asset.id}`) {
+    throw new Error("The home page's first revision does not carry its hero.");
+  }
   return asset.id;
 }
 

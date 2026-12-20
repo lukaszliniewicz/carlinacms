@@ -99,6 +99,11 @@ function linkedMedia(page: SitePage, ids: Map<string, string>): LinkedMedia {
 }
 
 /** The publication snapshot: the page as the full tier's reader maps it. */
+/** The id of the revision the seed records when it first publishes a page. */
+function seedRevisionId(pageId: string) {
+  return `rev-${createHash('sha256').update(pageId).digest('hex').slice(0, 32)}`;
+}
+
 function snapshotOf(page: SitePage, linked: LinkedMedia): SitePage {
   return {
     ...page,
@@ -246,7 +251,7 @@ async function writePage(
       .limit(1);
     if (!latest) {
       await tx.insert(revisions).values({
-        id: `rev-${createHash('sha256').update(page.id).digest('hex').slice(0, 32)}`,
+        id: seedRevisionId(page.id),
         entityType: 'page',
         entityId: page.id,
         locale: page.locale,
@@ -309,6 +314,22 @@ async function linkPageMedia(
       .update(pagePublications)
       .set({ snapshot })
       .where(eq(pagePublications.pageId, page.id));
+  }
+  // The first seed recorded the publication as revision 1 before the media
+  // existed. Complete that revision too, so restoring it keeps the images;
+  // revisions an editor created have other ids and are left alone.
+  const [seeded] = await tx
+    .select({ snapshot: revisions.snapshot })
+    .from(revisions)
+    .where(eq(revisions.id, seedRevisionId(page.id)))
+    .limit(1);
+  if (seeded) {
+    await tx
+      .update(revisions)
+      .set({
+        snapshot: snapshotOf(fromJsonColumn<SitePage>(seeded.snapshot), linked)
+      })
+      .where(eq(revisions.id, seedRevisionId(page.id)));
   }
   await recordMediaUsages(tx, { ...row, heroMediaId, socialMediaId }, snapshot);
   return true;

@@ -130,6 +130,9 @@ async function prepareEnvironment() {
   const source = await readFile('.env', 'utf8');
   const current = parse(source);
   const suppliedDatabase = process.env.DATABASE_URL?.trim();
+  // Refuse a supplied database before it reaches .env, so a rejected value
+  // never replaces a working one.
+  if (suppliedDatabase) assertLocalDatabase(suppliedDatabase);
   // A database is introduced when .env has none yet, whether it comes from the
   // environment or from compose.
   const introducesDatabase = !current.DATABASE_URL?.trim();
