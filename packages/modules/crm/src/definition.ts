@@ -12,6 +12,9 @@ const crmWriteReason =
   'CRM party records contain personal data; an administrator credential holding the CRM write scope may create and update them through the admin surface or MCP.';
 const crmMergeReason =
   'Applying a merge irreversibly folds one party into another, so a person must explicitly authorise this exact merge before an agent may run it.';
+const restOmission =
+  'CRM reaches agents through its MCP tools, which an installation mounts explicitly; the module mounts no REST operation routes.';
+const attestedRestOmission = `${restOmission} This operation also requires an explicit operator attestation, which its MCP tool carries.`;
 
 const crmOperation = (
   id: string,
@@ -36,7 +39,8 @@ const crmOperation = (
     ui: { actions: [options.action] },
     mcp: { name: id.replace(/[.-]/gu, '_'), title: description },
     omitted: {
-      rest: 'CRM reaches agents through its MCP tools, which an installation mounts explicitly; the module contributes no REST routes.'
+      rest:
+        options.attestation === 'operator' ? attestedRestOmission : restOmission
     }
   };
   return {
@@ -73,7 +77,7 @@ const crmOperation = (
  * server-side operations explicitly; this definition contributes neither a
  * public route nor a public data, SEO, or sitemap projection. Agents reach
  * the same operations through MCP tools an installation mounts explicitly
- * with `registerCrmMcpOperations`; the module contributes no REST routes.
+ * with `registerCrmMcpOperations`; the module mounts no REST operation routes.
  */
 export const crmCmsModule = {
   id: 'crm',

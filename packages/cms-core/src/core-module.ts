@@ -533,7 +533,7 @@ export const coreCmsModule = {
       {
         mcp: { name: 'create_app_password', title: 'Create app password' },
         omitted: {
-          rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
+          rest: 'Creating an app password returns a new credential once and requires an explicit operator attestation; the administration screen and its MCP tool carry it, and the engine mounts no REST route for it.'
         },
         ui: { actions: ['admin.agent-access#create'] }
       }

@@ -3,6 +3,10 @@ import type {
   OperationDefinition
 } from '@carlinacms/core/cms-registry';
 
+const restOmission =
+  'Payments reaches agents through its MCP tools, which an installation mounts explicitly; the module mounts no REST operation routes.';
+const attestedRestOmission = `${restOmission} This operation also requires an explicit operator attestation, which its MCP tool carries.`;
+
 const operation = (
   id: string,
   kind: OperationDefinition['kind'],
@@ -48,7 +52,7 @@ const operation = (
     ui: { actions: [`admin.${id}`] },
     mcp: { name: id.replace(/[.-]/gu, '_'), title: description },
     omitted: {
-      rest: 'Payments reaches agents through its MCP tools, which an installation mounts explicitly; the module contributes no REST routes.'
+      rest: options.attested ? attestedRestOmission : restOmission
     }
   }
 });

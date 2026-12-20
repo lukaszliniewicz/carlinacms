@@ -251,7 +251,10 @@ rules both transports out. The registry rejects an empty reason, a reason
 beside the adapter it explains, and a reason on an operation whose policy
 already rules the transport out. `findOperationTransportGaps` lists what is
 neither declared nor explained, and the platform's parity test holds
-first-party modules to a list of known gaps that may only shrink. A declared
+first-party modules to a list of known gaps that may only shrink. A module
+may state one reason for all its operations when it is true for each, and an
+operation with a further constraint, such as a required operator attestation,
+names that in its own reason. A declared
 adapter is not yet a reachable route or tool; see below.
 
 Preserve site namespaces and existing tool names. Everything a role can do in
