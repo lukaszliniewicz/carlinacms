@@ -169,6 +169,34 @@ const conflictCodes = {
   Record<keyof LocalizedRecordStoreMessages, string>
 >;
 
+/** The code of each refusal the store reports outside conflicts. */
+const refusalCodes = {
+  notFound: 'record.not_found',
+  unknownLocale: 'record.unknown_locale',
+  createPrimaryLocaleOnly: 'record.primary_locale_only',
+  targetLocale: 'record.target_locale',
+  sourceNotFound: 'record.source_not_found',
+  translationFromPrimary: 'record.translate_from_primary',
+  publishRequiresAdmin: 'record.publish_requires_publisher',
+  removeRequiresAdmin: 'record.remove_requires_admin',
+  missingLockVersion: 'record.lock_version_missing',
+  reorderPayload: 'record.reorder_invalid'
+} as const satisfies Partial<
+  Record<keyof LocalizedRecordStoreMessages, string>
+>;
+
+/** A refusal from the store, with its message and code. */
+const refusal = (
+  status: LocalizedRecordFailure['status'],
+  key: keyof typeof refusalCodes,
+  messages: LocalizedRecordStoreMessages
+): LocalizedRecordFailure => ({
+  ok: false,
+  status,
+  message: messages[key],
+  code: refusalCodes[key]
+});
+
 /** A 409 from the store, with its message and code. */
 const conflict = (
   key: keyof typeof conflictCodes,
@@ -615,7 +643,7 @@ export function createLocalizedRecordStore<
       return { ok: true, status: 200, data: groups.flat() };
     }
     if (!(await getSiteLocale(locale, { includeDrafts: true })))
-      return failure(400, messages.unknownLocale);
+      return refusal(400, 'unknownLocale', messages);
     return {
       ok: true,
       status: 200,
@@ -635,11 +663,12 @@ export function createLocalizedRecordStore<
         (definition.creation.primaryLocaleOnly &&
           locale !== configuration.primaryLocale)
       ) {
-        return failure(
+        return refusal(
           400,
           definition.creation.primaryLocaleOnly
-            ? messages.createPrimaryLocaleOnly
-            : messages.unknownLocale
+            ? 'createPrimaryLocaleOnly'
+            : 'unknownLocale',
+          messages
         );
       }
       const validation = await definition.input.create(input, {
@@ -742,7 +771,7 @@ export function createLocalizedRecordStore<
         getSiteConfiguration()
       ]);
       if (!targetDefinition || input.locale === configuration.primaryLocale)
-        return failure(400, messages.targetLocale);
+        return refusal(400, 'targetLocale', messages);
       let outcome: LocalizedRecordResult<{
         record: TRecord;
         sourceLockVersion: number;
@@ -755,7 +784,7 @@ export function createLocalizedRecordStore<
             .where(and(eq(idColumn, sourceId), inScope))
             .limit(1)
             .for('update')) as unknown as Row[];
-          if (!found) return failure(404, messages.sourceNotFound);
+          if (!found) return refusal(404, 'sourceNotFound', messages);
           if (found[keys.lockVersion] !== input.sourceLockVersion)
             return conflict('sourceLockConflict', messages, {
               currentLockVersion: found[keys.lockVersion]
@@ -764,7 +793,7 @@ export function createLocalizedRecordStore<
             found[keys.locale] !== configuration.primaryLocale ||
             found[keys.sourceId]
           )
-            return failure(400, messages.translationFromPrimary);
+            return refusal(400, 'translationFromPrimary', messages);
           const source = record(found);
           const sourceRow =
             found as unknown as LocalizedRecordRow<TRecordTable>;
@@ -894,17 +923,17 @@ export function createLocalizedRecordStore<
       if (!db) return databaseMissing(messages);
       const database = writer();
       if (intent === 'publish' && !(actor.canPublish ?? actor.isAdmin))
-        return failure(403, messages.publishRequiresAdmin);
+        return refusal(403, 'publishRequiresAdmin', messages);
       const expectedVersion = Number(input.lockVersion);
       if (!Number.isInteger(expectedVersion) || expectedVersion < 1)
-        return failure(400, messages.missingLockVersion);
+        return refusal(400, 'missingLockVersion', messages);
 
       const [discovered] = (await database
         .select({ id: idColumn, sourceId: sourceIdColumn })
         .from(records)
         .where(and(eq(idColumn, id), inScope))
         .limit(1)) as unknown as Row[];
-      if (!discovered) return failure(404, messages.notFound);
+      if (!discovered) return refusal(404, 'notFound', messages);
       const discoveredSourceId = discovered.sourceId;
 
       class WriteConflict extends Error {
@@ -933,7 +962,7 @@ export function createLocalizedRecordStore<
               .where(and(eq(idColumn, id), inScope))
               .limit(1)
               .for('update')) as unknown as Row[];
-            if (!found) return failure(404, messages.notFound);
+            if (!found) return refusal(404, 'notFound', messages);
             const current = record(found);
             const currentRow =
               found as unknown as LocalizedRecordRow<TRecordTable>;
@@ -1255,7 +1284,7 @@ export function createLocalizedRecordStore<
     async remove(id: string, lockVersion: number, actor: LocalizedRecordActor) {
       if (!db) return databaseMissing(messages);
       const database = writer();
-      if (!actor.isAdmin) return failure(403, messages.removeRequiresAdmin);
+      if (!actor.isAdmin) return refusal(403, 'removeRequiresAdmin', messages);
       const outcome = await database.transaction(
         async (
           tx
@@ -1266,7 +1295,7 @@ export function createLocalizedRecordStore<
             .where(and(eq(idColumn, id), inScope))
             .limit(1)
             .for('update')) as unknown as Row[];
-          if (!found) return failure(404, messages.notFound);
+          if (!found) return refusal(404, 'notFound', messages);
           if (found[keys.lockVersion] !== lockVersion)
             return conflict('removeConflict', messages, {
               currentLockVersion: found[keys.lockVersion]
@@ -1353,7 +1382,7 @@ export function createLocalizedRecordStore<
         .from(records)
         .where(and(eq(idColumn, id), inScope))
         .limit(1)) as unknown as Row[];
-      if (!found) return failure(404, messages.notFound);
+      if (!found) return refusal(404, 'notFound', messages);
       return {
         ok: true,
         status: 200,
@@ -1423,9 +1452,9 @@ export function createLocalizedRecordStore<
     if (!db) return databaseMissing(messages);
     const database = writer();
     if (!(actor.canPublish ?? actor.isAdmin))
-      return failure(403, messages.publishRequiresAdmin);
+      return refusal(403, 'publishRequiresAdmin', messages);
     if (!Number.isInteger(lockVersion) || lockVersion < 1)
-      return failure(400, messages.missingLockVersion);
+      return refusal(400, 'missingLockVersion', messages);
     const outcome = await database.transaction(
       async (tx): Promise<LocalizedRecordResult<TRecord>> => {
         const [found] = (await tx
@@ -1434,7 +1463,7 @@ export function createLocalizedRecordStore<
           .where(and(eq(idColumn, id), inScope))
           .limit(1)
           .for('update')) as unknown as Row[];
-        if (!found) return failure(404, messages.notFound);
+        if (!found) return refusal(404, 'notFound', messages);
         if (found[keys.lockVersion] !== lockVersion)
           return conflict('unpublishConflict', messages, {
             currentLockVersion: found[keys.lockVersion]
@@ -1512,7 +1541,7 @@ export function createLocalizedRecordStore<
     if (!db) return databaseMissing(messages);
     const database = writer();
     if (!(await getSiteLocale(locale, { includeDrafts: true })))
-      return failure(400, messages.unknownLocale);
+      return refusal(400, 'unknownLocale', messages);
     if (
       !items.length ||
       new Set(items.map((item) => item.id)).size !== items.length ||
@@ -1520,7 +1549,7 @@ export function createLocalizedRecordStore<
         (item) => !Number.isInteger(item.lockVersion) || item.lockVersion < 1
       )
     ) {
-      return failure(400, messages.reorderPayload);
+      return refusal(400, 'reorderPayload', messages);
     }
     class ReorderConflict extends Error {
       constructor(readonly details?: Record<string, unknown>) {

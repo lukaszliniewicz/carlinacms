@@ -104,7 +104,7 @@ const slugCollectionRoute = (path: string, collection: { id: string }) => ({
   ok: false as const,
   status: 409,
   message:
-    'A collection publishes its records under this address. Choose another address.',
+    'A collection publishes its items under this address. Choose another address.',
   details: slugCollectionRouteDetails(path, collection)
 });
 export type ApiActor = {

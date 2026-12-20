@@ -300,6 +300,30 @@ async function measureRoute(
     }
   }
 
+  // SvelteKit also links, eagerly, the stylesheets of every module a page
+  // imports dynamically (to avoid a flash of unstyled content when the module
+  // renders on the server), and their static imports' stylesheets with them.
+  // The editor view is such a module, so a stylesheet only it reaches would
+  // load for every anonymous visitor. A lazily loaded public widget's
+  // stylesheet is the site's own business and is left alone.
+  for (const dynamicImport of [...dynamicImports].sort()) {
+    const source = manifest[dynamicImport]?.src;
+    if (source && wantedPublicViews.has(normalizeSourcePath(source))) continue;
+    const graph = collectStaticGraph(manifest, dynamicImport);
+    const editorView = [...graph].some((key) => {
+      const name = manifest[key]?.name ?? '';
+      return EDITOR_CHUNK_NAMES.some((editorName) => name.includes(editorName));
+    });
+    if (!editorView) continue;
+    for (const key of graph) {
+      for (const styleFile of manifest[key]?.css ?? []) {
+        if (styleFiles.has(styleFile)) continue;
+        const violation = `style "${styleFile}" is linked on the page because "${source ?? dynamicImport}" is imported dynamically, and SvelteKit links a dynamic import's stylesheets eagerly`;
+        if (!violations.includes(violation)) violations.push(violation);
+      }
+    }
+  }
+
   return {
     bundle: {
       chunks: anonymousGraph.size,

@@ -247,7 +247,19 @@
       <span class="admin-user">{user?.name}</span>
       <InterfaceLanguageMenu />
       {#if themeStorageKey}
-        <ThemeToggle storageKey={themeStorageKey} />
+        <ThemeToggle
+          storageKey={themeStorageKey}
+          labels={{
+            system: t('themeFromSystem'),
+            light: t('themeLight'),
+            dark: t('themeDark')
+          }}
+          titles={{
+            system: t('themeFromSystemTitle'),
+            light: t('themeLightTitle'),
+            dark: t('themeDarkTitle')
+          }}
+        />
       {/if}
       <button
         class="icon-button"

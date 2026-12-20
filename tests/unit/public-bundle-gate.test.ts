@@ -228,6 +228,41 @@ describe('verifyAnonymousPublicBundle', () => {
     });
   });
 
+  it('fails on a stylesheet only the editor view reaches, which SvelteKit links eagerly', async () => {
+    const fixture = standardFixture();
+    const editorStyle = '_app/immutable/assets/rich-text.css';
+    fixture.manifest['rich-text.js'].css = [editorStyle];
+    fixture.files[editorStyle] = '.controls { display: flex; }\n';
+
+    await withFixture(fixture, async (directory) => {
+      await expect(verifyAnonymousPublicBundle(directory)).rejects.toThrow(
+        /style "_app\/immutable\/assets\/rich-text\.css" is linked on the page because "src\/lib\/site\/components\/SiteEditorPage\.svelte" is imported dynamically/u
+      );
+    });
+  });
+
+  it('accepts a stylesheet the editor view shares with the public page', async () => {
+    const fixture = standardFixture();
+    fixture.manifest['rich-text.js'].css = [publicStyleFile];
+
+    await withFixture(fixture, async (directory) => {
+      const bundle = await verifyAnonymousPublicBundle(directory);
+      expect(bundle.publicViews).toEqual([publicViewSource]);
+    });
+  });
+
+  it('leaves a lazily loaded public widget its own stylesheet', async () => {
+    const fixture = standardFixture();
+    const widgetStyle = '_app/immutable/assets/lazy.css';
+    fixture.manifest['lazy.js'].css = [widgetStyle];
+    fixture.files[widgetStyle] = '.lightbox { position: fixed; }\n';
+
+    await withFixture(fixture, async (directory) => {
+      const bundle = await verifyAnonymousPublicBundle(directory);
+      expect(bundle.publicViews).toEqual([publicViewSource]);
+    });
+  });
+
   it('walks the root layout and the layouts the route lists', async () => {
     const fixture = standardFixture();
     fixture.route = '[~5,[2]]';

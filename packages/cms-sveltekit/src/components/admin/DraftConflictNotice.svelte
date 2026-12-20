@@ -1,3 +1,10 @@
+<!--
+  Edit-only, so its styles travel with its script: a site that loads its edit
+  view on demand would otherwise link this stylesheet on every public page,
+  because SvelteKit links the CSS of a page's dynamic imports eagerly.
+-->
+<svelte:options css="injected" />
+
 <script lang="ts">
   import { TriangleAlert } from '@lucide/svelte';
   import {

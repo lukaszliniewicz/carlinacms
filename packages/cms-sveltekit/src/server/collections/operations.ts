@@ -188,7 +188,7 @@ export function createCollectionOperationRegistrations(
                 ok: false,
                 status: 400,
                 message:
-                  'This collection is not localized; its records have no translations.',
+                  'This collection is not localized; its items have no translations.',
                 details: { code: 'collection.not_localized' }
               })
         )
