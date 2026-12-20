@@ -11,7 +11,8 @@
   "files": [
     "src",
     "migrations",
-    "schemas"
+    "schemas",
+    "CHANGELOG.md"
   ],
   "repository": {
     "type": "git",

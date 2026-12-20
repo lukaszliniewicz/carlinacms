@@ -303,7 +303,9 @@ Done. Start the site with:
   pnpm dev
 
 then open http://127.0.0.1:5173/admin/login, sign in with the administrator
-above and choose a new password when asked.`);
+above and choose a new password when asked.
+
+For a production build, run pnpm build, then pnpm start.`);
   }
 } catch (cause) {
   console.error(

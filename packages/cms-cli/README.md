@@ -30,18 +30,22 @@ the generated repository.
 `upgrade` is a preview unless `--apply` is supplied. Applied upgrades update
 exact package declarations and, when necessary, the conventional site module's
 `engineVersion` compatibility range. They install the train, write a
-reviewable `carlinacms-upgrade-plan.json`, and run the same compatibility
-inspection as `doctor`. Database work remains a separately reviewed operation.
+reviewable plan to `node_modules/.cache/carlinacms/carlinacms-upgrade-plan.json`
+and print its path, and run the same compatibility inspection as `doctor`.
+Database work remains a separately reviewed operation.
 
 ## Recipes
 
 A recipe adds one first-party private-domain module to a site: its dependency,
 registry entry, schema export, migration adoption, environment example and
 routes. `create --with <profile-or-recipe>[,...]` selects a set at creation,
-`create --preset card|content` a named set, and `add <recipe>...` applies
-recipes to an existing site (`--dry-run` previews, `--force` overwrites files
-you changed, `add --list` names them). `add` writes files only: it never
-installs packages or migrates a database, and `doctor` verifies the result.
+`create --preset card|content` a named set (`card` runs the site's queues
+inline; `content` adds a posts collection with public list and detail pages and
+runs the queues inline too),
+and `add <recipe>...` applies recipes to an existing site (`--dry-run`
+previews, `--force` refreshes the recorded files and reports each one,
+`add --list` names them). `add` writes files only: it never installs packages
+or migrates a database, and `doctor` verifies the result.
 The four composition files are rendered from the resolved set, so the order
 of adding does not matter. See the
 [recipe contract](https://github.com/lukaszliniewicz/carlinacms/blob/main/docs/architecture/creation-profiles.md).

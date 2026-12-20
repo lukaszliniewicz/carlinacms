@@ -175,6 +175,11 @@ for (const relativeDirectory of packageDirectories) {
       `${sourceManifest.name} archive does not contain a LICENSE file.`
     );
   }
+  if (!listedPaths.has('CHANGELOG.md')) {
+    throw new Error(
+      `${sourceManifest.name} archive does not contain its CHANGELOG.md.`
+    );
+  }
 
   for (const target of exportTargets(sourceManifest.exports ?? {})) {
     const normalized = target.replace(/^\.\//, '');

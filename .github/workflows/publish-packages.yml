@@ -74,6 +74,8 @@ jobs:
           npm --version
       - run: pnpm install --frozen-lockfile
       - run: bash quality/install-tools.sh
+      # `starter:verify` opens the generated admin under `vite dev`.
+      - run: pnpm exec playwright install --with-deps chromium
       # Same gates as `pnpm release:verify`, split so the archives that
       # `starter:verify` packs and proves are pinned by digest and published
       # as they are. Nothing below packs again.

@@ -995,8 +995,9 @@ export function planImportRewrites(source, moves = importMoves) {
     rewrites.push({ line, from: specifier, to: [target] });
   }
 
-  // Any other reference to a specifier that no longer exists, such as
-  // vi.mock(), is reported where it stands in the original source.
+  // Any other reference to a specifier that no longer exists, in a position
+  // that names a module: require() or a vi.mock() family call. A string in a
+  // package.json key or a fixture value is not an import and is left alone.
   for (const [specifier, compiled] of compiledMoves) {
     const renamed = compiled.named.flatMap((move) =>
       Object.keys(move.rename ?? {})
@@ -1007,8 +1008,11 @@ export function planImportRewrites(source, moves = importMoves) {
         (move) => move.to !== specifier || Object.keys(move.rename ?? {}).length
       );
     if (!anyMoved) continue;
-    const residue = new RegExp(`(['"\`])${escapeRegExp(specifier)}\\1`, 'g');
-    for (const match of source.matchAll(residue)) {
+    const reference = new RegExp(
+      String.raw`(?:\b(?:require(?:\.resolve)?|import)\s*\(|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\()(?:\s|\/\*[\s\S]*?\*\/)*(['"\`])${escapeRegExp(specifier)}\1`,
+      'g'
+    );
+    for (const match of source.matchAll(reference)) {
       if (
         edited(match.index) ||
         reportedRanges.some(
@@ -1058,7 +1062,7 @@ export function planImportRewrites(source, moves = importMoves) {
   };
 }
 
-async function collectSourceFiles(root, directory = root, files = []) {
+export async function collectSourceFiles(root, directory = root, files = []) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (

@@ -101,6 +101,44 @@ recorded baseline. A site that adopts its profile only after this upgrade has
 the older mounts protected as customised: sync adds the helper, and the
 `prerender` lines of the template's two mounts have to be merged by hand.
 
+## Vite configuration
+
+Add `carlinaCms()` to the plugins in `vite.config.ts` once:
+
+```ts
+import { carlinaCms } from '@carlinacms/sveltekit/vite';
+
+export default defineConfig({
+  plugins: [sveltekit(), carlinaCms()]
+});
+```
+
+The plugin excludes the CMS packages from dependency pre-bundling, which the
+admin interface needs under `pnpm dev`, and keeps the ProseMirror runtime in
+the server build. It replaces the separate
+`ssr.noExternal: [...carlinaCmsSsrNoExternal]` line; settings of this kind
+then ship with the package rather than with the site.
+
+## Recipe route factories
+
+`carlinacms profile sync` reconciles starter mounts only. Recipe files are
+site-owned, so a site created before 0.11.0 keeps its copied Booking, Payments
+and Consent route files even after the upgrade. `carlinacms upgrade` lists
+the recorded recipe files that differ and prints the refresh command with the
+site's own recipe ids. From a clean tree, name every one of these recipes the
+site has; for a site with all three:
+
+```sh
+pnpm exec carlinacms add booking consent payments --force
+```
+
+Naming a recipe the site does not have would add it, so leave out any it
+lacks. The command replaces every recorded file of the named recipes and of
+the recipes they depend on, prints each path grouped by recipe, and warns to
+commit first. It also lists the files and dependencies the refreshed recipes no
+longer use, without deleting them. Review the diff, remove what the list names
+only after checking it, then run the site's install, check, test and build.
+
 ## Migration review
 
 For a release with package migrations:

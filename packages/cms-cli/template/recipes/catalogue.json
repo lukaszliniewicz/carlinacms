@@ -1,28 +1,13 @@
 {
   "formatVersion": 1,
   "profiles": {
-    "crm": [
-      "crm"
-    ],
-    "crm-consent": [
-      "consent"
-    ],
-    "crm-booking": [
-      "booking"
-    ],
-    "crm-consent-booking": [
-      "consent",
-      "booking"
-    ],
-    "crm-consent-booking-payments": [
-      "payments"
-    ],
-    "crm-consent-booking-payments-stripe-checkout": [
-      "stripe-checkout"
-    ],
-    "crm-consent-booking-payments-stripe-checkout-calendar": [
-      "calendar"
-    ]
+    "crm": ["crm"],
+    "crm-consent": ["consent"],
+    "crm-booking": ["booking"],
+    "crm-consent-booking": ["consent", "booking"],
+    "crm-consent-booking-payments": ["payments"],
+    "crm-consent-booking-payments-stripe-checkout": ["stripe-checkout"],
+    "crm-consent-booking-payments-stripe-checkout-calendar": ["calendar"]
   },
   "presets": {
     "card": {
@@ -31,8 +16,10 @@
       "recipes": []
     },
     "content": {
-      "summary": "A content site. No optional modules yet; record types arrive with collections.",
-      "recipes": []
+      "summary": "A content site: the starter pages and a posts collection with public list and detail pages, edited in the admin. Its queues run inside the web process (inline workers). No optional modules.",
+      "workers": "inline",
+      "recipes": [],
+      "overlay": "content"
     }
   }
 }

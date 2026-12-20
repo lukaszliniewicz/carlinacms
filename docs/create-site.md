@@ -47,6 +47,10 @@ not on this machine. Review and commit `drizzle/` before deploying: it is the
 site's migration history. Then run `pnpm carlinacms:doctor`,
 `bash quality/install-tools.sh`, `pnpm quality:static` and `pnpm test`.
 
+A production build is `pnpm build`, started with `pnpm start`. The start script
+loads `.env` when it exists, so the server sees its database and auth settings;
+a plain `node build` does not load them.
+
 The `@carlinacms/*` packages are published on the public npm registry, so
 installation needs no registry credential and the generated site carries no
 `.npmrc` registry mapping. Each production environment still keeps its own
@@ -78,8 +82,10 @@ contract-driven custom surface, including deliberately code-owned boundaries.
 Each private-domain module is one recipe: its dependencies, registry entry,
 schema export, migration adoption, environment example and routes. Use
 `--with <profile-or-recipe>[,...]` or `--with=<...>` at creation to choose a
-set, or `--preset card|content` for a named set (neither selects a module
-yet; `card` runs the site's queues inline, as section 7 describes). To add a module to a site that
+set, or `--preset card|content` for a named set (`card` runs the site's queues
+inline, as section 7 describes; `content` adds a posts collection with public
+list and detail pages and also runs the queues inline; neither selects a
+module). To add a module to a site that
 already exists, run `carlinacms add <recipe>...` from its root (`--dry-run`
 previews, `carlinacms add --list` names the recipes). The command only writes
 files and never migrates a database; `carlinacms doctor` verifies the result,
@@ -577,9 +583,10 @@ schedules are pending and no publication worker has polled for two minutes.
 A site lists these queues in `src/lib/site/server/workers.ts` and chooses
 where they run. In `separate` mode, the default, each runs as its own
 supervised process as above. In `inline` mode, which `create --preset card`
-writes, `createSiteHandle` starts them all inside the web process, so a
-single-instance site runs as one process and a database; the worker scripts
-remain for switching back. `CARLINACMS_WORKERS=inline|separate` overrides the
+and `create --preset content` write, `createSiteHandle` starts them all inside
+the web process, so a single-instance site runs as one process and a database;
+the worker scripts remain for switching back. `CARLINACMS_WORKERS=inline|separate`
+overrides the
 file at deploy time. A queue there must leave the database pool open
 (`closePool: false`; a worker leaves it open anyway while inline workers
 run): on `sveltekit:shutdown` the engine stops claiming, waits for the jobs in

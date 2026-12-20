@@ -20,7 +20,10 @@ Supported profile commands match [recipes and creation profiles](architecture/cr
 `pnpm starter:verify` also builds every former profile by `carlinacms add`ing
 its recipes one at a time (and the full one in reverse order) and requires the
 tree to equal direct `create --with` output, with `doctor`'s recipe check
-passing; it touches no database.
+passing; it touches no database. The default verifier also starts the
+generated site under `vite dev` and opens `/admin/login` in Playwright's
+Chromium, which `pnpm exec playwright install chromium` provides; the expanded
+profile verifiers check the production build only.
 Default/expanded starter verifiers repack into `artifacts/packages`; run
 sequentially and preserve any previously accepted artifact set. Consumers install
 all selected CMS dependencies from tarballs and prove exact adoption and boundaries.

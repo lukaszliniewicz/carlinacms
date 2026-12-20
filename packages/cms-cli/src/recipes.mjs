@@ -11,6 +11,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { collectSourceFiles } from './import-rewrites.mjs';
 
 /*
  * One recipe per module. A recipe is data: the dependency, the registry entry,
@@ -483,6 +484,25 @@ export async function loadRecipeCatalogue(packageDirectory, platformVersion) {
     ) {
       fail(`preset "${name}" is invalid.`);
     }
+    hasOnlyKeys(
+      preset,
+      new Set(['summary', 'recipes', 'workers', 'overlay']),
+      `preset "${name}"`
+    );
+    if (preset.overlay !== undefined) {
+      if (
+        typeof preset.overlay !== 'string' ||
+        !RECIPE_ID.test(preset.overlay)
+      ) {
+        fail(`preset "${name}" overlay is not a preset directory name.`);
+      }
+      const overlay = await metadata(
+        path.join(packageDirectory, 'template', 'presets', preset.overlay)
+      );
+      if (!overlay?.isDirectory()) {
+        fail(`preset "${name}" overlay "${preset.overlay}" is missing.`);
+      }
+    }
     presets.set(name, preset);
   }
   return { recipes, profiles, presets, platformVersion };
@@ -694,6 +714,7 @@ export async function renderRecipeSet(catalogue, selection) {
   const contributions = new Map();
   const patches = [];
   const files = new Map();
+  const fileOwners = new Map();
   for (const { recipe, fragment, label, subpath } of fragments) {
     mergeInto(dependencies, fragment.dependencies, `${label} dependencies`);
     for (const [owner, entry] of Object.entries(fragment.schemaOwners)) {
@@ -733,6 +754,9 @@ export async function renderRecipeSet(catalogue, selection) {
           ...file.target.split('/')
         )
       });
+      fileOwners.set(file.target, [
+        ...new Set([...(fileOwners.get(file.target) ?? []), recipe.id])
+      ]);
     }
   }
   for (const patch of patches) {
@@ -778,7 +802,8 @@ export async function renderRecipeSet(catalogue, selection) {
     owners: sortedObject(owners),
     env: sortedObject(env),
     scripts: sortedObject(scripts),
-    files: output
+    files: output,
+    fileOwners
   };
 }
 
@@ -874,6 +899,63 @@ async function replaceFileAtomically(source, target) {
   }
 }
 
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The files and dependencies the last apply wrote, when the site recorded it. */
+function recordedRecipeOutput(packageManifest) {
+  const recorded = packageManifest.carlinacms?.recipeOutput;
+  const strings = (value) =>
+    Array.isArray(value)
+      ? value.filter((item) => typeof item === 'string').sort()
+      : [];
+  return {
+    files: strings(recorded?.files),
+    dependencies: strings(recorded?.dependencies)
+  };
+}
+
+/**
+ * Declared CarlinaCMS packages that no site source imports, so a refresh can
+ * name the ones it no longer needs without deleting them.
+ */
+async function unusedCarlinaDependencies(
+  targetDirectory,
+  dependencies,
+  pending = []
+) {
+  const candidates = Object.keys(dependencies).filter((name) =>
+    name.startsWith('@carlinacms/')
+  );
+  if (candidates.length === 0) return [];
+  const replaced = new Set(pending.map((write) => write.path));
+  const files = (await collectSourceFiles(targetDirectory)).filter(
+    (file) =>
+      !replaced.has(
+        path.relative(targetDirectory, file).split(path.sep).join('/')
+      )
+  );
+  // A few reads at a time, so a large site does not run out of descriptors.
+  const sources = [];
+  for (let index = 0; index < files.length; index += 32) {
+    sources.push(
+      ...(await Promise.all(
+        files.slice(index, index + 32).map((file) => readFile(file, 'utf8'))
+      ))
+    );
+  }
+  sources.push(...pending.map((write) => write.payload.toString('utf8')));
+  return candidates
+    .filter((name) => {
+      const pattern = new RegExp(
+        `(['"\`])${escapeRegExp(name)}(?:/[^'"\`\\s]*)?\\1`
+      );
+      return !sources.some((source) => pattern.test(source));
+    })
+    .sort();
+}
+
 async function applyWrites(targetDirectory, writes) {
   const staging = await mkdtemp(
     path.join(tmpdir(), 'carlinacms-recipe-stage-')
@@ -942,7 +1024,8 @@ export async function applyRecipes({
   platformVersion,
   add,
   force = false,
-  dryRun = false
+  dryRun = false,
+  beforeWrite = undefined
 }) {
   const catalogue = await loadRecipeCatalogue(
     packageDirectory,
@@ -1018,6 +1101,26 @@ export async function applyRecipes({
     );
   }
 
+  const overwrittenByRecipe = {};
+  for (const relative of overwritten) {
+    const owners = Object.values(SEAM_FILES).includes(relative)
+      ? ['composition']
+      : (next.fileOwners.get(relative) ?? ['starter']);
+    const label = [...new Set(owners)].sort().join(', ');
+    overwrittenByRecipe[label] = [
+      ...(overwrittenByRecipe[label] ?? []),
+      relative
+    ];
+  }
+  for (const paths of Object.values(overwrittenByRecipe)) paths.sort();
+  const recorded = recordedRecipeOutput(packageManifest);
+  const retiredFiles = recorded.files.filter(
+    (relative) => !next.files.has(relative)
+  );
+  const retiredDependencies = recorded.dependencies.filter(
+    (name) => next.dependencies[name] === undefined
+  );
+
   const dependencies = { ...(packageManifest.dependencies ?? {}) };
   const devDependencies = { ...(packageManifest.devDependencies ?? {}) };
   const addedDependencies = [];
@@ -1033,6 +1136,10 @@ export async function applyRecipes({
     if (dependencies[name] === undefined) addedDependencies.push(name);
     dependencies[name] = version;
   }
+  const unusedDependencies =
+    force || added.length === 0
+      ? await unusedCarlinaDependencies(targetDirectory, dependencies, writes)
+      : [];
   const scripts = { ...(packageManifest.scripts ?? {}) };
   for (const [name, command] of Object.entries(next.scripts)) {
     if (scripts[name] !== undefined && scripts[name] !== command) {
@@ -1072,6 +1179,14 @@ export async function applyRecipes({
     carlinacms: {
       ...carlinacms,
       ...(after.length > 0 ? { [RECIPE_RECORD_KEY]: [...after].sort() } : {}),
+      ...(after.length > 0
+        ? {
+            recipeOutput: {
+              files: [...next.files.keys()].sort(),
+              dependencies: Object.keys(next.dependencies).sort()
+            }
+          }
+        : {}),
       schema: { ...carlinacms.schema, owners: sortedObject(packageOwners) }
     }
   };
@@ -1139,6 +1254,9 @@ export async function applyRecipes({
   );
   if (allWrites.length > MAX_FILES + 8) fail('too many files to write.');
   if (!dryRun && allWrites.length > 0) {
+    if (beforeWrite && overwritten.length > 0) {
+      beforeWrite({ overwrittenByRecipe });
+    }
     await applyWrites(targetDirectory, allWrites);
   }
   return {
@@ -1147,6 +1265,11 @@ export async function applyRecipes({
     implied,
     convertedLegacyRecord: installed.legacy,
     overwritten,
+    overwrittenByRecipe,
+    retiredFiles,
+    retiredDependencies,
+    unusedDependencies,
+    recipeFiles: writes.map((write) => write.path).sort(),
     files: allWrites.map(({ path: file, action }) => ({ path: file, action })),
     addedDependencies: addedDependencies.sort(),
     addedOwners: addedOwners.sort(),
@@ -1213,6 +1336,47 @@ export async function recordedRecipeDependencies(catalogue, packageManifest) {
   } catch {
     return [];
   }
+}
+
+/**
+ * The recorded recipe files whose bytes differ from this catalogue's output.
+ * A site on the CLI's own train can refresh them with `add --force`.
+ */
+export async function recordedRecipeDifferences({
+  projectDirectory,
+  packageDirectory,
+  platformVersion,
+  packageManifest
+}) {
+  const catalogue = await loadRecipeCatalogue(
+    packageDirectory,
+    platformVersion
+  );
+  const installed = legacyOrRecorded(packageManifest, catalogue);
+  if (installed.ids.length === 0) return { ids: [], files: [] };
+  const ids = resolveRecipeSet(catalogue, installed.ids);
+  const rendered = await renderRecipeSet(catalogue, ids);
+  const files = [];
+  for (const [relative, payload] of rendered.files) {
+    let current;
+    try {
+      current = await readFile(
+        path.join(projectDirectory, ...relative.split('/'))
+      );
+    } catch {
+      current = undefined;
+    }
+    if (!current || !current.equals(payload)) {
+      files.push({
+        path: relative,
+        recipes: rendered.fileOwners.get(relative) ?? []
+      });
+    }
+  }
+  return {
+    ids,
+    files: files.sort((left, right) => left.path.localeCompare(right.path))
+  };
 }
 
 export async function inspectRecipes({

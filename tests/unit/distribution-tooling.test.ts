@@ -13,12 +13,16 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mergeConfig } from 'vite';
 import {
   adoptProfile,
   inspectProfile,
   syncProfile
 } from '../../packages/cms-cli/src/profile-manager.mjs';
-import { carlinaCmsCodeSplitting } from '../../packages/cms-sveltekit/src/vite.js';
+import {
+  carlinaCms,
+  carlinaCmsCodeSplitting
+} from '../../packages/cms-sveltekit/src/vite.js';
 
 const execute = promisify(execFile);
 const packageRoots = [
@@ -295,6 +299,121 @@ describe('CarlinaCMS distribution tooling', () => {
           );
         }
       }
+    }
+  });
+
+  it('starts a production build with the site environment', async () => {
+    const template = await manifest('packages/cms-cli/template/site');
+    expect(template.scripts.start).toBe('node --env-file-if-exists=.env build');
+    // The flag exists from Node 22.9; the starter's minimum is 22.13.
+    expect(template.engines.node).toContain('^22.13.0');
+    const readme = await readFile(
+      'packages/cms-cli/template/site/README.md',
+      'utf8'
+    );
+    expect(readme).toContain('pnpm start');
+  });
+
+  it('configures Vite from the site manifest and keeps the site’s own settings', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'carlinacms-vite-'));
+    try {
+      await writeFile(
+        path.join(root, 'package.json'),
+        `${JSON.stringify({
+          dependencies: {
+            '@carlinacms/module-booking': '0.11.0',
+            '@carlinacms/sveltekit': '0.11.0',
+            svelte: '5.60.2'
+          },
+          devDependencies: { '@carlinacms/cli': '0.11.0' }
+        })}\n`
+      );
+      const setting = carlinaCms().config({ root });
+      expect(setting.optimizeDeps.exclude).toEqual(
+        expect.arrayContaining([
+          '@carlinacms/sveltekit',
+          '@carlinacms/module-booking'
+        ])
+      );
+      expect(setting.optimizeDeps.exclude).not.toContain('@carlinacms/cli');
+      expect(setting.optimizeDeps.exclude).not.toContain('svelte');
+      expect(setting.ssr.noExternal).toEqual(
+        expect.arrayContaining([
+          'orderedmap',
+          '@carlinacms/sveltekit',
+          '@carlinacms/module-booking'
+        ])
+      );
+      // Vite merges the plugin's lists into the site's own settings.
+      const merged = mergeConfig(
+        {
+          optimizeDeps: { exclude: ['legacy-package'] },
+          ssr: { noExternal: ['site-own-package'] }
+        },
+        setting
+      );
+      expect(merged.optimizeDeps.exclude).toEqual(
+        expect.arrayContaining(['legacy-package', '@carlinacms/sveltekit'])
+      );
+      expect(merged.ssr.noExternal).toEqual(
+        expect.arrayContaining(['site-own-package', '@carlinacms/sveltekit'])
+      );
+      for (const noExternal of [true, /^site-/, 'site-own-package'] as const) {
+        const own = mergeConfig({ ssr: { noExternal } }, setting).ssr
+          .noExternal;
+        if (noExternal === true) expect(own).toBe(true);
+        else expect(own).toEqual(expect.arrayContaining([noExternal]));
+      }
+      expect(setting.ssr.noExternal).toContainEqual(/^prosemirror-/);
+      const [scanner] = setting.optimizeDeps.rolldownOptions.plugins as {
+        resolveId: (
+          id: string,
+          importer: string
+        ) => { id: string; external: boolean } | undefined;
+      }[];
+      expect(
+        scanner.resolveId(
+          './ThemeToggle.svelte',
+          `${root}/node_modules/@carlinacms/sveltekit/src/components/admin/AdminShell.svelte?id=0`
+        )
+      ).toMatchObject({ external: true });
+      expect(
+        scanner.resolveId('./Local.svelte', `${root}/src/App.svelte`)
+      ).toBeUndefined();
+
+      // Vite passes the site's own settings, whatever their shape.
+      for (const noExternal of [true, /^site-/, 'site-own-package']) {
+        const site = { root, ssr: { noExternal } } as { root: string };
+        expect(carlinaCms().config(site).ssr.noExternal).toEqual(
+          setting.ssr.noExternal
+        );
+      }
+
+      const plugin = carlinaCms();
+      plugin.config({ root });
+      expect(plugin.configEnvironment().optimizeDeps.exclude).toEqual(
+        expect.arrayContaining([
+          '@carlinacms/sveltekit',
+          '@carlinacms/module-booking'
+        ])
+      );
+
+      await rm(path.join(root, 'package.json'));
+      expect(carlinaCms().config({ root }).optimizeDeps.exclude).toContain(
+        '@carlinacms/sveltekit'
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('packs each package changelog', async () => {
+    for (const root of await releaseTrainPackageRoots()) {
+      const item = await manifest(root);
+      expect(item.files, item.name).toContain('CHANGELOG.md');
+      expect(
+        await readFile(path.join(root, 'CHANGELOG.md'), 'utf8')
+      ).not.toHaveLength(0);
     }
   });
 

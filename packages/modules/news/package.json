@@ -10,7 +10,8 @@
   },
   "files": [
     "src",
-    "migrations"
+    "migrations",
+    "CHANGELOG.md"
   ],
   "repository": {
     "type": "git",
