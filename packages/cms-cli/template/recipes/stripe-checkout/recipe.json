@@ -83,5 +83,6 @@
     {
       "target": "src/routes/booking/payment/complete/+page.server.ts"
     }
-  ]
+  ],
+  "retiredFiles": ["src/lib/site/server/booking-payment-return-locale.ts"]
 }

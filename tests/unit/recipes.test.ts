@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import {
   access,
   cp,
+  mkdir,
   mkdtemp,
   readFile,
   readdir,
@@ -18,6 +19,7 @@ import {
   inspectRecipes,
   loadRecipeCatalogue,
   recipesForName,
+  recordedRecipeDifferences,
   renderRecipeSet,
   resolveRecipeSet,
   SEAM_FILES
@@ -695,6 +697,60 @@ describe('the command line', () => {
       );
       expect(forced.stdout).toContain('@carlinacms/old-contracts');
       expect(await readFile(edited, 'utf8')).not.toContain('// site edit');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reports a recipe file an earlier release wrote and the current recipes do not', async () => {
+    const { root, target } = await starter();
+    try {
+      const cli = path.join(packageDirectory, 'src/cli.mjs');
+      await run(process.execPath, [
+        cli,
+        'add',
+        'stripe-checkout',
+        '--cwd',
+        target
+      ]);
+      const retired = 'src/lib/site/server/booking-payment-return-locale.ts';
+      const retiredPath = path.join(target, retired);
+      await mkdir(path.dirname(retiredPath), { recursive: true });
+      await writeFile(
+        retiredPath,
+        'export const uniqueBookingPaymentReturnLocale = () => undefined;\n'
+      );
+      // A site from before the output record: only the file is evidence.
+      const manifestPath = path.join(target, 'package.json');
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+      delete manifest.carlinacms.recipeOutput;
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+      const added = await run(process.execPath, [
+        cli,
+        'add',
+        'stripe-checkout',
+        '--force',
+        '--cwd',
+        target
+      ]);
+      expect(added.stdout).toContain(
+        `No longer written by the refreshed recipes (not deleted): ${retired}`
+      );
+      expect(added.stdout).toContain(
+        'can be removed once the site no longer imports it'
+      );
+      expect(await readFile(retiredPath, 'utf8')).toContain(
+        'uniqueBookingPaymentReturnLocale'
+      );
+
+      const upgraded = await recordedRecipeDifferences({
+        projectDirectory: target,
+        packageDirectory,
+        platformVersion,
+        packageManifest: JSON.parse(await readFile(manifestPath, 'utf8'))
+      });
+      expect(upgraded.retiredFiles.map((file) => file.path)).toContain(retired);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

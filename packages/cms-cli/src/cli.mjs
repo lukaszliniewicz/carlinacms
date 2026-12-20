@@ -364,8 +364,8 @@ async function upgrade(flags) {
           packageDirectory,
           platformVersion: cliManifest.version,
           packageManifest: manifest
-        }).catch(() => ({ ids: [], files: [] }))
-      : { ids: [], files: [] };
+        }).catch(() => ({ ids: [], files: [], retiredFiles: [] }))
+      : { ids: [], files: [], retiredFiles: [] };
   const addedDependencies = new Set();
   for (const name of new Set([
     ...(sourcePlan?.importedPackages ?? []),
@@ -457,6 +457,17 @@ async function upgrade(flags) {
     );
   } else if (recipeRefresh.ids.length > 0) {
     console.log('= Recorded recipe files match this CLI’s recipe output.');
+  }
+  if (recipeRefresh.retiredFiles.length > 0) {
+    console.log(
+      `! ${recipeRefresh.retiredFiles.length} recipe file${
+        recipeRefresh.retiredFiles.length === 1 ? '' : 's'
+      } this CLI’s recipes no longer write:`
+    );
+    for (const file of recipeRefresh.retiredFiles) {
+      console.log(`  ${file.path}`);
+    }
+    console.log('  Each can be removed once the site no longer imports it.');
   }
   console.log('Database migrations will not be executed by this command.');
 
@@ -1393,7 +1404,7 @@ async function addCommand(positionals, flags) {
   }
   if (result.retiredFiles.length > 0) {
     console.log(
-      `No longer written by the refreshed recipes (not deleted): ${result.retiredFiles.join(', ')}.`
+      `No longer written by the refreshed recipes (not deleted): ${result.retiredFiles.join(', ')}. Each can be removed once the site no longer imports it.`
     );
   }
   // A dependency the recipes stopped declaring may still be imported by the
