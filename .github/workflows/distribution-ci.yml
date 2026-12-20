@@ -93,6 +93,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash quality/install-tools.sh
+      # The starter check opens the generated admin under `vite dev`.
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm starter:verify:crm-consent-booking-payments-stripe-checkout-calendar
 
   packed-consumer:
@@ -133,6 +135,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm packages:verify
       - run: bash quality/install-tools.sh
+      # The starter check opens the generated admin under `vite dev`.
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm starter:verify
 
   platform:
