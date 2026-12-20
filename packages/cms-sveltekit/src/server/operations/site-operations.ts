@@ -15,6 +15,26 @@ import {
 } from '@carlinacms/sveltekit/server/presentation-service';
 import { getCoreSiteOverview } from '@carlinacms/sveltekit/server/site-configuration-service';
 import {
+  createLocale,
+  getLocaleMessages,
+  listLocaleAdministration,
+  updateLocale,
+  updateLocaleMessages
+} from '@carlinacms/sveltekit/server/locale-admin-service';
+import {
+  createNavigationItem,
+  deleteNavigationItem,
+  listNavigation,
+  reorderNavigation,
+  updateNavigationItem
+} from '@carlinacms/sveltekit/server/navigation-service';
+import {
+  createRedirect,
+  deleteRedirect,
+  listRedirects,
+  updateRedirect
+} from '@carlinacms/sveltekit/server/redirect-service';
+import {
   inviteUser,
   listUsers,
   updateUserAccess,
@@ -73,6 +93,66 @@ export interface SiteOperationContract {
   'site-seo.update': {
     input: { payload: SiteSeoPayload; lockVersion: number };
     result: Awaited<ReturnType<typeof updateSiteSeoSettings>>;
+  };
+  'navigation.read': {
+    input: { locale?: string; area?: string };
+    result: Awaited<ReturnType<typeof listNavigation>>;
+  };
+  'navigation.item.add': {
+    input: Record<string, unknown>;
+    result: Awaited<ReturnType<typeof createNavigationItem>>;
+  };
+  'navigation.item.update': {
+    input: { id: string; input: Record<string, unknown> };
+    result: Awaited<ReturnType<typeof updateNavigationItem>>;
+  };
+  'navigation.item.move': {
+    input: {
+      locale: string;
+      area: string;
+      items: Array<{ id: string; lockVersion: number }>;
+    };
+    result: Awaited<ReturnType<typeof reorderNavigation>>;
+  };
+  'navigation.item.remove': {
+    input: { id: string; lockVersion: number };
+    result: Awaited<ReturnType<typeof deleteNavigationItem>>;
+  };
+  'locale.list': {
+    input: Record<string, never>;
+    result: Awaited<ReturnType<typeof listLocaleAdministration>>;
+  };
+  'locale.messages.read': {
+    input: { locale: string };
+    result: Awaited<ReturnType<typeof getLocaleMessages>>;
+  };
+  'locale.create': {
+    input: Record<string, unknown>;
+    result: Awaited<ReturnType<typeof createLocale>>;
+  };
+  'locale.update': {
+    input: { code: string; input: Record<string, unknown> };
+    result: Awaited<ReturnType<typeof updateLocale>>;
+  };
+  'locale.messages.update': {
+    input: { locale: string; input: Record<string, unknown> };
+    result: Awaited<ReturnType<typeof updateLocaleMessages>>;
+  };
+  'redirect.list': {
+    input: Record<string, never>;
+    result: Awaited<ReturnType<typeof listRedirects>>;
+  };
+  'redirect.create': {
+    input: Record<string, unknown>;
+    result: Awaited<ReturnType<typeof createRedirect>>;
+  };
+  'redirect.update': {
+    input: { id: string; input: Record<string, unknown> };
+    result: Awaited<ReturnType<typeof updateRedirect>>;
+  };
+  'redirect.remove': {
+    input: { id: string; lockVersion: number };
+    result: Awaited<ReturnType<typeof deleteRedirect>>;
   };
   'user.list': {
     input: Record<string, never>;
@@ -193,6 +273,109 @@ export function createSiteOperationRegistrations() {
           input.lockVersion,
           siteActor(context)
         )
+    },
+    {
+      id: 'navigation.read',
+      handler: ({
+        locale,
+        area
+      }: SiteOperationContract['navigation.read']['input']) =>
+        listNavigation(locale, area)
+    },
+    {
+      id: 'navigation.item.add',
+      handler: (
+        input: SiteOperationContract['navigation.item.add']['input'],
+        context: OperationContext
+      ) => createNavigationItem(input, siteActor(context))
+    },
+    {
+      id: 'navigation.item.update',
+      handler: (
+        { id, input }: SiteOperationContract['navigation.item.update']['input'],
+        context: OperationContext
+      ) => updateNavigationItem(id, input, siteActor(context))
+    },
+    {
+      id: 'navigation.item.move',
+      handler: (
+        {
+          locale,
+          area,
+          items
+        }: SiteOperationContract['navigation.item.move']['input'],
+        context: OperationContext
+      ) => reorderNavigation(locale, area, items, siteActor(context))
+    },
+    {
+      id: 'navigation.item.remove',
+      handler: (
+        {
+          id,
+          lockVersion
+        }: SiteOperationContract['navigation.item.remove']['input'],
+        context: OperationContext
+      ) => deleteNavigationItem(id, lockVersion, siteActor(context))
+    },
+    {
+      id: 'locale.list',
+      handler: () => listLocaleAdministration()
+    },
+    {
+      id: 'locale.messages.read',
+      handler: ({
+        locale
+      }: SiteOperationContract['locale.messages.read']['input']) =>
+        getLocaleMessages(locale)
+    },
+    {
+      id: 'locale.create',
+      handler: (
+        input: SiteOperationContract['locale.create']['input'],
+        context: OperationContext
+      ) => createLocale(input, siteActor(context))
+    },
+    {
+      id: 'locale.update',
+      handler: (
+        { code, input }: SiteOperationContract['locale.update']['input'],
+        context: OperationContext
+      ) => updateLocale(code, input, siteActor(context))
+    },
+    {
+      id: 'locale.messages.update',
+      handler: (
+        {
+          locale,
+          input
+        }: SiteOperationContract['locale.messages.update']['input'],
+        context: OperationContext
+      ) => updateLocaleMessages(locale, input, siteActor(context))
+    },
+    {
+      id: 'redirect.list',
+      handler: () => listRedirects()
+    },
+    {
+      id: 'redirect.create',
+      handler: (
+        input: SiteOperationContract['redirect.create']['input'],
+        context: OperationContext
+      ) => createRedirect(input, siteActor(context))
+    },
+    {
+      id: 'redirect.update',
+      handler: (
+        { id, input }: SiteOperationContract['redirect.update']['input'],
+        context: OperationContext
+      ) => updateRedirect(id, input, siteActor(context))
+    },
+    {
+      id: 'redirect.remove',
+      handler: (
+        { id, lockVersion }: SiteOperationContract['redirect.remove']['input'],
+        context: OperationContext
+      ) => deleteRedirect(id, lockVersion, siteActor(context))
     },
     {
       id: 'user.list',

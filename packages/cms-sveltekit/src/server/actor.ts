@@ -6,4 +6,6 @@ export type SiteActor = {
   ipAddress: string;
   apiKeyId?: string;
   surface: 'admin' | 'rest' | 'mcp';
+  /** Set when the caller stated the operator authorised this exact action. */
+  operatorAttested?: true;
 };

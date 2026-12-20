@@ -42,7 +42,7 @@ import {
   createCredentialOperationRegistrations,
   createServerOperationRegistry
 } from '@carlinacms/sveltekit/server/operations';
-import { mediaAdminActions } from '@carlinacms/media/server/routes';
+import { createMediaAdminActions } from '@carlinacms/media/server/routes';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
 const actor: SiteActor = {
@@ -224,7 +224,10 @@ describe('menu, redirect and media producers without a database', () => {
   });
 
   it('codes choosing no file in the media library', async () => {
-    const result = (await mediaAdminActions.upload(formEvent() as never)) as {
+    const actions = createMediaAdminActions({
+      invoke: vi.fn()
+    } as never);
+    const result = (await actions.upload(formEvent() as never)) as {
       status?: number;
       data?: { code?: string; success?: boolean };
     };

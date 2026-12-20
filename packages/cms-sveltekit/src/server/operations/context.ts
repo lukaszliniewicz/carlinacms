@@ -103,8 +103,9 @@ export type OperationContext =
       readonly principal: ApiOperationPrincipal;
       readonly idempotencyKey?: string;
       /**
-       * Set when the call passed the MCP operator-attestation check, so audit
-       * records can say an agent asserted the person's authorisation.
+       * Set when the call passed the operator-attestation check (the MCP
+       * tool input or the attested REST body), so audit records can say the
+       * caller asserted the person's authorisation.
        */
       readonly operatorAttested?: true;
     }

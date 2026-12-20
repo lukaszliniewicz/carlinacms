@@ -286,6 +286,180 @@ listed framework tool is registered. Prefer a registry operation for new
 behaviour; a hand-written framework tool is for behaviour that has no
 registry operation behind it yet.
 
+### A worked operation definition
+
+This is the complete shape of one operation, copied from the engine's
+`brand.read` and `site-seo.update` declarations. A site module declares its
+own operations the same way, with its own module id and paths.
+
+```ts
+// notes/src/definition.ts
+import { CMS_ENGINE_VERSION, type CmsModule } from '@carlinacms/core/cms-registry';
+
+export const notesCmsModule = {
+  id: 'notes',
+  label: 'Notes',
+  version: '1.0.0',
+  engineVersion: '^' + CMS_ENGINE_VERSION,
+  operations: [
+    {
+      id: 'notes.read',
+      moduleId: 'notes',
+      kind: 'query',
+      description: 'Read one note and its current lock version.',
+      policy: {
+        audiences: ['staff', 'api'],
+        role: 'editor',
+        scopes: ['content:read'],
+        sideEffect: 'none',
+        idempotency: 'none',
+        optimisticLock: false,
+        dataClassification: 'internal',
+        automation: 'automatic'
+      },
+      adapters: {
+        rest: {
+          method: 'GET',
+          path: '/api/v1/notes/{id}',
+          operationId: 'getNote'
+        },
+        mcp: { name: 'get_note', title: 'Get note' },
+        ui: { actions: ['admin.page-editor#load'] }
+      }
+    },
+    {
+      id: 'notes.create',
+      moduleId: 'notes',
+      kind: 'command',
+      description: 'Create a note draft with optimistic locking.',
+      policy: {
+        audiences: ['staff', 'api'],
+        role: 'editor',
+        scopes: ['content:write'],
+        sideEffect: 'draft',
+        idempotency: 'required',
+        optimisticLock: false,
+        dataClassification: 'internal',
+        automation: 'automatic',
+        audit: { action: 'note.create', entityType: 'note' }
+      },
+      adapters: {
+        rest: {
+          method: 'POST',
+          path: '/api/v1/notes',
+          operationId: 'createNote'
+        },
+        mcp: { name: 'create_note', title: 'Create note' }
+      }
+    }
+  ]
+} satisfies CmsModule;
+```
+
+The REST and MCP adapters validate with the same shared schemas, and the
+handler's return type is the output contract:
+
+```ts
+// notes/src/contracts.ts
+import { z } from 'zod';
+import { idSchema } from '@carlinacms/sveltekit/server/api/contracts';
+
+export const noteIdInputSchema = z.object({ id: idSchema }).strict();
+export const createNoteBodySchema = z
+  .object({ title: z.string().min(1).max(200) })
+  .strict();
+
+export type NotesOperationContract = {
+  'notes.read': {
+    input: z.infer<typeof noteIdInputSchema>;
+    result: { ok: true; status: 200; data: Note } | NoteFailure;
+  };
+  'notes.create': {
+    input: z.infer<typeof createNoteBodySchema>;
+    result: { ok: true; status: 201; data: Note } | NoteFailure;
+  };
+};
+```
+
+Bind each operation id to one handler. The handler receives the validated
+input and the operation context, which carries the authenticated principal
+and the surface; map that to the actor your service expects.
+
+```ts
+// notes/src/server/operations.ts
+import type { OperationRegistration } from '@carlinacms/sveltekit/server/operations';
+import { operationActor } from '@carlinacms/sveltekit/server/operations';
+
+export const notesOperationHandlers: OperationRegistration[] = [
+  {
+    id: 'notes.read',
+    handler: ({ id }) => readNote(id)
+  },
+  {
+    id: 'notes.create',
+    handler: async (input, context) => {
+      const actor = operationActor(context);
+      return createNote(input, {
+        userId: actor.userId,
+        isAdmin: actor.isAdmin,
+        ipAddress: actor.ipAddress,
+        surface: context.surface === 'mcp' ? 'mcp' : 'rest'
+      });
+    }
+  }
+];
+```
+
+Register the module and its handlers once, in the site's operation registry.
+A module contribution returns the same registrations from its `operations`
+hook, which `composeSite` adds to the site registry:
+
+```ts
+const cmsRegistry = createCmsRegistry({
+  engineVersion: CMS_ENGINE_VERSION,
+  modules: [coreCmsModule, notesCmsModule]
+});
+
+export const operationRegistry = createServerOperationRegistry(cmsRegistry, [
+  ...createPageOperationRegistrations(
+    undefined,
+    decoratePage,
+    loadSeoContext,
+    cmsRegistry
+  ),
+  ...notesOperationHandlers
+]);
+```
+
+Mount the REST route from the site's API route with the engine's adapter
+helpers, or return it from the module's REST factory and pass it as
+`moduleRoutes`; mount the MCP tool through `registerMcpOperation`, which
+checks the policy again before the tool is offered. The engine's
+`createEngineApiRoutes` mounts the core adapters and adds their operation ids
+to the OpenAPI manifest.
+
+When a transport cannot carry the operation, give it a specific reason
+instead of inventing a route. `media.upload` is the worked example: the v1
+REST profile has no convention for a binary body, so it names the existing
+administration media route and leaves agents on MCP.
+
+```ts
+adapters: {
+  mcp: { name: 'upload_media', title: 'Upload media' },
+  omitted: {
+    rest: 'The v1 REST profile has no convention for a binary body; editors upload through the existing administration media route (POST admin/media), and agents upload through MCP.'
+  }
+}
+```
+
+An operation that permanently deletes or merges adds
+`policy.attestation: 'operator'`, `automation: 'human-confirmed'` and a
+reason. Its MCP input schema declares `operatorAttested: z.literal(true)`;
+its REST body does the same and passes `{ operatorAttested: true }` in the
+operation context. `media.delete` and
+`packages/cms-sveltekit/src/server/operations/media-operations.ts` show the
+whole path.
+
 OpenAPI lists mounted REST adapters only. Extend
 `DEFAULT_PROFILE_REST_OPERATION_IDS` when corresponding routes are actually
 mounted. The core page operations are mounted under `/api/v1` by the default

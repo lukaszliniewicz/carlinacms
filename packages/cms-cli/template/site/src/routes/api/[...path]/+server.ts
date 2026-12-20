@@ -11,5 +11,5 @@ export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = createApiRouter([
     siteDefinition,
     mcp: createSiteMcpHandler(siteDefinition)
   }),
-  ...createMediaApiRoutes()
+  ...createMediaApiRoutes(getOperationRegistry())
 ]);

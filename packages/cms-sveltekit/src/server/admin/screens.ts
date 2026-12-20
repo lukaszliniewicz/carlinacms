@@ -15,7 +15,10 @@ import {
   loadAdminCollection,
   loadAdminCollectionRecord
 } from './collections';
-import { adminNavigationActions, loadAdminNavigation } from './navigation';
+import {
+  createAdminNavigationActions,
+  loadAdminNavigation
+} from './navigation';
 import {
   createAdminPageActions,
   createAdminPageEditorActions,
@@ -33,8 +36,8 @@ import {
   loadAdminTheme
 } from './presentation';
 import { loadAdminDashboard } from './profile';
-import { adminRedirectActions, loadAdminRedirects } from './redirects';
-import { adminLanguageActions, loadAdminLanguages } from './languages';
+import { createAdminRedirectActions, loadAdminRedirects } from './redirects';
+import { createAdminLanguageActions, loadAdminLanguages } from './languages';
 import type {
   AdminScreen,
   AdminScreenAction,
@@ -235,20 +238,20 @@ export function createEngineAdminScreens(
     {
       id: ids.navigation,
       path: 'navigation',
-      load: (event) => loadAdminNavigation(event),
-      actions: actionsOf(adminNavigationActions)
+      load: (event) => loadAdminNavigation(event, registry),
+      actions: actionsOf(createAdminNavigationActions(registry))
     },
     {
       id: ids.languages,
       path: 'languages',
-      load: (event) => loadAdminLanguages(event),
-      actions: actionsOf(adminLanguageActions)
+      load: (event) => loadAdminLanguages(event, registry),
+      actions: actionsOf(createAdminLanguageActions(registry))
     },
     {
       id: ids.redirects,
       path: 'redirects',
-      load: (event) => loadAdminRedirects(event),
-      actions: actionsOf(adminRedirectActions)
+      load: (event) => loadAdminRedirects(event, registry),
+      actions: actionsOf(createAdminRedirectActions(registry))
     },
     {
       id: ids.users,

@@ -3,7 +3,10 @@ import {
   getSiteConfiguration,
   getSiteLocales
 } from '@carlinacms/sveltekit/server/locale';
-import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
+import {
+  requireEditor,
+  requirePublisher
+} from '@carlinacms/sveltekit/server/permissions';
 import {
   operationContextFromEditor,
   type ServerOperationRegistry
@@ -196,7 +199,7 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
     },
 
     archive: async ({ request, locals, getClientAddress }: any) => {
-      const access = requireEditor(locals);
+      const access = requirePublisher(locals);
       if (!access.canPublish) {
         return fail(403, {
           success: false,
@@ -220,7 +223,7 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
     },
 
     unpublish: async ({ request, locals, getClientAddress }: any) => {
-      const access = requireEditor(locals);
+      const access = requirePublisher(locals);
       if (!access.canPublish) {
         return fail(403, {
           success: false,
@@ -244,7 +247,7 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
     },
 
     schedule: async ({ request, locals, getClientAddress }: any) => {
-      const access = requireEditor(locals);
+      const access = requirePublisher(locals);
       if (!access.canPublish) {
         return fail(403, {
           success: false,
@@ -281,7 +284,7 @@ export function createNewsAdminActions(registry: ServerOperationRegistry) {
     },
 
     cancelSchedule: async ({ request, locals, getClientAddress }: any) => {
-      const access = requireEditor(locals);
+      const access = requirePublisher(locals);
       if (!access.canPublish) {
         return fail(403, {
           success: false,

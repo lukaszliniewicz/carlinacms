@@ -58,6 +58,7 @@ import {
 } from './editable-surface-operations';
 import { createSiteOperationRegistrations } from './site-operations';
 import { createCredentialOperationRegistrations } from './credential-operations';
+import { createMediaOperationRegistrations } from './media-operations';
 
 type PageIdInput = { pageId: string };
 type PageSeoPreviewInput = PageIdInput & {
@@ -293,6 +294,7 @@ export function createPageOperationRegistrations(
   return [
     ...createSiteOperationRegistrations(),
     ...createCredentialOperationRegistrations(),
+    ...createMediaOperationRegistrations(),
     ...createCollectionOperationRegistrations(cmsRegistry),
     {
       id: 'page.list',

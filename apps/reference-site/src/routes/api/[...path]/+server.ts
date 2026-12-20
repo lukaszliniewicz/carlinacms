@@ -11,5 +11,5 @@ export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = createApiRouter([
     siteDefinition: northstarSiteDefinition,
     mcp: createNorthstarCmsMcpHandler(northstarSiteDefinition)
   }),
-  ...createMediaApiRoutes()
+  ...createMediaApiRoutes(getOperationRegistry())
 ]);

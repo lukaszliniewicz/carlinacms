@@ -509,11 +509,25 @@ It also mounts the global presentation and user-administration adapters:
 - `GET|PUT /api/v1/site/brand`;
 - `GET|PUT /api/v1/site/theme` plus validation and revision routes;
 - `GET|PUT /api/v1/site/seo`;
+- `GET /api/v1/site/navigation`, `POST /api/v1/site/navigation/items`,
+  `PATCH|DELETE /api/v1/site/navigation/items/{id}` and
+  `PUT /api/v1/site/navigation/order`;
+- `GET|POST /api/v1/site/locales`, `PATCH /api/v1/site/locales/{code}` and
+  `GET|PUT /api/v1/site/locales/{code}/messages`;
+- `GET|POST /api/v1/site/redirects` and
+  `PATCH|DELETE /api/v1/site/redirects/{id}`;
+- `GET /api/v1/media`, `GET|PATCH|DELETE /api/v1/media/{id}` and the
+  Openverse search and import routes;
 - `GET|POST /api/v1/users` and `PATCH /api/v1/users/{id}`.
 
 The matching administrator screens live at `/admin/brand`, `/admin/theme`,
-and `/admin/seo`; the users screen uses the same provisioning operations.
-These endpoints are engine mounts over the operation registry. Keep the
+`/admin/seo`, `/admin/navigation`, `/admin/languages`, `/admin/redirects`
+and `/admin/media`; the users screen uses the same provisioning operations.
+These endpoints are engine mounts over the operation registry. Navigation,
+language and redirect commands are administrator operations with
+`site:write`, and deleting media is an administrator operation with
+`content:delete` and an operator attestation. Their reads stay editor level
+so an agent writing content can read the current configuration. Keep the
 default paths or document equivalent mounts so diagnostics and agent
 discovery remain accurate.
 

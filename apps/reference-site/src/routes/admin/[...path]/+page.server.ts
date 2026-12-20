@@ -19,7 +19,7 @@ export const { load, actions } = createAdminRouter([
         (data as NorthstarEditorData).modules?.northstar?.featureGrid
     }
   }),
-  ...createMediaAdminScreens(),
+  ...createMediaAdminScreens(getOperationRegistry()),
   ...createAgentAccessAdminScreens(
     northstarSiteDefinition,
     getOperationRegistry()

@@ -1,58 +1,71 @@
 import type { AdminScreen } from '@carlinacms/sveltekit/server/admin/router';
 import type { ApiRoute, ApiRouteHandler } from '@carlinacms/agent/router';
+import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import { engineAdminScreenIds } from '@carlinacms/sveltekit/admin/screen-ids';
 import {
+  createMediaAdminActions,
   importOpenverseFromAdmin,
   listMediaForPicker,
   loadMediaAdmin,
-  mediaAdminActions,
   previewOpenverseFromAdmin,
   searchOpenverseFromAdmin,
   updateMediaFromAdmin,
   uploadMediaForPicker
 } from './routes';
 
-const handler = (
-  route: (event: any) => Response | Promise<Response>
-): ApiRouteHandler => route;
+const handler =
+  (registry: ServerOperationRegistry) =>
+  (
+    route: (
+      event: any,
+      registry: ServerOperationRegistry
+    ) => Response | Promise<Response>
+  ): ApiRouteHandler =>
+  (event) =>
+    route(event, registry);
 
 /** The media library screen, mounted by the engine's administration router. */
-export function createMediaAdminScreens(): AdminScreen[] {
+export function createMediaAdminScreens(
+  registry: ServerOperationRegistry
+): AdminScreen[] {
   return [
     {
       id: engineAdminScreenIds.media,
       path: 'media',
       load: (event) => loadMediaAdmin(event),
-      actions: mediaAdminActions as AdminScreen['actions']
+      actions: createMediaAdminActions(registry) as AdminScreen['actions']
     }
   ];
 }
 
 /** The editor's media and Openverse endpoints, mounted by the API router. */
-export function createMediaApiRoutes(): ApiRoute[] {
+export function createMediaApiRoutes(
+  registry: ServerOperationRegistry
+): ApiRoute[] {
+  const route = handler(registry);
   return [
     {
       path: 'admin/media',
       methods: {
-        GET: handler(listMediaForPicker),
-        POST: handler(uploadMediaForPicker)
+        GET: route(listMediaForPicker),
+        POST: route(uploadMediaForPicker)
       }
     },
     {
       path: 'admin/media/[id]',
-      methods: { PATCH: handler(updateMediaFromAdmin) }
+      methods: { PATCH: route(updateMediaFromAdmin) }
     },
     {
       path: 'admin/media/openverse/search',
-      methods: { POST: handler(searchOpenverseFromAdmin) }
+      methods: { POST: route(searchOpenverseFromAdmin) }
     },
     {
       path: 'admin/media/openverse/import',
-      methods: { POST: handler(importOpenverseFromAdmin) }
+      methods: { POST: route(importOpenverseFromAdmin) }
     },
     {
       path: 'admin/media/openverse/preview/[id]',
-      methods: { GET: handler(previewOpenverseFromAdmin) }
+      methods: { GET: (event) => previewOpenverseFromAdmin(event as never) }
     }
   ];
 }

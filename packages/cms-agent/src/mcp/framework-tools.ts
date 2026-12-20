@@ -29,38 +29,6 @@ export const frameworkMcpTools = Object.freeze({
       'Discovery only: it describes the supported page blocks instead of acting on content, so it has no registry operation behind it.'
   },
 
-  // Media reads.
-  search_openverse_images: {
-    reason:
-      'It reads from the external Openverse service and changes nothing in the media library, so it has no registry operation behind it.'
-  },
-  list_media: {
-    reason:
-      'It is not yet a registry operation and only reads the media library through the media service.'
-  },
-  get_media: {
-    reason:
-      'It is not yet a registry operation and only reads one media asset through the media service.'
-  },
-
-  // Media writes, guarded by the media write scope and the services below.
-  import_openverse_image: {
-    reason:
-      'It is not yet a registry operation; the handler passes the actor to the import service, which downloads and validates the file itself.'
-  },
-  upload_media: {
-    reason:
-      'It is not yet a registry operation; the handler passes the actor to the upload service, which validates the file itself.'
-  },
-  update_media: {
-    reason:
-      'It is not yet a registry operation; the media service checks the lock version itself.'
-  },
-  delete_media: {
-    reason:
-      'It is not yet a registry operation; registration requires an administrator credential and the service checks administrator rights and the lock version itself.'
-  },
-
   // Maintenance and audit reads.
   get_maintenance_status: {
     reason:
@@ -79,26 +47,7 @@ export const frameworkMcpTools = Object.freeze({
       'It is not yet a registry operation; registration requires an administrator credential and the service only reads audit events.'
   },
 
-  // Site reads.
-  list_navigation: {
-    reason:
-      'It is not yet a registry operation and only reads navigation through the navigation service.'
-  },
-  list_redirects: {
-    reason:
-      'It is not yet a registry operation and only reads redirects through the redirect service.'
-  },
-  list_locales: {
-    reason:
-      'It is not yet a registry operation and only reads languages and readiness through the locale administration service.'
-  },
-  get_locale_messages: {
-    reason:
-      'It is not yet a registry operation and only reads one language message catalog through the locale administration service.'
-  },
-
-  // Site writes. Registration requires the site write scope and an
-  // administrator credential; the services below re-check rights as noted.
+  // Site writes that have no administration screen of their own.
   retry_failed_job: {
     reason:
       'It is not yet a registry operation; the service checks administrator rights and matches the expected updatedAt timestamp itself.'
@@ -108,46 +57,6 @@ export const frameworkMcpTools = Object.freeze({
       'It is not yet a registry operation; the service checks administrator rights itself and the handler defaults to a dry run.'
   },
   update_site_configuration: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  add_navigation_item: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights itself.'
-  },
-  update_navigation_item: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  reorder_navigation: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and every item lock version itself.'
-  },
-  remove_navigation_item: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  add_redirect: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights itself.'
-  },
-  update_redirect: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  remove_redirect: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  add_locale: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the configuration lock version itself.'
-  },
-  update_locale: {
-    reason:
-      'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
-  },
-  update_locale_messages: {
     reason:
       'It is not yet a registry operation; the service checks administrator rights and the lock version itself.'
   },

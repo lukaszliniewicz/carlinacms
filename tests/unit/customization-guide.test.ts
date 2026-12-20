@@ -10,9 +10,11 @@ describe('customization guide consumer recipes', () => {
       path.join(root, 'docs/implementation-authoring.md'),
       'utf8'
     );
-    const recipes = [...source.matchAll(/```ts\n([\s\S]*?)\n```/gu)].map(
-      (match) => match[1]
-    );
+    const recipes = [...source.matchAll(/```ts\n([\s\S]*?)\n```/gu)]
+      .map((match) => match[1])
+      .filter((block) =>
+        /export const (?:homeCopy|callToActionBlock|theme)\b/u.test(block)
+      );
     expect(recipes).toHaveLength(3);
     const scratch = path.join(root, '.temp/maintenance');
     await mkdir(scratch, { recursive: true });

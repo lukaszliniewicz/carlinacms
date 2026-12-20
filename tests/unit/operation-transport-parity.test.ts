@@ -5,6 +5,10 @@ import {
   type CmsModule
 } from '@carlinacms/core/cms-registry';
 import { ADMINISTRATOR_API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
+import {
+  AGENT_SCOPE_PROFILES,
+  DEFAULT_AGENT_SCOPES
+} from '@carlinacms/sveltekit/server/api/scopes';
 import { coreCmsModule } from '@carlinacms/core/core-module';
 import { bookingCmsModule } from '@carlinacms/module-booking/definition';
 import { calendarCmsModule } from '@carlinacms/module-calendar/definition';
@@ -135,5 +139,20 @@ describe('operation automation parity', () => {
         `${operation.id} administrator scope`
       ).toBe(true);
     }
+  });
+
+  it('keeps content:delete out of every default credential preset', () => {
+    const presets = [
+      { name: 'DEFAULT_AGENT_SCOPES', scopes: DEFAULT_AGENT_SCOPES },
+      ...Object.entries(AGENT_SCOPE_PROFILES).map(([name, scopes]) => ({
+        name,
+        scopes
+      }))
+    ];
+    expect(
+      presets.filter(({ scopes }) =>
+        (scopes as readonly string[]).includes('content:delete')
+      )
+    ).toEqual([]);
   });
 });

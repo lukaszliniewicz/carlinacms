@@ -308,7 +308,9 @@ describe('__SITE_NAME__ CarlinaCMS consumer', () => {
     // Sign-in, recovery, password change, consent and account screens are
     // engine screens served by the administration mount.
     expect(adminMount).toContain('...createEngineAdminScreens({');
-    expect(adminMount).toContain('...createMediaAdminScreens()');
+    expect(adminMount).toContain(
+      '...createMediaAdminScreens(getOperationRegistry())'
+    );
     expect(adminMount).toContain(
       '...createAgentAccessAdminScreens(siteDefinition, getOperationRegistry())'
     );

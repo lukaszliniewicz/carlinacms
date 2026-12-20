@@ -1,5 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
+import {
+  requireAdmin,
+  requireEditor
+} from '@carlinacms/sveltekit/server/permissions';
 import {
   getSiteConfiguration,
   getSiteLocales
@@ -212,7 +215,7 @@ export function createDocumentationAdminActions(
     },
 
     configuration: async ({ request, locals, getClientAddress }: any) => {
-      const access = requireEditor(locals);
+      const access = requireAdmin(locals);
       if (!access.isAdmin) {
         return fail(403, {
           success: false,

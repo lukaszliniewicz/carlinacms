@@ -205,7 +205,8 @@ export async function deleteMediaAsset(
         filename: asset.originalFilename,
         storedFilenames: filenames,
         surface: actor.surface,
-        apiKeyId: actor.apiKeyId
+        apiKeyId: actor.apiKeyId,
+        ...(actor.operatorAttested ? { operatorAttested: true } : {})
       },
       ipAddress: actor.ipAddress
     });
