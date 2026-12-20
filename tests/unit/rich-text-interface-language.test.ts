@@ -98,11 +98,11 @@ describe('the rich text interface in Polish', () => {
     const aside = host.querySelector('aside.element-palette')!;
     expect(aside.getAttribute('lang')).toBe('pl');
     expect(aside.getAttribute('aria-label')).toBe('Dodaj blok');
-    expect(host.textContent).toContain('Paleta bloków');
+    expect(host.textContent).toContain('Zamknij listę bloków');
     expect(host.textContent).toContain('Tekst');
     expect(host.textContent).toContain('Akapit');
     expect(host.textContent).toContain('Zwykły tekst główny.');
-    expect(host.textContent).toContain('Zarządzane');
+    expect(host.textContent).toContain('Automatyczne');
     expect(host.textContent).toContain('Team directory');
     // A data block shows its label in the interface language.
     expect(host.textContent).toContain('Wezwanie do działania');

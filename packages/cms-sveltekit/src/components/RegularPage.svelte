@@ -67,11 +67,13 @@
   import type { HeroPanelValue } from './page-panels/types';
   import { serverTextParts } from '@carlinacms/sveltekit/i18n/server-text';
   import {
+    currentInterfaceLanguage,
     useDefaultLabel,
     useInterfaceFormat,
     useInterfaceText,
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import SiteHeader from './SiteHeader.svelte';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import { editingText } from './editable/editing.text';
@@ -195,7 +197,12 @@
   const heroEnabled = $derived(enabled('hero'));
   const structuredContentEnabled = $derived(enabled('structuredContent'));
   const editorSurfaces = $derived(
-    structuredContentEnabled ? editableSurfaces : []
+    structuredContentEnabled
+      ? localizeSiteLabels(editableSurfaces, currentInterfaceLanguage())
+      : []
+  );
+  const editorDataBlocks = $derived(
+    dataBlocks && localizeSiteLabels(dataBlocks, currentInterfaceLanguage())
   );
   const alternateHref = $derived(
     alternate ? localizedPath(alternate) : undefined
@@ -205,10 +212,9 @@
   const pairedTranslationView = $derived(
     isPairedFrontendTranslationView(editMode, translationMode, page, alternate)
   );
-  const fullEditorPage = $derived(translationTarget ?? page);
-  const fullEditorHref = $derived(
-    adminEditorHref(fullEditorPage, pairedTranslationView)
-  );
+  // The page being edited. In the paired translation view that page is the
+  // translation, so its full editor opens on the translation workspace.
+  const fullEditorHref = $derived(adminEditorHref(page, pairedTranslationView));
   const pageDynamicBlock = $derived(managedBlock);
   const initialPage = untrack(() => page);
   const initialSourcePage = untrack(() => alternate);
@@ -805,7 +811,7 @@
               editorRole={isAdmin ? 'admin' : 'editor'}
               {locales}
               dynamicBlock={pageDynamicBlock}
-              {dataBlocks}
+              dataBlocks={editorDataBlocks}
               heroPreview={{
                 src: heroSrc,
                 alt: heroAlt,
@@ -878,7 +884,7 @@
                   {locale}
                   dynamicBlock={pageDynamicBlock}
                   {managedBlockRenderer}
-                  {dataBlocks}
+                  dataBlocks={editorDataBlocks}
                   allowedBlocks={editorProfile.allowedBlocks}
                   variant="inline"
                   ariaDescribedBy={fieldDescribedBy('bodyHtml')}

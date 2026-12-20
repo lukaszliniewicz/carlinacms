@@ -46,7 +46,7 @@ export const pageEditorText = defineInterfaceText({
     searchVisibility: 'Search visibility',
     bodyBlocks: 'Text and blocks',
     bodyBlocksHelp:
-      'Add paragraphs, headings, lists, media or managed sections as separate blocks. Drag a block by its handle to reorder it; the arrow buttons provide a keyboard-accessible alternative. Use heading level 2 for sections and heading level 3 only within a section at heading level 2.',
+      'Add paragraphs, headings, lists, media or automatic sections, which the site fills in itself, as separate blocks. Drag a block by its handle to reorder it; the arrow buttons provide a keyboard-accessible alternative. Use heading level 2 for sections and heading level 3 only within a section at heading level 2.',
     structuredHeading: 'Page sections',
     structuredHelp: 'These fields fill the sections of this site’s layout.',
     originalSide: 'Original: {language}',
@@ -97,7 +97,7 @@ export const pageEditorText = defineInterfaceText({
     searchVisibility: 'Widoczność w wyszukiwarkach',
     bodyBlocks: 'Tekst i bloki',
     bodyBlocksHelp:
-      'Dodawaj akapity, nagłówki, listy, media lub zarządzane sekcje jako osobne bloki. Przeciągnij blok za uchwyt, aby zmienić jego kolejność; przyciski ze strzałkami zapewniają alternatywę dostępną z klawiatury. Użyj poziomu nagłówka 2 dla sekcji i poziomu 3 tylko wewnątrz sekcji poziomu 2.',
+      'Dodawaj akapity, nagłówki, listy, media lub sekcje automatyczne, które strona wypełnia sama, jako osobne bloki. Przeciągnij blok za uchwyt, aby zmienić jego kolejność; przyciski ze strzałkami zapewniają alternatywę dostępną z klawiatury. Użyj poziomu nagłówka 2 dla sekcji i poziomu 3 tylko wewnątrz sekcji poziomu 2.',
     structuredHeading: 'Sekcje strony',
     structuredHelp: 'Te pola wypełniają sekcje układu tej witryny.',
     originalSide: 'Oryginał: {language}',
@@ -148,7 +148,7 @@ export const pageEditorText = defineInterfaceText({
     searchVisibility: 'Sichtbarkeit in Suchmaschinen',
     bodyBlocks: 'Text und Blöcke',
     bodyBlocksHelp:
-      'Fügen Sie Absätze, Überschriften, Listen, Medien oder verwaltete Abschnitte als separate Blöcke hinzu. Ziehen Sie einen Block an seinem Griff, um ihn neu anzuordnen; die Pfeilschaltflächen bieten eine über die Tastatur zugängliche Alternative. Verwenden Sie Überschriftenebene 2 für Abschnitte und Ebene 3 nur innerhalb eines Abschnitts der Ebene 2.',
+      'Fügen Sie Absätze, Überschriften, Listen, Medien oder automatische Abschnitte, die die Website selbst füllt, als separate Blöcke hinzu. Ziehen Sie einen Block an seinem Griff, um ihn neu anzuordnen; die Pfeilschaltflächen bieten eine über die Tastatur zugängliche Alternative. Verwenden Sie Überschriftenebene 2 für Abschnitte und Ebene 3 nur innerhalb eines Abschnitts der Ebene 2.',
     structuredHeading: 'Seitenabschnitte',
     structuredHelp:
       'Diese Felder füllen die Abschnitte des Layouts dieser Website.',

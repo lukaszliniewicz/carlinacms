@@ -515,11 +515,13 @@ test.describe.serial('browser suite', () => {
 
       const closeFocused = await tabUntilButtonFocused(
         page,
-        'Close block palette',
+        'Close the list of blocks',
         'Tab',
         250
       );
-      expect(closeFocused, 'Close block palette reachable by Tab').toBe(true);
+      expect(closeFocused, 'Close the list of blocks reachable by Tab').toBe(
+        true
+      );
       await page.keyboard.press('Enter');
       await expect(palette).toBeHidden();
     });

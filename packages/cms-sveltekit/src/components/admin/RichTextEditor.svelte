@@ -82,6 +82,7 @@
     TranslationBlockState
   } from '@carlinacms/core/content-types';
   import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
+  import { dataBlockSummary } from '@carlinacms/sveltekit/editor/data-block-summary';
   import { createEditorId } from '@carlinacms/sveltekit/editor/id';
   import { selectedTextRange } from '@carlinacms/sveltekit/editor/selected-text';
   import {
@@ -2369,11 +2370,7 @@
         });
         return;
       }
-      const summary = Object.values(values)
-        .filter((value): value is string => typeof value === 'string')
-        .map((value) => value.trim())
-        .filter(Boolean)
-        .join(' · ');
+      const summary = dataBlockSummary(definition, values);
       preview.textContent =
         summary.length > 160 ? `${summary.slice(0, 159)}…` : summary;
       if (!summary) preview.textContent = td('noPreview');

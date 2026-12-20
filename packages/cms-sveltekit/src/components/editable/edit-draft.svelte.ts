@@ -30,6 +30,7 @@ import {
   type StructuredEditorRole
 } from '@carlinacms/sveltekit/editor/structured-surfaces';
 import {
+  issueFieldLabel,
   issuePathWithin,
   noEditorIssues,
   structuredFieldAnchor,
@@ -655,16 +656,33 @@ export class EditDraft {
     }
     return issues.structured
       .filter((issue) => issuePathWithin(issue.path, field.anchor))
-      .map((issue) =>
-        translateServerText(
+      .map((issue) => {
+        const params = serverTextParts(issue).params;
+        // The message names the field, or the collection item or item field
+        // it concerns, as the editor shows it.
+        const label = issueFieldLabel(
+          issue.path,
+          field.anchor,
+          field.kind === 'collection'
+            ? {
+                label: field.label,
+                itemLabel: field.definition.itemLabel,
+                itemFields: field.definition.fields
+              }
+            : { label: field.label }
+        );
+        return translateServerText(
           {
             message: issue.message,
             code: serverCode('content', issue.code),
-            params: serverTextParts(issue).params
+            params:
+              label && params?.label !== undefined
+                ? { ...params, label }
+                : params
           },
           currentInterfaceLanguage()
-        )
-      );
+        );
+      });
   }
 
   /** Records that a primitive shows this field; returns the release. */

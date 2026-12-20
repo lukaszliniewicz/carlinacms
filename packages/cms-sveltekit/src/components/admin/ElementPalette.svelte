@@ -243,10 +243,7 @@
 {#if open}
   <aside class="element-palette" lang={format.language} aria-label={heading}>
     <header>
-      <div>
-        <span class="eyebrow">{t('eyebrow')}</span>
-        <h2>{heading}</h2>
-      </div>
+      <h2>{heading}</h2>
       <button type="button" onclick={onclose}
         ><X aria-hidden="true" /><span class="visually-hidden"
           >{t('closePalette')}</span

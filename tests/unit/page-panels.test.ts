@@ -130,6 +130,77 @@ describe('the shared page panels', () => {
     ).toBe(true);
   });
 
+  it('brings the new image description when the image changes', async () => {
+    const requests = pendingFetch();
+    stubModalDialogs();
+    const onchange = vi.fn();
+    const target = render(HeroPanel, {
+      value: {
+        mediaId: 'desk',
+        src: '/media/desk',
+        variant: 'split',
+        alt: 'A desk by a window',
+        decorative: false,
+        focalX: 50,
+        focalY: 50
+      },
+      issues: () => [],
+      fallbacks: {},
+      media,
+      onchange
+    });
+    const asset = (id: string, alt: string) => ({
+      id,
+      filename: `${id}.jpg`,
+      mimeType: 'image/jpeg',
+      src: `/media/${id}`,
+      width: 1200,
+      height: 800,
+      focalX: 50,
+      focalY: 50,
+      localizations: { en: alt }
+    });
+    const choose = async (filename: string) => {
+      const sent = requests.length;
+      buttonIn(target, 'Replace hero image')!.click();
+      flushSync();
+      const library = await vi.waitFor(
+        () => {
+          const request = requests
+            .slice(sent)
+            .find((entry) => entry.url.pathname.endsWith('/api/admin/media'));
+          if (!request) throw new Error('No library request yet.');
+          return request;
+        },
+        { timeout: 15_000 }
+      );
+      await library.respond(
+        jsonReply(200, {
+          assets: [asset('garden', 'A garden path'), asset('desk', 'A desk')]
+        })
+      );
+      document
+        .querySelector<HTMLButtonElement>(
+          `button[aria-label="Use: ${filename}"]`
+        )!
+        .click();
+      flushSync();
+    };
+
+    await choose('garden.jpg');
+    expect(onchange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        mediaId: 'garden',
+        alt: 'A garden path',
+        decorative: false
+      })
+    );
+    await choose('desk.jpg');
+    expect(onchange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mediaId: 'desk', alt: 'A desk by a window' })
+    );
+  });
+
   it('keeps a decorative image description posted but read-only', () => {
     const target = render(HeroPanel, {
       value: {

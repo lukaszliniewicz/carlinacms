@@ -74,6 +74,9 @@ export async function importOpenverseMedia(
       status: result.duplicate ? 200 : 202,
       data: {
         duplicate: result.duplicate,
+        code: result.duplicate
+          ? 'media.openverse_already_exists'
+          : 'media.openverse_imported',
         message: result.duplicate
           ? 'This Openverse image was already in the media library.'
           : 'Openverse image imported; responsive variants are being prepared.',

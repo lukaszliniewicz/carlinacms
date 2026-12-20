@@ -63,7 +63,7 @@ export const translationText = defineInterfaceText({
     bodyBlocksDescription:
       'Blocks from both pages, each in its own order, and managed content.',
     addElementInstruction:
-      'Open the block palette, choose where to add the block, then drag it to its exact position.',
+      'Choose Add block, choose where the block goes, then drag it to its exact position.',
     addElement: 'Add block',
     addToBothPages: 'Add to both pages',
     dragFirstOriginal:
@@ -175,7 +175,7 @@ export const translationText = defineInterfaceText({
     bodyBlocksDescription:
       'Bloki z obu stron, każdy w swojej kolejności, oraz treści zarządzane.',
     addElementInstruction:
-      'Otwórz paletę bloków, wybierz, dokąd dodać blok, a następnie przeciągnij go w dokładne miejsce.',
+      'Wybierz Dodaj blok, wskaż, dokąd ma trafić blok, a następnie przeciągnij go w dokładne miejsce.',
     addElement: 'Dodaj blok',
     addToBothPages: 'Dodaj do obu stron',
     dragFirstOriginal:
@@ -284,7 +284,7 @@ export const translationText = defineInterfaceText({
     bodyBlocksDescription:
       'Blöcke von beiden Seiten, jeweils in eigener Reihenfolge, und verwaltete Inhalte.',
     addElementInstruction:
-      'Öffnen Sie die Blockpalette, wählen Sie, wohin der Block hinzugefügt wird, und ziehen Sie ihn dann an die genaue Stelle.',
+      'Wählen Sie „Block hinzufügen“ und die Stelle für den Block, und ziehen Sie ihn dann an die genaue Position.',
     addElement: 'Block hinzufügen',
     addToBothPages: 'Zu beiden Seiten hinzufügen',
     dragFirstOriginal:

@@ -62,8 +62,12 @@ export const northstarSiteModule = {
       moduleId: 'northstar',
       schemaVersion: 1,
       label: 'Feature cards',
-      description:
-        'Content rendered inside the implementation-owned Northstar feature layout.',
+      labels: { de: 'Funktionskarten', pl: 'Karty funkcji' },
+      description: 'The three cards on the feature overview.',
+      descriptions: {
+        de: 'Die drei Karten der Funktionsübersicht.',
+        pl: 'Trzy karty na stronie przeglądu funkcji.'
+      },
       appliesTo: {
         contentTypeId: 'page',
         pageKinds: ['feature-overview']
@@ -77,6 +81,10 @@ export const northstarSiteModule = {
           path: 'label',
           kind: 'text',
           label: 'Accessible section label',
+          labels: {
+            de: 'Bezeichnung für Screenreader',
+            pl: 'Etykieta sekcji dla czytników ekranu'
+          },
           required: true,
           maxLength: 120,
           localization: 'localized',
@@ -95,7 +103,9 @@ export const northstarSiteModule = {
           path: 'cards',
           kind: 'collection',
           label: 'Feature cards',
+          labels: { de: 'Funktionskarten', pl: 'Karty funkcji' },
           itemLabel: 'Feature card',
+          itemLabels: { de: 'Funktionskarte', pl: 'Karta funkcji' },
           required: true,
           minItems: 3,
           maxItems: 3,
@@ -117,6 +127,7 @@ export const northstarSiteModule = {
               path: 'number',
               kind: 'text',
               label: 'Number',
+              labels: { de: 'Nummer', pl: 'Numer' },
               required: true,
               maxLength: 2,
               localization: 'shared',
@@ -135,6 +146,7 @@ export const northstarSiteModule = {
               path: 'title',
               kind: 'text',
               label: 'Title',
+              labels: { de: 'Titel', pl: 'Tytuł' },
               required: true,
               maxLength: 80,
               localization: 'localized',
@@ -153,6 +165,7 @@ export const northstarSiteModule = {
               path: 'description',
               kind: 'text',
               label: 'Description',
+              labels: { de: 'Beschreibung', pl: 'Opis' },
               required: true,
               multiline: true,
               maxLength: 240,
@@ -177,8 +190,13 @@ export const northstarSiteModule = {
       moduleId: 'northstar',
       schemaVersion: 1,
       label: 'Page introduction',
+      labels: { de: 'Seiteneinleitung', pl: 'Wprowadzenie strony' },
       description:
         'The short label above the page heading and an optional call to action below the introduction.',
+      descriptions: {
+        de: 'Die kurze Bezeichnung über der Seitenüberschrift und ein optionaler Handlungsaufruf unter der Einleitung.',
+        pl: 'Krótka etykieta nad nagłówkiem strony i opcjonalne wezwanie do działania pod wprowadzeniem.'
+      },
       appliesTo: {
         contentTypeId: 'page',
         pageKinds: ['standard', 'feature-overview']
@@ -192,6 +210,10 @@ export const northstarSiteModule = {
           path: 'eyebrow',
           kind: 'text',
           label: 'Label above the heading',
+          labels: {
+            de: 'Bezeichnung über der Überschrift',
+            pl: 'Etykieta nad nagłówkiem'
+          },
           maxLength: 48,
           localization: 'localized',
           capabilities: {
@@ -209,6 +231,7 @@ export const northstarSiteModule = {
           path: 'call-to-action',
           kind: 'link',
           label: 'Call to action',
+          labels: { de: 'Handlungsaufruf', pl: 'Wezwanie do działania' },
           requireLabel: true,
           allowedSchemes: ['internal', 'https', 'mailto'],
           localization: 'localized',

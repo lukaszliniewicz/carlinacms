@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import {
+    currentInterfaceLanguage,
+    useInterfaceText
+  } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
+  import { localizeSiteLabels } from '@carlinacms/sveltekit/i18n/site-labels';
   import PageEditor from './PageEditor.svelte';
   import { pageEditorText } from './page-editor.text';
   import { pagesText } from './pages.text';
@@ -31,9 +35,12 @@
     locales={data.locales}
     primaryLocale={data.primaryLocale}
     translationReviewPolicy={data.translationReviewPolicy}
-    editableSurfaces={data.editableSurfaces}
+    editableSurfaces={localizeSiteLabels(
+      data.editableSurfaces,
+      currentInterfaceLanguage()
+    )}
     editorProfile={data.editorProfile}
-    dataBlocks={data.dataBlocks}
+    dataBlocks={localizeSiteLabels(data.dataBlocks, currentInterfaceLanguage())}
     form={form?.publishing ? undefined : form}
     publication={data.publication}
     publicationForm={form?.publishing ? form : undefined}
