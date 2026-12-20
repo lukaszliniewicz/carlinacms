@@ -1,0 +1,26 @@
+---
+'@carlinacms/sveltekit': minor
+---
+
+Move the engine to better-auth 1.7.31 and `@better-auth/oauth-provider`
+1.7.31. The OAuth provider replaces its audience list with protected
+resources, so the agent endpoint `<origin>/api/mcp` is now a resource that new
+client registrations link to and that tokens carry as their audience. The
+access-token verifier is `verifyBearerToken`, and the removed `validAudiences`
+and `silenceWarnings` options are gone. The new release also fixes
+GHSA-392p-2q2v-4372, where concurrent refreshes of one token could each mint a
+valid replacement.
+
+Site work: the auth tables stay in each site's own Drizzle history. Regenerate
+the site's migration from the new auth schema, insert the `oauth_client`
+backfill from the upgrade guide before the migration drops `public` and `type`,
+and apply it from a restore-checked backup. Existing agents keep their
+registration; an agent holding a 1.6 refresh token that does not request the
+resource when refreshing may need to reconnect and authorise again.
+
+Migration: a site-owned Drizzle migration adds `oauth_resource`,
+`oauth_client_resource`, `oauth_client_assertion`, the new token, consent,
+client and `jwks` columns, backfills `application_type`,
+`token_endpoint_auth_method` and `client_credentials_scopes` from the legacy
+`type` and `public` columns, and then drops those two columns. Fresh sites
+contain the shape in their initial migration.

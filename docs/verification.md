@@ -86,7 +86,7 @@ podman stop carlina-verify
 | Package SQL | `MIGRATION_TEST_DATABASE_URL=<url> pnpm migrations:verify` |
 | Calendar range migration | Same variable with `pnpm calendar:verify:database` (included in the migrations matrix) |
 | Public protocol | Same variable with `pnpm public-protocol:verify:database` |
-| Page content | The matrix's `content` group, or the same variable with `pnpm content:verify:database tests/database/<file>`, one file per fresh schema (site baseline, stale-lock refusal, media usage of live pages, history and revert, page media saves, idempotent request replay) |
+| Page content | The matrix's `content` group, or the same variable with `pnpm content:verify:database tests/database/<file>`, one file per fresh schema (site baseline, stale-lock refusal, media usage of live pages, history and revert, page media saves, idempotent request replay, the Better Auth 1.7 site migration and the OAuth refresh-token race) |
 | Consent | Same variable with `pnpm consent:verify:database` and `pnpm consent:verify:runtime` |
 | Booking | `BOOKING_TEST_DATABASE_URL=<url> pnpm booking:verify:runtime`; database verifier uses `MIGRATION_TEST_DATABASE_URL` |
 | Joined Booking/Payments/Stripe | `MIGRATION_TEST_DATABASE_URL=<url> pnpm booking-payments:verify:runtime` (`stripe-checkout:verify:runtime` aliases it) |

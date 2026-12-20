@@ -13,6 +13,14 @@ historical and site-specific migrations.
   renumbered.
 - A package may not import a site's migration or schema composition root.
 
+The authentication tables follow the same rule. The engine ships their Drizzle
+definition as `packages/cms-sveltekit/src/server/db/auth-schema.generated.ts`,
+each site's composition root re-exports it, and the site's own journal carries
+every change to it. No package ledger owns these tables. The file is generated
+with the better-auth CLI by `pnpm auth:schema`, which normalises the CLI's
+MySQL output before formatting it; review the diff, then generate and review
+each site's migration from the new definition.
+
 ## Package migration identity
 
 Every distributed migration has:

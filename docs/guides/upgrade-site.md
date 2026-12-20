@@ -151,6 +151,92 @@ longer use, without deleting them. Each listed file can be removed once the
 site no longer imports it. Review the diff, remove what the list names
 only after checking it, then run the site's install, check, test and build.
 
+## Better Auth 1.7 (0.13.0)
+
+0.13.0 moves the engine to better-auth 1.7.31 and
+`@better-auth/oauth-provider` 1.7.31. The OAuth provider gains protected
+resources and refresh-token rotation state. It adds `oauth_resource`,
+`oauth_client_resource` and `oauth_client_assertion`, adds resource, replay and
+logout columns to the token and consent tables, adds `alg` and `crv` to
+`jwks`, and replaces `oauth_client.type` and `oauth_client.public` with
+`application_type` and the client's registered `token_endpoint_auth_method`.
+
+The auth tables belong to the site's own Drizzle history, so each site
+generates and reviews this migration itself. Before changing anything, count
+the registered agents:
+
+```sql
+SELECT COUNT(*) AS oauth_clients FROM oauth_client;
+```
+
+After `carlinacms upgrade --to 0.13.0 --apply`, regenerate the site's migration
+from its composition schema:
+
+```sh
+pnpm db:generate
+```
+
+drizzle-kit asks whether each new `oauth_client` column is created or renamed
+from an older one. Choose **create column** for every prompt; the backfill
+below moves the data. Review the generated SQL. It creates the three new
+tables, adds the new columns, and drops `public` and `type` at the end.
+
+Insert this backfill after the last `ALTER TABLE oauth_client ADD` statement
+and before the first `ALTER TABLE oauth_client DROP COLUMN` statement:
+
+```sql
+UPDATE oauth_client
+SET application_type = CASE type
+    WHEN 'web' THEN 'web'
+    WHEN 'native' THEN 'native'
+    WHEN 'user-agent-based' THEN 'native'
+    ELSE NULL
+  END
+WHERE application_type IS NULL;
+
+UPDATE oauth_client
+SET token_endpoint_auth_method = 'none'
+WHERE public = 1
+  AND (
+    token_endpoint_auth_method IS NULL
+    OR token_endpoint_auth_method <> 'none'
+  );
+
+UPDATE oauth_client
+SET client_credentials_scopes = '[]'
+WHERE client_credentials_scopes IS NULL;
+```
+
+A client whose old `type` is neither `web`, `native` nor `user-agent-based`
+keeps a null `application_type`. The engine does not register clients for the
+`client_credentials` grant; a site that added one must assign its approved
+machine scopes to `client_credentials_scopes` after the migration instead of
+leaving the empty list.
+
+Take the restore-checked backup immediately before applying the migration,
+then apply it with the site's migration command (`pnpm db:migrate` for the
+default starter). Confirm that the row count is unchanged and that every
+client maps as intended:
+
+```sql
+SELECT client_id, application_type, token_endpoint_auth_method
+FROM oauth_client
+ORDER BY client_id;
+```
+
+A site created from the 0.13.0 template already has the new shape in its
+initial migration and needs no backfill.
+
+Better Auth 1.7 binds an access token's audience to the resource the client
+requests, and the engine now advertises `<origin>/api/mcp` as that resource.
+MCP clients ask for it during authorisation and refresh, as the MCP
+authorization specification requires. An agent holding a 1.6 refresh token
+that does not send `resource` when it refreshes receives a token without an
+audience, which the API refuses; let the agent reconnect and authorise again.
+Existing clients need no new registration. The provider does not require a
+per-client resource link, because a site migration cannot know its deployment
+origin, and the engine issues tokens for this single resource.
+
 ## Migration review
 
 For a release with package migrations:
