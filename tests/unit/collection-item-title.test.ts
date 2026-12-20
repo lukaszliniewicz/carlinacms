@@ -27,6 +27,16 @@ describe('naming a list item for the More fields panel', () => {
     ).toBe('Summary only');
   });
 
+  it('reads a field stored under a nested path', () => {
+    const headed = {
+      fields: [{ kind: 'text', path: 'heading.title' }]
+    } as never;
+    expect(
+      collectionItemTitle(headed, { id: 'c', heading: { title: 'Fast setup' } })
+    ).toBe('Fast setup');
+    expect(collectionItemTitle(headed, { id: 'd', heading: 'flat' })).toBe('');
+  });
+
   it('shortens a long value to fit a heading', () => {
     const title = collectionItemTitle(cards, {
       id: 'c',

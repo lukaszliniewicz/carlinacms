@@ -14,7 +14,7 @@ export function collectionItemTitle(
 ): string {
   for (const field of collection.fields) {
     if (field.kind !== 'text') continue;
-    const value = item[field.path];
+    const value = valueAt(item, field.path);
     if (typeof value !== 'string') continue;
     const text = value.replace(/\s+/gu, ' ').trim();
     if (!text) continue;
@@ -32,4 +32,14 @@ export function collectionItemTitle(
       : text;
   }
   return '';
+}
+
+// Item fields may name a nested value, such as `heading.title`.
+function valueAt(item: Readonly<Record<string, unknown>>, path: string) {
+  let current: unknown = item;
+  for (const segment of path.split('.')) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
 }
