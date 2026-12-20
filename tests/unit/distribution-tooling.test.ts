@@ -464,7 +464,7 @@ describe('CarlinaCMS distribution tooling', () => {
     expect(client.resolve.noExternal).toEqual([]);
     // `true` already bundles everything, and Vite ignores the array when it
     // is present.
-    const allBundled = { resolve: { noExternal: true } };
+    const allBundled = { resolve: { noExternal: true as const } };
     plugin.configEnvironment('ssr', allBundled);
     expect(allBundled.resolve.noExternal).toBe(true);
     // A single entry the site gave stays beside the CMS filter.
