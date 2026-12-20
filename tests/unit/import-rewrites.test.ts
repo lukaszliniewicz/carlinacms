@@ -691,7 +691,7 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(reason).toContain('mcpValidAudiences is now agentResourceAudiences');
   });
 
-  it('reports require and vi.mock references but not other string literals', () => {
+  it('reports require, spaced import and vi.mock references but not other string literals', () => {
     const plan = rewrite(
       [
         `const manifest = { '@carlinacms/agent/auth': '0.11.0' };`,
@@ -700,10 +700,11 @@ describe('carlinacms upgrade import rewrites', () => {
         `const loaded = require('@carlinacms/agent/auth');`,
         `vi.mock('@carlinacms/agent/auth');`,
         `vi.unmock('@carlinacms/agent/auth');`,
+        `const auth = await import ('@carlinacms/agent/auth');`,
         ''
       ].join('\n')
     );
-    expect(plan.manual.map((item) => item.line)).toEqual([4, 5, 6]);
+    expect(plan.manual.map((item) => item.line)).toEqual([4, 5, 6, 7]);
     for (const item of plan.manual) {
       expect(item.reason).toContain('@carlinacms/agent/auth has moved');
     }

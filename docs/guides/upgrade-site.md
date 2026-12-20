@@ -123,15 +123,19 @@ then ship with the package rather than with the site.
 
 `carlinacms profile sync` reconciles starter mounts only. Recipe files are
 site-owned, so a site created before 0.11.0 keeps its copied Booking, Payments
-and Consent route files even after the upgrade. From a clean tree, run:
+and Consent route files even after the upgrade. `carlinacms upgrade` lists
+the recorded recipe files that differ and prints the refresh command with the
+site's own recipe ids. From a clean tree, name every one of these recipes the
+site has; for a site with all three:
 
 ```sh
-pnpm exec carlinacms add booking --force
+pnpm exec carlinacms add booking consent payments --force
 ```
 
-The command replaces every recorded file of the named recipe and of the
-recipes it depends on, prints each path grouped by recipe, and warns to commit
-first. It also lists the files and dependencies the refreshed recipes no
+Naming a recipe the site does not have would add it, so leave out any it
+lacks. The command replaces every recorded file of the named recipes and of
+the recipes they depend on, prints each path grouped by recipe, and warns to
+commit first. It also lists the files and dependencies the refreshed recipes no
 longer use, without deleting them. Review the diff, remove what the list names
 only after checking it, then run the site's install, check, test and build.
 

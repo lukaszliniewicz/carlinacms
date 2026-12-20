@@ -182,9 +182,17 @@ function freePort() {
 async function verifyDevAdmin(directory) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
+  // Vite's own bin through Node: no `.cmd` shim on Windows, and the stop
+  // signal reaches the server itself rather than a shell around it.
   const child = spawn(
-    'pnpm',
-    ['exec', 'vite', 'dev', '--port', String(port), '--strictPort'],
+    process.execPath,
+    [
+      path.join(directory, 'node_modules', 'vite', 'bin', 'vite.js'),
+      'dev',
+      '--port',
+      String(port),
+      '--strictPort'
+    ],
     {
       cwd: directory,
       shell: false,
@@ -242,10 +250,15 @@ async function verifyDevAdmin(directory) {
     browser = await chromium.launch();
     const page = await browser.newPage();
     const failures = [];
+    const pageErrors = [];
     page.on('response', (response) => {
       if (response.status() >= 500) {
         failures.push(`${response.status()} ${response.url()}`);
       }
+    });
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') pageErrors.push(message.text());
     });
     await page.goto(`${origin}/admin/login`, {
       waitUntil: 'domcontentloaded',
@@ -272,7 +285,12 @@ async function verifyDevAdmin(directory) {
     }
     if (!hydrated) {
       throw new Error(
-        'The sign-in page did not hydrate with its email and password fields.'
+        [
+          'The sign-in page did not hydrate with its email and password fields.',
+          `Failing responses: ${failures.join(', ') || 'none'}`,
+          `Browser errors: ${pageErrors.join(' | ') || 'none'}`,
+          `Dev server output:\n${output.slice(-4000)}`
+        ].join('\n')
       );
     }
     if (failures.length > 0) {
@@ -1070,9 +1088,15 @@ async function verifyContentPresetPost(origin, cookie, title) {
       `The published post is not in the public list (${list.status}).`
     );
   }
-  const data = await (
-    await fetch(`${origin}/en/posts/first-content-post/__data.json`)
-  ).text();
+  const dataResponse = await fetch(
+    `${origin}/en/posts/first-content-post/__data.json`
+  );
+  const data = await dataResponse.text();
+  if (dataResponse.status !== 200 || !data.includes(title)) {
+    throw new Error(
+      `The published post's page data did not load (${dataResponse.status}).`
+    );
+  }
   if (
     data.includes('"editableSurfaces"') ||
     data.includes('"sourceSnapshot"') ||

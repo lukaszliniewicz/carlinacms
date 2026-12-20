@@ -788,7 +788,10 @@ export function createProjectInspector({ packageDirectory }) {
         // A site that has generated no migration at all has not run setup yet;
         // a site with SQL but no journal has lost part of its history. Drizzle
         // keeps the journal in `meta/`, so look beside it and one level up.
+        // A missing directory has no migrations; any other read failure
+        // leaves the history unknown, which is not a fresh site.
         const journalDirectory = path.dirname(journalPath);
+        const unreadable = [];
         const migrationFiles = [
           ...new Set(
             (
@@ -799,13 +802,27 @@ export function createProjectInspector({ packageDirectory }) {
                       .then((entries) =>
                         entries.filter((name) => name.endsWith('.sql'))
                       )
-                      .catch(() => [])
+                      .catch((error) => {
+                        if (error?.code !== 'ENOENT') {
+                          unreadable.push(
+                            `${path.relative(projectDirectory, directory) || '.'} (${error?.code ?? 'unreadable'})`
+                          );
+                        }
+                        return [];
+                      })
                 )
               )
             ).flat()
           )
         ].sort();
-        if (migrationFiles.length === 0) {
+        if (unreadable.length > 0) {
+          addResult(
+            report,
+            'error',
+            'schema-journal',
+            `Site migration journal ${schema.journal} is missing and ${unreadable.join(', ')} could not be read.`
+          );
+        } else if (migrationFiles.length === 0) {
           addResult(
             report,
             'warning',

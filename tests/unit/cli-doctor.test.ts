@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import {
   access,
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -180,6 +181,27 @@ describe('carlinacms doctor and the migration journal', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  // Permissions do not stop a root user or apply on Windows.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'reports an unreadable migration folder instead of a fresh site',
+    async () => {
+      const { root, target } = await minimalSite({ journal: false });
+      const migrations = path.join(target, 'drizzle');
+      await chmod(migrations, 0o000);
+      try {
+        const { code, report } = await doctorReport(target);
+        const journal = journalCheck(report);
+        expect(journal).toMatchObject({ status: 'error' });
+        expect(journal?.message).toContain('could not be read');
+        expect(report.ok).toBe(false);
+        expect(code).toBe(1);
+      } finally {
+        await chmod(migrations, 0o755);
+        await rm(root, { recursive: true, force: true });
+      }
+    }
+  );
 
   it('accepts a journal with a unique entry', async () => {
     const { root, target } = await minimalSite();

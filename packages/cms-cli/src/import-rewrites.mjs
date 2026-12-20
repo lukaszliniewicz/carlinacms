@@ -1009,7 +1009,7 @@ export function planImportRewrites(source, moves = importMoves) {
       );
     if (!anyMoved) continue;
     const reference = new RegExp(
-      String.raw`(?:\brequire\s*\(\s*|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\(\s*)(['"\`])${escapeRegExp(specifier)}\1`,
+      String.raw`(?:\b(?:require|import)\s*\(\s*|\bvi\.(?:mock|doMock|unmock|importActual|importMock)\s*\(\s*)(['"\`])${escapeRegExp(specifier)}\1`,
       'g'
     );
     for (const match of source.matchAll(reference)) {
