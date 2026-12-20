@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { inspectProfile, PROFILE_STATE_FILE } from './profile-manager.mjs';
 import { inspectRecipes } from './recipes.mjs';
@@ -785,12 +785,43 @@ export function createProjectInspector({ packageDirectory }) {
           `Static tier: no migration journal until the site moves to the full tier.`
         );
       } else if (!(await pathExists(journalPath))) {
-        addResult(
-          report,
-          'error',
-          'schema-journal',
-          `Site migration journal ${schema.journal} is missing.`
-        );
+        // A site that has generated no migration at all has not run setup yet;
+        // a site with SQL but no journal has lost part of its history. Drizzle
+        // keeps the journal in `meta/`, so look beside it and one level up.
+        const journalDirectory = path.dirname(journalPath);
+        const migrationFiles = [
+          ...new Set(
+            (
+              await Promise.all(
+                [journalDirectory, path.dirname(journalDirectory)].map(
+                  (directory) =>
+                    readdir(directory)
+                      .then((entries) =>
+                        entries.filter((name) => name.endsWith('.sql'))
+                      )
+                      .catch(() => [])
+                )
+              )
+            ).flat()
+          )
+        ].sort();
+        if (migrationFiles.length === 0) {
+          addResult(
+            report,
+            'warning',
+            'schema-journal',
+            `Site migration journal ${schema.journal} is missing; run pnpm run setup to generate the initial migration.`
+          );
+        } else {
+          addResult(
+            report,
+            'error',
+            'schema-journal',
+            `Site migration journal ${schema.journal} is missing while ${migrationFiles.length} migration file${
+              migrationFiles.length === 1 ? '' : 's'
+            } exist${migrationFiles.length === 1 ? 's' : ''}.`
+          );
+        }
       } else {
         try {
           const journal = await readJson(journalPath, 'site migration journal');

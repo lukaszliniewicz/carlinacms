@@ -20,6 +20,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "node scripts/build.mjs",
+    "start": "node --env-file-if-exists=.env build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",

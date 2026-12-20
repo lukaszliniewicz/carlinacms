@@ -10,7 +10,8 @@
   "files": [
     "src",
     "template",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "bin": {
     "carlinacms": "./src/cli.mjs"

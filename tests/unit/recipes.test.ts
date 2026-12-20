@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import {
+  access,
   cp,
   mkdtemp,
   readFile,
@@ -643,6 +644,145 @@ describe('doctor recipe checks', () => {
 });
 
 describe('the command line', () => {
+  it('reports a forced refresh by recipe and keeps removed output as advice', async () => {
+    const { root, target } = await starter();
+    try {
+      const cli = path.join(packageDirectory, 'src/cli.mjs');
+      await run(process.execPath, [
+        cli,
+        'add',
+        'booking',
+        'consent',
+        '--cwd',
+        target
+      ]);
+      const manifestPath = path.join(target, 'package.json');
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+      expect(manifest.carlinacms.recipeOutput.files).toContain(
+        'src/routes/[locale]/booking/+page.server.ts'
+      );
+      manifest.carlinacms.recipeOutput.files.push(
+        'src/routes/[locale]/old/+page.server.ts'
+      );
+      manifest.carlinacms.recipeOutput.dependencies.push(
+        '@carlinacms/old-contracts'
+      );
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      const edited = path.join(
+        target,
+        'src/routes/[locale]/booking/+page.server.ts'
+      );
+      await writeFile(
+        edited,
+        `${await readFile(edited, 'utf8')}// site edit\n`
+      );
+      const forced = await run(process.execPath, [
+        cli,
+        'add',
+        'booking',
+        '--force',
+        '--cwd',
+        target
+      ]);
+      expect(forced.stderr).toContain('Commit first');
+      expect(forced.stdout).toContain('Refreshed booking');
+      expect(forced.stdout).toContain('booking:');
+      expect(forced.stdout).toContain(
+        'src/routes/[locale]/booking/+page.server.ts'
+      );
+      expect(forced.stdout).toContain(
+        'No longer written by the refreshed recipes (not deleted): src/routes/[locale]/old/+page.server.ts'
+      );
+      expect(forced.stdout).toContain('@carlinacms/old-contracts');
+      expect(await readFile(edited, 'utf8')).not.toContain('// site edit');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('says when a forced refresh has nothing to change', async () => {
+    const { root, target } = await starter();
+    try {
+      const cli = path.join(packageDirectory, 'src/cli.mjs');
+      await run(process.execPath, [cli, 'add', 'booking', '--cwd', target]);
+      const again = await run(process.execPath, [
+        cli,
+        'add',
+        'booking',
+        '--force',
+        '--cwd',
+        target
+      ]);
+      expect(again.stdout).toContain(
+        'Nothing to change: booking is already recorded and its files match the recipe output.'
+      );
+      expect(again.stdout).not.toContain('Nothing to add');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the content preset a posts collection with public routes', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'carlinacms-content-'));
+    const site = path.join(root, 'content');
+    const plain = path.join(root, 'plain');
+    try {
+      const cli = path.join(packageDirectory, 'src/cli.mjs');
+      const creation = [
+        cli,
+        'create',
+        site,
+        '--name',
+        'Content Site',
+        '--site-id',
+        'content-site',
+        '--site-url',
+        'https://content.example',
+        '--country-code',
+        'GB',
+        '--mail-from',
+        'website@example.com'
+      ];
+      const created = await run(process.execPath, [
+        ...creation,
+        '--preset',
+        'content'
+      ]);
+      expect(created.stdout).toContain(
+        'the starter pages and a posts collection'
+      );
+      expect(
+        await readFile(path.join(site, 'src/lib/site/module.ts'), 'utf8')
+      ).toContain('collections: siteCollections');
+      for (const relative of [
+        'src/lib/site/collections.ts',
+        'src/routes/[locale]/posts/+page.server.ts',
+        'src/routes/[locale]/posts/[slug]/+page.server.ts'
+      ]) {
+        await expect(
+          access(path.join(site, relative))
+        ).resolves.toBeUndefined();
+      }
+      expect(
+        await readFile(path.join(site, 'vite.config.ts'), 'utf8')
+      ).toContain('carlinaCms()');
+
+      await run(process.execPath, [
+        ...creation.slice(0, 2),
+        plain,
+        ...creation.slice(3)
+      ]);
+      expect(
+        await readFile(path.join(plain, 'src/lib/site/module.ts'), 'utf8')
+      ).not.toContain('collections:');
+      await expect(
+        access(path.join(plain, 'src/routes/[locale]/posts/+page.server.ts'))
+      ).rejects.toThrow();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('lists recipes and adds one with --dry-run', async () => {
     const { root, target } = await starter();
     try {

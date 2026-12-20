@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import {
   chmod,
+  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -690,6 +691,30 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(reason).toContain('mcpValidAudiences is now agentResourceAudiences');
   });
 
+  it('reports require and vi.mock references but not other string literals', () => {
+    const plan = rewrite(
+      [
+        `const manifest = { '@carlinacms/agent/auth': '0.11.0' };`,
+        `const owner = '@carlinacms/module-booking';`,
+        `const fixture = { owner: '@carlinacms/sveltekit/server/api/auth' };`,
+        `const loaded = require('@carlinacms/agent/auth');`,
+        `vi.mock('@carlinacms/agent/auth');`,
+        `vi.unmock('@carlinacms/agent/auth');`,
+        ''
+      ].join('\n')
+    );
+    expect(plan.manual.map((item) => item.line)).toEqual([4, 5, 6]);
+    for (const item of plan.manual) {
+      expect(item.reason).toContain('@carlinacms/agent/auth has moved');
+    }
+    expect(plan.payload).toContain(
+      `const manifest = { '@carlinacms/agent/auth': '0.11.0' };`
+    );
+    expect(plan.payload).toContain(
+      `const fixture = { owner: '@carlinacms/sveltekit/server/api/auth' };`
+    );
+  });
+
   it('reports a reference to any moved specifier, including named-only moves', () => {
     const plan = rewrite(
       [
@@ -887,6 +912,45 @@ describe('carlinacms upgrade import rewrites', () => {
       }
     }
   );
+
+  it('lists recorded recipe files that differ and names the refresh', async () => {
+    const current = JSON.parse(
+      await readFile('packages/cms-cli/package.json', 'utf8')
+    ).version as string;
+    const root = await mkdtemp(path.join(tmpdir(), 'carlinacms-refresh-'));
+    const site = path.join(root, 'site');
+    try {
+      await cp('packages/cms-cli/template/site', site, { recursive: true });
+      await execute(process.execPath, [
+        'packages/cms-cli/src/cli.mjs',
+        'add',
+        'consent',
+        '--cwd',
+        site
+      ]);
+      const file = path.join(site, 'src/lib/site/consent-preference-policy.ts');
+      await writeFile(file, `${await readFile(file, 'utf8')}// site edit\n`);
+      const preview = await execute(process.execPath, [
+        'packages/cms-cli/src/cli.mjs',
+        'upgrade',
+        '--cwd',
+        site,
+        '--to',
+        current
+      ]);
+      expect(preview.stdout).toContain(
+        '! 1 recorded recipe file differ from this CLI'
+      );
+      expect(preview.stdout).toContain(
+        'src/lib/site/consent-preference-policy.ts'
+      );
+      expect(preview.stdout).toContain(
+        'Refresh them with: carlinacms add crm consent --force'
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 
   it('declares a package that a recorded recipe now needs', async () => {
     const stripeCheckout = '@carlinacms/integration-stripe-checkout';

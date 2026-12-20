@@ -38,6 +38,7 @@ import {
   applyRecipes,
   loadRecipeCatalogue,
   recordedRecipeDependencies,
+  recordedRecipeDifferences,
   recipesForName
 } from './recipes.mjs';
 import {
@@ -168,6 +169,7 @@ async function selectedCreationRecipes(flags, flagOccurrences) {
     ids: [...new Set(names)],
     preset: typeof preset === 'string' ? preset.trim() : undefined,
     presetSummary: selectedPreset?.summary,
+    overlay: selectedPreset?.overlay,
     // Where the queues run: a preset may choose inline workers; otherwise
     // each queue is its own supervised process, as before.
     workers: selectedPreset?.workers ?? 'separate'
@@ -351,6 +353,19 @@ async function upgrade(flags) {
           manifest
         )
       : [];
+  // This CLI can only compare against its own recipe output; a target older
+  // than this CLI cannot have newer recipes.
+  const recipeRefresh =
+    (targetParts[0] - cliParts[0] ||
+      targetParts[1] - cliParts[1] ||
+      targetParts[2] - cliParts[2]) >= 0
+      ? await recordedRecipeDifferences({
+          projectDirectory,
+          packageDirectory,
+          platformVersion: cliManifest.version,
+          packageManifest: manifest
+        }).catch(() => ({ ids: [], files: [] }))
+      : { ids: [], files: [] };
   const addedDependencies = new Set();
   for (const name of new Set([
     ...(sourcePlan?.importedPackages ?? []),
@@ -428,6 +443,21 @@ async function upgrade(flags) {
     }
   }
   for (const item of manualChanges) console.warn(`! ${item}`);
+  if (recipeRefresh.files.length > 0) {
+    console.log(
+      `! ${recipeRefresh.files.length} recorded recipe file${
+        recipeRefresh.files.length === 1 ? '' : 's'
+      } differ from this CLI's recipe output:`
+    );
+    for (const file of recipeRefresh.files) {
+      console.log(`  ${file.path}`);
+    }
+    console.log(
+      `  Refresh them with: carlinacms add ${recipeRefresh.ids.join(' ')} --force`
+    );
+  } else if (recipeRefresh.ids.length > 0) {
+    console.log('= Recorded recipe files match this CLI’s recipe output.');
+  }
   console.log('Database migrations will not be executed by this command.');
 
   if (!isEnabled(flags, 'apply')) {
@@ -527,14 +557,23 @@ async function upgrade(flags) {
   const { report } = await inspectProject(projectDirectory, {
     allowWorkspace: workspace
   });
-  const planPath = path.join(projectDirectory, 'carlinacms-upgrade-plan.json');
+  const planPath = path.join(
+    projectDirectory,
+    'node_modules',
+    '.cache',
+    'carlinacms',
+    'carlinacms-upgrade-plan.json'
+  );
+  await mkdir(path.dirname(planPath), { recursive: true });
   await writeFile(
     planPath,
     `${JSON.stringify(migrationPlan(report, fromVersions, target), null, 2)}\n`,
     'utf8'
   );
   printDoctorReport(report);
-  console.log(`Wrote ${path.relative(projectDirectory, planPath)}.`);
+  console.log(
+    `Wrote ${path.relative(projectDirectory, planPath).split(path.sep).join('/')}.`
+  );
   if (rewrittenFiles.length) {
     console.log(
       `Rewrote imports in ${rewrittenFiles.length} source file(s); run the site's formatter on them.`
@@ -1100,6 +1139,19 @@ async function useStaticTier(target) {
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 }
 
+/**
+ * A preset's overlay is site-owned scaffolding: the content preset's posts
+ * collection and its public routes. It replaces the starter defaults and adds
+ * routes; recipes do not write these paths.
+ */
+async function applyPresetOverlay(target, overlay) {
+  const source = path.join(packageDirectory, 'template', 'presets', overlay);
+  await cp(source, target, {
+    recursive: true,
+    force: true
+  });
+}
+
 async function createSite(positionals, flags, flagOccurrences) {
   const requestedTarget = positionals[0];
   if (!requestedTarget) {
@@ -1154,6 +1206,7 @@ async function createSite(positionals, flags, flagOccurrences) {
           add: selection.ids
         })
       : undefined;
+  if (selection.overlay) await applyPresetOverlay(target, selection.overlay);
   await replaceTemplateTokens(target, {
     __CARLINACMS_VERSION__: cliManifest.version,
     __PACKAGE_NAME__: packageName,
@@ -1203,6 +1256,7 @@ async function createSite(positionals, flags, flagOccurrences) {
   } else {
     console.log('  pnpm run setup --email you@example.com');
     console.log('  pnpm dev');
+    console.log('For production: pnpm build, then pnpm start.');
   }
   console.log(
     'Before the first commit: pnpm carlinacms:doctor, bash quality/install-tools.sh,'
@@ -1233,6 +1287,18 @@ function printRecipeCatalogue(catalogue) {
   }
 }
 
+function printOverwrittenGroups(groups, verb) {
+  const entries = Object.entries(groups).sort(([left], [right]) =>
+    left.localeCompare(right)
+  );
+  if (entries.length === 0) return;
+  console.log(`${verb} these files that differed from the recipe output:`);
+  for (const [recipe, paths] of entries) {
+    console.log(`  ${recipe}:`);
+    for (const file of paths) console.log(`    ${file}`);
+  }
+}
+
 async function addCommand(positionals, flags) {
   const catalogue = await loadRecipeCatalogue(
     packageDirectory,
@@ -1254,35 +1320,75 @@ async function addCommand(positionals, flags) {
     flagString(flags, 'cwd', process.cwd())
   );
   const dryRun = isEnabled(flags, 'dry-run');
+  const force = isEnabled(flags, 'force');
   const result = await applyRecipes({
     targetDirectory: projectDirectory,
     packageDirectory,
     platformVersion: cliManifest.version,
     add: ids,
-    force: isEnabled(flags, 'force'),
-    dryRun
+    force,
+    dryRun,
+    beforeWrite: ({ overwrittenByRecipe }) => {
+      console.warn(
+        'Commit first: --force is about to replace files that differ from the recipe output.'
+      );
+      printOverwrittenGroups(overwrittenByRecipe, 'Replaces');
+    }
   });
-  if (result.added.length === 0) {
+  const nameList = `${ids.join(', ')} ${
+    ids.length === 1 ? 'is' : 'are'
+  } already recorded`;
+  if (result.added.length === 0 && result.recipeFiles.length === 0) {
     console.log(
-      `Nothing to add: ${ids.join(', ')} ${ids.length === 1 ? 'is' : 'are'} already recorded.`
+      `Nothing to change: ${nameList} and ${
+        ids.length === 1 ? 'its files match' : 'their files match'
+      } the recipe output.`
     );
-    return;
-  }
-  console.log(`${dryRun ? 'Would add' : 'Added'} ${result.added.join(', ')}.`);
-  if (result.implied.length > 0) {
-    console.log(`Also required: ${result.implied.join(', ')}.`);
-  }
-  if (result.convertedLegacyRecord) {
+  } else if (result.added.length === 0) {
     console.log(
-      'Converted the carlinacms.features record to carlinacms.recipes.'
+      `${dryRun ? 'Would refresh' : 'Refreshed'} ${ids.join(', ')}: ${
+        result.recipeFiles.length
+      } recorded file${result.recipeFiles.length === 1 ? '' : 's'} differ from the recipe output.`
     );
+  } else {
+    console.log(
+      `${dryRun ? 'Would add' : 'Added'} ${result.added.join(', ')}.`
+    );
+    if (result.implied.length > 0) {
+      console.log(`Also required: ${result.implied.join(', ')}.`);
+    }
+    if (result.convertedLegacyRecord) {
+      console.log(
+        'Converted the carlinacms.features record to carlinacms.recipes.'
+      );
+    }
   }
   for (const file of result.files) {
+    if (
+      file.path === 'package.json' ||
+      file.path === 'carlinacms.schema.json'
+    ) {
+      continue;
+    }
     console.log(`  ${file.action === 'create' ? '+' : '~'} ${file.path}`);
   }
-  if (result.overwritten.length > 0) {
+  if (dryRun && result.overwritten.length > 0) {
+    printOverwrittenGroups(
+      result.overwrittenByRecipe,
+      'Would replace (--force)'
+    );
+  }
+  if (result.retiredFiles.length > 0) {
     console.log(
-      `Overwrote edited files (--force): ${result.overwritten.join(', ')}.`
+      `No longer written by the refreshed recipes (not deleted): ${result.retiredFiles.join(', ')}.`
+    );
+  }
+  const unused = [
+    ...new Set([...result.retiredDependencies, ...result.unusedDependencies])
+  ].sort();
+  if (unused.length > 0) {
+    console.log(
+      `Declared but no longer imported by the site source or a recorded recipe (not removed): ${unused.join(', ')}.`
     );
   }
   if (result.addedEnvironment.length > 0) {
@@ -1291,15 +1397,17 @@ async function addCommand(positionals, flags) {
     );
   }
   if (dryRun) return;
-  console.log('Next:');
-  console.log('  pnpm install');
-  console.log(
-    '  pnpm db:generate   # writes the site migration for the new tables; review and commit it'
-  );
-  console.log('  pnpm carlinacms doctor');
-  console.log(
-    'No database was touched. Apply the reviewed migration with the guarded migration workflow.'
-  );
+  if (result.added.length > 0) {
+    console.log('Next:');
+    console.log('  pnpm install');
+    console.log(
+      '  pnpm db:generate   # writes the site migration for the new tables; review and commit it'
+    );
+    console.log('  pnpm carlinacms doctor');
+    console.log(
+      'No database was touched. Apply the reviewed migration with the guarded migration workflow.'
+    );
+  }
 }
 
 async function users(positionals, flags) {
@@ -1351,7 +1459,8 @@ Usage:
     Booking-free. The card preset runs the site's queues inside the web
     process (inline workers); other sites run each queue as its own
     process. The generated site's next steps are pnpm install,
-    pnpm run setup --email <address> and pnpm dev. --tier static makes a
+    pnpm run setup --email <address> and pnpm dev; build for production
+    with pnpm build and run it with pnpm start. --tier static makes a
     site of core pages with no database or server, built into plain files
     for Cloudflare Pages or Netlify; it takes no --with or --preset.
   carlinacms add <recipe>... [--cwd <directory>] [--dry-run] [--force]

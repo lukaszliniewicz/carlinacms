@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:net';
 import {
   access,
   mkdtemp,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { chromium } from '@playwright/test';
 import { verifyPublicSite } from '../packages/cms-cli/src/public-acceptance.mjs';
 import { createConnection } from 'mysql2/promise';
 import sharp from 'sharp';
@@ -152,6 +154,147 @@ function run(command, arguments_, cwd = repositoryRoot, options = {}) {
 }
 
 const productionOrigin = 'http://127.0.0.1:4175';
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        server.close(() => reject(new Error('Could not allocate a port.')));
+        return;
+      }
+      server.close((error) => {
+        if (error) reject(error);
+        else resolve(address.port);
+      });
+    });
+  });
+}
+
+/**
+ * The admin interface under `vite dev`: the sign-in page must hydrate, and the
+ * dependency scan must resolve every import. A server-rendered form alone
+ * proves nothing; the interface-language fallback button exists only before
+ * hydration, and its removal is client-side code.
+ */
+async function verifyDevAdmin(directory) {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const child = spawn(
+    'pnpm',
+    ['exec', 'vite', 'dev', '--port', String(port), '--strictPort'],
+    {
+      cwd: directory,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        CI: 'true',
+        DATABASE_URL: '',
+        BETTER_AUTH_SECRET:
+          'starter-verification-secret-with-at-least-32-characters',
+        ORIGIN: origin,
+        PUBLIC_SITE_URL: origin,
+        MEDIA_ROOT: path.join(verificationDirectory, 'dev-media'),
+        ALLOW_CONTENT_FALLBACK: 'true'
+      }
+    }
+  );
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    output += chunk;
+  });
+  const exited = new Promise((resolve) => {
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+  const pause = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
+  let browser;
+  try {
+    const deadline = Date.now() + 60_000;
+    let ready = false;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(
+          `The dev server exited early with code ${child.exitCode}.\n${output}`
+        );
+      }
+      try {
+        const response = await fetch(`${origin}/admin/login`);
+        if (response.status === 200) {
+          ready = true;
+          break;
+        }
+      } catch {
+        // The server is not listening yet.
+      }
+      await pause(250);
+    }
+    if (!ready) {
+      throw new Error(`The dev server did not serve /admin/login.\n${output}`);
+    }
+
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    const failures = [];
+    page.on('response', (response) => {
+      if (response.status() >= 500) {
+        failures.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await page.goto(`${origin}/admin/login`, {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000
+    });
+    // Vite may optimise a dependency on the first request and reload once.
+    const hydrationDeadline = Date.now() + 60_000;
+    let hydrated = false;
+    while (Date.now() < hydrationDeadline) {
+      try {
+        const fallback = await page
+          .locator('form.interface-language button[type=submit]')
+          .count();
+        const email = await page.locator('#login-email').count();
+        const password = await page.locator('#login-password').count();
+        if (fallback === 0 && email === 1 && password === 1) {
+          hydrated = true;
+          break;
+        }
+      } catch {
+        // The page is between loads; try again.
+      }
+      await pause(500);
+    }
+    if (!hydrated) {
+      throw new Error(
+        'The sign-in page did not hydrate with its email and password fields.'
+      );
+    }
+    if (failures.length > 0) {
+      throw new Error(
+        `The sign-in page requested failing resources: ${failures.join(', ')}`
+      );
+    }
+    if (/UNRESOLVED_IMPORT/u.test(output) || /\b504\b/u.test(output)) {
+      throw new Error(
+        `The dev server reported an unresolved import or a 504.\n${output}`
+      );
+    }
+    console.log('The admin sign-in page hydrates under vite dev.');
+  } finally {
+    if (browser) await browser.close().catch(() => undefined);
+    if (child.exitCode === null) child.kill('SIGTERM');
+    const grace = new Promise((resolve) => setTimeout(resolve, 10_000));
+    await Promise.race([exited, grace]);
+    if (child.exitCode === null) child.kill('SIGKILL');
+    await exited;
+  }
+}
 
 /**
  * Start the built starter exactly as production does, wait for /healthz, run
@@ -529,6 +672,11 @@ async function verifyFirstRunEditor(
         'The published edit is not visible to an anonymous visitor.'
       );
     }
+    await verifyContentPresetPost(
+      origin,
+      cookie,
+      'First post from the content preset'
+    );
     await verifyInlineWorkers(origin, cookie, pageId);
   });
 }
@@ -845,6 +993,95 @@ async function emptyStarterSchema() {
 }
 
 const htmlTitle = (html) => /<title>([^<]*)<\/title>/u.exec(html)?.[1];
+
+/**
+ * The content preset declares a posts collection with no module of its own.
+ * The signed-in administrator saves and publishes a post through the same
+ * form actions the collection editor uses, then an anonymous visitor reads it
+ * on its detail page and in the list.
+ */
+async function verifyContentPresetPost(origin, cookie, title) {
+  const action = async (pathname, fields) => {
+    const response = await fetch(`${origin}${pathname}`, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-sveltekit-action': 'true',
+        cookie,
+        origin
+      },
+      body: new URLSearchParams(fields)
+    });
+    return {
+      status: response.status,
+      body: await response.json().catch(() => null)
+    };
+  };
+  const values = JSON.stringify({
+    title,
+    summary: 'Created through the collection action the admin editor uses.',
+    body: '<p>Read back anonymously from the public detail page.</p>'
+  });
+  const created = await action('/admin/collections/posts/new?/save', {
+    values,
+    slug: 'first-content-post',
+    tags: '',
+    lockVersion: '0'
+  });
+  const location =
+    created.body?.type === 'redirect' ? created.body.location : '';
+  const recordId = /\/admin\/collections\/posts\/([^/?]+)/u.exec(location)?.[1];
+  if (created.status !== 200 || !recordId) {
+    throw new Error(
+      `Creating a post returned ${created.status}: ${JSON.stringify(created.body)}`
+    );
+  }
+  const published = await action(
+    `/admin/collections/posts/${recordId}?/publish`,
+    {
+      values,
+      slug: 'first-content-post',
+      tags: '',
+      lockVersion: '1',
+      markTranslationReviewed: 'true'
+    }
+  );
+  if (
+    published.status !== 200 ||
+    published.body?.type !== 'success' ||
+    !JSON.stringify(published.body).includes('collections.published')
+  ) {
+    throw new Error(
+      `Publishing a post returned ${published.status}: ${JSON.stringify(published.body)}`
+    );
+  }
+  const detail = await fetch(`${origin}/en/posts/first-content-post`);
+  const detailHtml = await detail.text();
+  if (detail.status !== 200 || !detailHtml.includes(title)) {
+    throw new Error(
+      `The published post is not on its detail page (${detail.status}).`
+    );
+  }
+  const list = await fetch(`${origin}/en/posts`);
+  const listHtml = await list.text();
+  if (list.status !== 200 || !listHtml.includes(title)) {
+    throw new Error(
+      `The published post is not in the public list (${list.status}).`
+    );
+  }
+  const data = await (
+    await fetch(`${origin}/en/posts/first-content-post/__data.json`)
+  ).text();
+  if (
+    data.includes('"editableSurfaces"') ||
+    data.includes('"sourceSnapshot"') ||
+    data.includes('"editorProfile"')
+  ) {
+    throw new Error('The public post data exposed editorial fields.');
+  }
+  console.log('The content preset created, published and served a post.');
+}
 
 /**
  * Scenario A on the static tier: create, install from the tarballs, edit the
@@ -1420,9 +1657,9 @@ try {
       'create',
       siteDirectory,
       ...creationArguments,
-      // The business-card preset: one process, with the queues inline.
+      // The content preset: pages, a posts collection, inline queues.
       '--preset',
-      'card'
+      'content'
     ],
     verificationDirectory
   );
@@ -1457,13 +1694,25 @@ try {
     'src/routes/api/[...path]/+server.ts',
     'src/routes/.well-known/oauth-authorization-server/+server.ts',
     'src/routes/.well-known/opencode/+server.ts',
-    'src/routes/healthz/+server.ts'
+    'src/routes/healthz/+server.ts',
+    'src/lib/site/collections.ts',
+    'src/routes/[locale]/posts/+page.server.ts',
+    'src/routes/[locale]/posts/[slug]/+page.server.ts'
   ];
   const missingGeneratedFiles = [];
   for (const relative of requiredGeneratedFiles) {
     if (!(await pathExists(path.join(siteDirectory, relative)))) {
       missingGeneratedFiles.push(relative);
     }
+  }
+  const siteModuleSource = await readFile(
+    path.join(siteDirectory, 'src/lib/site/module.ts'),
+    'utf8'
+  );
+  if (!siteModuleSource.includes('collections: siteCollections')) {
+    throw new Error(
+      'The content preset did not declare its posts collection in the site module.'
+    );
   }
   if (
     Object.keys(generatedSource).length === 0 ||
@@ -1633,6 +1882,7 @@ try {
   await run('pnpm', ['exec', 'carlinacms', 'doctor', '--json'], siteDirectory);
   await run('pnpm', ['quality:static'], siteDirectory);
   await run('pnpm', ['test'], siteDirectory);
+  await verifyDevAdmin(siteDirectory);
   // A site replaces one engine screen with a more specific route file. The
   // override is added after the static and unit gates, for the build only.
   const overrideDirectory = path.join(
@@ -1706,6 +1956,7 @@ try {
                 'first-run-setup',
                 'first-run-editor-published-edit',
                 'inline-workers-derivatives-and-scheduled-publication',
+                'content-preset-post-published-and-read',
                 'worker-start'
               ]
             : []),
@@ -1715,6 +1966,7 @@ try {
           'doctor',
           'check',
           'test',
+          'dev-server-admin-hydration',
           'build',
           'anonymous-public-bundle-excludes-editor',
           'built-public-seo-payload-and-asset-budgets',

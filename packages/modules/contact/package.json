@@ -9,7 +9,8 @@
     "node": ">=22"
   },
   "files": [
-    "src"
+    "src",
+    "CHANGELOG.md"
   ],
   "repository": {
     "type": "git",

@@ -1,13 +1,12 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import {
-  carlinaCmsCodeSplitting,
-  carlinaCmsSsrNoExternal
+  carlinaCms,
+  carlinaCmsCodeSplitting
 } from '@carlinacms/sveltekit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [sveltekit()],
-  ssr: { noExternal: [...carlinaCmsSsrNoExternal] },
+  plugins: [sveltekit(), carlinaCms()],
   build: {
     assetsInlineLimit: 0,
     rollupOptions: {

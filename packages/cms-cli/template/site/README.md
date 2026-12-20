@@ -1,4 +1,4 @@
-# __SITE_NAME__
+# **SITE_NAME**
 
 This repository contains site-owned code for a CarlinaCMS installation.
 Engine and reusable module source stay in the CarlinaCMS platform repository
@@ -33,6 +33,17 @@ production database automatically.
 
 Before the first commit, also run `pnpm carlinacms:doctor`,
 `bash quality/install-tools.sh`, `pnpm quality:static` and `pnpm test`.
+
+Build and run the production server with:
+
+```sh
+pnpm build
+pnpm start
+```
+
+`pnpm start` loads `.env` when it exists, so the database and auth settings
+are present and `/healthz` can report readiness. A plain `node build` does not
+load `.env`.
 
 Pages, navigation, settings, redirects and images live in `content/*.json`
 (see `docs/content.md`); check them with `pnpm content:verify`. A site created

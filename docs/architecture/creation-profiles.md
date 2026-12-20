@@ -56,11 +56,14 @@ fixed recipe set, separated by commas. A profile is only a name for a set.
 | `crm-consent-booking-payments-stripe-checkout` | above plus `stripe-checkout` |
 | `crm-consent-booking-payments-stripe-checkout-calendar` | above plus `calendar` |
 
-`--preset card` and `--preset content` select recipe sets too. Both are empty
-today: a business card needs no optional module, and the content preset waits
-for collections. A preset may also set `workers`: `card` writes `inline` into
-`src/lib/site/server/workers.ts`, so its queues run in the web process; every
-other creation writes `separate`.
+`--preset` names a creation set. `card` selects no recipes and runs the
+site's queues inline, as section 7 describes. `content` selects no recipes and
+writes a posts collection with public list and detail pages: a site-declared
+collection, not a module. A preset may also set `workers`: `card` and
+`content` write `inline` into `src/lib/site/server/workers.ts`, so their
+queues run in the web process; every other creation writes `separate`. The
+files a preset writes are site-owned scaffolding, like recipe output, and
+`add` does not update them.
 
 ## Recording and checking
 
