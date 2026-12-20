@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { useInterfaceFormat } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import type { EditableAddress } from './context';
   import { insideFieldPanel, useEditDraft } from './edit-draft.svelte';
@@ -57,6 +57,13 @@
   const initial = untrack(() => current);
   let element = $state<HTMLElement>();
   let focused = $state(false);
+  // The server's HTML is not editable: text typed before the page hydrates
+  // would be lost when Svelte takes the element over.
+  let hydrated = $state(false);
+  onMount(() => {
+    hydrated = true;
+  });
+  const live = $derived(hydrated && !draft.previewing);
   let length = $state(untrack(() => current.length));
 
   const listed = !insideFieldPanel();
@@ -94,16 +101,27 @@
     length = next.length;
   });
 
-  const plainTextEditing = (node: HTMLElement) => {
-    // Browsers without plain-text editing get rich editing, with pasting
-    // reduced to text.
+  // Browsers without plain-text editing get rich editing, with pasting
+  // reduced to text. The action owns the attribute, so a later change never
+  // asks such a browser for the value it does not know.
+  const editingMode = () => {
+    const probe = document.createElement('span');
     try {
-      node.contentEditable = 'plaintext-only';
+      probe.contentEditable = 'plaintext-only';
+      return probe.contentEditable === 'plaintext-only'
+        ? 'plaintext-only'
+        : 'true';
     } catch {
-      node.contentEditable = 'true';
+      return 'true';
     }
+  };
+  const plainTextEditing = (node: HTMLElement, on: boolean) => {
+    const mode = editingMode();
+    const apply = (editable: boolean) =>
+      node.setAttribute('contenteditable', editable ? mode : 'false');
+    apply(on);
     const paste = (event: ClipboardEvent) => {
-      if (node.contentEditable === 'plaintext-only') return;
+      if (mode === 'plaintext-only') return;
       event.preventDefault();
       document.execCommand(
         'insertText',
@@ -112,7 +130,10 @@
       );
     };
     node.addEventListener('paste', paste);
-    return { destroy: () => node.removeEventListener('paste', paste) };
+    return {
+      update: apply,
+      destroy: () => node.removeEventListener('paste', paste)
+    };
   };
 
   const input = () => {
@@ -136,13 +157,13 @@
     lang={format.language}
     ><span
       bind:this={element}
-      use:plainTextEditing
+      use:plainTextEditing={live}
       class="cms-edit-text-value"
       class:cms-edit-text-multiline={multiline}
-      contenteditable={draft.previewing ? 'false' : 'plaintext-only'}
+      contenteditable="false"
       role="textbox"
-      tabindex={draft.previewing ? -1 : 0}
-      aria-readonly={draft.previewing ? 'true' : undefined}
+      tabindex={live ? 0 : -1}
+      aria-readonly={live ? undefined : 'true'}
       spellcheck="true"
       aria-label={field.label}
       aria-multiline={multiline}
