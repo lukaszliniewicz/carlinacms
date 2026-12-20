@@ -33,7 +33,7 @@ export function carlinaCms(): {
     config: {
       resolve?: {
         external?: string[] | true;
-        noExternal?: boolean | (string | RegExp)[];
+        noExternal?: string | RegExp | (string | RegExp)[] | true;
       };
     }
   ) => {

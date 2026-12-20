@@ -468,12 +468,10 @@ describe('CarlinaCMS distribution tooling', () => {
     plugin.configEnvironment('ssr', allBundled);
     expect(allBundled.resolve.noExternal).toBe(true);
     // A single entry the site gave stays beside the CMS filter.
-    const single = {
-      resolve: {
-        noExternal: 'site-own-package' as string | (string | RegExp)[]
-      }
-    };
-    plugin.configEnvironment('ssr', single as never);
+    const single: {
+      resolve: { noExternal: string | RegExp | (string | RegExp)[] };
+    } = { resolve: { noExternal: 'site-own-package' } };
+    plugin.configEnvironment('ssr', single);
     expect(single.resolve.noExternal).toEqual([
       'site-own-package',
       /^@carlinacms\//
