@@ -95,6 +95,13 @@
     grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
   }
 
+  .post-list :global(img) {
+    border-radius: 0.5rem;
+    display: block;
+    height: auto;
+    max-width: 100%;
+  }
+
   .post-list time {
     color: var(--cms-color-muted-text, #52605b);
     font-size: 0.9rem;

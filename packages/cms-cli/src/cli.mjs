@@ -1338,7 +1338,15 @@ async function addCommand(positionals, flags) {
   const nameList = `${ids.join(', ')} ${
     ids.length === 1 ? 'is' : 'are'
   } already recorded`;
-  if (result.added.length === 0 && result.recipeFiles.length === 0) {
+  const manifestChanges =
+    result.addedDependencies.length +
+    result.addedOwners.length +
+    result.addedEnvironment.length;
+  if (
+    result.added.length === 0 &&
+    result.recipeFiles.length === 0 &&
+    manifestChanges === 0
+  ) {
     console.log(
       `Nothing to change: ${nameList} and ${
         ids.length === 1 ? 'its files match' : 'their files match'
@@ -1350,6 +1358,11 @@ async function addCommand(positionals, flags) {
         result.recipeFiles.length
       } recorded file${result.recipeFiles.length === 1 ? '' : 's'} differ from the recipe output.`
     );
+    if (result.addedDependencies.length > 0) {
+      console.log(
+        `${dryRun ? 'Would restore' : 'Restored'} dependencies the recipes declare: ${result.addedDependencies.join(', ')}.`
+      );
+    }
   } else {
     console.log(
       `${dryRun ? 'Would add' : 'Added'} ${result.added.join(', ')}.`
@@ -1383,12 +1396,19 @@ async function addCommand(positionals, flags) {
       `No longer written by the refreshed recipes (not deleted): ${result.retiredFiles.join(', ')}.`
     );
   }
-  const unused = [
-    ...new Set([...result.retiredDependencies, ...result.unusedDependencies])
-  ].sort();
-  if (unused.length > 0) {
+  // A dependency the recipes stopped declaring may still be imported by the
+  // site's own source, so it is named apart from the ones nothing imports.
+  const retiredOnly = result.retiredDependencies.filter(
+    (name) => !result.unusedDependencies.includes(name)
+  );
+  if (retiredOnly.length > 0) {
     console.log(
-      `Declared but no longer imported by the site source or a recorded recipe (not removed): ${unused.join(', ')}.`
+      `No longer declared by the refreshed recipes (not removed; check the site source before removing them): ${retiredOnly.join(', ')}.`
+    );
+  }
+  if (result.unusedDependencies.length > 0) {
+    console.log(
+      `Declared but not imported by the site source or a recorded recipe (not removed): ${[...result.unusedDependencies].sort().join(', ')}.`
     );
   }
   if (result.addedEnvironment.length > 0) {
@@ -1397,6 +1417,10 @@ async function addCommand(positionals, flags) {
     );
   }
   if (dryRun) return;
+  if (result.added.length === 0 && result.addedDependencies.length > 0) {
+    console.log('Next:');
+    console.log('  pnpm install');
+  }
   if (result.added.length > 0) {
     console.log('Next:');
     console.log('  pnpm install');

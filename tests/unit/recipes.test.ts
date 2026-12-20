@@ -722,6 +722,39 @@ describe('the command line', () => {
     }
   });
 
+  it('restores a dependency a recorded recipe declares and names the install', async () => {
+    const { root, target } = await starter();
+    try {
+      const cli = path.join(packageDirectory, 'src/cli.mjs');
+      await run(process.execPath, [cli, 'add', 'booking', '--cwd', target]);
+      const manifestPath = path.join(target, 'package.json');
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+      expect(manifest.dependencies['@carlinacms/module-booking']).toBeDefined();
+      delete manifest.dependencies['@carlinacms/module-booking'];
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      const again = await run(process.execPath, [
+        cli,
+        'add',
+        'booking',
+        '--force',
+        '--cwd',
+        target
+      ]);
+      expect(again.stdout).not.toContain('Nothing to change');
+      expect(again.stdout).toContain(
+        'Restored dependencies the recipes declare: @carlinacms/module-booking.'
+      );
+      expect(again.stdout).toContain('pnpm install');
+      expect(
+        JSON.parse(await readFile(manifestPath, 'utf8')).dependencies[
+          '@carlinacms/module-booking'
+        ]
+      ).toBeDefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('gives the content preset a posts collection with public routes', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'carlinacms-content-'));
     const site = path.join(root, 'content');

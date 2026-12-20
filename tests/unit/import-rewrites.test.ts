@@ -701,10 +701,12 @@ describe('carlinacms upgrade import rewrites', () => {
         `vi.mock('@carlinacms/agent/auth');`,
         `vi.unmock('@carlinacms/agent/auth');`,
         `const auth = await import ('@carlinacms/agent/auth');`,
+        `const lazy = import(/* webpackIgnore: true */ '@carlinacms/agent/auth');`,
+        `const where = require.resolve('@carlinacms/agent/auth');`,
         ''
       ].join('\n')
     );
-    expect(plan.manual.map((item) => item.line)).toEqual([4, 5, 6, 7]);
+    expect(plan.manual.map((item) => item.line)).toEqual([4, 5, 6, 7, 8, 9]);
     for (const item of plan.manual) {
       expect(item.reason).toContain('@carlinacms/agent/auth has moved');
     }

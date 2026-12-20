@@ -930,16 +930,21 @@ async function unusedCarlinaDependencies(
   );
   if (candidates.length === 0) return [];
   const replaced = new Set(pending.map((write) => write.path));
-  const sources = await Promise.all(
-    (await collectSourceFiles(targetDirectory))
-      .filter(
-        (file) =>
-          !replaced.has(
-            path.relative(targetDirectory, file).split(path.sep).join('/')
-          )
+  const files = (await collectSourceFiles(targetDirectory)).filter(
+    (file) =>
+      !replaced.has(
+        path.relative(targetDirectory, file).split(path.sep).join('/')
       )
-      .map((file) => readFile(file, 'utf8'))
   );
+  // A few reads at a time, so a large site does not run out of descriptors.
+  const sources = [];
+  for (let index = 0; index < files.length; index += 32) {
+    sources.push(
+      ...(await Promise.all(
+        files.slice(index, index + 32).map((file) => readFile(file, 'utf8'))
+      ))
+    );
+  }
   sources.push(...pending.map((write) => write.payload.toString('utf8')));
   return candidates
     .filter((name) => {
