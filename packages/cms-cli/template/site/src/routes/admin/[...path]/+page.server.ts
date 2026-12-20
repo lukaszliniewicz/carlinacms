@@ -14,7 +14,7 @@ export const { load, actions } = createAdminRouter(
       registry: getOperationRegistry(),
       runtime: applicationRuntime
     }),
-    ...createMediaAdminScreens(),
+    ...createMediaAdminScreens(getOperationRegistry()),
     ...createAgentAccessAdminScreens(siteDefinition, getOperationRegistry()),
     ...siteComposition.adminScreens
   ],

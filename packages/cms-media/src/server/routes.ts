@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { error, fail } from '@sveltejs/kit';
 import {
   getConfiguredCmsRegistry,
@@ -10,16 +10,8 @@ import {
   legacyMediaAltFields,
   mediaLocalizationMap
 } from '@carlinacms/media/localization';
-import { importOpenverseMedia } from '@carlinacms/media/server/openverse-import';
-import {
-  downloadOpenversePreview,
-  OpenverseApiError,
-  searchOpenverseImages
-} from '@carlinacms/media/server/openverse';
-import { importUpload } from '@carlinacms/media/server/library';
-import { deleteMediaAsset } from '@carlinacms/media/server/admin';
+import { downloadOpenversePreview } from '@carlinacms/media/server/openverse';
 import { getMediaStorage } from '@carlinacms/media/server/storage';
-import { updateApiMedia } from '@carlinacms/sveltekit/server/api/agent-operations';
 import { db } from '@carlinacms/sveltekit/server/db';
 import {
   mediaAssetLocalizations,
@@ -30,7 +22,15 @@ import {
   getSiteConfiguration,
   getSiteLocales
 } from '@carlinacms/sveltekit/server/locale';
-import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
+import {
+  requireAdmin,
+  requireEditor
+} from '@carlinacms/sveltekit/server/permissions';
+import {
+  operationContextFromEditor,
+  type MediaOperationContract,
+  type ServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations';
 
 const privateNoStore = { 'cache-control': 'private, no-store' };
 const mediaPageSize = 48;
@@ -483,79 +483,95 @@ export async function loadMediaAdmin(event: { locals: App.Locals; url: URL }) {
   };
 }
 
-export const mediaAdminActions = {
-  upload: async (event: { request: Request; locals: App.Locals }) => {
-    const access = requireEditor(event.locals);
-    const data = await event.request.formData();
-    const file = data.get('file');
-    if (!(file instanceof File)) {
-      return fail(400, {
-        success: false,
-        message: 'Choose a file to upload.',
-        code: 'media.choose_file'
-      });
-    }
-    try {
-      const result = await importUpload(file, access.user.id, access.isAdmin);
+function adminContext(event: {
+  locals: App.Locals;
+  getClientAddress(): string;
+}) {
+  const access = requireEditor(event.locals);
+  return operationContextFromEditor(access, event.getClientAddress(), 'admin');
+}
+
+export function createMediaAdminActions(registry: ServerOperationRegistry) {
+  return {
+    upload: async (event: {
+      request: Request;
+      locals: App.Locals;
+      getClientAddress(): string;
+    }) => {
+      requireEditor(event.locals);
+      const data = await event.request.formData();
+      const file = data.get('file');
+      if (!(file instanceof File)) {
+        return fail(400, {
+          success: false,
+          message: 'Choose a file to upload.',
+          code: 'media.choose_file'
+        });
+      }
+      const result = await registry.invoke<
+        MediaOperationContract['media.upload']['result']
+      >('media.upload', { file }, adminContext(event));
+      if (!result.ok) {
+        return fail(400, {
+          success: false,
+          message: result.message
+        });
+      }
+      const duplicate = result.data.duplicate === true;
       return {
         success: true,
-        message: result.duplicate
+        message: duplicate
           ? 'This file already exists in the media library.'
           : 'Upload accepted. Responsive variants are queued.',
-        code: result.duplicate
-          ? 'media.already_exists'
-          : 'media.upload_accepted'
+        code: duplicate ? 'media.already_exists' : 'media.upload_accepted'
       };
-    } catch (cause) {
-      return fail(400, {
-        success: false,
-        message: cause instanceof Error ? cause.message : 'Upload failed.'
-      });
-    }
-  },
-  delete: async (event: {
-    request: Request;
-    locals: App.Locals;
-    getClientAddress(): string;
-  }) => {
-    const access = requireEditor(event.locals);
-    const data = await event.request.formData();
-    const result = await deleteMediaAsset(
-      String(data.get('id') ?? ''),
-      Number(data.get('lockVersion')),
-      {
-        userId: access.user.id,
-        isAdmin: access.isAdmin,
-        ipAddress: event.getClientAddress(),
-        surface: 'admin'
+    },
+    delete: async (event: {
+      request: Request;
+      locals: App.Locals;
+      getClientAddress(): string;
+    }) => {
+      requireAdmin(event.locals);
+      const data = await event.request.formData();
+      const result = await registry.invoke<
+        MediaOperationContract['media.delete']['result']
+      >(
+        'media.delete',
+        {
+          id: String(data.get('id') ?? ''),
+          lockVersion: Number(data.get('lockVersion'))
+        },
+        adminContext(event)
+      );
+      if (!result.ok) {
+        return fail(result.status, {
+          success: false,
+          message: result.message,
+          ...(result.code ? { code: result.code } : {}),
+          ...(result.details ? { details: result.details } : {})
+        });
       }
-    );
-    if (!result.ok) {
-      return fail(result.status, {
-        success: false,
-        message: result.message,
-        ...(result.code ? { code: result.code } : {}),
-        ...(result.params ? { params: result.params } : {}),
-        details: result.details
-      });
+      return {
+        success: true,
+        message: `${String(result.data.filename)} was deleted.`,
+        code: 'media.deleted',
+        params: { label: String(result.data.filename) }
+      };
     }
-    return {
-      success: true,
-      message: `${result.data.filename} was deleted.`,
-      code: 'media.deleted',
-      params: { label: result.data.filename }
-    };
-  }
-};
+  };
+}
 
-export async function listMediaForPicker(event: {
-  locals: App.Locals;
-  url: URL;
-}) {
-  requireEditor(event.locals);
-  if (!db) return Response.json({ assets: [] });
+export async function listMediaForPicker(
+  event: {
+    locals: App.Locals;
+    url: URL;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
+  const access = requireEditor(event.locals);
   const query = normalizedMediaQuery(event.url);
-  const cursor = parseMediaCursor(event.url.searchParams.get('cursor'));
+  const cursor = event.url.searchParams.get('cursor') ?? undefined;
   const acceptedMimeTypes = event.url.searchParams
     .getAll('mime')
     .map((value) => value.slice(0, 120))
@@ -565,95 +581,53 @@ export async function listMediaForPicker(event: {
         value === 'application/pdf' ||
         value === 'text/vtt'
     );
-  const cursorCondition = cursor
-    ? or(
-        lt(mediaAssets.createdAt, cursor.createdAt),
-        and(
-          eq(mediaAssets.createdAt, cursor.createdAt),
-          lt(mediaAssets.id, cursor.id)
-        )
-      )
-    : undefined;
-  const assetResult = await db
-    .select({
-      id: mediaAssets.id,
-      filename: mediaAssets.originalFilename,
-      mimeType: mediaAssets.mimeType,
-      width: mediaAssets.width,
-      height: mediaAssets.height,
-      altEn: mediaAssets.altEn,
-      altDe: mediaAssets.altDe,
-      credit: mediaAssets.credit,
-      creditPending: mediaAssets.creditPending,
-      sourceUrl: mediaAssets.sourceUrl,
-      focalX: mediaAssets.focalX,
-      focalY: mediaAssets.focalY,
-      lockVersion: mediaAssets.lockVersion,
-      createdAt: mediaAssets.createdAt
-    })
-    .from(mediaAssets)
-    .where(
-      and(
-        acceptedMimeTypes.length
-          ? inArray(mediaAssets.mimeType, acceptedMimeTypes)
-          : like(mediaAssets.mimeType, 'image/%'),
-        ...(query ? [mediaFilenameMatches(query)] : []),
-        ...(cursorCondition ? [cursorCondition] : [])
-      )
-    )
-    .orderBy(desc(mediaAssets.createdAt), desc(mediaAssets.id))
-    .limit(mediaPageSize + 1);
-  const hasMore = assetResult.length > mediaPageSize;
-  const assets = assetResult.slice(0, mediaPageSize);
-  const assetIds = assets.map((asset) => asset.id);
-  const [variants, localizations] = assetIds.length
-    ? await Promise.all([
-        db
-          .select()
-          .from(mediaVariants)
-          .where(inArray(mediaVariants.mediaId, assetIds)),
-        db
-          .select()
-          .from(mediaAssetLocalizations)
-          .where(inArray(mediaAssetLocalizations.mediaId, assetIds))
-      ])
-    : [[], []];
-  const management = new Map(
-    variants
-      .filter((item) => item.kind === 'management' && item.format === 'webp')
-      .map((item) => [item.mediaId, item])
+  const mimeTypes = acceptedMimeTypes.length
+    ? acceptedMimeTypes
+    : ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/svg+xml'];
+  const result = await registry.invoke<
+    MediaOperationContract['media.list']['result']
+  >(
+    'media.list',
+    {
+      limit: mediaPageSize > 100 ? 100 : mediaPageSize,
+      ...(cursor ? { cursor } : {}),
+      ...(query ? { query } : {}),
+      mimeTypes
+    },
+    operationContextFromEditor(access, event.getClientAddress(), 'admin')
   );
-  const byMedia = groupMediaLocalizations(localizations);
+  if (!result.ok) {
+    return Response.json(
+      { success: false, message: result.message, assets: [] },
+      { status: result.status }
+    );
+  }
   return Response.json({
-    assets: assets.map(({ createdAt: _createdAt, ...asset }) => {
-      const localizationMap = mediaLocalizationMap(
-        Object.entries(byMedia.get(asset.id) ?? {}).map(([locale, alt]) => ({
-          locale,
-          alt
-        })),
-        asset
+    assets: result.assets.map((asset) => {
+      const management = asset.variants.find(
+        (variant) => variant.kind === 'management' && variant.format === 'webp'
       );
-      const managementVariant = management.get(asset.id);
       return {
         ...asset,
-        ...legacyMediaAltFields(localizationMap, asset),
-        localizations: localizationMap,
         src: `/media/${asset.id}`,
-        thumbnail: managementVariant
-          ? `/media/${asset.id}/${managementVariant.width}.webp`
+        thumbnail: management
+          ? `/media/${asset.id}/${management.width}.webp`
           : `/media/${asset.id}`
       };
     }),
-    hasMore,
-    nextCursor:
-      hasMore && assets.length ? encodeMediaCursor(assets.at(-1)!) : undefined
+    hasMore: Boolean(result.nextCursor),
+    nextCursor: result.nextCursor ?? undefined
   });
 }
 
-export async function uploadMediaForPicker(event: {
-  request: Request;
-  locals: App.Locals;
-}) {
+export async function uploadMediaForPicker(
+  event: {
+    request: Request;
+    locals: App.Locals;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
   const access = requireEditor(event.locals);
   const data = await event.request.formData();
   const file = data.get('file');
@@ -667,53 +641,54 @@ export async function uploadMediaForPicker(event: {
       { status: 400 }
     );
   }
-  try {
-    const result = await importUpload(file, access.user.id, access.isAdmin);
-    const asset = result.asset;
-    return Response.json({
-      success: true,
-      duplicate: result.duplicate,
-      code: result.duplicate ? 'media.already_exists' : 'media.upload_accepted',
-      message: result.duplicate
-        ? 'This media file already exists.'
-        : asset.mimeType.startsWith('image/')
-          ? 'Upload accepted; responsive variants are being prepared.'
-          : 'Upload accepted.',
-      asset: {
-        id: asset.id,
-        filename: asset.originalFilename,
-        mimeType: asset.mimeType,
-        width: asset.width,
-        height: asset.height,
-        ...legacyMediaAltFields(result.localizations, asset),
-        localizations: result.localizations,
-        credit: 'credit' in asset ? (asset.credit ?? '') : '',
-        creditPending: asset.creditPending,
-        sourceUrl: 'sourceUrl' in asset ? (asset.sourceUrl ?? null) : null,
-        focalX: asset.focalX ?? 50,
-        focalY: asset.focalY ?? 50,
-        lockVersion: asset.lockVersion,
-        src: `/media/${asset.id}`,
-        thumbnail: `/media/${asset.id}`
-      }
-    });
-  } catch (cause) {
+  const result = await registry.invoke<
+    MediaOperationContract['media.upload']['result']
+  >(
+    'media.upload',
+    { file },
+    operationContextFromEditor(access, event.getClientAddress(), 'admin')
+  );
+  if (!result.ok) {
     return Response.json(
       {
         success: false,
-        message: cause instanceof Error ? cause.message : 'Upload failed.'
+        message: result.message
       },
       { status: 400 }
     );
   }
+  const asset = result.data;
+  return Response.json({
+    success: true,
+    duplicate: asset.duplicate === true,
+    code:
+      asset.duplicate === true
+        ? 'media.already_exists'
+        : 'media.upload_accepted',
+    message:
+      asset.duplicate === true
+        ? 'This media file already exists.'
+        : String(asset.mimeType).startsWith('image/')
+          ? 'Upload accepted; responsive variants are being prepared.'
+          : 'Upload accepted.',
+    asset: {
+      ...asset,
+      filename: asset.originalFilename,
+      src: `/media/${String(asset.id)}`,
+      thumbnail: `/media/${String(asset.id)}`
+    }
+  });
 }
 
-export async function updateMediaFromAdmin(event: {
-  params: { id: string };
-  request: Request;
-  locals: App.Locals;
-  getClientAddress(): string;
-}) {
+export async function updateMediaFromAdmin(
+  event: {
+    params: { id: string };
+    request: Request;
+    locals: App.Locals;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
   const access = requireEditor(event.locals);
   const input = (await event.request.json().catch(() => null)) as Record<
     string,
@@ -725,14 +700,13 @@ export async function updateMediaFromAdmin(event: {
       { status: 400 }
     );
   }
-  const result = await updateApiMedia(event.params.id, input, {
-    userId: access.user.id,
-    apiKeyId: 'admin-session',
-    canPublish: access.canPublish,
-    isAdmin: access.isAdmin,
-    ipAddress: event.getClientAddress(),
-    surface: 'admin'
-  });
+  const result = await registry.invoke<
+    MediaOperationContract['media.update']['result']
+  >(
+    'media.update',
+    { id: event.params.id, input },
+    operationContextFromEditor(access, event.getClientAddress(), 'admin')
+  );
   if (!result.ok) {
     return Response.json(
       {
@@ -756,11 +730,15 @@ export async function updateMediaFromAdmin(event: {
   });
 }
 
-export async function searchOpenverseFromAdmin(event: {
-  request: Request;
-  locals: App.Locals;
-}) {
-  requireEditor(event.locals);
+export async function searchOpenverseFromAdmin(
+  event: {
+    request: Request;
+    locals: App.Locals;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
+  const access = requireEditor(event.locals);
   const input = (await event.request.json().catch(() => null)) as Record<
     string,
     unknown
@@ -771,43 +749,46 @@ export async function searchOpenverseFromAdmin(event: {
       { status: 400 }
     );
   }
-  try {
-    const data = await searchOpenverseImages(
-      String(input.query ?? ''),
-      Number(input.page ?? 1),
-      {
+  const result = await registry.invoke<
+    MediaOperationContract['media.openverse.search']['result']
+  >(
+    'media.openverse.search',
+    {
+      query: String(input.query ?? ''),
+      page: Number(input.page ?? 1),
+      credentials: {
         clientId: String(input.clientId ?? ''),
         clientSecret: String(input.clientSecret ?? '')
       }
-    );
-    return Response.json(
-      { success: true, ...data },
-      { headers: privateNoStore }
-    );
-  } catch (cause) {
-    const browserFallback =
-      cause instanceof OpenverseApiError &&
-      cause.allowsAnonymousBrowserFallback;
-    return Response.json(
-      {
-        success: false,
-        message:
-          cause instanceof Error ? cause.message : 'Openverse search failed.',
-        fallback: browserFallback ? 'direct-anonymous' : null
-      },
-      {
-        status: browserFallback ? 502 : 400,
-        headers: privateNoStore
-      }
-    );
-  }
+    },
+    operationContextFromEditor(access, event.getClientAddress(), 'admin')
+  );
+  return result.ok
+    ? Response.json(
+        { success: true, ...result.data },
+        { headers: privateNoStore }
+      )
+    : Response.json(
+        {
+          success: false,
+          message: result.message,
+          fallback: result.fallback ?? null
+        },
+        {
+          status: result.status,
+          headers: privateNoStore
+        }
+      );
 }
 
-export async function importOpenverseFromAdmin(event: {
-  request: Request;
-  locals: App.Locals;
-  getClientAddress(): string;
-}) {
+export async function importOpenverseFromAdmin(
+  event: {
+    request: Request;
+    locals: App.Locals;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
   const access = requireEditor(event.locals);
   const input = (await event.request.json().catch(() => null)) as Record<
     string,
@@ -819,26 +800,23 @@ export async function importOpenverseFromAdmin(event: {
       { status: 400 }
     );
   }
-  const result = await importOpenverseMedia(
-    String(input.id ?? ''),
+  const result = await registry.invoke<
+    MediaOperationContract['media.openverse.import']['result']
+  >(
+    'media.openverse.import',
     {
-      userId: access.user.id,
-      isAdmin: access.isAdmin,
-      ipAddress: event.getClientAddress(),
-      surface: 'admin'
-    },
-    {
+      id: String(input.id ?? ''),
       credentials: {
         clientId: String(input.clientId ?? ''),
         clientSecret: String(input.clientSecret ?? '')
       },
-      fallbackCandidate:
-        input.image &&
-        typeof input.image === 'object' &&
-        !Array.isArray(input.image)
-          ? (input.image as Record<string, unknown>)
-          : undefined
-    }
+      ...(input.image &&
+      typeof input.image === 'object' &&
+      !Array.isArray(input.image)
+        ? { fallbackCandidate: input.image as Record<string, unknown> }
+        : {})
+    },
+    operationContextFromEditor(access, event.getClientAddress(), 'admin')
   );
   return result.ok
     ? Response.json(

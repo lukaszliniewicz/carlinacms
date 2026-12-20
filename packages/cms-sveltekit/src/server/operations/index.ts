@@ -112,6 +112,14 @@ export {
   type SiteOperationContract
 } from './site-operations';
 export {
+  createMediaOperationRegistrations,
+  type MediaOpenverseSearchResult,
+  type MediaOperationContract,
+  type MediaUpdateInput,
+  type MediaUploadInput,
+  type MediaUploadResult
+} from './media-operations';
+export {
   createAppPassword,
   createCredentialOperationRegistrations,
   listAgentCredentials,

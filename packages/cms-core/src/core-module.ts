@@ -7,6 +7,8 @@ import type {
 import { coreLocaleMessageKeys } from './message-keys';
 import { builtInBlockKit } from './block-kit';
 import { collectionOperations } from './collection-operations';
+import { mediaOperations } from './media-operations';
+import { siteConfigurationOperations } from './site-configuration-operations';
 
 const pageOperation = (
   id: string,
@@ -250,7 +252,7 @@ export const coreCmsModule = {
             name: 'get_site_overview',
             title: 'Get site overview'
           },
-          ui: { actions: ['admin.dashboard.load'] }
+          ui: { actions: ['admin.dashboard#load'] }
         }
       }
     ),
@@ -268,7 +270,7 @@ export const coreCmsModule = {
             name: 'get_brand_profile',
             title: 'Get brand profile'
           },
-          ui: { actions: ['admin.brand.load'] }
+          ui: { actions: ['admin.brand#load'] }
         }
       }
     ),
@@ -289,7 +291,7 @@ export const coreCmsModule = {
             name: 'update_brand_profile',
             title: 'Update brand profile'
           },
-          ui: { actions: ['admin.brand.save'] }
+          ui: { actions: ['admin.brand#save'] }
         }
       }
     ),
@@ -307,7 +309,7 @@ export const coreCmsModule = {
             name: 'get_site_theme',
             title: 'Get site theme'
           },
-          ui: { actions: ['admin.theme.load'] }
+          ui: { actions: ['admin.theme#load'] }
         }
       }
     ),
@@ -325,8 +327,7 @@ export const coreCmsModule = {
           mcp: {
             name: 'validate_site_theme',
             title: 'Validate site theme'
-          },
-          ui: { actions: ['admin.theme.preview'] }
+          }
         }
       }
     ),
@@ -347,7 +348,7 @@ export const coreCmsModule = {
             name: 'update_site_theme',
             title: 'Update site theme'
           },
-          ui: { actions: ['admin.theme.save'] }
+          ui: { actions: ['admin.theme#save'] }
         }
       }
     ),
@@ -366,7 +367,7 @@ export const coreCmsModule = {
             name: 'list_theme_revisions',
             title: 'List theme revisions'
           },
-          ui: { actions: ['admin.theme.revisions.load'] }
+          ui: { actions: ['admin.theme#load'] }
         }
       }
     ),
@@ -387,7 +388,7 @@ export const coreCmsModule = {
             name: 'restore_theme_revision',
             title: 'Restore theme revision'
           },
-          ui: { actions: ['admin.theme.revisions.restore'] }
+          ui: { actions: ['admin.theme#restore'] }
         }
       }
     ),
@@ -405,7 +406,7 @@ export const coreCmsModule = {
             name: 'get_site_seo',
             title: 'Get site SEO'
           },
-          ui: { actions: ['admin.seo.load'] }
+          ui: { actions: ['admin.seo#load'] }
         }
       }
     ),
@@ -426,7 +427,7 @@ export const coreCmsModule = {
             name: 'update_site_seo',
             title: 'Update site SEO'
           },
-          ui: { actions: ['admin.seo.save'] }
+          ui: { actions: ['admin.seo#save'] }
         }
       }
     ),
@@ -443,7 +444,7 @@ export const coreCmsModule = {
             operationId: 'listUsers'
           },
           mcp: { name: 'list_users', title: 'List users' },
-          ui: { actions: ['admin.users.load'] }
+          ui: { actions: ['admin.users#load'] }
         }
       }
     ),
@@ -461,7 +462,7 @@ export const coreCmsModule = {
             operationId: 'inviteUser'
           },
           mcp: { name: 'invite_user', title: 'Invite user' },
-          ui: { actions: ['admin.users.invite'] }
+          ui: { actions: ['admin.users#invite'] }
         }
       }
     ),
@@ -482,7 +483,7 @@ export const coreCmsModule = {
             name: 'update_user_access',
             title: 'Update user access'
           },
-          ui: { actions: ['admin.users.updateAccess'] }
+          ui: { actions: ['admin.users#updateAccess'] }
         }
       }
     ),
@@ -508,7 +509,7 @@ export const coreCmsModule = {
         omitted: {
           rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
         },
-        ui: { actions: ['admin.agent-access.load'] }
+        ui: { actions: ['admin.agent-access#load'] }
       }
     ),
     pageOperation(
@@ -534,7 +535,7 @@ export const coreCmsModule = {
         omitted: {
           rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
         },
-        ui: { actions: ['admin.agent-access.create'] }
+        ui: { actions: ['admin.agent-access#create'] }
       }
     ),
     pageOperation(
@@ -557,7 +558,7 @@ export const coreCmsModule = {
         omitted: {
           rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
         },
-        ui: { actions: ['admin.agent-access.revoke'] }
+        ui: { actions: ['admin.agent-access#revoke'] }
       }
     ),
     pageOperation(
@@ -580,7 +581,7 @@ export const coreCmsModule = {
         omitted: {
           rest: 'Agent credentials are managed through the administration screen and its MCP tools; the engine mounts no REST routes for them.'
         },
-        ui: { actions: ['admin.agent-access.revokeOAuth'] }
+        ui: { actions: ['admin.agent-access#revokeOAuth'] }
       }
     ),
     pageQuery('page.list', 'List localized pages.', {
@@ -614,7 +615,7 @@ export const coreCmsModule = {
         operationId: 'listPageRevisions'
       },
       mcp: { name: 'list_page_revisions', title: 'List page revisions' },
-      ui: { actions: ['admin.revisions.load', 'frontend.history.list'] }
+      ui: { actions: ['admin.revisions#load', 'frontend.history.list'] }
     }),
     pageQuery('page.read-revision', 'Read an immutable page revision.', {
       rest: {
@@ -661,7 +662,7 @@ export const coreCmsModule = {
         },
         ui: {
           actions: [
-            'admin.edit.structuredContent',
+            'admin.page-editor#load',
             'frontend.editor.structuredContent'
           ]
         }
@@ -682,7 +683,7 @@ export const coreCmsModule = {
         },
         ui: {
           actions: [
-            'admin.edit.structuredContent',
+            'admin.page-editor#load',
             'frontend.editor.structuredContent'
           ]
         }
@@ -703,7 +704,7 @@ export const coreCmsModule = {
         },
         ui: {
           actions: [
-            'admin.translation.structuredContent',
+            'admin.page-editor#load',
             'frontend.translation.structuredContent'
           ]
         }
@@ -725,7 +726,7 @@ export const coreCmsModule = {
         },
         ui: {
           actions: [
-            'admin.edit.structuredContent',
+            'admin.page-editor#save',
             'frontend.editor.structuredContent'
           ]
         }
@@ -741,7 +742,7 @@ export const coreCmsModule = {
           operationId: 'createSourcePage'
         },
         mcp: { name: 'create_source_page', title: 'Create source-page draft' },
-        ui: { actions: ['admin.pages.create'] }
+        ui: { actions: ['admin.pages#create'] }
       }
     }),
     pageCommand('page.translate', 'Create a linked page translation draft.', {
@@ -755,10 +756,7 @@ export const coreCmsModule = {
         },
         mcp: { name: 'create_translation', title: 'Create translation draft' },
         ui: {
-          actions: [
-            'admin.pages.createTranslation',
-            'admin.news.createTranslation'
-          ]
+          actions: ['admin.pages#createTranslation']
         }
       }
     }),
@@ -773,7 +771,7 @@ export const coreCmsModule = {
           operationId: 'updatePage'
         },
         mcp: { name: 'update_page', title: 'Update page draft' },
-        ui: { actions: ['admin.edit.default', 'frontend.editor.save'] }
+        ui: { actions: ['admin.page-editor#save', 'frontend.editor.save'] }
       }
     }),
     pageCommand(
@@ -795,7 +793,7 @@ export const coreCmsModule = {
           },
           ui: {
             actions: [
-              'admin.edit.structuredContent',
+              'admin.page-editor#save',
               'frontend.editor.structuredContent'
             ]
           }
@@ -833,7 +831,7 @@ export const coreCmsModule = {
           operationId: 'publishPage'
         },
         mcp: { name: 'publish_page', title: 'Publish page' },
-        ui: { actions: ['admin.edit.default', 'frontend.editor.publish'] }
+        ui: { actions: ['admin.page-editor#save', 'frontend.editor.publish'] }
       }
     }),
     pageCommand(
@@ -872,7 +870,9 @@ export const coreCmsModule = {
             operationId: 'unpublishPage'
           },
           mcp: { name: 'unpublish_page', title: 'Unpublish page' },
-          ui: { actions: ['admin.pages.unpublish', 'admin.edit.unpublish'] }
+          ui: {
+            actions: ['admin.pages#unpublish', 'admin.page-editor#unpublish']
+          }
         }
       }
     ),
@@ -892,7 +892,7 @@ export const coreCmsModule = {
             operationId: 'changePageSlug'
           },
           mcp: { name: 'change_page_slug', title: 'Change page address' },
-          ui: { actions: ['admin.edit.changeSlug'] }
+          ui: { actions: ['admin.page-editor#changeSlug'] }
         }
       }
     ),
@@ -915,7 +915,7 @@ export const coreCmsModule = {
             name: 'schedule_page_publication',
             title: 'Schedule page publication'
           },
-          ui: { actions: ['admin.edit.schedule'] }
+          ui: { actions: ['admin.page-editor#schedule'] }
         }
       }
     ),
@@ -938,7 +938,7 @@ export const coreCmsModule = {
             name: 'cancel_page_publication_schedule',
             title: 'Cancel scheduled page publication'
           },
-          ui: { actions: ['admin.edit.cancelSchedule'] }
+          ui: { actions: ['admin.page-editor#cancelSchedule'] }
         }
       }
     ),
@@ -976,7 +976,7 @@ export const coreCmsModule = {
             title: 'Restore page revision as draft'
           },
           ui: {
-            actions: ['admin.revisions.restore', 'frontend.history.restore']
+            actions: ['admin.revisions#restore', 'frontend.history.restore']
           }
         }
       }
@@ -1003,6 +1003,8 @@ export const coreCmsModule = {
         }
       }
     ),
-    ...collectionOperations
+    ...collectionOperations,
+    ...siteConfigurationOperations,
+    ...mediaOperations
   ]
 } as const satisfies CmsModule;

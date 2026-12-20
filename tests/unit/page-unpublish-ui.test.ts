@@ -270,7 +270,7 @@ describe('normal-page unpublish administration', () => {
         },
         mcp: { name: 'unpublish_page' },
         ui: {
-          actions: ['admin.pages.unpublish', 'admin.edit.unpublish']
+          actions: ['admin.pages#unpublish', 'admin.page-editor#unpublish']
         }
       }
     });

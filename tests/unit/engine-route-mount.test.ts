@@ -221,7 +221,7 @@ describe('administration router', () => {
         registry: getOperationRegistry(),
         runtime: northstarApplicationRuntime
       }),
-      ...createMediaAdminScreens(),
+      ...createMediaAdminScreens(getOperationRegistry()),
       ...createAgentAccessAdminScreens(
         northstarSiteDefinition,
         getOperationRegistry()

@@ -42,7 +42,8 @@ export type RestParsed<T> =
 export type RestInvoke<TInput, TResult> = (
   input: TInput,
   credential: ApiCredential,
-  idempotencyKey?: string
+  idempotencyKey?: string,
+  contextOptions?: { readonly operatorAttested?: true }
 ) => Promise<TResult>;
 
 export const restJsonError = (
@@ -267,6 +268,8 @@ export async function invokeRestCommand<TBody, TInput, TResult>(
   options: {
     readonly validateParams?: (event: RestRouteEvent) => Response | undefined;
     readonly mapResult?: (result: TResult) => Response;
+    /** Context facts the adapter established before invoking, such as attestation. */
+    readonly contextOptions?: { readonly operatorAttested?: true };
   } = {}
 ): Promise<Response> {
   const authorization = await authorizeRestOperation(
@@ -293,7 +296,8 @@ export async function invokeRestCommand<TBody, TInput, TResult>(
         const result = await invoke(
           mapInput(parsed.data, event),
           authorization.credential,
-          event.request.headers.get('idempotency-key') ?? undefined
+          event.request.headers.get('idempotency-key') ?? undefined,
+          options.contextOptions
         );
         return options.mapResult
           ? options.mapResult(result)

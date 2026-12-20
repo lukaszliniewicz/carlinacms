@@ -865,7 +865,7 @@ export async function loadAdminRevisions(
   },
   registry: ServerOperationRegistry
 ) {
-  const access = requireAdmin(event.locals);
+  const access = requireEditor(event.locals);
   if (!db) error(503, 'The database is not configured.');
   const [page] = await db
     .select()

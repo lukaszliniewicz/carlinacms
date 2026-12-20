@@ -508,11 +508,16 @@ describe('server operation registry', () => {
       })
     ).toThrow('inactive or has no REST adapter');
 
-    const expected = DEFAULT_PROFILE_REST_OPERATION_IDS.map((id) => {
-      const rest = registry.get(id)?.definition.adapters?.rest;
-      if (!rest) throw new Error(`${id} has no mounted REST adapter`);
-      return `${rest.method} ${rest.path}`;
-    }).sort();
+    const expected = [
+      ...DEFAULT_PROFILE_REST_OPERATION_IDS.map((id) => {
+        const rest = registry.get(id)?.definition.adapters?.rest;
+        if (!rest) throw new Error(`${id} has no mounted REST adapter`);
+        return `${rest.method} ${rest.path}`;
+      }),
+      // redirect.save has one adapter name and mounts both its create and
+      // update routes; the update route is the alias.
+      'PATCH /api/v1/site/redirects/{id}'
+    ].sort();
     const mounted = mountedRestEndpoints(
       createEngineApiRoutes({
         registry,
@@ -597,7 +602,7 @@ describe('server operation registry', () => {
         },
         ui: {
           actions: expect.arrayContaining([
-            'admin.edit.structuredContent',
+            'admin.page-editor#save',
             'frontend.editor.structuredContent'
           ])
         }
@@ -647,8 +652,13 @@ describe('server operation registry', () => {
       expect(operation, `${id} should be active`).toBeDefined();
       expect(operation?.adapters?.rest, `${id} REST adapter`).toBeDefined();
       expect(operation?.adapters?.mcp, `${id} MCP adapter`).toBeDefined();
-      expect(operation?.adapters?.ui, `${id} UI adapter`).toBeDefined();
+      if (id !== 'theme.validate')
+        expect(operation?.adapters?.ui, `${id} UI adapter`).toBeDefined();
     }
+    // Theme validation previews a payload and has no screen action of its own.
+    expect(
+      registry.get('theme.validate')?.definition.adapters?.ui
+    ).toBeUndefined();
 
     for (const id of [
       'brand.update',

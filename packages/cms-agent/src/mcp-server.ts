@@ -5,35 +5,14 @@ import {
 } from '@modelcontextprotocol/server';
 import type { ApiCredential } from '@carlinacms/sveltekit/server/api/auth';
 import {
-  createNavigationInputSchema,
-  createRedirectInputSchema,
-  createLocaleInputSchema,
   explainSystemInputSchema,
-  deleteNavigationInputSchema,
-  deleteRedirectInputSchema,
-  deleteMediaInputSchema,
-  getMediaInputSchema,
-  getLocaleMessagesInputSchema,
-  importOpenverseInputSchema,
-  listMediaInputSchema,
   listAuditEventsInputSchema,
   listFailedJobsInputSchema,
-  listNavigationInputSchema,
-  listLocalesInputSchema,
   listBlockTypesInputSchema,
-  listRedirectsInputSchema,
-  reorderNavigationInputSchema,
   repairPageMediaUsagesInputSchema,
   retryFailedJobInputSchema,
   setPrimaryLocaleInputSchema,
-  updateMediaInputSchema,
-  updateNavigationInputSchema,
-  updateLocaleInputSchema,
-  updateLocaleMessagesInputSchema,
   updateSiteConfigurationInputSchema,
-  updateRedirectInputSchema,
-  uploadMediaInputSchema,
-  searchOpenverseInputSchema,
   maintenanceStatusInputSchema,
   auditContentLinksInputSchema
 } from '@carlinacms/sveltekit/server/api/contracts';
@@ -44,35 +23,13 @@ import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/opera
 import type { DynamicBlockDefinition } from '@carlinacms/sveltekit/editor/block-catalog';
 import type { AgentCapabilityContribution } from './capabilities';
 import {
-  OpenverseApiError,
   auditContentLinks,
-  createLocale,
-  createNavigationItem,
-  createRedirect,
-  deleteMediaAsset,
-  deleteNavigationItem,
-  deleteRedirect,
-  getLocaleMessages,
   getMaintenanceStatus,
-  getMediaAsset,
-  importOpenverseMedia,
-  listApiMedia,
   listAuditEvents,
   listFailedJobs,
-  listLocaleAdministration,
-  listNavigation,
-  listRedirects,
-  reorderNavigation,
   retryFailedJob,
-  searchOpenverseImages,
   setPrimaryLocale,
-  updateApiMedia,
-  updateLocale,
-  updateLocaleMessages,
-  updateNavigationItem,
-  updateRedirect,
-  updateCoreSiteConfiguration,
-  uploadApiMedia
+  updateCoreSiteConfiguration
 } from './mcp/module-operation-registration';
 import { repairPageMediaUsages } from '@carlinacms/sveltekit/server/content/page-media-usage-repair';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
@@ -84,19 +41,17 @@ import {
 } from '@carlinacms/core/site-definition';
 import { registerCoreMcpOperations } from './mcp/core-operation-registration';
 import { registerCollectionMcpOperations } from './collections/mcp';
+import { registerMediaMcpOperations } from './mcp/media-registration';
+import { registerSiteConfigurationMcpOperations } from './mcp/site-configuration-registration';
 import { registerFrameworkTool } from './mcp/framework-tools';
 import {
   actor,
-  additiveAnnotations,
   agentInstructions,
   blockCatalog,
-  externalAdditiveAnnotations,
-  externalReadableAnnotations,
   failure,
   resultCode,
   hasScope,
   idempotentTool,
-  messageFrom,
   publishAnnotations,
   readableAnnotations,
   success,
@@ -308,6 +263,18 @@ export function createCmsMcpServer(
     siteDefinition,
     operationRegistry
   );
+  registerMediaMcpOperations(
+    server,
+    credential,
+    siteDefinition,
+    operationRegistry
+  );
+  registerSiteConfigurationMcpOperations(
+    server,
+    credential,
+    siteDefinition,
+    operationRegistry
+  );
   registerCollectionMcpOperations(
     server,
     credential,
@@ -368,230 +335,6 @@ export function createCmsMcpServer(
       operationRegistry,
       'publish'
     );
-  }
-
-  if (hasScope(credential, 'media:read')) {
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'search_openverse_images',
-      {
-        title: 'Search openly licensed images',
-        description:
-          'Search Openverse for non-mature images and return creator, licence, attribution, source, dimensions, and preview metadata. This reads an external service but does not change the media library.',
-        inputSchema: searchOpenverseInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: externalReadableAnnotations
-      },
-      async ({ query, page }) => {
-        try {
-          return toolResult(success(await searchOpenverseImages(query, page)));
-        } catch (cause) {
-          const status =
-            cause instanceof OpenverseApiError && cause.status === 429
-              ? 429
-              : cause instanceof OpenverseApiError
-                ? 502
-                : 400;
-          return toolResult(
-            failure(
-              status,
-              messageFrom(cause, 'Openverse search failed.'),
-              undefined,
-              status === 429 ? 'openverse.rate_limited' : 'openverse.failed'
-            )
-          );
-        }
-      }
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'list_media',
-      {
-        title: 'List media',
-        description:
-          'List media assets and generated variants using cursor pagination. Optionally search original filenames with query and filter by mimeTypes, as the media picker does.',
-        inputSchema: listMediaInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async (input) => {
-        const result = await listApiMedia(input);
-        return toolResult(
-          result.ok
-            ? success(result.assets, { nextCursor: result.nextCursor })
-            : failure(
-                result.status,
-                result.message,
-                undefined,
-                resultCode(result)
-              )
-        );
-      }
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'get_media',
-      {
-        title: 'Get media asset',
-        description:
-          'Read one asset with localized alternative text, generated variants, recorded usages, and lockVersion.',
-        inputSchema: getMediaInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async ({ id }) => {
-        const result = await getMediaAsset(id);
-        return toolResult(
-          result.ok
-            ? success(result.data)
-            : failure(
-                result.status,
-                result.message,
-                result.details,
-                resultCode(result)
-              )
-        );
-      }
-    );
-  }
-
-  if (hasScope(credential, 'media:write')) {
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'import_openverse_image',
-      {
-        title: 'Import an Openverse image',
-        description: `Import a user-selected Openverse result into the private media library with its source and attribution. Search first, preserve the licence context, then add localized alt text with ${tool('update_media')} before using the asset.`,
-        inputSchema: importOpenverseInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: externalAdditiveAnnotations
-      },
-      async (args) =>
-        idempotentTool(
-          credential,
-          tool('import_openverse_image'),
-          args,
-          async () => {
-            const result = await importOpenverseMedia(
-              args.id,
-              actor(credential)
-            );
-            return {
-              status: result.status,
-              body: result.ok
-                ? success(result.data)
-                : failure(
-                    result.status,
-                    result.message,
-                    undefined,
-                    resultCode(result)
-                  )
-            };
-          }
-        )
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'upload_media',
-      {
-        title: 'Upload media',
-        description:
-          'Upload a Base64-encoded raster image, browser-compatible MP4/WebM video, WebVTT captions, or PDF to the shared media library, up to 20 MiB decoded. Administrator credentials may also upload sanitized SVG branding.',
-        inputSchema: uploadMediaInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: additiveAnnotations
-      },
-      async (input) =>
-        idempotentTool(credential, tool('upload_media'), input, async () => {
-          const result = await uploadApiMedia(input, actor(credential));
-          const body = result.ok
-            ? success(result.asset)
-            : failure(
-                result.status,
-                result.message,
-                undefined,
-                resultCode(result)
-              );
-          return { status: result.status, body };
-        })
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'update_media',
-      {
-        title: 'Update media metadata',
-        description:
-          'Update alt text, credit, credit review state, and focal point for a media asset.',
-        inputSchema: updateMediaInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: updateAnnotations
-      },
-      async (args) => {
-        const { id, ...input } = args;
-        return idempotentTool(
-          credential,
-          tool('update_media'),
-          args,
-          async () => {
-            const result = await updateApiMedia(id, input, actor(credential));
-            const body = result.ok
-              ? success(result.asset)
-              : failure(
-                  result.status,
-                  result.message,
-                  undefined,
-                  resultCode(result)
-                );
-            return { status: result.status, body };
-          }
-        );
-      }
-    );
-
-    if (credential.isAdmin) {
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'delete_media',
-        {
-          title: 'Delete unused media',
-          description:
-            'Permanently delete an unused media asset and its generated files after explicit confirmation. Referenced assets are protected.',
-          inputSchema: deleteMediaInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(credential, tool('delete_media'), args, async () => {
-            const result = await deleteMediaAsset(
-              args.id,
-              args.lockVersion,
-              actor(credential)
-            );
-            return {
-              status: result.status,
-              body: result.ok
-                ? success(result.data)
-                : failure(
-                    result.status,
-                    result.message,
-                    result.details,
-                    resultCode(result)
-                  )
-            };
-          })
-      );
-    }
   }
 
   if (hasScope(credential, 'site:read')) {
@@ -718,114 +461,6 @@ export function createCmsMcpServer(
       operationRegistry,
       'site-read'
     );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'list_navigation',
-      {
-        title: 'List website navigation',
-        description:
-          'List links in an implementation-declared menu area, optionally for one language, with their display order and lockVersion. Get the available areas from the website overview.',
-        inputSchema: listNavigationInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async ({ locale, area }) => {
-        const result = await listNavigation(locale, area);
-        return toolResult(
-          result.ok
-            ? success(result.data)
-            : failure(
-                result.status,
-                result.message,
-                result.details,
-                resultCode(result)
-              )
-        );
-      }
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'list_redirects',
-      {
-        title: 'List redirects',
-        description:
-          'List internal website redirects, including active state, permanent status code, and lockVersion.',
-        inputSchema: listRedirectsInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async () => {
-        const result = await listRedirects();
-        return toolResult(
-          result.ok
-            ? success(result.data)
-            : failure(
-                result.status,
-                result.message,
-                result.details,
-                resultCode(result)
-              )
-        );
-      }
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'list_locales',
-      {
-        title: 'List languages and readiness',
-        description:
-          'Read all configured languages, activation readiness, message-catalog versions, and primary-language configuration.',
-        inputSchema: listLocalesInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async () => {
-        const result = await listLocaleAdministration();
-        return toolResult(
-          result.ok
-            ? success(result.data)
-            : failure(
-                result.status,
-                result.message,
-                result.details,
-                resultCode(result)
-              )
-        );
-      }
-    );
-
-    registerFrameworkTool(
-      server,
-      siteDefinition.agent,
-      'get_locale_messages',
-      {
-        title: 'Get interface messages',
-        description:
-          'Read the complete editable interface-message catalog and lockVersion for one language.',
-        inputSchema: getLocaleMessagesInputSchema,
-        outputSchema: toolEnvelopeSchema,
-        annotations: readableAnnotations
-      },
-      async ({ locale }) => {
-        const result = await getLocaleMessages(locale);
-        return toolResult(
-          result.ok
-            ? success(result.data)
-            : failure(
-                result.status,
-                result.message,
-                result.details,
-                resultCode(result)
-              )
-        );
-      }
-    );
   }
 
   if (hasScope(credential, 'site:write')) {
@@ -951,363 +586,6 @@ export function createCmsMcpServer(
         siteDefinition,
         operationRegistry,
         'configuration'
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'add_navigation_item',
-        {
-          title: 'Add navigation link',
-          description:
-            'Add an immediately visible localized link to an implementation-declared menu area. Page creation and menu placement are separate actions.',
-          inputSchema: createNavigationInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('add_navigation_item'),
-            args,
-            async () => {
-              const result = await createNavigationItem(
-                args,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      resultCode(result)
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'update_navigation_item',
-        {
-          title: 'Update navigation link',
-          description:
-            'Change a navigation label or destination. The change is immediately public; read first and send lockVersion.',
-          inputSchema: updateNavigationInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('update_navigation_item'),
-            args,
-            async () => {
-              const result = await updateNavigationItem(
-                args.id,
-                args,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      resultCode(result)
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'reorder_navigation',
-        {
-          title: 'Reorder navigation links',
-          description:
-            'Set the complete order for one language and menu area. Read the menu first and send every item with lockVersion.',
-          inputSchema: reorderNavigationInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('reorder_navigation'),
-            args,
-            async () => {
-              const result = await reorderNavigation(
-                args.locale,
-                args.area,
-                args.items,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      resultCode(result)
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'remove_navigation_item',
-        {
-          title: 'Remove navigation link',
-          description:
-            'Permanently remove a navigation link after explicit user confirmation.',
-          inputSchema: deleteNavigationInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('remove_navigation_item'),
-            args,
-            async () => {
-              const result = await deleteNavigationItem(
-                args.id,
-                args.lockVersion,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      resultCode(result)
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'add_redirect',
-        {
-          title: 'Add redirect',
-          description:
-            'Create an immediately active internal permanent redirect after checking for conflicts and redirect loops.',
-          inputSchema: createRedirectInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(credential, tool('add_redirect'), args, async () => {
-            const result = await createRedirect(args, actor(credential));
-            return {
-              status: result.status,
-              body: result.ok
-                ? success(result.data)
-                : failure(
-                    result.status,
-                    result.message,
-                    result.details,
-                    result.code
-                  )
-            };
-          })
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'update_redirect',
-        {
-          title: 'Update redirect',
-          description:
-            'Change, activate, or deactivate an internal redirect using optimistic locking and loop validation.',
-          inputSchema: updateRedirectInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('update_redirect'),
-            args,
-            async () => {
-              const result = await updateRedirect(
-                args.id,
-                args,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      result.code
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'remove_redirect',
-        {
-          title: 'Remove redirect',
-          description:
-            'Permanently remove a redirect after explicit user confirmation.',
-          inputSchema: deleteRedirectInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('remove_redirect'),
-            args,
-            async () => {
-              const result = await deleteRedirect(
-                args.id,
-                args.lockVersion,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      result.code
-                    )
-              };
-            }
-          )
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'add_locale',
-        {
-          title: 'Add website language',
-          description:
-            'Add a configured draft language, clone source settings, and create an empty interface-message catalog.',
-          inputSchema: createLocaleInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: additiveAnnotations
-        },
-        async (args) =>
-          idempotentTool(credential, tool('add_locale'), args, async () => {
-            const result = await createLocale(args, actor(credential));
-            return {
-              status: result.status,
-              body: result.ok
-                ? success(result.data)
-                : failure(
-                    result.status,
-                    result.message,
-                    result.details,
-                    result.code
-                  )
-            };
-          })
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'update_locale',
-        {
-          title: 'Update or activate language',
-          description:
-            'Update language labels, direction, metadata, order, or activation state. Activation is blocked until readiness checks pass.',
-          inputSchema: updateLocaleInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(credential, tool('update_locale'), args, async () => {
-            const result = await updateLocale(
-              args.code,
-              args,
-              actor(credential)
-            );
-            return {
-              status: result.status,
-              body: result.ok
-                ? success(result.data)
-                : failure(
-                    result.status,
-                    result.message,
-                    result.details,
-                    result.code
-                  )
-            };
-          })
-      );
-
-      registerFrameworkTool(
-        server,
-        siteDefinition.agent,
-        'update_locale_messages',
-        {
-          title: 'Update interface messages',
-          description:
-            'Patch interface labels for one language using optimistic locking. Active languages must remain complete.',
-          inputSchema: updateLocaleMessagesInputSchema,
-          outputSchema: toolEnvelopeSchema,
-          annotations: publishAnnotations
-        },
-        async (args) =>
-          idempotentTool(
-            credential,
-            tool('update_locale_messages'),
-            args,
-            async () => {
-              const result = await updateLocaleMessages(
-                args.locale,
-                args,
-                actor(credential)
-              );
-              return {
-                status: result.status,
-                body: result.ok
-                  ? success(result.data)
-                  : failure(
-                      result.status,
-                      result.message,
-                      result.details,
-                      result.code
-                    )
-              };
-            }
-          )
       );
 
       registerFrameworkTool(

@@ -3,29 +3,16 @@ import {
   getConfiguredCmsRegistry,
   getConfiguredSiteDefinition
 } from '@carlinacms/core/application-context';
-import {
-  createLocale,
-  getLocaleMessages,
-  listLocaleAdministration,
-  updateLocale,
-  updateLocaleMessages
-} from '@carlinacms/sveltekit/server/locale-admin-service';
 import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
+import {
+  operationContextFromEditor,
+  type ServerOperationRegistry
+} from '@carlinacms/sveltekit/server/operations';
 
 type AdminEvent = {
   request: Request;
   locals: App.Locals;
   getClientAddress(): string;
-};
-
-const actorFor = (event: AdminEvent) => {
-  const access = requireAdmin(event.locals);
-  return {
-    userId: access.user.id,
-    isAdmin: true,
-    ipAddress: event.getClientAddress(),
-    surface: 'admin' as const
-  };
 };
 
 const refused = (
@@ -48,15 +35,15 @@ const text = (value: FormDataEntryValue | null) =>
  * The interface messages of one language beside the primary language's,
  * grouped by the module namespace that declares them.
  */
-async function messageEditor(code: string, primaryLocale: string) {
-  const [target, primary] = await Promise.all([
-    getLocaleMessages(code),
-    code === primaryLocale ? undefined : getLocaleMessages(primaryLocale)
-  ]);
-  if (!target.ok) return null;
+function messageEditor(
+  code: string,
+  target: { ok: boolean; data?: Record<string, unknown> },
+  primary: { ok: boolean; data?: Record<string, unknown> } | undefined
+) {
+  if (!target.ok || !target.data) return null;
   const registry = getConfiguredCmsRegistry();
   const stored = target.data.messages as Record<string, string | undefined>;
-  const reference = (primary?.ok ? primary.data.messages : stored) as Record<
+  const reference = (primary?.ok ? primary.data?.messages : stored) as Record<
     string,
     string | undefined
   >;
@@ -86,12 +73,21 @@ async function messageEditor(code: string, primaryLocale: string) {
   };
 }
 
-export async function loadAdminLanguages(event: {
-  locals: App.Locals;
-  url: URL;
-}) {
-  requireAdmin(event.locals);
-  const result = await listLocaleAdministration();
+export async function loadAdminLanguages(
+  event: {
+    locals: App.Locals;
+    url: URL;
+    getClientAddress(): string;
+  },
+  registry: ServerOperationRegistry
+) {
+  const access = requireAdmin(event.locals);
+  const context = operationContextFromEditor(
+    access,
+    event.getClientAddress(),
+    'admin'
+  );
+  const result = await registry.invoke<any>('locale.list', {}, context);
   const administration = result.ok
     ? (result.data as {
         configuration: { primaryLocale: string; lockVersion: number };
@@ -104,96 +100,122 @@ export async function loadAdminLanguages(event: {
     administration && requested
       ? administration.locales.find((locale) => locale.code === requested)
       : undefined;
+  let messages = null;
+  if (editing && administration) {
+    const primaryLocale = administration.configuration.primaryLocale;
+    const [target, primary] = await Promise.all([
+      registry.invoke<any>(
+        'locale.messages.read',
+        { locale: editing.code },
+        context
+      ),
+      editing.code === primaryLocale
+        ? undefined
+        : registry.invoke<any>(
+            'locale.messages.read',
+            { locale: primaryLocale },
+            context
+          )
+    ]);
+    messages = messageEditor(editing.code, target, primary);
+  }
   return {
     siteName: getConfiguredSiteDefinition().name,
     administration,
-    messages: editing
-      ? await messageEditor(
-          editing.code,
-          administration!.configuration.primaryLocale
-        )
-      : null
+    messages
   };
 }
 
-export const adminLanguageActions = {
-  create: async (event: AdminEvent) => {
-    const actor = actorFor(event);
-    const data = await event.request.formData();
-    const values = {
-      code: String(data.get('code') ?? '').trim(),
-      englishName: String(data.get('englishName') ?? ''),
-      nativeName: String(data.get('nativeName') ?? ''),
-      direction: data.get('direction') === 'rtl' ? 'rtl' : 'ltr',
-      ogLocale: String(data.get('ogLocale') ?? '').trim()
-    };
-    const result = await createLocale(
-      {
-        ...values,
-        configurationLockVersion: Number(data.get('configurationLockVersion'))
-      },
-      actor
+export function createAdminLanguageActions(registry: ServerOperationRegistry) {
+  const context = (event: AdminEvent) =>
+    operationContextFromEditor(
+      requireAdmin(event.locals),
+      event.getClientAddress(),
+      'admin'
     );
-    if (!result.ok) return refused('create', result, { values });
-    return {
-      action: 'create',
-      success: true,
-      code: 'locales.created',
-      message: 'Language added as a draft.'
-    };
-  },
-  update: async (event: AdminEvent) => {
-    const actor = actorFor(event);
-    const data = await event.request.formData();
-    // The service treats a missing status as a draft, so the form always
-    // sends the status the language should have after saving.
-    const status = data.get('status') === 'active' ? 'active' : 'draft';
-    const result = await updateLocale(
-      String(data.get('code') ?? ''),
-      {
-        englishName: text(data.get('englishName')),
-        nativeName: text(data.get('nativeName')),
-        direction: text(data.get('direction')),
-        ogLocale: text(data.get('ogLocale')),
-        status,
-        lockVersion: Number(data.get('lockVersion'))
-      },
-      actor
-    );
-    if (!result.ok) return refused('update', result);
-    const intent = String(data.get('intent') ?? 'save');
-    return {
-      action: 'update',
-      success: true,
-      ...(intent === 'activate'
-        ? { code: 'locales.activated', message: 'The language is live.' }
-        : intent === 'deactivate'
-          ? {
-              code: 'locales.deactivated',
-              message: 'The language is a draft again.'
-            }
-          : { code: 'locales.updated', message: 'Language saved.' })
-    };
-  },
-  messages: async (event: AdminEvent) => {
-    const actor = actorFor(event);
-    const data = await event.request.formData();
-    const messages: Record<string, string> = {};
-    for (const [key, value] of data.entries()) {
-      if (key.startsWith('message:'))
-        messages[key.slice('message:'.length)] = String(value);
+  return {
+    create: async (event: AdminEvent) => {
+      const data = await event.request.formData();
+      const values = {
+        code: String(data.get('code') ?? '').trim(),
+        englishName: String(data.get('englishName') ?? ''),
+        nativeName: String(data.get('nativeName') ?? ''),
+        direction: data.get('direction') === 'rtl' ? 'rtl' : 'ltr',
+        ogLocale: String(data.get('ogLocale') ?? '').trim()
+      };
+      const result = await registry.invoke<any>(
+        'locale.create',
+        {
+          ...values,
+          configurationLockVersion: Number(data.get('configurationLockVersion'))
+        },
+        context(event)
+      );
+      if (!result.ok) return refused('create', result, { values });
+      return {
+        action: 'create',
+        success: true,
+        code: 'locales.created',
+        message: 'Language added as a draft.'
+      };
+    },
+    update: async (event: AdminEvent) => {
+      const data = await event.request.formData();
+      // The service treats a missing status as a draft, so the form always
+      // sends the status the language should have after saving.
+      const status = data.get('status') === 'active' ? 'active' : 'draft';
+      const result = await registry.invoke<any>(
+        'locale.update',
+        {
+          code: String(data.get('code') ?? ''),
+          input: {
+            englishName: text(data.get('englishName')),
+            nativeName: text(data.get('nativeName')),
+            direction: text(data.get('direction')),
+            ogLocale: text(data.get('ogLocale')),
+            status,
+            lockVersion: Number(data.get('lockVersion'))
+          }
+        },
+        context(event)
+      );
+      if (!result.ok) return refused('update', result);
+      const intent = String(data.get('intent') ?? 'save');
+      return {
+        action: 'update',
+        success: true,
+        ...(intent === 'activate'
+          ? { code: 'locales.activated', message: 'The language is live.' }
+          : intent === 'deactivate'
+            ? {
+                code: 'locales.deactivated',
+                message: 'The language is a draft again.'
+              }
+            : { code: 'locales.updated', message: 'Language saved.' })
+      };
+    },
+    messages: async (event: AdminEvent) => {
+      const data = await event.request.formData();
+      const messages: Record<string, string> = {};
+      for (const [key, value] of data.entries()) {
+        if (key.startsWith('message:'))
+          messages[key.slice('message:'.length)] = String(value);
+      }
+      const result = await registry.invoke<any>(
+        'locale.messages.update',
+        {
+          locale: String(data.get('locale') ?? ''),
+          input: { messages, lockVersion: Number(data.get('lockVersion')) }
+        },
+        context(event)
+      );
+      if (!result.ok) return refused('messages', result);
+      return {
+        action: 'messages',
+        success: true,
+        code: 'locales.messages_saved',
+        message: 'Interface messages saved.'
+      };
     }
-    const result = await updateLocaleMessages(
-      String(data.get('locale') ?? ''),
-      { messages, lockVersion: Number(data.get('lockVersion')) },
-      actor
-    );
-    if (!result.ok) return refused('messages', result);
-    return {
-      action: 'messages',
-      success: true,
-      code: 'locales.messages_saved',
-      message: 'Interface messages saved.'
-    };
-  }
-};
+  };
+}

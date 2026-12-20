@@ -21,7 +21,11 @@ import {
   getSiteConfiguration,
   getSiteLocales
 } from '@carlinacms/sveltekit/server/locale';
-import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
+import {
+  requireAdmin,
+  requireEditor,
+  requirePublisher
+} from '@carlinacms/sveltekit/server/permissions';
 import {
   operationContextFromEditor,
   type ServerOperationRegistry
@@ -245,6 +249,11 @@ const contextOf = (event: AdminEvent) =>
     event.getClientAddress()
   );
 
+type AdminAccess = ReturnType<typeof requireEditor>;
+
+const contextWith = (event: AdminEvent, access: AdminAccess) =>
+  operationContextFromEditor(access, event.getClientAddress());
+
 export function createAdminCollectionActions(
   registry: ServerOperationRegistry
 ) {
@@ -399,9 +408,12 @@ export function createAdminCollectionRecordActions(
   registry: ServerOperationRegistry
 ) {
   const write =
-    (operation: typeof ops.update | typeof ops.publish) =>
+    (
+      operation: typeof ops.update | typeof ops.publish,
+      guard: (locals: App.Locals) => AdminAccess
+    ) =>
     async (event: AdminActionEvent) => {
-      const context = contextOf(event);
+      const context = contextWith(event, guard(event.locals));
       const collection = collectionFor(event.params.collection);
       const data = await event.request.formData();
       const input = recordInput(collection, data);
@@ -448,9 +460,12 @@ export function createAdminCollectionRecordActions(
       };
     };
   const locked =
-    (operation: typeof ops.unpublish | typeof ops.remove) =>
+    (
+      operation: typeof ops.unpublish | typeof ops.remove,
+      guard: (locals: App.Locals) => AdminAccess
+    ) =>
     async (event: AdminActionEvent) => {
-      const context = contextOf(event);
+      const context = contextWith(event, guard(event.locals));
       const collection = collectionFor(event.params.collection);
       const data = await event.request.formData();
       const result = (await registry.invoke(
@@ -472,10 +487,10 @@ export function createAdminCollectionRecordActions(
       };
     };
   return {
-    save: write(ops.update),
-    publish: write(ops.publish),
-    unpublish: locked(ops.unpublish),
-    remove: locked(ops.remove),
+    save: write(ops.update, requireEditor),
+    publish: write(ops.publish, requirePublisher),
+    unpublish: locked(ops.unpublish, requirePublisher),
+    remove: locked(ops.remove, requireAdmin),
     translate: async (event: AdminActionEvent) => {
       const context = contextOf(event);
       const collection = collectionFor(event.params.collection);

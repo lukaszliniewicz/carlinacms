@@ -125,6 +125,30 @@ export function dependencyConfig({ platform = false } = {}) {
       from: { path: '^packages/(?:[^/]+|modules/[^/]+)/src/' },
       to: { path: '^apps/' }
     });
+    // Administration screens change configuration through the operation
+    // registry, never by calling a mutating service directly.
+    rules.push(
+      {
+        name: 'admin-screens-never-import-site-configuration-services',
+        severity: 'error',
+        from: {
+          path: '^packages/cms-sveltekit/src/server/admin/(?:navigation|languages|redirects)\\.ts$'
+        },
+        to: {
+          path: '^packages/cms-sveltekit/src/server/(?:navigation-service|locale-admin-service|redirect-service)\\.ts$'
+        }
+      },
+      {
+        name: 'media-routes-never-import-media-writers',
+        severity: 'error',
+        from: {
+          path: '^packages/cms-media/src/server/(?:routes|mount)\\.ts$'
+        },
+        to: {
+          path: '^(?:packages/cms-media/src/server/(?:library|admin|openverse-import)\\.ts|packages/cms-sveltekit/src/server/(?:api/agent-operations|media-admin-service)\\.ts)$'
+        }
+      }
+    );
   }
   return {
     forbidden: rules,

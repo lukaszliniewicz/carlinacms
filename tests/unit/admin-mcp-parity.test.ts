@@ -42,94 +42,219 @@ import { selectedCmsModules as fullProfileModules } from '../fixtures/profiles/c
 type Role = 'editor' | 'publisher' | 'admin';
 
 /**
- * What an agent uses for each action the reference administration offers:
- * every screen load and form action, and every admin JSON route. `tools`
- * maps each MCP tool to the least role the admin action requires; a
- * credential of that role must be offered the tool. `browser` is maintainer decision M11's
- * only exception: a step that needs the person's own browser.
+ * Every load, form action and admin JSON route the reference administration
+ * mounts, mapped to the registry operations behind it and the role its outer
+ * guard requires. `branch` records an action whose form intent chooses between
+ * operations of different roles: its outer guard is the lower branch's role
+ * and the operation enforces the other. `uiStricter` records a settings screen
+ * that stays administrator-only while its read operation is editor level, so
+ * an agent writing content can read the configuration. `browser` is the only
+ * other exception: a step that needs the person's own browser.
  */
-const adminParity: Readonly<
-  Record<
-    string,
-    | { readonly tools: Readonly<Record<string, Role>> }
-    | { readonly browser: string }
-  >
-> = {
+type CoreParityEntry =
+  | {
+      readonly uiRole: Role;
+      readonly operations: Readonly<Record<string, Role>>;
+      readonly branch?: string;
+      readonly uiStricter?: string;
+    }
+  | { readonly browser: string };
+
+const adminParity: Readonly<Record<string, CoreParityEntry>> = {
   'admin.dashboard#load': {
-    tools: { get_site_overview: 'editor', get_maintenance_status: 'editor' }
+    uiRole: 'editor',
+    operations: { 'site.overview': 'editor' }
   },
-  'admin.pages#load': { tools: { list_pages: 'editor' } },
-  'admin.pages#create': { tools: { create_source_page: 'editor' } },
-  'admin.pages#createTranslation': { tools: { create_translation: 'editor' } },
-  'admin.pages#unpublish': { tools: { unpublish_page: 'publisher' } },
-  'admin.page-editor#load': { tools: { get_page: 'editor' } },
+  'admin.pages#load': {
+    uiRole: 'editor',
+    operations: { 'page.list': 'editor' }
+  },
+  'admin.pages#create': {
+    uiRole: 'editor',
+    operations: { 'page.create': 'editor' }
+  },
+  'admin.pages#createTranslation': {
+    uiRole: 'editor',
+    operations: { 'page.translate': 'editor' }
+  },
+  'admin.pages#unpublish': {
+    uiRole: 'publisher',
+    operations: { 'page.unpublish': 'publisher' }
+  },
+  'admin.page-editor#load': {
+    uiRole: 'editor',
+    operations: { 'page.read': 'editor' }
+  },
   'admin.page-editor#save': {
-    tools: { update_page: 'editor', publish_page: 'publisher' }
+    uiRole: 'editor',
+    operations: { 'page.update': 'editor', 'page.publish': 'publisher' },
+    branch:
+      'The save form chooses save or publish; its outer guard is the editor save branch and the publish operation enforces the publisher role.'
   },
-  'admin.page-editor#unpublish': { tools: { unpublish_page: 'publisher' } },
+  'admin.page-editor#unpublish': {
+    uiRole: 'publisher',
+    operations: { 'page.unpublish': 'publisher' }
+  },
   'admin.page-editor#changeSlug': {
-    tools: { change_page_slug: 'publisher' }
+    uiRole: 'publisher',
+    operations: { 'page.change-slug': 'publisher' }
   },
   'admin.page-editor#schedule': {
-    tools: { schedule_page_publication: 'publisher' }
+    uiRole: 'publisher',
+    operations: { 'page.schedule': 'publisher' }
   },
   'admin.page-editor#cancelSchedule': {
-    tools: { cancel_page_publication_schedule: 'publisher' }
+    uiRole: 'publisher',
+    operations: { 'page.cancel-schedule': 'publisher' }
   },
   'admin.revisions#load': {
-    tools: { list_page_revisions: 'admin', get_page_revision: 'admin' }
+    uiRole: 'editor',
+    operations: {
+      'page.list-revisions': 'editor',
+      'page.read-revision': 'editor'
+    }
   },
-  'admin.revisions#restore': { tools: { restore_page_revision: 'admin' } },
-  'admin.brand#load': { tools: { get_brand_profile: 'admin' } },
-  'admin.brand#save': { tools: { update_brand_profile: 'admin' } },
+  'admin.revisions#restore': {
+    uiRole: 'admin',
+    operations: { 'page.restore-revision': 'admin' }
+  },
+  'admin.brand#load': {
+    uiRole: 'admin',
+    operations: { 'brand.read': 'editor' },
+    uiStricter:
+      'The brand screen is an administrator settings editor; the read operation stays editor so an agent writing content can read the profile.'
+  },
+  'admin.brand#save': {
+    uiRole: 'admin',
+    operations: { 'brand.update': 'admin' }
+  },
   'admin.theme#load': {
-    tools: { get_site_theme: 'admin', list_theme_revisions: 'admin' }
+    uiRole: 'admin',
+    operations: { 'theme.read': 'editor', 'theme.list-revisions': 'admin' },
+    uiStricter:
+      'The theme screen is an administrator settings editor; the theme read operation stays editor so an agent writing content can read the tokens.'
   },
-  'admin.theme#save': { tools: { update_site_theme: 'admin' } },
-  'admin.theme#restore': { tools: { restore_theme_revision: 'admin' } },
-  'admin.seo#load': { tools: { get_site_seo: 'admin' } },
-  'admin.seo#save': { tools: { update_site_seo: 'admin' } },
-  'admin.navigation#load': { tools: { list_navigation: 'admin' } },
-  'admin.navigation#save': { tools: { update_navigation_item: 'admin' } },
-  'admin.navigation#add': { tools: { add_navigation_item: 'admin' } },
-  'admin.navigation#move': { tools: { reorder_navigation: 'admin' } },
-  'admin.navigation#remove': { tools: { remove_navigation_item: 'admin' } },
+  'admin.theme#save': {
+    uiRole: 'admin',
+    operations: { 'theme.update': 'admin' }
+  },
+  'admin.theme#restore': {
+    uiRole: 'admin',
+    operations: { 'theme.restore': 'admin' }
+  },
+  'admin.seo#load': {
+    uiRole: 'admin',
+    operations: { 'site-seo.read': 'editor' },
+    uiStricter:
+      'The SEO screen is an administrator settings editor; the read operation stays editor so an agent writing content can read the defaults.'
+  },
+  'admin.seo#save': {
+    uiRole: 'admin',
+    operations: { 'site-seo.update': 'admin' }
+  },
+  'admin.navigation#load': {
+    uiRole: 'admin',
+    operations: { 'navigation.read': 'editor' },
+    uiStricter:
+      'The navigation screen is an administrator settings editor; the read operation stays editor as the existing tool does.'
+  },
+  'admin.navigation#save': {
+    uiRole: 'admin',
+    operations: { 'navigation.item.update': 'admin' }
+  },
+  'admin.navigation#add': {
+    uiRole: 'admin',
+    operations: { 'navigation.item.add': 'admin' }
+  },
+  'admin.navigation#move': {
+    uiRole: 'admin',
+    operations: { 'navigation.item.move': 'admin' }
+  },
+  'admin.navigation#remove': {
+    uiRole: 'admin',
+    operations: { 'navigation.item.remove': 'admin' }
+  },
   'admin.languages#load': {
-    tools: { list_locales: 'admin', get_locale_messages: 'admin' }
+    uiRole: 'admin',
+    operations: {
+      'locale.list': 'editor',
+      'locale.messages.read': 'editor'
+    },
+    uiStricter:
+      'The languages screen is an administrator settings editor; the read operations stay editor as the existing tools do.'
   },
-  'admin.languages#create': { tools: { add_locale: 'admin' } },
-  'admin.languages#update': { tools: { update_locale: 'admin' } },
-  'admin.languages#messages': { tools: { update_locale_messages: 'admin' } },
-  'admin.redirects#load': { tools: { list_redirects: 'admin' } },
+  'admin.languages#create': {
+    uiRole: 'admin',
+    operations: { 'locale.create': 'admin' }
+  },
+  'admin.languages#update': {
+    uiRole: 'admin',
+    operations: { 'locale.update': 'admin' }
+  },
+  'admin.languages#messages': {
+    uiRole: 'admin',
+    operations: { 'locale.messages.update': 'admin' }
+  },
+  'admin.redirects#load': {
+    uiRole: 'admin',
+    operations: { 'redirect.list': 'editor' },
+    uiStricter:
+      'The redirects screen is an administrator settings editor; the read operation stays editor as the existing tool does.'
+  },
   'admin.redirects#save': {
-    tools: { add_redirect: 'admin', update_redirect: 'admin' }
+    uiRole: 'admin',
+    operations: { 'redirect.save': 'admin' }
   },
-  'admin.redirects#toggle': { tools: { update_redirect: 'admin' } },
-  'admin.users#load': { tools: { list_users: 'admin' } },
-  'admin.users#invite': { tools: { invite_user: 'admin' } },
-  'admin.users#updateAccess': { tools: { update_user_access: 'admin' } },
-  'admin.collection#load': { tools: { list_collection_records: 'editor' } },
-  'admin.collection#move': { tools: { reorder_collection_records: 'editor' } },
+  'admin.redirects#toggle': {
+    uiRole: 'admin',
+    operations: { 'redirect.save': 'admin' }
+  },
+  'admin.users#load': { uiRole: 'admin', operations: { 'user.list': 'admin' } },
+  'admin.users#invite': {
+    uiRole: 'admin',
+    operations: { 'user.invite': 'admin' }
+  },
+  'admin.users#updateAccess': {
+    uiRole: 'admin',
+    operations: { 'user.update': 'admin' }
+  },
+  'admin.collection#load': {
+    uiRole: 'editor',
+    operations: { 'collection.list': 'editor' }
+  },
+  'admin.collection#move': {
+    uiRole: 'editor',
+    operations: {
+      'collection.list': 'editor',
+      'collection.reorder': 'editor'
+    }
+  },
   'admin.collection-record#load': {
-    tools: { get_collection_record: 'editor' }
+    uiRole: 'editor',
+    operations: { 'collection.read': 'editor' }
   },
   'admin.collection-record#save': {
-    tools: {
-      create_collection_record: 'editor',
-      update_collection_record: 'editor'
+    uiRole: 'editor',
+    operations: {
+      'collection.create': 'editor',
+      'collection.update': 'editor'
     }
   },
   'admin.collection-record#publish': {
-    tools: { publish_collection_record: 'publisher' }
+    uiRole: 'publisher',
+    operations: { 'collection.publish': 'publisher' }
   },
   'admin.collection-record#unpublish': {
-    tools: { unpublish_collection_record: 'publisher' }
+    uiRole: 'publisher',
+    operations: { 'collection.unpublish': 'publisher' }
   },
   'admin.collection-record#remove': {
-    tools: { remove_collection_record: 'admin' }
+    uiRole: 'admin',
+    operations: { 'collection.remove': 'admin' }
   },
   'admin.collection-record#translate': {
-    tools: { create_collection_translation: 'editor' }
+    uiRole: 'editor',
+    operations: { 'collection.translate': 'editor' }
   },
   'admin.oauth-consent#load': {
     browser:
@@ -138,47 +263,99 @@ const adminParity: Readonly<
   'admin.change-password#change': {
     browser: 'The person enters their own new password.'
   },
-  'admin.media#load': { tools: { list_media: 'editor' } },
-  'admin.media#upload': { tools: { upload_media: 'editor' } },
-  'admin.media#delete': { tools: { delete_media: 'admin' } },
-  'admin.agent-access#load': { tools: { list_agent_credentials: 'admin' } },
-  'admin.agent-access#create': { tools: { create_app_password: 'admin' } },
-  'admin.agent-access#revoke': { tools: { revoke_app_password: 'admin' } },
-  'admin.agent-access#revokeOAuth': { tools: { revoke_oauth_grant: 'admin' } },
+  'admin.media#load': {
+    uiRole: 'editor',
+    operations: { 'media.list': 'editor' }
+  },
+  'admin.media#upload': {
+    uiRole: 'editor',
+    operations: { 'media.upload': 'editor' }
+  },
+  'admin.media#delete': {
+    uiRole: 'admin',
+    operations: { 'media.delete': 'admin' }
+  },
+  'admin.agent-access#load': {
+    uiRole: 'admin',
+    operations: { 'credential.list': 'admin' }
+  },
+  'admin.agent-access#create': {
+    uiRole: 'admin',
+    operations: { 'credential.create': 'admin' }
+  },
+  'admin.agent-access#revoke': {
+    uiRole: 'admin',
+    operations: { 'credential.revoke': 'admin' }
+  },
+  'admin.agent-access#revokeOAuth': {
+    uiRole: 'admin',
+    operations: { 'credential.oauth-grant.revoke': 'admin' }
+  },
   'POST interface-language': {
     browser:
       'It sets the interface language cookie of the browser that sends it.'
   },
   'PATCH admin/pages/[id]': {
-    tools: { update_page: 'editor', publish_page: 'publisher' }
+    uiRole: 'editor',
+    operations: { 'page.update': 'editor', 'page.publish': 'publisher' },
+    branch:
+      'The endpoint accepts a draft save or a publish request; its outer guard is the editor save branch and the publish operation enforces the publisher role.'
   },
   'PATCH admin/page-groups/[pageGroupId]': {
-    tools: { update_page_pair: 'editor', publish_page_pair: 'publisher' }
+    uiRole: 'editor',
+    operations: {
+      'page.update-pair': 'editor',
+      'page.publish-pair': 'publisher'
+    },
+    branch:
+      'The endpoint accepts a draft save or a publish request; its outer guard is the editor save branch and the publish operation enforces the publisher role.'
   },
-  'GET admin/link-targets': { tools: { list_pages: 'editor' } },
+  'GET admin/link-targets': {
+    uiRole: 'editor',
+    operations: { 'page.list': 'editor' }
+  },
   'GET admin/reference-targets': {
-    tools: { list_pages: 'editor', list_collection_records: 'editor' }
+    uiRole: 'editor',
+    operations: {
+      'page.list': 'editor',
+      'collection.list': 'editor'
+    }
   },
   'GET admin/pages/[id]/revisions': {
-    tools: { list_page_revisions: 'editor' }
+    uiRole: 'editor',
+    operations: { 'page.list-revisions': 'editor' }
   },
   'GET admin/pages/[id]/revisions/[revisionId]': {
-    tools: { get_page_revision: 'editor' }
+    uiRole: 'editor',
+    operations: { 'page.read-revision': 'editor' }
   },
   'POST admin/pages/[id]/revisions/[revisionId]/restore': {
-    tools: { restore_page_revision: 'admin' }
+    uiRole: 'admin',
+    operations: { 'page.restore-revision': 'admin' }
   },
   'POST admin/pages/[id]/revert': {
-    tools: { revert_page_to_published: 'editor' }
+    uiRole: 'editor',
+    operations: { 'page.revert-to-published': 'editor' }
   },
-  'GET admin/media': { tools: { list_media: 'editor' } },
-  'POST admin/media': { tools: { upload_media: 'editor' } },
-  'PATCH admin/media/[id]': { tools: { update_media: 'editor' } },
+  'GET admin/media': {
+    uiRole: 'editor',
+    operations: { 'media.list': 'editor' }
+  },
+  'POST admin/media': {
+    uiRole: 'editor',
+    operations: { 'media.upload': 'editor' }
+  },
+  'PATCH admin/media/[id]': {
+    uiRole: 'editor',
+    operations: { 'media.update': 'editor' }
+  },
   'POST admin/media/openverse/search': {
-    tools: { search_openverse_images: 'editor' }
+    uiRole: 'editor',
+    operations: { 'media.openverse.search': 'editor' }
   },
   'POST admin/media/openverse/import': {
-    tools: { import_openverse_image: 'editor' }
+    uiRole: 'editor',
+    operations: { 'media.openverse.import': 'editor' }
   },
   'GET admin/media/openverse/preview/[id]': {
     browser:
@@ -194,7 +371,7 @@ function mountedAdminActions(): string[] {
       registry,
       runtime: northstarApplicationRuntime
     }),
-    ...createMediaAdminScreens(),
+    ...createMediaAdminScreens(registry),
     ...createAgentAccessAdminScreens(northstarSiteDefinition, registry)
   ];
   const actions = screens.flatMap((screen) => [
@@ -208,7 +385,7 @@ function mountedAdminActions(): string[] {
       registry,
       siteDefinition: northstarSiteDefinition
     }),
-    ...createMediaApiRoutes()
+    ...createMediaApiRoutes(registry)
   ]
     // The versioned REST profile is the agent API itself, not an admin action.
     .filter((route) => !route.path.startsWith('v1/'))
@@ -222,6 +399,12 @@ const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()));
 });
+
+const roleRank: Readonly<Record<Role, number>> = {
+  editor: 0,
+  publisher: 1,
+  admin: 2
+};
 
 function credentialFor(role: Role): ApiCredential {
   const isAdmin = role === 'admin';
@@ -242,11 +425,17 @@ function credentialFor(role: Role): ApiCredential {
   };
 }
 
+/** An editor credential holding every scope no real editor credential can. */
+const editorWithEveryScope = {
+  ...credentialFor('editor'),
+  scopes: [...API_SCOPES]
+};
+
 async function toolsFor(role: Role): Promise<Set<string>> {
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
   const server = createCmsMcpServer(
-    credentialFor(role),
+    role === 'editor' ? editorWithEveryScope : credentialFor(role),
     northstarSiteDefinition,
     northstarMcpApplication
   );
@@ -258,6 +447,19 @@ async function toolsFor(role: Role): Promise<Set<string>> {
     await server.close();
   });
   return new Set((await client.listTools()).tools.map(({ name }) => name));
+}
+
+function operationTool(operationId: string): string {
+  const operation = getOperationRegistry().get(operationId);
+  const adapter = operation?.definition.adapters?.mcp;
+  if (!adapter) throw new Error(`${operationId} has no MCP adapter.`);
+  return agentToolName(northstarSiteDefinition.agent, adapter.name);
+}
+
+function operationRole(operationId: string): Role {
+  const operation = getOperationRegistry().get(operationId);
+  if (!operation) throw new Error(`Operation ${operationId} is not active.`);
+  return (operation.definition.policy.role ?? 'editor') as Role;
 }
 
 describe('admin interface parity through MCP', () => {
@@ -274,25 +476,97 @@ describe('admin interface parity through MCP', () => {
     ).toEqual([]);
   });
 
-  it('offers each mapped tool to a credential of the role the admin requires', async () => {
+  it('maps every core screen entry to active operations with MCP tools', () => {
+    const problems: string[] = [];
+    for (const [action, entry] of Object.entries(adminParity)) {
+      if (!('operations' in entry)) continue;
+      for (const operationId of Object.keys(entry.operations)) {
+        const operation = getOperationRegistry().get(operationId);
+        if (!operation) {
+          problems.push(`${action}: ${operationId} is not active`);
+          continue;
+        }
+        if (!operation.definition.adapters?.mcp)
+          problems.push(`${action}: ${operationId} has no MCP adapter`);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('offers each operation tool exactly to a credential of its role, and not to an editor holding every scope above it', async () => {
     const offered = {
       editor: await toolsFor('editor'),
       publisher: await toolsFor('publisher'),
       admin: await toolsFor('admin')
     };
     const missing: string[] = [];
+    const tooBroad: string[] = [];
     for (const [action, entry] of Object.entries(adminParity)) {
-      if (!('tools' in entry)) continue;
-      for (const [tool, role] of Object.entries(entry.tools)) {
-        const name = agentToolName(northstarSiteDefinition.agent, tool);
-        if (!offered[role].has(name))
-          missing.push(`${action}: ${tool} (${role})`);
+      if (!('operations' in entry)) continue;
+      for (const operationId of Object.keys(entry.operations)) {
+        const role = operationRole(operationId);
+        const tool = operationTool(operationId);
+        if (!offered[role].has(tool))
+          missing.push(`${action}: ${operationId} tool (${role})`);
+        const editorOffered = offered.editor.has(tool);
+        if (editorOffered !== (role === 'editor'))
+          tooBroad.push(
+            `${action}: ${operationId} editor offered=${editorOffered}, role=${role}`
+          );
       }
     }
     expect(
       missing,
-      'Mapped tools a credential of that role cannot use'
+      'Operation tools a credential of that role cannot use'
     ).toEqual([]);
+    expect(
+      tooBroad,
+      'Tools offered to an editor above the operation role, or withheld at editor level'
+    ).toEqual([]);
+  });
+
+  it('matches each UI role to its operation role, or records the branch or stricter screen', () => {
+    const problems: string[] = [];
+    for (const [action, entry] of Object.entries(adminParity)) {
+      if (!('operations' in entry)) continue;
+      for (const [operationId, declaredRole] of Object.entries(
+        entry.operations
+      )) {
+        const actual = operationRole(operationId);
+        if (actual !== declaredRole)
+          problems.push(
+            `${action}: ${operationId} declares ${declaredRole} but requires ${actual}`
+          );
+      }
+      const uiRole = roleRank[entry.uiRole];
+      const operationRoles = Object.values(entry.operations).map(
+        (role) => roleRank[role]
+      );
+      const highest = Math.max(...operationRoles);
+      const lowest = Math.min(...operationRoles);
+      const mismatched = operationRoles.some((rank) => rank !== uiRole);
+      if (!mismatched) {
+        if (entry.branch || entry.uiStricter)
+          problems.push(`${action}: declares an exception without one`);
+        continue;
+      }
+      if (entry.branch) {
+        if (uiRole !== lowest)
+          problems.push(
+            `${action}: branch guard is not the lower operation role`
+          );
+        continue;
+      }
+      if (entry.uiStricter) {
+        if (uiRole < highest || uiRole === lowest)
+          problems.push(`${action}: stricter screen is not above its reads`);
+        continue;
+      }
+      problems.push(
+        `${action}: UI role ${entry.uiRole} differs without a reason`
+      );
+    }
+    expect(problems).toEqual([]);
   });
 
   it('gives every browser-only step a reason', () => {
@@ -301,6 +575,17 @@ describe('admin interface parity through MCP', () => {
         expect(entry.browser.trim(), `${action} reason`).not.toBe('');
       }
     }
+  });
+
+  it('names only admin actions the router mounts in a UI adapter', () => {
+    const mounted = new Set(mountedAdminActions());
+    const stale = coreCmsModule.operations.flatMap((operation) =>
+      (operation.adapters?.ui?.actions ?? [])
+        .filter((action) => action.startsWith('admin.'))
+        .filter((action) => !mounted.has(action))
+        .map((action) => `${operation.id}: ${action}`)
+    );
+    expect(stale).toEqual([]);
   });
 });
 
@@ -597,12 +882,6 @@ const unmountedModuleParity: Readonly<
       configuration: { 'documentation.configuration.update': 'admin' }
     }
   }
-};
-
-const roleRank: Readonly<Record<Role, number>> = {
-  editor: 0,
-  publisher: 1,
-  admin: 2
 };
 
 describe('unmounted module screen parity', () => {

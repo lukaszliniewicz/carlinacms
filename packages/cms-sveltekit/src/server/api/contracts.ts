@@ -915,16 +915,19 @@ export const searchOpenverseInputSchema = z
   })
   .strict();
 
-export const importOpenverseInputSchema = z
+export const importOpenverseBodySchema = z
   .object({
     id: z
       .string()
       .regex(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
         'Use an Openverse image ID returned by the configured Openverse search tool.'
-      ),
-    idempotencyKey: idempotencyKeySchema
+      )
   })
+  .strict();
+
+export const importOpenverseInputSchema = importOpenverseBodySchema
+  .extend({ idempotencyKey: idempotencyKeySchema })
   .strict();
 
 export const uploadMediaInputSchema = z
@@ -965,8 +968,15 @@ export const getMediaInputSchema = z.object({ id: idSchema }).strict();
 export const deleteMediaBodySchema = z
   .object({ lockVersion: z.number().int().min(1) })
   .strict();
+export const deleteMediaRestBodySchema = deleteMediaBodySchema
+  .extend({ operatorAttested: z.literal(true) })
+  .strict();
 export const deleteMediaInputSchema = deleteMediaBodySchema
-  .extend({ id: idSchema, idempotencyKey: idempotencyKeySchema })
+  .extend({
+    id: idSchema,
+    idempotencyKey: idempotencyKeySchema,
+    operatorAttested: z.literal(true)
+  })
   .strict();
 
 export const asJsonSchema = (schema: z.ZodType) =>

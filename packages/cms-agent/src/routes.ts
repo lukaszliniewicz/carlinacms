@@ -23,6 +23,30 @@ import {
 import { createMcpEndpoint, type McpRequestHandler } from './mcp-endpoint';
 import { createCollectionApiRoutes } from './collections/rest';
 import {
+  handleCreateLocaleRest,
+  handleCreateNavigationItemRest,
+  handleCreateRedirectRest,
+  handleGetLocaleMessagesRest,
+  handleListLocalesRest,
+  handleListNavigationRest,
+  handleListRedirectsRest,
+  handleRemoveNavigationItemRest,
+  handleRemoveRedirectRest,
+  handleReorderNavigationRest,
+  handleUpdateLocaleMessagesRest,
+  handleUpdateLocaleRest,
+  handleUpdateNavigationItemRest,
+  handleUpdateRedirectRest
+} from './site-configuration-rest';
+import {
+  handleDeleteMediaRest,
+  handleImportOpenverseRest,
+  handleListMediaRest,
+  handleReadMediaRest,
+  handleSearchOpenverseRest,
+  handleUpdateMediaRest
+} from './media-operation-rest';
+import {
   handleCreatePageRest,
   handleCancelPageScheduleRest,
   handleChangePageSlugRest,
@@ -352,6 +376,77 @@ export function createEngineApiRoutes(
     {
       path: 'v1/site/theme/revisions/[revisionId]/restore',
       methods: { POST: rest(handleRestoreThemeRevisionRest) }
+    },
+    {
+      path: 'v1/site/navigation',
+      methods: { GET: rest(handleListNavigationRest) }
+    },
+    {
+      path: 'v1/site/navigation/items',
+      methods: { POST: rest(handleCreateNavigationItemRest) }
+    },
+    {
+      path: 'v1/site/navigation/items/[id]',
+      methods: {
+        PATCH: rest(handleUpdateNavigationItemRest),
+        DELETE: rest(handleRemoveNavigationItemRest)
+      }
+    },
+    {
+      path: 'v1/site/navigation/order',
+      methods: { PUT: rest(handleReorderNavigationRest) }
+    },
+    {
+      path: 'v1/site/locales',
+      methods: {
+        GET: rest(handleListLocalesRest),
+        POST: rest(handleCreateLocaleRest)
+      }
+    },
+    {
+      path: 'v1/site/locales/[code]',
+      methods: { PATCH: rest(handleUpdateLocaleRest) }
+    },
+    {
+      path: 'v1/site/locales/[code]/messages',
+      methods: {
+        GET: rest(handleGetLocaleMessagesRest),
+        PUT: rest(handleUpdateLocaleMessagesRest)
+      }
+    },
+    {
+      path: 'v1/site/redirects',
+      methods: {
+        GET: rest(handleListRedirectsRest),
+        POST: rest(handleCreateRedirectRest)
+      }
+    },
+    {
+      path: 'v1/site/redirects/[id]',
+      methods: {
+        PATCH: rest(handleUpdateRedirectRest),
+        DELETE: rest(handleRemoveRedirectRest)
+      }
+    },
+    {
+      path: 'v1/media',
+      methods: { GET: rest(handleListMediaRest) }
+    },
+    {
+      path: 'v1/media/[id]',
+      methods: {
+        GET: rest(handleReadMediaRest),
+        PATCH: rest(handleUpdateMediaRest),
+        DELETE: rest(handleDeleteMediaRest)
+      }
+    },
+    {
+      path: 'v1/media/openverse/search',
+      methods: { GET: rest(handleSearchOpenverseRest) }
+    },
+    {
+      path: 'v1/media/openverse/imports',
+      methods: { POST: rest(handleImportOpenverseRest) }
     },
     {
       path: 'v1/users',
