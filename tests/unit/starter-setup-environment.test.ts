@@ -1,14 +1,31 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const run = promisify(execFile);
-const setupScript = path.resolve(
-  import.meta.dirname,
-  '../../packages/cms-cli/template/site/scripts/setup.mjs'
+const repositoryRoot = path.resolve(import.meta.dirname, '../..');
+const setupScript = path.join(
+  repositoryRoot,
+  'packages/cms-cli/template/site/scripts/setup.mjs'
+);
+// The template has no installed dependencies, so the site this test builds
+// borrows the reference site's dotenv, as a generated site would install it.
+const dotenvPackage = path.dirname(
+  createRequire(
+    path.join(repositoryRoot, 'apps/reference-site/package.json')
+  ).resolve('dotenv/package.json')
 );
 const workingEnvironment = [
   'DATABASE_URL=mysql://site:site-local-only@127.0.0.1:3307/site',
@@ -27,7 +44,11 @@ afterEach(async () => {
 async function setupWith(databaseUrl: string) {
   directory = await mkdtemp(path.join(tmpdir(), 'carlina-setup-'));
   await writeFile(path.join(directory, '.env'), workingEnvironment);
-  const outcome = await run(process.execPath, [setupScript], {
+  await mkdir(path.join(directory, 'scripts'));
+  await copyFile(setupScript, path.join(directory, 'scripts/setup.mjs'));
+  await mkdir(path.join(directory, 'node_modules'));
+  await symlink(dotenvPackage, path.join(directory, 'node_modules/dotenv'));
+  const outcome = await run(process.execPath, ['scripts/setup.mjs'], {
     cwd: directory,
     env: { ...process.env, DATABASE_URL: databaseUrl }
   }).then(
