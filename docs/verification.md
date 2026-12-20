@@ -22,8 +22,10 @@ its recipes one at a time (and the full one in reverse order) and requires the
 tree to equal direct `create --with` output, with `doctor`'s recipe check
 passing; it touches no database. The default verifier also starts the
 generated site under `vite dev` and opens `/admin/login` in Playwright's
-Chromium, which `pnpm exec playwright install chromium` provides; the expanded
-profile verifiers check the production build only.
+Chromium, which `pnpm exec playwright install chromium` provides. The expanded
+profile verifiers check the production build and open the generated admin the
+same way with the profile's validated environment, because the development
+module graph resolves server imports differently.
 Default/expanded starter verifiers repack into `artifacts/packages`; run
 sequentially and preserve any previously accepted artifact set. Consumers install
 all selected CMS dependencies from tarballs and prove exact adoption and boundaries.

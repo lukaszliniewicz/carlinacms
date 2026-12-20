@@ -39,6 +39,8 @@ export const carlinaCmsSsrNoExternal = Object.freeze([
   'w3c-keyname'
 ]);
 
+const carlinaCmsPackage = /^@carlinacms\//;
+
 function siteDependencies(root) {
   try {
     const manifest = JSON.parse(
@@ -61,6 +63,44 @@ function cmsPackages(root) {
     packages.push('@carlinacms/sveltekit');
   }
   return [...new Set(packages)];
+}
+
+/**
+ * Vite gives an exactly listed `ssr.external` package precedence over
+ * `ssr.noExternal` and skips its file-extension guard for that entry, so a
+ * bare package name that resolves to TypeScript source is handed to Node. The
+ * CMS packages ship TypeScript, so that entry always fails whatever the site
+ * asks for. vite-plugin-svelte builds the list from the site's manifest
+ * through vitefu in its own pre `config` hook, which runs before the site's
+ * normal config hooks whatever order it lists the plugins in. Vite runs
+ * `configEnvironment` after every `config` hook, so the server environment is
+ * the first place where the whole list is visible.
+ */
+function keepCmsPackagesInServerBundle(config = {}) {
+  config.resolve ??= {};
+  if (Array.isArray(config.resolve.external)) {
+    config.resolve.external = config.resolve.external.filter(
+      (entry) => typeof entry !== 'string' || !carlinaCmsPackage.test(entry)
+    );
+  }
+  const noExternal = config.resolve.noExternal;
+  if (noExternal === true) return;
+  if (!Array.isArray(noExternal)) {
+    // A single string or pattern stays beside the CMS filter.
+    config.resolve.noExternal =
+      typeof noExternal === 'string' || noExternal instanceof RegExp
+        ? [noExternal, carlinaCmsPackage]
+        : [carlinaCmsPackage];
+    return;
+  }
+  if (
+    !noExternal.some(
+      (entry) =>
+        entry instanceof RegExp && entry.source === carlinaCmsPackage.source
+    )
+  ) {
+    noExternal.push(carlinaCmsPackage);
+  }
 }
 
 /**
@@ -115,13 +155,19 @@ export function carlinaCms() {
       return {
         optimizeDeps: optimizeDeps(),
         ssr: {
-          noExternal: [...carlinaCmsSsrNoExternal, ...cmsPackages(root)]
+          noExternal: [
+            carlinaCmsPackage,
+            ...carlinaCmsSsrNoExternal,
+            ...cmsPackages(root)
+          ]
         }
       };
     },
     // Each environment scans its own optimiser input; the top-level setting
-    // above does not reach the server environment's scan.
-    configEnvironment() {
+    // above does not reach the server environment's scan. The same hook is
+    // the first one that sees every `config` hook's `ssr.external` result.
+    configEnvironment(name, config = {}) {
+      if (name !== 'client') keepCmsPackagesInServerBundle(config);
       return { optimizeDeps: optimizeDeps() };
     }
   };

@@ -2,6 +2,7 @@ import { createSourceVerification } from './verification/crm-starter/source-veri
 import { createPublicVerification } from './verification/crm-starter/public-verification.mjs';
 import { createSchemaVerification } from './verification/crm-starter/schema-verification.mjs';
 import { createStarterProfile } from './verification/crm-starter/profile.mjs';
+import { verifyDevAdmin as verifyDevelopmentAdmin } from './verification/dev-admin.mjs';
 import {
   createCommandRunner,
   createSiteServer,
@@ -1583,6 +1584,11 @@ try {
       pnpm,
       queryDatabase,
       siteDirectory,
+      verifyDevAdmin: (environment) =>
+        verifyDevelopmentAdmin(siteDirectory, {
+          mediaRoot: path.join(verificationDirectory, 'dev-media'),
+          environment
+        }),
       verifyWorkers,
       withServer
     });
