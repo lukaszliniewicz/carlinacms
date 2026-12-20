@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import '../src/lib/site/application';
 import { createHash } from 'node:crypto';
-import { count, eq } from 'drizzle-orm';
+import { count, and, desc, eq } from 'drizzle-orm';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
 import {
   ensureSiteBaseline,
@@ -12,6 +12,7 @@ import {
   pageGroups,
   pagePublications,
   pages as pageTable,
+  revisions,
   seedRuns,
   siteSettings
 } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -166,6 +167,27 @@ await db.transaction(async (tx) => {
             publishedAt
           }
         });
+      // The publication is the page's first recorded revision too, so History
+      // has something to show for a seeded page. An existing revision is kept.
+      const [latest] = await tx
+        .select({ revisionNumber: revisions.revisionNumber })
+        .from(revisions)
+        .where(
+          and(eq(revisions.entityType, 'page'), eq(revisions.entityId, page.id))
+        )
+        .orderBy(desc(revisions.revisionNumber))
+        .limit(1);
+      if (!latest) {
+        await tx.insert(revisions).values({
+          id: `rev-${createHash('sha256').update(page.id).digest('hex').slice(0, 32)}`,
+          entityType: 'page',
+          entityId: page.id,
+          locale: page.locale,
+          revisionNumber: 1,
+          snapshot: page,
+          createdAt: publishedAt
+        });
+      }
     }
   }
 

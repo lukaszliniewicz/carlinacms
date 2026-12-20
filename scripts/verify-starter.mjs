@@ -1695,6 +1695,16 @@ try {
     ) {
       throw new Error('Setup wrote an unexpected .env.');
     }
+    const pagesWithoutRevision = await queryStarterDatabase(
+      "SELECT p.id FROM pages p LEFT JOIN revisions r ON r.entity_type = 'page' AND r.entity_id = p.id WHERE p.published_at IS NOT NULL AND r.id IS NULL"
+    );
+    if (pagesWithoutRevision.length > 0) {
+      throw new Error(
+        `Seeded pages have no first revision: ${pagesWithoutRevision
+          .map((row) => row.id)
+          .join(', ')}.`
+      );
+    }
     contentMediaId = await verifyContentMediaLinks(seedPrefix);
     const afterSetup = await snapshotMigrations();
     await run('pnpm', ['db:generate'], siteDirectory);
