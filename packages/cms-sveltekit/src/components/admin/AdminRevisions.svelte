@@ -38,6 +38,8 @@
   } = $props();
 
   const revisions = $derived((data.revisions ?? []) as Revision[]);
+  // Editors may read the history; only an administrator may restore it.
+  const canRestore = $derived(data.canRestore === true);
   const when = (value: string) => format.date(value);
   const author = (revision: Revision) =>
     revision.createdByName || t('formerUser');
@@ -132,13 +134,15 @@
               onclick={() => openPreview(revision)}
               ><Eye aria-hidden="true" />{t('preview')}</button
             >
-            <button
-              class="button-secondary"
-              type="button"
-              aria-describedby={`version-${revision.id}`}
-              onclick={() => (confirming = revision)}
-              ><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
-            >
+            {#if canRestore}
+              <button
+                class="button-secondary"
+                type="button"
+                aria-describedby={`version-${revision.id}`}
+                onclick={() => (confirming = revision)}
+                ><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
+              >
+            {/if}
           </div>
         </li>
       {/each}
@@ -168,14 +172,16 @@
       <p>{t('loadingVersion')}</p>
     {/if}
     {#snippet footer()}
-      <button
-        class="button-secondary"
-        type="button"
-        onclick={() => {
-          previewing = null;
-          confirming = revision;
-        }}><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
-      >
+      {#if canRestore}
+        <button
+          class="button-secondary"
+          type="button"
+          onclick={() => {
+            previewing = null;
+            confirming = revision;
+          }}><RotateCcw aria-hidden="true" />{t('restoreAsDraft')}</button
+        >
+      {/if}
     {/snippet}
   </EditorDialog>
 {/if}

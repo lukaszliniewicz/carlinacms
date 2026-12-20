@@ -112,6 +112,7 @@ export function createAdminNavigationActions(
     },
     add: async (event: AdminEvent) => {
       const data = await event.request.formData();
+      const translationGroupId = data.get('translationGroupId');
       const result = await registry.invoke<any>(
         'navigation.item.add',
         {
@@ -119,7 +120,11 @@ export function createAdminNavigationActions(
           area: data.get('area'),
           label: data.get('label'),
           href: data.get('href'),
-          translationGroupId: data.get('translationGroupId')
+          // An absent field is left out: the operation's schema takes a
+          // string ID, never null, and the service generates a group.
+          ...(translationGroupId
+            ? { translationGroupId: String(translationGroupId) }
+            : {})
         },
         adminContext(event)
       );

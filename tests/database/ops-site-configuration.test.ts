@@ -64,7 +64,26 @@ async function loadEngine() {
       import('@carlinacms/sveltekit/server/site-baseline'),
       import('@carlinacms/sveltekit/server/db')
     ]);
+  const [pageAdmin, operations, apiOperations, siteRegistry] =
+    await Promise.all([
+      import('@carlinacms/sveltekit/server/admin/pages'),
+      import('@carlinacms/sveltekit/server/operations'),
+      import('@carlinacms/sveltekit/server/api/operations'),
+      import('$lib/site/registry')
+    ]);
+  const registry = operations.createServerOperationRegistry(
+    siteRegistry.northstarCmsRegistry,
+    operations.createPageOperationRegistrations(
+      undefined,
+      undefined,
+      undefined,
+      siteRegistry.northstarCmsRegistry
+    )
+  );
   return {
+    registry,
+    createSourcePage: apiOperations.createSourcePage,
+    loadAdminRevisions: pageAdmin.loadAdminRevisions,
     pool: database.pool,
     ensureSiteBaseline: baseline.ensureSiteBaseline,
     createNavigationItem: navigation.createNavigationItem,
@@ -370,5 +389,46 @@ describe('media deletion', () => {
       uploaded.asset.lockVersion,
       adminActor
     );
+  });
+});
+
+describe('revisions screen', () => {
+  it('offers restore only to an administrator', async () => {
+    const created = await engine.createSourcePage(
+      {
+        h1: 'Ops revisions',
+        introduction: 'Created by the ops database test.',
+        slug: 'ops-revisions'
+      },
+      {
+        userId: adminId,
+        apiKeyId: 'admin-session',
+        canPublish: true,
+        isAdmin: true,
+        ipAddress: '127.0.0.1',
+        surface: 'admin'
+      }
+    );
+    if (!created.ok) throw new Error(created.message);
+    const pageId = String(created.page.id);
+    const load = (locals: unknown) =>
+      engine.loadAdminRevisions(
+        {
+          locals: locals as never,
+          params: { pageId },
+          getClientAddress: () => '127.0.0.1'
+        },
+        engine.registry
+      );
+    const editor = await load({
+      user: { id: 'ops-editor', role: 'editor' },
+      session: { id: 'ops-editor-session' }
+    });
+    const admin = await load({
+      user: { id: adminId, role: 'admin' },
+      session: { id: 'ops-admin-session' }
+    });
+    expect(editor.canRestore).toBe(false);
+    expect(admin.canRestore).toBe(true);
   });
 });

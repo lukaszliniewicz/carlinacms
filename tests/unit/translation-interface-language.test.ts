@@ -40,6 +40,7 @@ describe('the translation and revision views in Polish', () => {
     const target = render(AdminRevisions, {
       data: {
         siteName: 'Example',
+        canRestore: true,
         page: {
           id: 'page-1',
           h1: 'Home',

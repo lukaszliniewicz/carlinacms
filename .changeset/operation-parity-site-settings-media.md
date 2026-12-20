@@ -30,7 +30,9 @@ writes editor operations with `media:write`, and Openverse search now asks for
 
 Deleting media is an administrator operation with the `content:delete` scope
 and an operator attestation. MCP and REST both refuse it without
-`operatorAttested: true`, and the audit record keeps that statement. The
+`operatorAttested: true`, and the audit record keeps that statement. An
+existing administrator credential made from the `editor` or `full-content`
+preset loses `delete_media` until `content:delete` is granted. The
 media screen's delete action checks the administrator at its outer guard, and
 the collection publish, unpublish and removal actions check publisher or
 administrator directly. The revisions screen now lets an editor read a page's

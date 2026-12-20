@@ -11,6 +11,7 @@ import {
   invokeRestCommand,
   invokeRestQuery,
   parseRestInput,
+  restResultError,
   type RestInvoke,
   type RestRouteEvent
 } from '@carlinacms/agent/rest-handler';
@@ -52,7 +53,12 @@ function command<TId extends MediaOperation, TBody>(
     event: RestRouteEvent
   ) => MediaOperationContract[TId]['input'],
   fallback: string,
-  contextOptions?: { readonly operatorAttested?: true }
+  options: {
+    readonly contextOptions?: { readonly operatorAttested?: true };
+    readonly mapResult?: (
+      result: MediaOperationContract[TId]['result']
+    ) => Response;
+  } = {}
 ) {
   return invokeRestCommand(
     event,
@@ -62,7 +68,12 @@ function command<TId extends MediaOperation, TBody>(
     mapInput,
     mediaInvoke(registry, operationId),
     fallback,
-    contextOptions ? { contextOptions } : {}
+    {
+      ...(options.contextOptions
+        ? { contextOptions: options.contextOptions }
+        : {}),
+      ...(options.mapResult ? { mapResult: options.mapResult } : {})
+    }
   );
 }
 
@@ -93,7 +104,20 @@ export function handleListMediaRest(
         'The query does not match the media contract.'
       ),
     mediaInvoke(registry, 'media.list'),
-    'Media could not be listed.'
+    'Media could not be listed.',
+    {
+      mapResult: (result) =>
+        result.ok
+          ? Response.json(
+              {
+                data: result.assets,
+                count: result.assets.length,
+                nextCursor: result.nextCursor
+              },
+              { headers: { 'Cache-Control': 'no-store' } }
+            )
+          : restResultError(result, 'Media could not be listed.')
+    }
   );
 }
 
@@ -129,7 +153,15 @@ export function handleUpdateMediaRest(
       id: routeEvent.params.id ?? '',
       input: body
     }),
-    'The media asset could not be updated.'
+    'The media asset could not be updated.',
+    {
+      // The same asset shape the media read returns, with its new
+      // lockVersion.
+      mapResult: (result) =>
+        result.ok
+          ? Response.json(result.asset, { status: result.status })
+          : restResultError(result, 'The media asset could not be updated.')
+    }
   );
 }
 
@@ -147,7 +179,7 @@ export function handleDeleteMediaRest(
       lockVersion: body.lockVersion
     }),
     'The media asset could not be deleted.',
-    { operatorAttested: true }
+    { contextOptions: { operatorAttested: true } }
   );
 }
 

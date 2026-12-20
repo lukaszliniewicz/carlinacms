@@ -607,8 +607,23 @@ export async function listMediaForPicker(
       const management = asset.variants.find(
         (variant) => variant.kind === 'management' && variant.format === 'webp'
       );
+      // The picker's own field set: it renders `filename`, not the row's
+      // `originalFilename`, and needs no storage keys.
       return {
-        ...asset,
+        id: asset.id,
+        filename: asset.originalFilename,
+        mimeType: asset.mimeType,
+        width: asset.width,
+        height: asset.height,
+        altEn: asset.altEn,
+        altDe: asset.altDe,
+        credit: asset.credit,
+        creditPending: asset.creditPending,
+        sourceUrl: asset.sourceUrl,
+        focalX: asset.focalX,
+        focalY: asset.focalY,
+        lockVersion: asset.lockVersion,
+        localizations: asset.localizations,
         src: `/media/${asset.id}`,
         thumbnail: management
           ? `/media/${asset.id}/${management.width}.webp`

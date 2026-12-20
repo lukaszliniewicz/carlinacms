@@ -881,6 +881,7 @@ export async function loadAdminRevisions(
   if (!result.ok) error(result.status, result.message);
   return {
     siteName: getConfiguredSiteDefinition().name,
+    canRestore: access.isAdmin,
     page: {
       id: page.id,
       h1: page.h1,

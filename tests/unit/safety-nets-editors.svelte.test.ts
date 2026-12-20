@@ -295,6 +295,7 @@ describe('admin revisions', () => {
         props: {
           data: {
             siteName: 'Example',
+            canRestore: true,
             page: {
               id: 'page-1',
               h1: 'Home',
@@ -334,6 +335,45 @@ describe('admin revisions', () => {
     buttonNamed(dialog, 'Cancel')!.click();
     await settle();
     expect(document.querySelector('dialog[open]')).toBeNull();
+    await unmount(view);
+  });
+
+  it('hides the restore controls from an editor who may read the history', async () => {
+    stubModalDialogs();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const view = flushSync(() =>
+      mount(AdminRevisions, {
+        target: host,
+        props: {
+          data: {
+            siteName: 'Example',
+            canRestore: false,
+            page: {
+              id: 'page-1',
+              h1: 'Home',
+              locale: 'en',
+              slug: '',
+              lockVersion: 4
+            },
+            revisions: [
+              {
+                id: 'rev-2',
+                number: 2,
+                createdAt: '2026-12-09T09:00:00.000Z',
+                heading: 'Home',
+                createdByName: 'Ada Editor',
+                changes: []
+              }
+            ]
+          }
+        }
+      })
+    );
+    // The history is readable, but nothing offers a restore.
+    expect(host.textContent).toContain('Ada Editor');
+    expect(buttonNamed(host, 'Restore as draft')).toBeUndefined();
+    expect(document.querySelector('form[action="?/restore"]')).toBeNull();
     await unmount(view);
   });
 });

@@ -9,6 +9,10 @@ const authState = vi.hoisted(() => ({
   credentials: new Map<string, ApiCredential>()
 }));
 
+const mediaState = vi.hoisted(() => ({
+  deleteActors: [] as Array<Record<string, unknown>>
+}));
+
 vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -43,9 +47,99 @@ vi.mock('@carlinacms/sveltekit/server/api/auth', async (importOriginal) => {
   };
 });
 
+const assetRow = {
+  id: 'asset-1',
+  originalFilename: 'harbour.jpg',
+  mimeType: 'image/jpeg',
+  width: 10,
+  height: 10,
+  altEn: '',
+  altDe: '',
+  credit: null,
+  creditPending: false,
+  sourceUrl: null,
+  focalX: 50,
+  focalY: 50,
+  lockVersion: 1,
+  localizations: {}
+};
+
+vi.mock(
+  '@carlinacms/sveltekit/server/api/agent-operations',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@carlinacms/sveltekit/server/api/agent-operations')
+      >();
+    return {
+      ...actual,
+      uploadApiMedia: async () => ({
+        ok: true as const,
+        status: 202,
+        asset: { ...assetRow, src: '/media/asset-1', duplicate: false }
+      }),
+      listApiMedia: async () => ({
+        ok: true as const,
+        status: 200,
+        assets: [
+          {
+            ...assetRow,
+            src: '/media/asset-1',
+            variants: [
+              {
+                id: 'variant-1',
+                mediaId: 'asset-1',
+                kind: 'management',
+                format: 'webp',
+                width: 256
+              }
+            ]
+          }
+        ],
+        nextCursor: 'cursor-2'
+      }),
+      updateApiMedia: async () => ({
+        ok: true as const,
+        status: 200,
+        asset: { ...assetRow, lockVersion: 2, src: '/media/asset-1' }
+      })
+    };
+  }
+);
+
+vi.mock(
+  '@carlinacms/sveltekit/server/media-admin-service',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@carlinacms/sveltekit/server/media-admin-service')
+      >();
+    return {
+      ...actual,
+      deleteMediaAsset: async (
+        id: string,
+        lockVersion: number,
+        actor: Record<string, unknown>
+      ) => {
+        mediaState.deleteActors.push(actor);
+        return {
+          ok: true as const,
+          status: 200,
+          data: { id, filename: 'harbour.jpg', deleted: true, lockVersion }
+        };
+      }
+    };
+  }
+);
+
 import { createCmsMcpServer } from '@carlinacms/agent/mcp-server';
 import { createEngineApiRoutes } from '@carlinacms/agent/routes';
 import type { ApiRoute } from '@carlinacms/agent/router';
+import {
+  createMediaAdminActions,
+  listMediaForPicker
+} from '@carlinacms/media/server/routes';
+import { createAdminNavigationActions } from '@carlinacms/sveltekit/server/admin/navigation';
 import { agentToolName } from '@carlinacms/core/site-definition';
 import { API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import { northstarSiteDefinition } from '$lib/site/definition';
@@ -105,7 +199,10 @@ async function toolsFor(token: string) {
 const tool = (name: string) =>
   agentToolName(northstarSiteDefinition.agent, name);
 
-function route(path: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE') {
+function route(
+  path: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+) {
   const routes = createEngineApiRoutes({
     registry: getOperationRegistry(),
     siteDefinition: northstarSiteDefinition
@@ -141,6 +238,40 @@ function restEvent(
 
 const json = async (response: Response) =>
   (await response.json()) as Record<string, unknown>;
+
+const textOf = (result: { content?: unknown }) =>
+  Array.isArray(result.content)
+    ? result.content
+        .map((part) =>
+          part && typeof part === 'object' && 'text' in part
+            ? String(part.text)
+            : ''
+        )
+        .join('\n')
+    : '';
+
+const adminLocals = {
+  user: { id: 'admin-1', role: 'admin' },
+  session: { id: 'session-1' }
+} as never;
+
+const editorLocals = {
+  user: { id: 'editor-1', role: 'editor' },
+  session: { id: 'session-2' }
+} as never;
+
+const formEvent = (fields: Record<string, string>) => {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) data.set(name, value);
+  return {
+    locals: adminLocals,
+    request: new Request('http://example.test/admin', {
+      method: 'POST',
+      body: data
+    }),
+    getClientAddress: () => '127.0.0.1'
+  } as never;
+};
 
 describe('site settings and media transport policy', () => {
   it('offers the configuration commands only to an administrator', async () => {
@@ -188,6 +319,8 @@ describe('site settings and media transport policy', () => {
       arguments: { id: 'asset-1', lockVersion: 1, idempotencyKey: 'delete-1' }
     });
     expect(without.isError).toBe(true);
+    // The refusal names the missing attestation, not some unrelated error.
+    expect(textOf(without)).toMatch(/operatorAttested/u);
     const withFalse = await admin.client.callTool({
       name: tool('delete_media'),
       arguments: {
@@ -198,6 +331,7 @@ describe('site settings and media transport policy', () => {
       }
     });
     expect(withFalse.isError).toBe(true);
+    expect(textOf(withFalse)).toMatch(/operatorAttested/u);
 
     const withAttestation = await admin.client.callTool({
       name: tool('delete_media'),
@@ -208,10 +342,147 @@ describe('site settings and media transport policy', () => {
         operatorAttested: true
       }
     });
-    // It reached the handler, which has no database in this test.
-    expect(JSON.stringify(withAttestation.structuredContent)).toContain(
-      'media.database_not_configured'
+    expect(withAttestation.structuredContent).toMatchObject({ ok: true });
+  });
+
+  it('returns the uploaded asset from upload_media after a successful upload', async () => {
+    const admin = await toolsFor('admin');
+    const uploaded = await admin.client.callTool({
+      name: tool('upload_media'),
+      arguments: {
+        filename: 'harbour.jpg',
+        mimeType: 'image/jpeg',
+        dataBase64: 'aGFyYm91cg==',
+        idempotencyKey: 'upload-1'
+      }
+    });
+    expect(uploaded.isError).toBeFalsy();
+    expect(uploaded.structuredContent).toMatchObject({
+      ok: true,
+      data: { id: 'asset-1', originalFilename: 'harbour.jpg' }
+    });
+  });
+
+  it('answers the media REST list and update with the resource, not an empty object', async () => {
+    const listed = await route(
+      'v1/media',
+      'GET'
+    )(restEvent('admin', 'GET', undefined));
+    expect(listed.status).toBe(200);
+    expect(await json(listed)).toMatchObject({
+      data: [{ id: 'asset-1' }],
+      count: 1,
+      nextCursor: 'cursor-2'
+    });
+    const updated = await route(
+      'v1/media/[id]',
+      'PATCH'
+    )(
+      restEvent(
+        'admin',
+        'PATCH',
+        { lockVersion: 1, credit: 'Harbour' },
+        { id: 'asset-1' },
+        'update-rest-1'
+      )
     );
+    expect(updated.status).toBe(200);
+    expect(await json(updated)).toMatchObject({
+      id: 'asset-1',
+      lockVersion: 2
+    });
+  });
+
+  it('keeps the picker asset fields, including filename', async () => {
+    const response = await listMediaForPicker(
+      {
+        locals: editorLocals,
+        url: new URL('http://example.test/api/admin/media'),
+        getClientAddress: () => '127.0.0.1'
+      },
+      getOperationRegistry()
+    );
+    const body = (await response.json()) as {
+      assets: Array<Record<string, unknown>>;
+      hasMore: boolean;
+    };
+    expect(body.assets[0]).toMatchObject({
+      id: 'asset-1',
+      filename: 'harbour.jpg',
+      src: '/media/asset-1',
+      thumbnail: '/media/asset-1/256.webp'
+    });
+    // No storage keys or row timestamps leak into the picker payload.
+    expect(body.assets[0]).not.toHaveProperty('storedFilename');
+    expect(body.assets[0]).not.toHaveProperty('originalFilename');
+    expect(body.hasMore).toBe(true);
+  });
+
+  it('records the operator attestation for a REST media deletion', async () => {
+    mediaState.deleteActors.length = 0;
+    const response = await route(
+      'v1/media/[id]',
+      'DELETE'
+    )(
+      restEvent(
+        'admin',
+        'DELETE',
+        { lockVersion: 1, operatorAttested: true },
+        { id: 'asset-1' },
+        'delete-rest-2'
+      )
+    );
+    expect(response.status).toBe(200);
+    expect(mediaState.deleteActors).toHaveLength(1);
+    expect(mediaState.deleteActors[0]).toMatchObject({
+      surface: 'rest',
+      operatorAttested: true
+    });
+  });
+
+  it('lets an administrator delete media from the screen, as a person present', async () => {
+    mediaState.deleteActors.length = 0;
+    const actions = createMediaAdminActions(getOperationRegistry());
+    const result = (await actions.delete(
+      formEvent({ id: 'asset-1', lockVersion: '1' })
+    )) as { success?: boolean; code?: string };
+    expect(result).toMatchObject({ success: true, code: 'media.deleted' });
+    expect(mediaState.deleteActors[0]).toMatchObject({ surface: 'admin' });
+    // The person is at the screen, so no agent attestation is recorded.
+    expect(mediaState.deleteActors[0]).not.toHaveProperty('operatorAttested');
+
+    await expect(
+      actions.delete({
+        ...(formEvent({ id: 'asset-1', lockVersion: '1' }) as object),
+        locals: editorLocals
+      } as never)
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('omits an absent translation group when adding navigation', async () => {
+    const calls: Array<{ id: string; input: unknown }> = [];
+    const actions = createAdminNavigationActions({
+      invoke: async (id: string, input: unknown) => {
+        calls.push({ id, input });
+        return { ok: true, status: 201, data: { label: 'Home', locale: 'en' } };
+      }
+    } as never);
+    await actions.add(
+      formEvent({ locale: 'en', area: 'primary', label: 'Home', href: '/' })
+    );
+    expect(calls[0]).toMatchObject({ id: 'navigation.item.add' });
+    expect(calls[0]!.input).not.toHaveProperty('translationGroupId');
+
+    await actions.add(
+      formEvent({
+        locale: 'en',
+        area: 'primary',
+        label: 'Start',
+        href: '/start',
+        translationGroupId: 'group-1'
+      })
+    );
+    expect(calls[1]!.input).toMatchObject({ translationGroupId: 'group-1' });
   });
 
   it('refuses every configuration command to an editor over REST', async () => {

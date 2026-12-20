@@ -108,25 +108,36 @@ function siteActor(context: OperationContext) {
     ipAddress: actor.ipAddress,
     apiKeyId: actor.kind === 'api' ? actor.credentialId : undefined,
     surface: surface === 'frontend' ? ('admin' as const) : surface,
-    ...(context.surface === 'mcp' && context.operatorAttested === true
+    // REST sets this from the attested request body, MCP from the tool check.
+    ...('operatorAttested' in context && context.operatorAttested === true
       ? { operatorAttested: true as const }
       : {})
   };
 }
 
 export function createMediaOperationRegistrations(): readonly OperationRegistration[] {
+  // Typed against the contract: a handler whose result shape drifts from
+  // `MediaOperationContract` fails the type check here.
+  const mediaRegistration = <TId extends keyof MediaOperationContract>(
+    id: TId,
+    handler: (
+      input: MediaOperationContract[TId]['input'],
+      context: OperationContext
+    ) => Promise<MediaOperationContract[TId]['result']>
+  ): OperationRegistration => ({ id, handler });
   return [
-    {
-      id: 'media.list',
-      handler: (input: MediaListInput) => listApiMedia(input)
-    },
-    {
-      id: 'media.read',
-      handler: ({ id }: { id: string }) => getMediaAsset(id)
-    },
-    {
-      id: 'media.upload',
-      handler: async (input: MediaUploadInput, context: OperationContext) => {
+    mediaRegistration('media.list', (input: MediaListInput) =>
+      listApiMedia(input)
+    ),
+    mediaRegistration('media.read', ({ id }: { id: string }) =>
+      getMediaAsset(id)
+    ),
+    mediaRegistration(
+      'media.upload',
+      async (
+        input: MediaUploadInput,
+        context: OperationContext
+      ): Promise<MediaUploadResult> => {
         const actor = apiActor(context);
         if ('file' in input) {
           try {
@@ -153,7 +164,7 @@ export function createMediaOperationRegistrations(): readonly OperationRegistrat
             };
           }
         }
-        return uploadApiMedia(
+        const uploaded = await uploadApiMedia(
           {
             filename: input.filename,
             mimeType: input.mimeType,
@@ -161,27 +172,34 @@ export function createMediaOperationRegistrations(): readonly OperationRegistrat
           },
           actor
         );
+        return uploaded.ok
+          ? { ok: true as const, status: uploaded.status, data: uploaded.asset }
+          : {
+              ok: false as const,
+              status: uploaded.status,
+              message: uploaded.message
+            };
       }
-    },
-    {
-      id: 'media.update',
-      handler: ({ id, input }: MediaUpdateInput, context: OperationContext) =>
+    ),
+    mediaRegistration(
+      'media.update',
+      ({ id, input }: MediaUpdateInput, context: OperationContext) =>
         updateApiMedia(id, input, apiActor(context))
-    },
-    {
-      id: 'media.delete',
-      handler: (
+    ),
+    mediaRegistration(
+      'media.delete',
+      (
         { id, lockVersion }: { id: string; lockVersion: number },
         context: OperationContext
       ) => deleteMediaAsset(id, lockVersion, siteActor(context))
-    },
-    {
-      id: 'media.openverse.search',
-      handler: async ({
+    ),
+    mediaRegistration(
+      'media.openverse.search',
+      async ({
         query,
         page,
         credentials
-      }: MediaOperationContract['media.openverse.search']['input']) => {
+      }: MediaOperationContract['media.openverse.search']['input']): Promise<MediaOpenverseSearchResult> => {
         try {
           return {
             ok: true as const,
@@ -212,10 +230,10 @@ export function createMediaOperationRegistrations(): readonly OperationRegistrat
           };
         }
       }
-    },
-    {
-      id: 'media.openverse.import',
-      handler: (
+    ),
+    mediaRegistration(
+      'media.openverse.import',
+      (
         {
           id,
           credentials,
@@ -227,6 +245,6 @@ export function createMediaOperationRegistrations(): readonly OperationRegistrat
           ...(credentials ? { credentials } : {}),
           ...(fallbackCandidate ? { fallbackCandidate } : {})
         })
-    }
+    )
   ];
 }
