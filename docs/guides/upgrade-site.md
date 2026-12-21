@@ -284,7 +284,7 @@ move them before the site moves its `svelte` pin past 5.61:
   component, one that still declares props with `export let`, keeps
   `{@const}` until it moves to `$props()`, since `$derived` does not compile
   there; Svelte 5.62 deprecates legacy mode as well.
-- `class:name={condition}` becomes part of the `class` attribute:
+- `class:active={condition}` becomes part of the `class` attribute:
   `class={['card', { active: condition }]}`, or `class={{ active: condition }}`
   when the element has no other class. Where an element also spreads props
   that may carry `class`, merge the two by hand, since the attribute after a
