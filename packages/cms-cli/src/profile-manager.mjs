@@ -154,6 +154,47 @@ async function siteManifest(projectDirectory) {
   }
 }
 
+// Named imports from SvelteKit 3's declared environment modules.
+const DECLARED_ENV_IMPORT =
+  /\bimport\s*\{([^}]*)\}\s*from\s*['"]\$app\/env\/(?:public|private)['"]/g;
+
+/**
+ * The variables a mount imports from `$app/env/public` or `$app/env/private`
+ * that the site's `src/env.ts` does not declare: SvelteKit 3 exports only
+ * declared variables, so the mount would not build.
+ */
+async function undeclaredEnvVariables(payload, projectDirectory) {
+  const names = [...payload.matchAll(DECLARED_ENV_IMPORT)].flatMap(([, list]) =>
+    list
+      .split(',')
+      .map((entry) =>
+        entry
+          .trim()
+          .replace(/^type\s+/u, '')
+          .split(/\s+as\s+/u)[0]
+          .trim()
+      )
+      .filter(Boolean)
+  );
+  if (names.length === 0) return [];
+  let declarations = '';
+  for (const file of ['src/env.ts', 'src/env.js']) {
+    try {
+      declarations += await readFile(path.join(projectDirectory, file), 'utf8');
+    } catch {
+      // The site declares no variables in this file.
+    }
+  }
+  return names
+    .filter(
+      (name) =>
+        !new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}\\s*:`, 'u').test(
+          declarations
+        )
+    )
+    .map((name) => `${name} in src/env.ts`);
+}
+
 /** The SvelteKit 3 modules a mount imports, which a site on 2 lacks. */
 function kitThreeImports(payload) {
   return [...payload.matchAll(KIT_THREE_IMPORT)].map(
@@ -275,8 +316,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
    * `#lib` is held back as `blocked` while the site lacks that module and the
    * profile does not provide it, or, for `#lib`, while the site's
    * `package.json` has no `#lib/*` import map. A mount that imports a
-   * SvelteKit 3 module waits until the site runs SvelteKit 3. A sync never
-   * writes a file the site cannot build.
+   * SvelteKit 3 module waits until the site runs SvelteKit 3, and one that
+   * imports an environment variable until `src/env.ts` declares it. A sync
+   * never writes a file the site cannot build.
    */
   const written = new Set(
     records
@@ -301,7 +343,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
         'utf8'
       );
       const missingImports = [
-        ...(onKitThree ? [] : kitThreeImports(payload)),
+        ...(onKitThree
+          ? await undeclaredEnvVariables(payload, projectDirectory)
+          : kitThreeImports(payload)),
         ...(await missingLibImports(
           payload,
           projectDirectory,

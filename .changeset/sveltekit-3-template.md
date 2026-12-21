@@ -19,7 +19,8 @@ The profile mounts now import `#lib`, so `carlinacms profile sync` holds a
 mount back until the site's `package.json` maps `#lib/*`, and checks that the
 site modules it imports exist through either prefix. A mount that imports a
 SvelteKit 3 module such as `$app/env/public` waits until the site runs
-SvelteKit 3. When `upgrade` both rewrites imports in `svelte.config.js` or
+SvelteKit 3, and one that imports an environment variable waits until the
+site's `src/env.ts` declares it. When `upgrade` both rewrites imports in `svelte.config.js` or
 `vite.config.ts` and moves the configuration, the move keeps the rewrites.
 
 `createSiteHandle` reads the query string only outside prerendering, so a

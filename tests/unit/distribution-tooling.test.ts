@@ -1068,6 +1068,10 @@ export const GET: RequestHandler = () => ${handler}();
         })}\n`
       );
       await writeFile(
+        path.join(projectDirectory, 'src/env.ts'),
+        await readFile(path.join(templateRoot, 'src/env.ts'), 'utf8')
+      );
+      await writeFile(
         path.join(projectDirectory, '.carlinacms-profile.json'),
         `${JSON.stringify({
           formatVersion: 1,
@@ -1250,7 +1254,22 @@ export const GET: RequestHandler = () => ${handler}();
         }
       ]);
 
+      // SvelteKit 3 exports only the variables src/env.ts declares.
       await site('3.5.3');
+      const undeclared = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(undeclared.blocked).toEqual([
+        { path: mountPath, missingImports: ['PUBLIC_SITE_URL in src/env.ts'] }
+      ]);
+
+      await mkdir(path.join(projectDirectory, 'src'), { recursive: true });
+      await writeFile(
+        path.join(projectDirectory, 'src/env.ts'),
+        "import { defineEnvVars } from '@sveltejs/kit/env';\n\nexport const variables = defineEnvVars({\n  PUBLIC_SITE_URL: { public: true, schema: (input) => input }\n});\n"
+      );
       const released = await syncProfile({
         projectDirectory,
         packageDirectory,
