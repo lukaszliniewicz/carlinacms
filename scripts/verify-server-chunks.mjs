@@ -3,10 +3,10 @@
  * Fail when a chunk of the adapter-node server build imports something a
  * production install cannot resolve from `build/`.
  *
- * adapter-node 6 leaves the site's `dependencies` external and bundles
- * everything else (`@sveltejs/adapter-server`, `bundleRuntime`). A bundled
- * package can still leave one of its own imports external; such an import
- * resolves in a workspace checkout, where the devDependencies and their
+ * adapter-node 6 asks Vite to leave the site's `dependencies` external and to
+ * bundle everything else (`@sveltejs/adapter-server`, `bundleRuntime`). A
+ * bundled package can still leave one of its own imports external; such an
+ * import resolves in a workspace checkout, where the devDependencies and their
  * hoisted transitive packages sit beside the build, and fails in a production
  * install, where they do not.
  *
@@ -108,6 +108,16 @@ async function resolverFor(directory) {
   return probe.resolve;
 }
 
+const isFile = (target) => {
+  try {
+    return statSync(target).isFile();
+  } catch {
+    return false;
+  }
+};
+const insideBuild = (target) =>
+  target === buildDir || target.startsWith(`${buildDir}${path.sep}`);
+
 const files = javascriptFiles(buildDir);
 const problems = [];
 const context = vm.createContext({});
@@ -128,7 +138,27 @@ try {
 
     const resolve = await resolverFor(path.dirname(file));
     for (const specifier of module.dependencySpecifiers) {
-      if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
+      // A relative or absolute import ships only if it lands on a file inside
+      // build/: a path into the checkout exists here and nowhere else.
+      if (
+        specifier.startsWith('.') ||
+        specifier.startsWith('/') ||
+        specifier.startsWith('file:')
+      ) {
+        const target = specifier.startsWith('file:')
+          ? fileURLToPath(specifier)
+          : path.resolve(path.dirname(file), specifier);
+        if (!insideBuild(target)) {
+          problems.push(
+            `${relative}: "${specifier}" points outside the build directory`
+          );
+        } else if (!isFile(target)) {
+          problems.push(
+            `${relative}: "${specifier}" is missing from the build`
+          );
+        }
+        continue;
+      }
       if (isBuiltin(specifier)) continue;
 
       let resolved;
@@ -141,8 +171,15 @@ try {
 
       if (resolved.protocol === 'file:') {
         const target = fileURLToPath(resolved);
-        if (target === buildDir || target.startsWith(`${buildDir}${path.sep}`))
+        // import.meta.resolve answers with a URL even when the package's
+        // exports point at a file that is not there.
+        if (!isFile(target)) {
+          problems.push(
+            `${relative}: "${specifier}" resolves to a missing file`
+          );
           continue;
+        }
+        if (insideBuild(target)) continue;
       }
 
       const name = packageName(specifier);

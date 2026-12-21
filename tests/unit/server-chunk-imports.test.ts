@@ -85,6 +85,65 @@ describe('the server chunk import check', () => {
     expect(result.stderr).toContain('missing-chunk-dependency');
   });
 
+  it('rejects a relative import that leaves the build directory', async () => {
+    const site = await fixtureSite();
+    await writeFile(
+      path.join(site, 'build', 'server', 'escapes.js'),
+      "import { value } from '../../src/lib/value.js';\nexport { value };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('points outside the build directory');
+  });
+
+  it('rejects a relative import of a file the build does not contain', async () => {
+    const site = await fixtureSite();
+    await writeFile(
+      path.join(site, 'build', 'server', 'missing.js'),
+      "import { value } from './not-emitted.js';\nexport { value };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('is missing from the build');
+  });
+
+  it('rejects a declared dependency whose export points at a missing file', async () => {
+    const site = await fixtureSite();
+    const dependency = path.join(site, 'local_modules', 'hollow-export');
+    await mkdir(dependency, { recursive: true });
+    await writeFile(
+      path.join(dependency, 'package.json'),
+      `${JSON.stringify({
+        name: 'hollow-export',
+        version: '1.0.0',
+        type: 'module',
+        exports: { './missing': './missing.js' }
+      })}\n`
+    );
+    await rm(path.join(site, 'node_modules'));
+    await mkdir(path.join(site, 'node_modules'));
+    await symlink(dependency, path.join(site, 'node_modules', 'hollow-export'));
+    await writeFile(
+      path.join(site, 'package.json'),
+      `${JSON.stringify({
+        name: 'chunk-fixture',
+        private: true,
+        type: 'module',
+        dependencies: { 'hollow-export': '1.0.0' }
+      })}\n`
+    );
+    await writeFile(
+      path.join(site, 'build', 'server', 'hollow.js'),
+      "import { value } from 'hollow-export/missing';\nexport { value };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('resolves to a missing file');
+  });
+
   it('rejects an import that only a devDependency provides', async () => {
     const site = await fixtureSite();
     await writeFile(
