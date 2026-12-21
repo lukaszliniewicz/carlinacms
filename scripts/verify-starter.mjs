@@ -690,6 +690,25 @@ async function assertNoDomainContracts(directory) {
   console.log('The core-only starter installs no domain contracts.');
 }
 
+/**
+ * The rich-text editor relies on one copy of prosemirror-model: two copies
+ * break its instanceof checks and node identity.
+ */
+async function assertSingleProseMirrorModel(directory) {
+  const store = await readdir(path.join(directory, 'node_modules', '.pnpm'));
+  const copies = store.filter((entry) =>
+    entry.startsWith('prosemirror-model@')
+  );
+  if (copies.length !== 1) {
+    throw new Error(
+      `The starter installed ${copies.length} copies of prosemirror-model: ${
+        copies.join(', ') || 'none'
+      }.`
+    );
+  }
+  console.log(`The starter installs one prosemirror-model (${copies[0]}).`);
+}
+
 /** Installs a generated site from the packed tarballs, never the registry. */
 async function writeArtifactWorkspace(directory) {
   const overrideLines = artifactManifest.packages
@@ -1042,6 +1061,7 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
   );
 
   await run('pnpm', ['install'], directory);
+  await assertSingleProseMirrorModel(directory);
   await run('pnpm', ['content:verify'], directory);
   const doctor = await run(
     'pnpm',
@@ -1624,6 +1644,7 @@ try {
   await addContentFixture(siteDirectory);
   await run('pnpm', ['install'], siteDirectory);
   await assertNoDomainContracts(siteDirectory);
+  await assertSingleProseMirrorModel(siteDirectory);
   await run('pnpm', ['content:verify'], siteDirectory);
 
   const installedCarlinaPackages = new Set(

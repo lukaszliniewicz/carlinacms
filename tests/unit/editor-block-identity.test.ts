@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { schema as basicSchema } from 'prosemirror-schema-basic';
+import { basicSchema } from '@carlinacms/sveltekit/editor/basic-schema';
 import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
 
 const element = (blockId: string | null = null) =>

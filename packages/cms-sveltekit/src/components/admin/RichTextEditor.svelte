@@ -52,7 +52,6 @@
     type Transaction
   } from 'prosemirror-state';
   import { Decoration, DecorationSet, EditorView } from 'prosemirror-view';
-  import { schema as basicSchema } from 'prosemirror-schema-basic';
   import {
     addListNodes,
     splitListItem,
@@ -81,6 +80,7 @@
     LocaleCode,
     TranslationBlockState
   } from '@carlinacms/core/content-types';
+  import { basicSchema } from '@carlinacms/sveltekit/editor/basic-schema';
   import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
   import { dataBlockSummary } from '@carlinacms/sveltekit/editor/data-block-summary';
   import { createEditorId } from '@carlinacms/sveltekit/editor/id';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { schema } from 'prosemirror-schema-basic';
+import { basicSchema as schema } from '@carlinacms/sveltekit/editor/basic-schema';
 import { selectedTextRange } from '@carlinacms/sveltekit/editor/selected-text';
 
 // <p>First</p><p>Second</p><p></p><p>Fourth</p>
