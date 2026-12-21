@@ -390,22 +390,26 @@ describe('payment start handoffTarget', () => {
     });
   });
 
-  it.each(['//evil.example', 'https://evil.example'])(
-    'refuses %s instead of redirecting off the site',
-    async (target) => {
-      awaitCarrier();
-      useHandler();
-      proveHandoffAfterHandler();
-      state.coordinator.collect.mockResolvedValue({ kind: 'bank-transfer' });
-      const { result } = await runStart(
-        startRoute({ handoffTarget: () => target })
-      );
-      if (result.kind !== 'thrown')
-        throw new Error(`Expected a thrown error, got ${result.kind}.`);
-      expect(result.error).toBeInstanceOf(Error);
-      expect((result.error as Error).message).toContain('handoffTarget');
-    }
-  );
+  it.each([
+    '//evil.example',
+    'https://evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/\\evil.example'
+  ])('refuses %s instead of redirecting off the site', async (target) => {
+    awaitCarrier();
+    useHandler();
+    proveHandoffAfterHandler();
+    state.coordinator.collect.mockResolvedValue({ kind: 'bank-transfer' });
+    const { result } = await runStart(
+      startRoute({ handoffTarget: () => target })
+    );
+    if (result.kind !== 'thrown')
+      throw new Error(`Expected a thrown error, got ${result.kind}.`);
+    expect(result.error).toBeInstanceOf(Error);
+    expect((result.error as Error).message).toContain('handoffTarget');
+  });
 
   it.each([
     ['retry', 503],

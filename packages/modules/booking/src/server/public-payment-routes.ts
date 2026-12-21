@@ -219,11 +219,17 @@ async function redirectToCollection(
     const target = options.handoffTarget?.({ handoff, locale });
     if (target !== undefined) {
       // The site supplies this path, and a redirect answers every guest, so
-      // it may not leave the site. Browsers read a backslash as a slash.
+      // it may not leave the site. Browsers read a backslash as a slash, and
+      // URL parsing drops tabs and line breaks, so "/\t/host" would become
+      // "//host": refuse those and every other control character.
       if (
         !target.startsWith('/') ||
         target.startsWith('//') ||
-        target.includes('\\')
+        target.includes('\\') ||
+        [...target].some((character) => {
+          const code = character.charCodeAt(0);
+          return code < 0x20 || code === 0x7f;
+        })
       ) {
         throw new TypeError(
           'The booking handoffTarget must be a site path starting with a single "/".'
