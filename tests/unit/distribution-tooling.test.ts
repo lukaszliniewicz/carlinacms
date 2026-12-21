@@ -610,8 +610,8 @@ describe('CarlinaCMS distribution tooling', () => {
 
   it('introduces every migration new to this train at the current package version', async () => {
     // The distribution CI checkout has no release tags, so the previous
-    // release's migration ids come from this fixture, recorded from
-    // origin/main at 0.10.0. Refresh it from the new release tag when a train
+    // release's migration ids come from this fixture, which names the release
+    // it was recorded from. Refresh it from the new release tag when a train
     // is published; until then a new entry must be introduced at the version
     // it ships in.
     const released = JSON.parse(

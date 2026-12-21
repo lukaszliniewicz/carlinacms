@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeSignature, symmetricEncrypt } from 'better-auth/crypto';
 import { createCmsAuth } from '@carlinacms/sveltekit/server/auth';
 import { inspectCmsAuthSigningKey } from '@carlinacms/sveltekit/server/auth-readiness';
@@ -81,6 +81,44 @@ describe('editor authentication resilience', () => {
     expect(jwtPlugin?.options).toMatchObject({
       disableSettingJwtHeader: true
     });
+  });
+
+  it('seeds the agent resource in memory without logging an error', async () => {
+    process.env.ORIGIN = 'http://127.0.0.1:5173';
+    process.env.BETTER_AUTH_SECRET =
+      'test-secret-that-is-at-least-32-characters-long';
+    delete process.env.BETTER_AUTH_SECRETS;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const context = await createCmsAuth(northstarSiteDefinition).$context;
+      const resources = await context.adapter.findMany<{ identifier: string }>({
+        model: 'oauthResource'
+      });
+
+      expect(resources.map((resource) => resource.identifier)).toContain(
+        'http://127.0.0.1:5173/api/mcp'
+      );
+      expect(logged.mock.calls.flat().map(String).join('\n')).not.toContain(
+        'could not seed'
+      );
+
+      const signIn = await createCmsAuth(northstarSiteDefinition).handler(
+        new Request('http://127.0.0.1:5173/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://127.0.0.1:5173'
+          },
+          body: JSON.stringify({
+            email: 'nobody@example.test',
+            password: 'not-a-real-password'
+          })
+        })
+      );
+      expect(signIn.status).toBe(401);
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('keeps legacy encrypted signing keys readable during versioned secret rotation', async () => {
