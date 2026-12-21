@@ -42,8 +42,10 @@
 
 <section class="contact-section">
   <aside
-    class="content-highlight accent-soft contact-highlight inline-edit-region"
-    class:inline-edit-active={editing}
+    class={[
+      'content-highlight accent-soft contact-highlight inline-edit-region',
+      { 'inline-edit-active': editing }
+    ]}
   >
     <span class="highlight-kicker">{messages.directContact}</span>
     <h2>{messages.getInTouch}</h2>

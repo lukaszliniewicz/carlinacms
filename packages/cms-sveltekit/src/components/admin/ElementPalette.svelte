@@ -259,7 +259,7 @@
         {#each scopes as option (option)}
           <button
             type="button"
-            class:active={scope === option}
+            class={{ active: scope === option }}
             aria-pressed={scope === option}
             onclick={() => onscopechange?.(option)}
           >
@@ -313,8 +313,10 @@
               <button
                 type="button"
                 disabled={disabled(element.kind)}
-                class:is-pointer-dragging={pointerDrag?.kind === element.kind &&
-                  pointerDrag.dragging}
+                class={{
+                  'is-pointer-dragging':
+                    pointerDrag?.kind === element.kind && pointerDrag.dragging
+                }}
                 title={disabled(element.kind)
                   ? t('alreadyPresent', { label: elementLabel(element) })
                   : t('addBlockForLabel', { label: elementLabel(element) })}

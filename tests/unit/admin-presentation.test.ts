@@ -270,7 +270,7 @@ describe('shared administration presentation', () => {
     );
     expect(() => compile(shell, { generate: 'server' })).not.toThrow();
     expect(shell).toContain('aria-expanded={!collapsed}');
-    expect(shell).toContain('class:sidebar-collapsed={collapsed}');
+    expect(shell).toContain("'sidebar-collapsed': collapsed");
     expect(shell).toContain('localStorage.setItem');
   });
 
@@ -423,7 +423,7 @@ describe('shared administration presentation', () => {
     expect(modal).not.toContain('class="media-focus-editor"');
     expect(css).toContain('.cms-media-focus-editor');
     expect(editor).toContain('contextualFormatting');
-    expect(editor).toContain('class:translation-context-toolbar');
+    expect(editor).toContain("'translation-context-toolbar': translation");
     expect(editor).toContain('class="inline-text-more"');
     expect(workspace).toContain('initialEditBoth = true');
     expect(workspace).toContain('class="translation-readonly-content"');

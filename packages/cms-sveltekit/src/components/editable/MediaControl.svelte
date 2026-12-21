@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { cloneValue } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import type { Action } from 'svelte/action';
   import { Image as ImageIcon } from '@lucide/svelte';
@@ -199,7 +200,7 @@
       class="cms-edit-controls cms-edit-media-controls"
       data-editor-field={field.anchor}
       lang={format.language}
-      use:placedHere={counted}
+      {@attach fromAction(placedHere, () => counted)}
     >
       <button
         class="cms-edit-chip"
@@ -221,8 +222,7 @@
 
 {#if field?.writable}
   <div
-    class="cms-edit-media"
-    class:cms-edit-invalid={issues.length > 0}
+    class={['cms-edit-media', { 'cms-edit-invalid': issues.length > 0 }]}
     onclickcapture={openFromMedia}
   >
     {#if shown}

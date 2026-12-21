@@ -59,8 +59,7 @@
 
 {#if field && editable}
   <div
-    class="cms-edit-rich"
-    class:cms-edit-invalid={issues.length > 0}
+    class={['cms-edit-rich', { 'cms-edit-invalid': issues.length > 0 }]}
     data-editor-field={field.anchor}
     lang={format.language}
   >

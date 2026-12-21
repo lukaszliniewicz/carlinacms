@@ -747,8 +747,10 @@
   dirty={session.unsavedChanges}
 />
 <form
-  class="page-editor"
-  class:page-editor-pair={Boolean(source && sourceDraftDirty)}
+  class={[
+    'page-editor',
+    { 'page-editor-pair': Boolean(source && sourceDraftDirty) }
+  ]}
   method="POST"
   action={`/admin/edit/${page.locale}/${page.slug || '_home'}?/save`}
   novalidate={hydrated}

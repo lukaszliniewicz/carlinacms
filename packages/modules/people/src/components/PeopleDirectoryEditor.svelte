@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { beforeNavigate } from '$app/navigation';
   import {
     ChevronDown,
@@ -423,9 +424,13 @@
   {/if}
   {#each localMembers as member, index (member.id)}
     <article
-      class="team-card"
-      class:team-card-editing={editMode}
-      class:team-card-drop-target={dropIndex === index}
+      class={[
+        'team-card',
+        {
+          'team-card-editing': editMode,
+          'team-card-drop-target': dropIndex === index
+        }
+      ]}
       ondragover={(event) => {
         if (editMode) {
           event.preventDefault();
@@ -539,7 +544,7 @@
 {#if draft}
   <dialog
     bind:this={teamDialog}
-    use:showModal
+    {@attach fromAction(showModal)}
     class="content-block-dialog team-editor-dialog"
     aria-labelledby="team-editor-heading"
     oncancel={cancelEditorClose}

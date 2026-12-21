@@ -637,21 +637,31 @@
 {/if}
 <main
   id="main-content"
-  class="regular-main"
-  class:inline-edit-mode={editMode}
-  class:inline-translation-mode={pairedTranslationView}
+  class={[
+    'regular-main',
+    {
+      'inline-edit-mode': editMode,
+      'inline-translation-mode': pairedTranslationView
+    }
+  ]}
 >
   {#if !pairedTranslationView}
     <section
-      class="page-hero"
-      class:page-hero-overlay={heroVariant === 'overlay'}
-      class:page-hero-split={heroVariant !== 'overlay'}
+      class={[
+        'page-hero',
+        {
+          'page-hero-overlay': heroVariant === 'overlay',
+          'page-hero-split': heroVariant !== 'overlay'
+        }
+      ]}
     >
       <div class="page-hero-copy">
         {#if page.eyebrow}<p class="eyebrow">{page.eyebrow}</p>{/if}
         <div
-          class="inline-edit-region"
-          class:inline-edit-active={editing === 'h1'}
+          class={[
+            'inline-edit-region',
+            { 'inline-edit-active': editing === 'h1' }
+          ]}
           data-editor-field="h1"
         >
           {#if editMode && headingEnabled}<button
@@ -674,8 +684,10 @@
           {#if editMode}{@render inlineFieldIssues('h1')}{/if}
         </div>
         <div
-          class="inline-edit-region"
-          class:inline-edit-active={editing === 'introduction'}
+          class={[
+            'inline-edit-region',
+            { 'inline-edit-active': editing === 'introduction' }
+          ]}
           data-editor-field="introduction"
         >
           {#if editMode && introductionEnabled}<button
@@ -709,9 +721,13 @@
       </div>
       {#if heroSrc || (editMode && heroEnabled)}
         <figure
-          class="inline-edit-region inline-hero-region"
-          class:inline-edit-active={editing === 'hero'}
-          class:inline-empty-media={!heroSrc}
+          class={[
+            'inline-edit-region inline-hero-region',
+            {
+              'inline-edit-active': editing === 'hero',
+              'inline-empty-media': !heroSrc
+            }
+          ]}
         >
           {#if heroSrc}<ResponsiveImage
               src={heroSrc}
@@ -791,8 +807,10 @@
     </section>
   {/if}
   <article
-    class="page-content"
-    class:translation-page-content={pairedTranslationView}
+    class={[
+      'page-content',
+      { 'translation-page-content': pairedTranslationView }
+    ]}
   >
     <div class="inline-body-region">
       {#if pairedTranslationView && alternate}
@@ -972,9 +990,11 @@
 {#snippet issueNotice()}
   <!-- The toolbar's full editor may open the translation; fixes belong to
        the page being edited. -->
-  {@const elsewhere = pairedTranslationView
-    ? undefined
-    : { href: adminEditorHref(page), label: te('fixInFullEditor') }}
+  {const elsewhere = $derived(
+    pairedTranslationView
+      ? undefined
+      : { href: adminEditorHref(page), label: te('fixInFullEditor') }
+  )}
   {#if session.publishIssues.blockers.length}
     <EditorIssueSummary
       heading={te('publishingBlocked')}

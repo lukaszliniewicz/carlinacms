@@ -59,7 +59,7 @@
     <h2 id="home-testimonials">{headings.testimonials}</h2>
     <div class="home-testimonials">
       {#each collections.testimonials as item (item.id)}
-        {@const photo = item.values.photo as any}
+        {const photo = $derived(item.values.photo as any)}
         <figure>
           <blockquote><p>{item.values.quote}</p></blockquote>
           <figcaption>

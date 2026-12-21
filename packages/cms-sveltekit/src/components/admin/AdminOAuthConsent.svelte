@@ -148,7 +148,7 @@
   <fieldset class="scope-grid oauth-scope-grid">
     <legend>{t('requestedPermissions')}</legend>
     {#each data.requestedScopes as scope (scope)}
-      <label class:high-privilege={highPrivilege(scope)}>
+      <label class={{ 'high-privilege': highPrivilege(scope) }}>
         <input type="checkbox" value={scope} bind:group={selected} />
         <span>
           <strong>{scope}</strong>

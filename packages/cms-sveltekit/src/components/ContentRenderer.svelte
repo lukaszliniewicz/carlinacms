@@ -351,7 +351,7 @@
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- Caller supplies CMS-sanitized rich text; this component renders that contract. -->
       {@html segment.html}
     {:else if rendering}
-      {@const resolved = dataBlockComponent(rendering, segment.block)}
+      {const resolved = $derived(dataBlockComponent(rendering, segment.block))}
       {#if resolved}
         <resolved.component
           values={resolved.values}

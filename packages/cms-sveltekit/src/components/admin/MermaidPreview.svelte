@@ -71,10 +71,10 @@
     </div>
   {:else}
     <p
-      class:form-error={!loading &&
-        source.trim() &&
-        title.trim() &&
-        description.trim()}
+      class={{
+        'form-error':
+          !loading && source.trim() && title.trim() && description.trim()
+      }}
       aria-hidden="true"
     >
       {message}

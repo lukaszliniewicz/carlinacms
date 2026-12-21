@@ -77,8 +77,7 @@
 
 {#if form?.message}
   <p
-    class:form-error={form.success === false}
-    class="admin-notice"
+    class={['admin-notice', { 'form-error': form.success === false }]}
     role={form.success === false ? 'alert' : 'status'}
   >
     {form.message}
@@ -300,7 +299,7 @@
 
             <div class="documentation-translation-grid">
               {#each data.locales as locale (locale.code)}
-                {@const page = node.variants[locale.code]}
+                {const page = $derived(node.variants[locale.code])}
                 <section
                   aria-labelledby={`documentation-${node.pageGroupId}-${locale.code}`}
                 >
@@ -346,7 +345,7 @@
                       {t('openFullEditor')}
                     </a>
                   {:else}
-                    {@const source = node.variants[data.primaryLocale]}
+                    {const source = $derived(node.variants[data.primaryLocale])}
                     {#if source}
                       <form
                         method="POST"

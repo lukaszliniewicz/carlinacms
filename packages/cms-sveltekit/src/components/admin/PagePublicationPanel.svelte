@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import {
     useInterfaceFormat,
     useInterfaceText,
@@ -94,11 +94,13 @@
 </script>
 
 {#snippet outcome(action: string)}
-  {@const item = result(action)}
+  {const item = $derived(result(action))}
   {#if item}
     <p
-      class:warning-summary={item.success}
-      class:error-summary={!item.success}
+      class={{
+        'warning-summary': item.success,
+        'error-summary': !item.success
+      }}
       role="status"
     >
       {serverText({
@@ -129,7 +131,7 @@
           method="POST"
           action="?/changeSlug"
           class="page-address-form"
-          use:enhance={confirmMove}
+          {@attach enhanceForm(confirmMove)}
         >
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />
@@ -190,7 +192,7 @@
           <form
             method="POST"
             action="?/cancelSchedule"
-            use:enhance={confirmCancel}
+            {@attach enhanceForm(confirmCancel)}
           >
             <input type="hidden" name="pageId" value={page.id} />
             <input type="hidden" name="lockVersion" value={lockVersion} />
@@ -212,7 +214,7 @@
           method="POST"
           action="?/schedule"
           class="page-schedule-form"
-          use:enhance={prepareSchedule}
+          {@attach enhanceForm(prepareSchedule)}
         >
           <input type="hidden" name="pageId" value={page.id} />
           <input type="hidden" name="lockVersion" value={lockVersion} />

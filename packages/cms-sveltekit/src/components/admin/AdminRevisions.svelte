@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { enhanceForm } from '../../forms';
   import { resolve } from '$app/paths';
-  import { enhance } from '$app/forms';
   import { Eye, History, RotateCcw } from '@lucide/svelte';
   import type { PageContent } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
@@ -155,7 +155,7 @@
 </section>
 
 {#if previewing}
-  {@const revision = previewing}
+  {const revision = $derived(previewing)}
   <EditorDialog
     title={t('version', { number: revision.number })}
     description={t('publishedOn', {
@@ -191,7 +191,7 @@
 {/if}
 
 {#if confirming}
-  {@const revision = confirming}
+  {const revision = $derived(confirming)}
   <EditorDialog
     title={t('restoreTitle', { number: revision.number })}
     size="medium"
@@ -218,14 +218,14 @@
       <form
         method="POST"
         action="?/restore"
-        use:enhance={() => {
+        {@attach enhanceForm(() => {
           restoring = true;
           return async ({ update }) => {
             await update();
             restoring = false;
             confirming = null;
           };
-        }}
+        })}
       >
         <input type="hidden" name="revisionId" value={revision.id} />
         <input type="hidden" name="lockVersion" value={data.page.lockVersion} />

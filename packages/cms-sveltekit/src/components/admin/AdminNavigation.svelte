@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { enhanceForm } from '../../forms';
   import { SvelteMap } from 'svelte/reactivity';
-  import { enhance } from '$app/forms';
   import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from '@lucide/svelte';
   import {
     useDefaultLabel,
@@ -165,8 +165,7 @@
 
 {#if form?.message}
   <div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({
@@ -178,8 +177,8 @@
 {/if}
 
 {#each data.areas as area (area.id)}
-  {@const newLabelId = `new-label-${area.id}`}
-  {@const newHrefId = `new-href-${area.id}`}
+  {const newLabelId = $derived(`new-label-${area.id}`)}
+  {const newHrefId = $derived(`new-href-${area.id}`)}
   <section class="admin-section" oninput={() => (dirty = true)}>
     <div class="section-title">
       <div>
@@ -196,11 +195,15 @@
       {#each groupsFor(area.id) as group (group.id)}
         <article class="navigation-translation-group">
           {#each editLocaleCodes as locale (locale)}
-            {@const item = group.items[locale]}
+            {const item = $derived(group.items[locale])}
             <section
-              class="navigation-language"
-              class:navigation-source={locale === data.primaryLocale}
-              class:navigation-target={locale !== data.primaryLocale}
+              class={[
+                'navigation-language',
+                {
+                  'navigation-source': locale === data.primaryLocale,
+                  'navigation-target': locale !== data.primaryLocale
+                }
+              ]}
             >
               <h3>
                 {locale === data.primaryLocale
@@ -212,7 +215,7 @@
                   class="navigation-item-form"
                   method="POST"
                   action="?/save"
-                  use:enhance
+                  {@attach enhanceForm()}
                 >
                   <input type="hidden" name="id" value={item.id} />
                   <input
@@ -247,7 +250,7 @@
                   </button>
                 </form>
                 <div class="navigation-item-actions">
-                  <form method="POST" action="?/move" use:enhance>
+                  <form method="POST" action="?/move" {@attach enhanceForm()}>
                     <input type="hidden" name="id" value={item.id} />
                     <button type="submit" name="direction" value="up">
                       <ArrowUp aria-hidden="true" />
@@ -256,7 +259,7 @@
                       </span>
                     </button>
                   </form>
-                  <form method="POST" action="?/move" use:enhance>
+                  <form method="POST" action="?/move" {@attach enhanceForm()}>
                     <input type="hidden" name="id" value={item.id} />
                     <button type="submit" name="direction" value="down">
                       <ArrowDown aria-hidden="true" />
@@ -265,7 +268,7 @@
                       </span>
                     </button>
                   </form>
-                  <form method="POST" action="?/remove" use:enhance>
+                  <form method="POST" action="?/remove" {@attach enhanceForm()}>
                     <input type="hidden" name="id" value={item.id} />
                     <input
                       type="hidden"
@@ -288,14 +291,18 @@
                   </form>
                 </div>
               {:else}
-                {@const source = group.items[data.primaryLocale]}
-                {@const missingLabelId = `missing-label-${group.id}-${locale}`}
-                {@const missingHrefId = `missing-href-${group.id}-${locale}`}
+                {const source = $derived(group.items[data.primaryLocale])}
+                {const missingLabelId = $derived(
+                  `missing-label-${group.id}-${locale}`
+                )}
+                {const missingHrefId = $derived(
+                  `missing-href-${group.id}-${locale}`
+                )}
                 <form
                   class="navigation-add-form"
                   method="POST"
                   action="?/add"
-                  use:enhance
+                  {@attach enhanceForm()}
                 >
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="area" value={area.id} />
@@ -355,7 +362,7 @@
       class="navigation-add-form editor-panel"
       method="POST"
       action="?/add"
-      use:enhance
+      {@attach enhanceForm()}
     >
       <input type="hidden" name="locale" value={data.primaryLocale} />
       <input type="hidden" name="area" value={area.id} />

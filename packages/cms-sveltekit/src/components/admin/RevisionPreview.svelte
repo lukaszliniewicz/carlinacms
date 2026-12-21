@@ -155,9 +155,9 @@
       </ol>
     {:else}<span class="revision-preview-empty">{t('noItems')}</span>{/if}
   {:else if typeof value === 'object'}
-    {@const record = value as Record<string, unknown>}
+    {const record = $derived(value as Record<string, unknown>)}
     {#if 'mediaId' in record}
-      {@const source = mediaSource(record)}
+      {const source = $derived(mediaSource(record))}
       {#if source}<img
           class="revision-preview-image"
           src={source}

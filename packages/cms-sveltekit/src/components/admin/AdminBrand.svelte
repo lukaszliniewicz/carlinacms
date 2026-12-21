@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import { Images, RotateCcw, Save } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
@@ -169,7 +169,12 @@
 {#if data.error}
   <section class="warning-summary"><p>{errorText(data.error)}</p></section>
 {:else if definition}
-  <form method="POST" action="?/save" use:enhance class="presentation-form">
+  <form
+    method="POST"
+    action="?/save"
+    {@attach enhanceForm()}
+    class="presentation-form"
+  >
     <input type="hidden" name="lockVersion" value={data.brand.lockVersion} />
     <input type="hidden" name="payload" value={payloadJson} />
 
@@ -212,8 +217,8 @@
       <div class="section-title"><h2>{t('brandMedia')}</h2></div>
       <div class="brand-role-grid">
         {#each definition.roles as role (role.id)}
-          {@const value = payload.media[role.id]}
-          {@const resolved = data.brand.resolved?.media?.[role.id]}
+          {const value = $derived(payload.media[role.id])}
+          {const resolved = $derived(data.brand.resolved?.media?.[role.id])}
           <article class="editor-panel brand-role-card">
             <header>
               <div>

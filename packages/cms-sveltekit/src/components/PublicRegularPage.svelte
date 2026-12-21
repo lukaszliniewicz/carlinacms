@@ -72,9 +72,13 @@
 />
 <main id="main-content" class="regular-main">
   <section
-    class="page-hero"
-    class:page-hero-overlay={heroVariant === 'overlay'}
-    class:page-hero-split={heroVariant !== 'overlay'}
+    class={[
+      'page-hero',
+      {
+        'page-hero-overlay': heroVariant === 'overlay',
+        'page-hero-split': heroVariant !== 'overlay'
+      }
+    ]}
   >
     <div class="page-hero-copy">
       {#if page.eyebrow}<p class="eyebrow">{page.eyebrow}</p>{/if}

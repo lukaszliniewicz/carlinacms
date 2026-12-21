@@ -502,7 +502,7 @@
   >
     <button
       type="button"
-      class:active={mode === 'calendar'}
+      class={{ active: mode === 'calendar' }}
       aria-pressed={mode === 'calendar'}
       onclick={() => (mode = 'calendar')}
     >
@@ -510,7 +510,7 @@
     </button>
     <button
       type="button"
-      class:active={mode === 'compact'}
+      class={{ active: mode === 'compact' }}
       aria-pressed={mode === 'compact'}
       onclick={() => (mode = 'compact')}
     >
@@ -582,9 +582,14 @@
       </button>
     </div>
     <div
-      class="booking-calendar-frame"
-      class:with-nightly-rates={availability.contractVersion ===
-        'booking-public-availability-v2' && formatNightlyRate !== undefined}
+      class={[
+        'booking-calendar-frame',
+        {
+          'with-nightly-rates':
+            availability.contractVersion === 'booking-public-availability-v2' &&
+            formatNightlyRate !== undefined
+        }
+      ]}
     >
       <div class="booking-calendar-navigation">
         <button
@@ -607,8 +612,7 @@
       <div class="booking-calendar-months">
         {#each visibleMonths as month, monthIndex (`${month.year}-${month.month}`)}
           <div
-            class="booking-calendar-month"
-            class:secondary={monthIndex === 1}
+            class={['booking-calendar-month', { secondary: monthIndex === 1 }]}
           >
             <h3>{monthLabel(month)}</h3>
             <table>
@@ -625,25 +629,29 @@
                 {#each Array.from({ length: 6 }, (_, row) => row) as row (row)}
                   <tr>
                     {#each bookingMonthDays(month, weekStartsOn).slice(row * 7, row * 7 + 7) as date, cellIndex (date ?? `empty-${cellIndex}`)}
-                      <td class:empty={!date}>
+                      <td class={{ empty: !date }}>
                         {#if date}
-                          {@const selectable = dateCanBeSelected(date)}
-                          {@const unavailable = bookingDateIsUnavailable(
-                            date,
-                            availability.unavailableIntervals
+                          {const selectable = $derived(dateCanBeSelected(date))}
+                          {const unavailable = $derived(
+                            bookingDateIsUnavailable(
+                              date,
+                              availability.unavailableIntervals
+                            )
                           )}
-                          {@const past = dateIsPast(date)}
-                          {@const nightlyRate = nightlyRateText(date)}
+                          {const past = $derived(dateIsPast(date))}
+                          {const nightlyRate = $derived(nightlyRateText(date))}
                           <button
                             type="button"
                             data-booking-date={date}
-                            class:unavailable
-                            class:past
-                            class:selectable
-                            class:arrival={date === arrivalValue}
-                            class:departure={date === departureValue}
-                            class:in-range={isInsideSelection(date)}
-                            class:with-rate={nightlyRate !== undefined}
+                            class={{
+                              unavailable,
+                              past,
+                              selectable,
+                              arrival: date === arrivalValue,
+                              departure: date === departureValue,
+                              'in-range': isInsideSelection(date),
+                              'with-rate': nightlyRate !== undefined
+                            }}
                             aria-label={dateLabel(date)}
                             aria-disabled={!selectable}
                             aria-pressed={date === arrivalValue ||

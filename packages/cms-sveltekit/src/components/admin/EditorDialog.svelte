@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { X } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
   import {
@@ -69,10 +70,14 @@
 <dialog
   bind:this={dialog}
   lang={format.language}
-  use:showModal
-  class="editor-dialog"
-  class:editor-dialog-medium={size === 'medium'}
-  class:editor-dialog-wide={size === 'wide'}
+  {@attach fromAction(showModal)}
+  class={[
+    'editor-dialog',
+    {
+      'editor-dialog-medium': size === 'medium',
+      'editor-dialog-wide': size === 'wide'
+    }
+  ]}
   aria-label={title}
   oncancel={(event) => {
     if (closeDisabled) event.preventDefault();

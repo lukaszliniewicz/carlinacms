@@ -94,8 +94,10 @@
     <EditableMedia field="hero" value={hero}>
       {#snippet children(media, controls)}
         <figure
-          class="hero-media"
-          class:hero-media-overlay={media.variant === 'overlay'}
+          class={[
+            'hero-media',
+            { 'hero-media-overlay': media.variant === 'overlay' }
+          ]}
         >
           <ResponsiveImage
             src={media.src ?? ''}

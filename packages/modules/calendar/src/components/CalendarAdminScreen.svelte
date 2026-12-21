@@ -135,7 +135,7 @@
       <div class="provider-actions" aria-label={t('addConnection')}>
         {#each data.providerActions as action (action.id)}
           <a
-            class:primary={action.primary}
+            class={{ primary: action.primary }}
             href={resolve(action.href as `/${string}`)}
           >
             <strong>{providerActionLabel(action)}</strong>
@@ -165,7 +165,7 @@
         <nav aria-label={t('connections')}>
           {#each data.connections as connection (connection.id)}
             <a
-              class:selected={connection.id === selected?.id}
+              class={{ selected: connection.id === selected?.id }}
               href={resolve(
                 `/admin/calendar?connectionId=${encodeURIComponent(connection.id)}` as `/${string}`
               )}
@@ -219,7 +219,7 @@
           </div>
           <div>
             <dt>{t('failureCount')}</dt>
-            <dd class:warning={selected.sync.consecutiveFailures > 0}>
+            <dd class={{ warning: selected.sync.consecutiveFailures > 0 }}>
               {selected.sync.consecutiveFailures}
             </dd>
           </div>

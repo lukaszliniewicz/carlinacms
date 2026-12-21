@@ -88,8 +88,12 @@
   {#if data.items.length}
     <section class="article-grid" aria-label={data.messages.news}>
       {#each data.items as article, index (article.id)}
-        {@const articleHref = `${newsArticlePath(data.locale, article.slug, data.newsSlug)}${data.editMode ? '?edit=1' : ''}`}
-        <article class:featured-article={article.featured && index === 0}>
+        {const articleHref = $derived(
+          `${newsArticlePath(data.locale, article.slug, data.newsSlug)}${data.editMode ? '?edit=1' : ''}`
+        )}
+        <article
+          class={{ 'featured-article': article.featured && index === 0 }}
+        >
           {#if article.hero}<a
               class="article-card-image"
               href={resolve(articleHref as `/${string}`)}

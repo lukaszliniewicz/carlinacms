@@ -444,10 +444,10 @@
 {/snippet}
 
 {#snippet issueNotice()}
-  {@const elsewhere = {
+  {const elsewhere = $derived({
     href: adminEditorHref(page),
     label: t('fixInFullEditor')
-  }}
+  })}
   {#if editing.publishIssues.blockers.length}
     <EditorIssueSummary
       heading={t('publishingBlocked')}

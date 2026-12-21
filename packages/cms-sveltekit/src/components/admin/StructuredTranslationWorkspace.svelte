@@ -286,15 +286,18 @@
           </header>
 
           {#each surface.fields.filter((field): field is EditableCollectionFieldDefinition => field.kind === 'collection') as collection (collection.path)}
-            {@const items = structuredCollectionItems(
-              sourceValue,
-              surface.id,
-              collection.path
+            {const items = $derived(
+              structuredCollectionItems(
+                sourceValue,
+                surface.id,
+                collection.path
+              )
             )}
-            {@const structureWritable =
+            {const structureWritable = $derived(
               editBoth &&
-              editableFieldRoleWritable(collection, role) &&
-              collection.localization !== 'code-owned'}
+                editableFieldRoleWritable(collection, role) &&
+                collection.localization !== 'code-owned'
+            )}
             <article class="structured-translation-collection">
               <header>
                 <div>
@@ -371,8 +374,10 @@
 
           <div class="structured-translation-units">
             {#each unitsForSurface(surface.id) as instance (instance.path)}
-              {@const state = fieldState[instance.path]}
-              {@const localized = instance.field.localization === 'localized'}
+              {const state = $derived(fieldState[instance.path])}
+              {const localized = $derived(
+                instance.field.localization === 'localized'
+              )}
               {#if !needsAttentionOnly || needsAttention(instance)}
                 <article
                   class={`translation-unit translation-unit-${

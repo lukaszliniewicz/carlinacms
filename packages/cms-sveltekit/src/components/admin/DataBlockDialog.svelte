@@ -164,7 +164,7 @@
 </script>
 
 {#snippet issueList(path: string, id: string)}
-  {@const list = fieldIssues(path)}
+  {const list = $derived(fieldIssues(path))}
   {#if list.length}
     <ul class="data-block-field-issues" {id}>
       {#each list as issue (`${issue.code}:${issue.path}`)}
@@ -190,8 +190,8 @@
     }}
   >
     {#each definition.fields as field (field.path)}
-      {@const control = valueField(field)}
-      {@const issueId = `${idPrefix}-${field.path}-issues`}
+      {const control = $derived(valueField(field))}
+      {const issueId = $derived(`${idPrefix}-${field.path}-issues`)}
       {#if field.localization === 'code-owned'}
         <!-- Set by the site; nothing to edit. -->
       {:else if control}
@@ -221,10 +221,12 @@
           {/if}
           {@render issueList(field.path, issueId)}
           {#each items(field) as item, index (item.id)}
-            {@const itemLabel = ts('collectionItemHeading', {
-              label: field.itemLabel,
-              number: index + 1
-            })}
+            {const itemLabel = $derived(
+              ts('collectionItemHeading', {
+                label: field.itemLabel,
+                number: index + 1
+              })
+            )}
             <div class="data-block-item">
               <div class="data-block-item-header">
                 <strong>{itemLabel}</strong>
@@ -261,9 +263,11 @@
                 </div>
               </div>
               {#each field.fields as itemField (itemField.path)}
-                {@const itemControl = valueField(itemField)}
-                {@const itemPath = `${field.path}[${index}].${itemField.path}`}
-                {@const itemIssueId = `${idPrefix}-${itemPath}-issues`}
+                {const itemControl = $derived(valueField(itemField))}
+                {const itemPath = $derived(
+                  `${field.path}[${index}].${itemField.path}`
+                )}
+                {const itemIssueId = $derived(`${idPrefix}-${itemPath}-issues`)}
                 {#if itemControl && itemField.localization !== 'code-owned'}
                   <div class="data-block-field">
                     {#if itemControl.kind !== 'boolean'}

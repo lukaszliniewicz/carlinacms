@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { cloneValue } from '@carlinacms/sveltekit/editor/structured-surfaces';
   import type { Action } from 'svelte/action';
   import { Link2 } from '@lucide/svelte';
@@ -86,7 +87,7 @@
       class="cms-edit-controls cms-edit-link-controls"
       data-editor-field={field.anchor}
       lang={format.language}
-      use:placedHere={counted}
+      {@attach fromAction(placedHere, () => counted)}
     >
       <button
         class="cms-edit-chip"
@@ -108,8 +109,7 @@
 
 {#if field?.writable}
   <span
-    class="cms-edit-link"
-    class:cms-edit-invalid={issues.length > 0}
+    class={['cms-edit-link', { 'cms-edit-invalid': issues.length > 0 }]}
     onclickcapture={openFromLink}
   >
     {#if current}

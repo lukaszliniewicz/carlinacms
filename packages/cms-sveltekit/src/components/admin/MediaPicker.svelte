@@ -455,7 +455,7 @@
   });
 </script>
 
-<div class:compact class="media-picker" lang={format.language}>
+<div class={['media-picker', { compact }]} lang={format.language}>
   {#if mode === 'picker'}
     <div
       class="media-picker-sources"
@@ -466,7 +466,7 @@
         type="button"
         role="tab"
         aria-selected={source === 'library'}
-        class:active={source === 'library'}
+        class={{ active: source === 'library' }}
         onclick={() => (source = 'library')}
       >
         <Images aria-hidden="true" />{t('mediaLibrary')}
@@ -475,7 +475,7 @@
           type="button"
           role="tab"
           aria-selected={source === 'openverse'}
-          class:active={source === 'openverse'}
+          class={{ active: source === 'openverse' }}
           onclick={() => (source = 'openverse')}
         >
           <Search aria-hidden="true" />{t('searchOpenverse')}
@@ -485,7 +485,7 @@
 
   {#if source === 'library'}
     <div class="media-picker-upload">
-      <label class="button-secondary" class:uploading>
+      <label class={['button-secondary', { uploading }]}>
         <Upload aria-hidden="true" />{uploading
           ? t('uploadingMedia')
           : t('uploadMedia')}
@@ -533,7 +533,7 @@
     {:else}
       <div class="media-picker-grid">
         {#each compatibleAssets as asset (asset.id)}
-          <article class:selected={selectedIds.includes(asset.id)}>
+          <article class={{ selected: selectedIds.includes(asset.id) }}>
             <button
               class="media-picker-choice"
               type="button"

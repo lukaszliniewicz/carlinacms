@@ -272,6 +272,28 @@ Existing clients need no new registration. The provider does not require a
 per-client resource link, because a site migration cannot know its deployment
 origin, and the engine issues tokens for this single resource.
 
+## Svelte 5.62 deprecations (0.14.0)
+
+The packages need Svelte 5.60.2 or later, and their own components compile on
+Svelte 5.62 and later without warnings. Svelte 5.62 deprecates three forms a
+site's own components may still use. The replacements compile on 5.60.2, so
+move them before the site moves its `svelte` pin past 5.61:
+
+- `{@const x = y}` becomes `{const x = $derived(y)}`. `npx sv migrate const`
+  rewrites them.
+- `class:name={condition}` becomes part of the `class` attribute:
+  `class={['card', { active: condition }]}`, or `class={{ active: condition }}`
+  when the element has no other class. Where an element also spreads props
+  that may carry `class`, merge the two by hand, since the attribute after a
+  spread replaces the spread's `class`.
+- An action, `use:name={value}`, becomes an attachment. Wrap an existing action
+  with `fromAction` from `svelte/attachments`:
+  `{@attach fromAction(name, () => value)}`. For a form, use
+  `{@attach enhanceForm(submit)}` from `@carlinacms/sveltekit/forms` in place
+  of `use:enhance={submit}`; it takes the same callback.
+
+`svelte-check` lists what remains once the site runs Svelte 5.62 or later.
+
 ## Migration review
 
 For a release with package migrations:

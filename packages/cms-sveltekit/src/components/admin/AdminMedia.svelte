@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { enhanceForm } from '../../forms';
+  import { fromAction } from 'svelte/attachments';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
-  import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import {
     Crop,
@@ -213,7 +214,7 @@
         method="POST"
         action="?/upload"
         enctype="multipart/form-data"
-        use:enhance
+        {@attach enhanceForm()}
       >
         <div class="field">
           <label for="media-file">{t('chooseFile')}</label>
@@ -299,7 +300,7 @@
     {#each data.assets as asset (asset.id)}
       <article class="media-card">
         {#if asset.mimeType.startsWith('image/')}
-          {@const thumbnail = thumbnailFor(asset.id)}
+          {const thumbnail = $derived(thumbnailFor(asset.id))}
           <img
             src={thumbnail
               ? `/media/${asset.id}/${thumbnail.width}.webp`
@@ -328,7 +329,7 @@
             class="media-delete-form"
             method="POST"
             action="?/delete"
-            use:enhance
+            {@attach enhanceForm()}
           >
             <input type="hidden" name="id" value={asset.id} />
             <input type="hidden" name="lockVersion" value={asset.lockVersion} />
@@ -410,7 +411,7 @@
   <dialog
     id="openverse-search-dialog"
     bind:this={openverseDialog}
-    use:showModal
+    {@attach fromAction(showModal)}
     class="media-openverse-dialog"
     aria-labelledby="openverse-dialog-heading"
     onclose={openverseClosed}

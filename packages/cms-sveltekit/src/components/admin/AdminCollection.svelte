@@ -93,8 +93,10 @@
 
 {#if notice}
   <div
-    class:warning-summary={form?.success}
-    class:error-summary={!form?.success}
+    class={{
+      'warning-summary': form?.success,
+      'error-summary': !form?.success
+    }}
     role="status"
   >
     {notice}
@@ -126,7 +128,7 @@
   {#if data.records.length}
     <ol class="collection-records">
       {#each data.records as record, index (record.id)}
-        {@const status = statusOf(record)}
+        {const status = $derived(statusOf(record))}
         <li>
           <div class="collection-record-main">
             <a
@@ -160,7 +162,7 @@
               {#each data.locales as locale (locale.code)}
                 <abbr
                   title={localeName(locale.code)}
-                  class:present={record.languages.includes(locale.code)}
+                  class={{ present: record.languages.includes(locale.code) }}
                 >
                   {locale.code}
                 </abbr>

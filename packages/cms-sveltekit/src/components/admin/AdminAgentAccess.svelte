@@ -122,8 +122,7 @@
 
 {#if form?.message}
   <div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({
@@ -183,7 +182,7 @@
         type="button"
         role="tab"
         aria-selected={selectedClient === key}
-        class:active={selectedClient === key}
+        class={{ active: selectedClient === key }}
         onclick={() => (selectedClient = key as typeof selectedClient)}
       >
         {entry.name}
@@ -217,8 +216,10 @@
     </div>
     {#if discoveryMessage}
       <p
-        class:connection-ok={discoveryState === 'ready'}
-        class:connection-error={discoveryState === 'error'}
+        class={{
+          'connection-ok': discoveryState === 'ready',
+          'connection-error': discoveryState === 'error'
+        }}
         role="status"
       >
         {discoveryMessage}
@@ -249,7 +250,7 @@
     <div class="scope-presets" aria-label={t('permissionPresets')}>
       <button
         type="button"
-        class:active={selectedProfile === 'reader'}
+        class={{ active: selectedProfile === 'reader' }}
         onclick={() => chooseProfile('reader')}
       >
         <strong>{t('readerPreset')}</strong><span>
@@ -258,7 +259,7 @@
       </button>
       <button
         type="button"
-        class:active={selectedProfile === 'editor'}
+        class={{ active: selectedProfile === 'editor' }}
         onclick={() => chooseProfile('editor')}
       >
         <strong>{t('draftEditorPreset')}</strong><span>
@@ -267,7 +268,7 @@
       </button>
       <button
         type="button"
-        class:active={selectedProfile === 'full-content'}
+        class={{ active: selectedProfile === 'full-content' }}
         onclick={() => chooseProfile('full-content')}
       >
         <strong>{t('fullAccessPreset')}</strong><span>

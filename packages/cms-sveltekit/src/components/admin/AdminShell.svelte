@@ -275,11 +275,11 @@
       </button>
     </div>
   </header>
-  <aside id="admin-navigation" class:open class:collapsed class="admin-sidebar">
+  <aside id="admin-navigation" class={['admin-sidebar', { open, collapsed }]}>
     <nav aria-label={t('editorMenu')}>
       <ul>
         {#each visibleNavigation as item (item.id)}
-          {@const ItemIcon = itemIcon(item.icon)}
+          {const ItemIcon = $derived(itemIcon(item.icon))}
           <li>
             <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); configured external destinations are preserved. -->
             <a
@@ -321,8 +321,7 @@
   </aside>
   <main
     id="main-content"
-    class:sidebar-collapsed={collapsed}
-    class="admin-main"
+    class={['admin-main', { 'sidebar-collapsed': collapsed }]}
   >
     {@render children()}
   </main>

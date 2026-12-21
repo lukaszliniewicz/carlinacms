@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { enhanceForm } from '@carlinacms/sveltekit/forms';
   import { resolve } from '$app/paths';
-  import { enhance } from '$app/forms';
   import { Mail, Send } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import type { LocaleCode } from '@carlinacms/core/content-types';
@@ -57,8 +57,10 @@
 </script>
 
 <section
-  class="contact-form-section inline-edit-region"
-  class:inline-edit-active={editing}
+  class={[
+    'contact-form-section inline-edit-region',
+    { 'inline-edit-active': editing }
+  ]}
   aria-labelledby="contact-form-heading"
 >
   {#if editMode && settingsUpdateUrl}
@@ -91,9 +93,10 @@
     </div>
   {/if}
   <div
-    class:form-success={form?.success}
-    class:form-error={form && !form.success}
-    class="form-status"
+    class={[
+      'form-status',
+      { 'form-success': form?.success, 'form-error': form && !form.success }
+    ]}
     aria-live="polite"
   >
     {form?.message ?? ''}
@@ -101,11 +104,10 @@
   <form
     method="POST"
     action="?/contact"
-    use:enhance={() =>
-      async ({ update }) => {
-        await update({ reset: false });
-        requestAnimationFrame(() => summary?.focus());
-      }}
+    {@attach enhanceForm(() => async ({ update }) => {
+      await update({ reset: false });
+      requestAnimationFrame(() => summary?.focus());
+    })}
     aria-describedby="form-instructions privacy-acknowledgement"
     novalidate
   >

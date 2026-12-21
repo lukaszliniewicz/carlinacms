@@ -2549,8 +2549,7 @@
 
 {#if !inline && !translation}
   <div
-    class:compact={variant === 'compact'}
-    class="block-editor-chrome"
+    class={['block-editor-chrome', { compact: variant === 'compact' }]}
     lang={format.language}
   >
     <div
@@ -2760,9 +2759,11 @@
 
 <div
   bind:this={editorSurface}
-  class:inline-editor-surface={inline}
-  class:full-editor-surface={!inline}
-  class:translation-editor-surface={translation}
+  class={{
+    'inline-editor-surface': inline,
+    'full-editor-surface': !inline,
+    'translation-editor-surface': translation
+  }}
   role="group"
   aria-label={ariaLabel ??
     (inline ? t('inlineEditorLabel') : t('pageEditorLabel'))}
@@ -2771,8 +2772,7 @@
   ondropcapture={handleInlineDrop}
 >
   <div
-    class="prosemirror-shell"
-    class:inline-prosemirror-shell={inline}
+    class={['prosemirror-shell', { 'inline-prosemirror-shell': inline }]}
     bind:this={mount}
   ></div>
 
@@ -2900,8 +2900,10 @@
   {#if contextualFormatting && textToolbar.visible}
     <div
       bind:this={textToolbarElement}
-      class="inline-text-toolbar"
-      class:translation-context-toolbar={translation}
+      class={[
+        'inline-text-toolbar',
+        { 'translation-context-toolbar': translation }
+      ]}
       lang={format.language}
       role="toolbar"
       tabindex="-1"
