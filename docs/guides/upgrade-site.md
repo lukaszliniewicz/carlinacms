@@ -339,12 +339,18 @@ names `@carlinacms/module-news:0003` when it is pending. Otherwise copy the
 row's values into `news_configuration`, as `0003` does, then retry:
 
 ```sql
+START TRANSACTION;
 INSERT INTO news_configuration (id, enabled, slug)
 SELECT id, news_enabled, news_slug FROM site_configuration
  WHERE id = 'site';
+UPDATE site_configuration SET lock_version = lock_version + 1
+ WHERE id = 'site';
+COMMIT;
 ```
 
-Use the refused row's `id` in place of `'site'`. For the `site` row, entering
+Use the refused row's `id` in place of `'site'`. Raising `lock_version`
+makes a News settings form opened before the copy refuse to save, so it cannot
+store the defaults it showed over the copied values. For the `site` row, entering
 the two values in the News settings and saving does the same; saving there
 without entering them stores the defaults the admin shows for a missing News
 row, and the drop would then discard the legacy values. The preflight does not compare the
