@@ -57,7 +57,7 @@
   <a
     class="wordmark"
     href={cmsPath(`/${locale}`)}
-    aria-label={messages.homeAria}
+    aria-label={`${brand?.name ?? 'Northstar'}, ${messages.home}`}
   >
     {#if brand?.logo}
       <img

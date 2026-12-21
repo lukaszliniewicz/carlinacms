@@ -93,7 +93,9 @@
     class="site-brand"
     href={cmsPath(`/${locale}` as `/${string}`)}
     data-sveltekit-reload
-    aria-label={messages.homeAria}
+    aria-label={brand?.logo
+      ? messages.homeAria
+      : `${brand?.name ?? 'Website'}, ${messages.home}`}
   >
     {#if brand?.logo}
       <img

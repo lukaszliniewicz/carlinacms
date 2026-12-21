@@ -488,6 +488,12 @@ test.describe.serial('browser suite', () => {
       await expect(
         publicPage.getByRole('link', { name: 'Zum Inhalt springen' })
       ).toHaveCount(1);
+      // The home link keeps its visible name first, as WCAG 2.5.3 asks.
+      await expect(
+        publicPage
+          .getByRole('banner')
+          .getByRole('link', { name: /^Northstar.*, Startseite$/u })
+      ).toBeVisible();
 
       // No English chrome label remains in any accessible name or title,
       // including the closed media viewer and the theme toggle.
