@@ -370,7 +370,10 @@ function indentValue(value, indent) {
 
 /** The local names an import declaration binds. */
 function importBindings(declaration) {
-  const source = declaration.replace(/^import\s+(?:type\s+)?/u, '');
+  const source = withoutComments(declaration).replace(
+    /^import\s+(?:type\s+)?/u,
+    ''
+  );
   const names = [];
   const from = source.match(/^([\s\S]*?)\s*from\s*['"]/u);
   if (!from) return names;
@@ -442,7 +445,13 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
         moved.push(property);
         continue;
       }
-      if (!property.value.startsWith('{')) {
+      // `kit: { ... } && { ... }` would move only its first object.
+      if (
+        !property.value.startsWith('{') ||
+        withoutComments(
+          property.value.slice(skipBalanced(property.value, 0, '{', '}'))
+        ).trim()
+      ) {
         fail('has a kit option that is not an object literal');
       }
       for (const kitText of objectProperties(property.value, 0)) {

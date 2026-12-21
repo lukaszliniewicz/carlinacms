@@ -384,8 +384,10 @@ warns about on every command. The supported form is a subpath import in
 A subpath import carries the file extension: `#lib/site/auth.ts`,
 `#lib/site/Component.svelte`. Add a bare `#lib` entry only if something imports
 `src/lib/index`. Vite resolves the map under SvelteKit 2 as well, so a site can
-make this move before the Kit one. The recipes in this release import `#lib`,
-so a site adds the map before it adds a recipe.
+make this move before the Kit one. The recipes and the profile mounts in this
+release import `#lib`, so a site adds the map before it adds a recipe or runs
+`carlinacms profile sync`, which holds back a `#lib` mount until the map is
+there.
 
 ### 5. `$app/env/public` and `defineEnvVars`
 

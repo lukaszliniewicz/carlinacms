@@ -1061,6 +1061,10 @@ export const GET: RequestHandler = () => ${handler}();
         'export {};\n'
       );
       await writeFile(
+        path.join(projectDirectory, 'package.json'),
+        `${JSON.stringify({ imports: { '#lib/*': './src/lib/*' } })}\n`
+      );
+      await writeFile(
         path.join(projectDirectory, '.carlinacms-profile.json'),
         `${JSON.stringify({
           formatVersion: 1,
@@ -1142,6 +1146,10 @@ export const GET: RequestHandler = () => ${handler}();
         );
       }
 
+      await writeFile(
+        path.join(projectDirectory, 'package.json'),
+        `${JSON.stringify({ imports: { '#lib/*': './src/lib/*' } })}\n`
+      );
       const held = await syncProfile({
         projectDirectory,
         packageDirectory,
@@ -1170,6 +1178,22 @@ export const GET: RequestHandler = () => ${handler}();
       });
       expect(released.changed).toEqual([kitMountPath, mountPath]);
       expect(released.blocked).toEqual([]);
+
+      // A site without the `#lib/*` map cannot resolve the import even though
+      // the module exists, as a SvelteKit 2 site that keeps `$lib` cannot.
+      await writeFile(path.join(projectDirectory, 'package.json'), '{}\n');
+      const unmapped = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(unmapped.changed).toEqual([mountPath]);
+      expect(unmapped.blocked).toEqual([
+        {
+          path: kitMountPath,
+          missingImports: ['package.json "imports" has no "#lib/*"']
+        }
+      ]);
     } finally {
       await rm(temporaryRoot, { recursive: true, force: true });
     }

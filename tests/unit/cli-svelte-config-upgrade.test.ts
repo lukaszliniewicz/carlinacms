@@ -238,6 +238,30 @@ describe('carlinacms upgrade and the SvelteKit configuration', () => {
     }
   });
 
+  it('does not read a Kit 3 site into a range that also admits Kit 2', async () => {
+    const { root, target } = await siteWithKit({
+      kit: '<3',
+      svelteConfig: kitTwoConfig,
+      vite: viteConfig
+    });
+    try {
+      await mkdir(path.join(target, 'node_modules', '@sveltejs', 'kit'), {
+        recursive: true
+      });
+      await writeFile(
+        path.join(target, 'node_modules', '@sveltejs', 'kit', 'package.json'),
+        `${JSON.stringify({ name: '@sveltejs/kit', version: '2.70.1' })}\n`
+      );
+      const result = await upgrade(target, '--apply');
+      expect(result.stdout).not.toContain('svelte.config.js ->');
+      expect(
+        await readFile(path.join(target, 'svelte.config.js'), 'utf8')
+      ).toBe(kitTwoConfig);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("leaves a Kit 2 site's configuration untouched", async () => {
     const { root, target } = await siteWithKit({
       kit: '^2.70.1',

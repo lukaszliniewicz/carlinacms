@@ -13,8 +13,11 @@ variant, so both majors in the peer range are proven.
 `carlinacms upgrade` moves a SvelteKit 3 site's `svelte.config.js` options into
 the `sveltekit({...})` call of `vite.config.ts` and removes the file. It
 refuses a configuration it cannot move mechanically, and leaves a SvelteKit 2
-site's configuration alone. `carlinacms profile sync` reads both `$lib` and
-`#lib` imports when it checks that a mount's site modules exist.
+site's configuration alone; it reads the major from a declared range only
+when the range admits one major, and otherwise from the installed copy.
+The profile mounts now import `#lib`, so `carlinacms profile sync` holds a
+mount back until the site's `package.json` maps `#lib/*`, and checks that the
+site modules it imports exist through either prefix.
 
 `createSiteHandle` reads the query string only outside prerendering, so a
 static tier build with a database configured prerenders instead of failing on

@@ -77,13 +77,17 @@ function isBuiltin(specifier) {
   return builtins.has(bare) || builtins.has(specifier);
 }
 
+// adapter-node serves these to browsers; Node never imports them.
+const servedOnly = new Set(['client', 'prerendered']);
+
 function javascriptFiles(directory) {
   const files = [];
   for (const entry of readdirSync(directory)) {
     const entryPath = path.join(directory, entry);
-    if (statSync(entryPath).isDirectory())
+    if (statSync(entryPath).isDirectory()) {
+      if (directory === buildDir && servedOnly.has(entry)) continue;
       files.push(...javascriptFiles(entryPath));
-    else if (entry.endsWith('.js')) files.push(entryPath);
+    } else if (entry.endsWith('.js')) files.push(entryPath);
   }
   return files;
 }

@@ -102,6 +102,22 @@ describe('the server chunk import check', () => {
     expect(result.stderr).toContain('missing-chunk-dependency');
   });
 
+  it('leaves the browser assets and prerendered pages alone', async () => {
+    const site = await fixtureSite();
+    // A static asset may import by its URL, which is no path on the server.
+    for (const directory of ['client', 'prerendered']) {
+      await mkdir(path.join(site, 'build', directory), { recursive: true });
+      await writeFile(
+        path.join(site, 'build', directory, 'widget.js'),
+        "import { helper } from '/helper.js';\nexport { helper };\n"
+      );
+    }
+
+    const result = verify(site);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Verified 1 server chunks');
+  });
+
   it('accepts a relative import with a query string', async () => {
     const site = await fixtureSite();
     await writeFile(

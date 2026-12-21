@@ -92,6 +92,35 @@ export default {
     expect(result).not.toContain("from '@sveltejs/kit' // the type");
   });
 
+  it('carries an import whose binding is followed by a comment', () => {
+    const result =
+      moved(`import { vitePreprocess /* svelte */ } from '@sveltejs/vite-plugin-svelte';
+
+export default {
+  preprocess: vitePreprocess()
+};
+`);
+    expect(result).toContain(
+      "import { vitePreprocess /* svelte */ } from '@sveltejs/vite-plugin-svelte';"
+    );
+  });
+
+  it('refuses a kit value that is more than one object literal', () => {
+    const plan = planSvelteConfigMove({
+      svelteConfig: `import adapter from '@sveltejs/adapter-node';
+
+export default {
+  kit: { adapter: adapter() } && { paths: { base: '/docs' } }
+};
+`,
+      viteConfig
+    });
+    expect(plan).toMatchObject({ status: 'refused' });
+    expect(plan.status === 'refused' && plan.reason).toContain(
+      'not an object literal'
+    );
+  });
+
   it('refuses vitePlugin, which SvelteKit 3 removed', () => {
     const plan = planSvelteConfigMove({
       svelteConfig: `export default {

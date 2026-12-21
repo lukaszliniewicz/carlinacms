@@ -306,25 +306,30 @@ function migrationPlan(report, fromVersions, target) {
   };
 }
 
+// A version or range that admits one major only: `3.5.3`, `^3.5.3`, `~3.5`, `3.x`.
+const SINGLE_MAJOR_RANGE =
+  /^(?:[\^~=]|v)?(\d+)(?:\.(?:\d+|[xX*])){0,2}(?:-[\w.]+)?$/u;
+
 /**
  * The site's SvelteKit major: the one its manifest declares, since that is
- * what `--apply` installs, and otherwise its installed copy. A declared range
- * that names two majors (`^2.70.1 || ^3`) defers to the installed copy; with
- * nothing installed it has no answer.
+ * what `--apply` installs, and otherwise its installed copy. Only a
+ * declaration whose every `||` alternative admits one and the same major
+ * decides: `^2.70.1 || ^3`, `<3` or `>=2` defer to the installed copy, and
+ * with nothing installed there is no answer.
  */
 async function svelteKitMajor(manifest, projectDirectory) {
   const declared = ['dependencies', 'devDependencies', 'peerDependencies']
     .map((section) => manifest[section]?.['@sveltejs/kit'])
     .find(Boolean);
-  // One major per `||` alternative: `^2.70.1 || ^3` names two.
+  const alternatives = String(declared ?? '')
+    .split('||')
+    .map((range) => range.trim().match(SINGLE_MAJOR_RANGE));
   const majors = new Set(
-    String(declared ?? '')
-      .split('||')
-      .map((range) => range.match(/(\d+)/u))
-      .filter(Boolean)
-      .map((match) => Number(match[1]))
+    alternatives.filter(Boolean).map((match) => Number(match[1]))
   );
-  if (majors.size === 1) return [...majors][0];
+  if (alternatives.every(Boolean) && majors.size === 1) {
+    return [...majors][0];
+  }
   const installed = path.join(
     projectDirectory,
     'node_modules',

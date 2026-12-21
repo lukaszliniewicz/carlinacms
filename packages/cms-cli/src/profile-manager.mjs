@@ -134,14 +134,39 @@ function libCandidates(specifier) {
   );
 }
 
+// Reported in place of a module when the site cannot resolve `#lib` at all.
+const UNMAPPED_LIB = 'package.json "imports" has no "#lib/*"';
+
+/** Whether the site's `package.json` maps `#lib/*`, as the template's does. */
+async function mapsLibImports(projectDirectory) {
+  try {
+    const manifest = JSON.parse(
+      await readFile(path.join(projectDirectory, 'package.json'), 'utf8')
+    );
+    return Boolean(manifest?.imports?.['#lib/*']);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The `$lib` or `#lib` modules a template file imports that the site would still lack
  * after the sync: neither present in the project nor among the profile files
- * the sync writes. Writing the file anyway would break the site's build.
+ * the sync writes, or a `#lib` import in a site without the `#lib/*` map.
+ * Writing the file anyway would break the site's build.
  */
-async function missingLibImports(payload, projectDirectory, written) {
+async function missingLibImports(
+  payload,
+  projectDirectory,
+  written,
+  libMapped
+) {
   const missing = [];
   for (const [, prefix, specifier] of payload.matchAll(LIB_IMPORT)) {
+    if (prefix === '#lib' && !libMapped) {
+      missing.push(UNMAPPED_LIB);
+      continue;
+    }
     const candidates = libCandidates(specifier);
     if (candidates.some((candidate) => written.has(candidate))) continue;
     let present = false;
@@ -236,8 +261,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
   /*
    * A new or updated mount that imports a site module through `$lib` or
    * `#lib` is held back as `blocked` while the site lacks that module and the
-   * profile does not provide it, so a sync never writes a file the site
-   * cannot build.
+   * profile does not provide it, or, for `#lib`, while the site's
+   * `package.json` has no `#lib/*` import map, so a sync never writes a file
+   * the site cannot build.
    */
   const written = new Set(
     records
@@ -246,6 +272,7 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       )
       .map((record) => record.path)
   );
+  const libMapped = await mapsLibImports(projectDirectory);
   // Holding back a `$lib` profile file can hold back the mounts importing it.
   let held;
   do {
@@ -257,7 +284,8 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       const missingImports = await missingLibImports(
         await readFile(path.join(templateRoot, record.path), 'utf8'),
         projectDirectory,
-        written
+        written,
+        libMapped
       );
       if (missingImports.length) {
         record.status = 'blocked';
