@@ -152,23 +152,32 @@ function routeNodes(generatedClient, routeId) {
 /**
  * The directory of the generated client route table, relative to the site.
  * SvelteKit 2 writes it under `generated/client-optimized`; SvelteKit 3 nests
- * it under `generated/build`.
+ * it under `generated/build`. A checkout built under both majors can hold
+ * both, so the one the production manifest was built from wins.
  *
  * @param {string} directory
+ * @param {Record<string, ManifestChunk>} [manifest]
  * @returns {string}
  */
-export function generatedClientPrefix(directory) {
-  for (const candidate of [
+export function generatedClientPrefix(directory, manifest) {
+  const candidates = [
     'client-optimized',
     path.join('build', 'client-optimized')
-  ]) {
-    const prefix = normalizeSourcePath(
-      path.join('.svelte-kit', 'generated', candidate)
+  ]
+    .map((candidate) =>
+      normalizeSourcePath(path.join('.svelte-kit', 'generated', candidate))
+    )
+    .filter((prefix) => existsSync(path.join(directory, `${prefix}/app.js`)));
+  if (candidates.length === 0) {
+    throw new Error(
+      'The generated client route table is missing. Build the site first.'
     );
-    if (existsSync(path.join(directory, `${prefix}/app.js`))) return prefix;
   }
-  throw new Error(
-    'The generated client route table is missing. Build the site first.'
+  const sources = Object.values(manifest ?? {}).map((chunk) => chunk.src ?? '');
+  return (
+    candidates.find((prefix) =>
+      sources.some((source) => source.startsWith(`${prefix}/`))
+    ) ?? candidates[0]
   );
 }
 
@@ -381,11 +390,6 @@ async function measureRoute(
 export async function verifyAnonymousPublicBundle(directory, options = {}) {
   const publicViews = options.publicViews ?? DEFAULT_PUBLIC_VIEWS;
   const routes = options.routes ?? DEFAULT_ROUTES;
-  const generatedPrefix = generatedClientPrefix(directory);
-  const generatedClient = await readFile(
-    path.join(directory, `${generatedPrefix}/app.js`),
-    'utf8'
-  );
   const manifest = JSON.parse(
     await readFile(
       path.join(
@@ -398,6 +402,11 @@ export async function verifyAnonymousPublicBundle(directory, options = {}) {
       ),
       'utf8'
     )
+  );
+  const generatedPrefix = generatedClientPrefix(directory, manifest);
+  const generatedClient = await readFile(
+    path.join(directory, `${generatedPrefix}/app.js`),
+    'utf8'
   );
   const clientRoot = path.join(directory, '.svelte-kit', 'output', 'client');
 

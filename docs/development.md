@@ -33,8 +33,9 @@ The reference site runs on SvelteKit 3 with adapter-node 6: its configuration
 lives in `vite.config.ts`, it reads public environment variables through
 `$app/env/public`, and it imports its own modules through `#lib` subpath
 imports. The CLI template still scaffolds a SvelteKit 2 site, so
-`pnpm starter:verify` proves the packed packages on SvelteKit 2 while
-`pnpm reference:verify` proves them on SvelteKit 3.
+`pnpm starter:verify` proves the packed packages on SvelteKit 2.
+`pnpm reference:verify` builds the workspace packages into the reference site
+on SvelteKit 3; it does not install the tarballs.
 
 Keep dated source and deployment evidence in the installation's own records,
 not in this repository's permanent documentation.

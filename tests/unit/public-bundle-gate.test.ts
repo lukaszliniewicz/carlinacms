@@ -361,6 +361,28 @@ describe('verifyAnonymousPublicBundle', () => {
     });
   });
 
+  it('ignores a stale SvelteKit 2 route table beside a SvelteKit 3 build', async () => {
+    const fixture = standardFixture('build/client-optimized');
+
+    await withFixture(fixture, async (directory) => {
+      const stale = path.join(
+        directory,
+        '.svelte-kit',
+        'generated',
+        'client-optimized'
+      );
+      await mkdir(stale, { recursive: true });
+      await writeFile(
+        path.join(stale, 'app.js'),
+        'export const dictionary = { "/[locale]": [~9] };\n',
+        'utf8'
+      );
+
+      const bundle = await verifyAnonymousPublicBundle(directory);
+      expect(bundle.chunks).toBe(4);
+    });
+  });
+
   it('fails when a route never reaches a public view', async () => {
     const fixture = standardFixture();
     fixture.manifest['loader.js'].dynamicImports = ['editor-view', 'lazy.js'];

@@ -85,6 +85,37 @@ describe('the server chunk import check', () => {
     expect(result.stderr).toContain('missing-chunk-dependency');
   });
 
+  it('accepts a relative import with a query string', async () => {
+    const site = await fixtureSite();
+    await writeFile(
+      path.join(site, 'build', 'server', 'query.js'),
+      "import { sibling } from '../other/sibling.js?v=1';\nexport { sibling };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(0);
+  });
+
+  it('rejects a link inside build that points out of it', async () => {
+    const site = await fixtureSite();
+    await writeFile(
+      path.join(site, 'outside.js'),
+      'export const outside = 1;\n'
+    );
+    await symlink(
+      path.join(site, 'outside.js'),
+      path.join(site, 'build', 'server', 'linked.js')
+    );
+    await writeFile(
+      path.join(site, 'build', 'server', 'uses-link.js'),
+      "import { outside } from './linked.js';\nexport { outside };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('points outside the build directory');
+  });
+
   it('rejects a relative import that leaves the build directory', async () => {
     const site = await fixtureSite();
     await writeFile(

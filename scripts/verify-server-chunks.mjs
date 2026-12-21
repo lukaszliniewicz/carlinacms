@@ -23,6 +23,7 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   statSync,
   unlinkSync,
   writeFileSync
@@ -115,8 +116,18 @@ const isFile = (target) => {
     return false;
   }
 };
-const insideBuild = (target) =>
-  target === buildDir || target.startsWith(`${buildDir}${path.sep}`);
+// Containment is judged on the real file, so a link inside build/ that points
+// out of it does not count as shipped.
+const realBuildDir = realpathSync(buildDir);
+const insideBuild = (target) => {
+  let real;
+  try {
+    real = realpathSync(target);
+  } catch {
+    real = target;
+  }
+  return real === realBuildDir || real.startsWith(`${realBuildDir}${path.sep}`);
+};
 
 const files = javascriptFiles(buildDir);
 const problems = [];
@@ -145,9 +156,9 @@ try {
         specifier.startsWith('/') ||
         specifier.startsWith('file:')
       ) {
-        const target = specifier.startsWith('file:')
-          ? fileURLToPath(specifier)
-          : path.resolve(path.dirname(file), specifier);
+        // Resolve as Node does: a query or fragment is not part of the file
+        // name, and percent-escapes are decoded.
+        const target = fileURLToPath(new URL(specifier, pathToFileURL(file)));
         if (!insideBuild(target)) {
           problems.push(
             `${relative}: "${specifier}" points outside the build directory`
