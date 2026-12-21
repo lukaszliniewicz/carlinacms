@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import { ExternalLink, Save } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import {
@@ -106,7 +106,12 @@
 {#if data.error}
   <section class="warning-summary"><p>{errorText(data.error)}</p></section>
 {:else if definition}
-  <form method="POST" action="?/save" use:enhance class="presentation-form">
+  <form
+    method="POST"
+    action="?/save"
+    {@attach enhanceForm()}
+    class="presentation-form"
+  >
     <input type="hidden" name="lockVersion" value={data.seo.lockVersion} />
     <input type="hidden" name="payload" value={payloadJson} />
 
@@ -127,7 +132,7 @@
       <div class="section-title"><h2>{t('languageDefaults')}</h2></div>
       <div class="seo-locale-grid">
         {#each data.locales as locale (locale.code)}
-          {@const value = payload.localizations[locale.code]}
+          {const value = $derived(payload.localizations[locale.code])}
           <article class="editor-panel">
             <header>
               <h3>{format.languageName(locale.code, 'standalone')}</h3>

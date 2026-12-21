@@ -32,7 +32,7 @@
 </script>
 
 {#if field && draft.canToggle(field)}
-  <div class="cms-edit-visible" class:cms-edit-hidden={!shown}>
+  <div class={['cms-edit-visible', { 'cms-edit-hidden': !shown }]}>
     <label class="cms-edit-chip" lang={format.language}>
       <input
         type="checkbox"

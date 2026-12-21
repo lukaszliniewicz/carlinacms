@@ -33,7 +33,7 @@
   </header>
   <ol class="post-list">
     {#each data.posts.items as post (post.id)}
-      {@const cover = post.values.cover as any}
+      {const cover = $derived(post.values.cover as any)}
       <li>
         <article>
           {#if cover?.source}

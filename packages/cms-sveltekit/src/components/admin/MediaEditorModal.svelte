@@ -205,8 +205,7 @@
   <div class="cms-media-focus-editor">
     {#if isVisual}
       <div
-        class="focal-stage"
-        class:repositioning
+        class={['focal-stage', { repositioning }]}
         role="group"
         aria-label={t('visualCropPreview', {
           x: Math.round(draft.focalX),
@@ -244,8 +243,7 @@
       </div>
       <div class="reposition-controls">
         <button
-          class="button-secondary"
-          class:active={repositioning}
+          class={['button-secondary', { active: repositioning }]}
           type="button"
           aria-pressed={repositioning}
           onclick={() => (repositioning = !repositioning)}

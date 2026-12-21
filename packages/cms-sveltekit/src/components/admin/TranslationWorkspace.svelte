@@ -955,8 +955,7 @@
 
 <section
   id="translation-workspace"
-  class:translation-edit-both={editBoth}
-  class="translation-workspace"
+  class={['translation-workspace', { 'translation-edit-both': editBoth }]}
   aria-labelledby="translation-workspace-title"
   tabindex="-1"
   lang={format.language}
@@ -1008,7 +1007,7 @@
   </div>
   <div class="translation-workspace-sections">
     {#each fieldSections as section (section.id)}
-      {@const attentionCount = fieldAttentionCount(section.fields)}
+      {const attentionCount = $derived(fieldAttentionCount(section.fields))}
       <details
         class="translation-workspace-section"
         open={Boolean(openFieldSections[section.id])}
@@ -1020,8 +1019,10 @@
             <strong>{section.title}</strong><small>{section.description}</small>
           </span>
           <span
-            class:complete={attentionCount === 0}
-            class="translation-section-summary-status"
+            class={[
+              'translation-section-summary-status',
+              { complete: attentionCount === 0 }
+            ]}
           >
             {attentionCount === 0
               ? t('allReviewed')
@@ -1094,7 +1095,7 @@
             {/if}
             <div class="translation-field-units">
               {#each section.fields as field (field.key)}
-                {@const state = fieldState[field.key]}
+                {const state = $derived(fieldState[field.key])}
                 {#if !needsAttentionOnly || needsAttention(state?.status)}
                   <article
                     class={`translation-unit translation-unit-${unitStatus(state?.status)}`}
@@ -1258,8 +1259,10 @@
             </small>
           </span>
           <span
-            class:complete={bodyAttentionCount === 0}
-            class="translation-section-summary-status"
+            class={[
+              'translation-section-summary-status',
+              { complete: bodyAttentionCount === 0 }
+            ]}
           >
             {bodyAttentionCount === 0
               ? t('allReviewed')
@@ -1323,15 +1326,21 @@
                 </div>
               {/if}
               {#each sourceBlocks as sourceBlock (sourceBlock.id)}
-                {@const targetId = mappedTargetBySource.get(sourceBlock.id)}
-                {@const pairedTarget = targetBlock(targetId)}
-                {@const state = targetId ? blockState[targetId] : undefined}
-                {@const sourceManaged = managedKindFromBlockHtml(
-                  sourceBlock.html
+                {const targetId = $derived(
+                  mappedTargetBySource.get(sourceBlock.id)
                 )}
-                {@const targetManaged = pairedTarget
-                  ? managedKindFromBlockHtml(pairedTarget.html)
-                  : undefined}
+                {const pairedTarget = $derived(targetBlock(targetId))}
+                {const state = $derived(
+                  targetId ? blockState[targetId] : undefined
+                )}
+                {const sourceManaged = $derived(
+                  managedKindFromBlockHtml(sourceBlock.html)
+                )}
+                {const targetManaged = $derived(
+                  pairedTarget
+                    ? managedKindFromBlockHtml(pairedTarget.html)
+                    : undefined
+                )}
                 {#if !needsAttentionOnly || needsAttention(state?.status)}
                   <article
                     class={`translation-unit translation-unit-${unitStatus(state?.status)}`}
@@ -1589,8 +1598,10 @@
               {/each}
 
               {#each targetBlocks.filter((block) => !blockState[block.id] || !sourceById.has(blockState[block.id]?.sourceBlockId)) as orphan (orphan.id)}
-                {@const orphanState = blockState[orphan.id]}
-                {@const orphanManaged = managedKindFromBlockHtml(orphan.html)}
+                {const orphanState = $derived(blockState[orphan.id])}
+                {const orphanManaged = $derived(
+                  managedKindFromBlockHtml(orphan.html)
+                )}
                 {#if !needsAttentionOnly || Boolean(orphanState)}
                   <article
                     class={`translation-unit ${orphanState ? 'translation-unit-outdated' : 'translation-unit-target-only'}`}

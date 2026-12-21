@@ -194,11 +194,11 @@
 </script>
 
 {#snippet issueMessages(anchor: string)}
-  {@const found = issuesAt(anchor)}
+  {const found = $derived(issuesAt(anchor))}
   {#if found.length}
     <div class="structured-issues" id={messageIds.get(anchor)}>
       {#each found as issue, index (index)}
-        <p class:structured-issue-warning={issue.severity === 'warning'}>
+        <p class={{ 'structured-issue-warning': issue.severity === 'warning' }}>
           {issueText(issue, anchor)}
         </p>
       {/each}
@@ -207,14 +207,16 @@
 {/snippet}
 
 <div
-  class:structured-surface-editor-compact={compact}
-  class="structured-surface-editor"
+  class={[
+    'structured-surface-editor',
+    { 'structured-surface-editor-compact': compact }
+  ]}
   lang={format.language}
 >
   {#if placement.unplaced.length}
     <div class="structured-issues">
       {#each placement.unplaced as issue, index (index)}
-        <p class:structured-issue-warning={issue.severity === 'warning'}>
+        <p class={{ 'structured-issue-warning': issue.severity === 'warning' }}>
           {issueText(issue)}
         </p>
       {/each}
@@ -236,19 +238,20 @@
       <div class="structured-fields">
         {#each surface.fields as field (field.path)}
           {#if field.kind === 'collection'}
-            {@const items = structuredCollectionItems(
-              value,
-              surface.id,
-              field.path
+            {const items = $derived(
+              structuredCollectionItems(value, surface.id, field.path)
             )}
-            {@const structureWritable = editableFieldRoleWritable(field, role)}
-            {@const collectionAnchor = structuredFieldAnchor(
-              surface.id,
-              field.path
+            {const structureWritable = $derived(
+              editableFieldRoleWritable(field, role)
+            )}
+            {const collectionAnchor = $derived(
+              structuredFieldAnchor(surface.id, field.path)
             )}
             <fieldset
-              class="structured-collection"
-              class:structured-invalid={issuesAt(collectionAnchor).length > 0}
+              class={[
+                'structured-collection',
+                { 'structured-invalid': issuesAt(collectionAnchor).length > 0 }
+              ]}
               data-editor-field={collectionAnchor}
               aria-describedby={describedBy(collectionAnchor)}
             >
@@ -338,22 +341,26 @@
                     </header>
                     <div class="structured-item-fields">
                       {#each field.fields as itemField (itemField.path)}
-                        {@const visibilityPath = structuredVisibilityPath(
-                          itemField.path,
-                          {
+                        {const visibilityPath = $derived(
+                          structuredVisibilityPath(itemField.path, {
                             collectionPath: field.path,
                             itemId: item.id
-                          }
+                          })
                         )}
-                        {@const itemAnchor = structuredFieldAnchor(
-                          surface.id,
-                          itemField.path,
-                          { collectionPath: field.path, itemId: item.id }
+                        {const itemAnchor = $derived(
+                          structuredFieldAnchor(surface.id, itemField.path, {
+                            collectionPath: field.path,
+                            itemId: item.id
+                          })
                         )}
                         <div
-                          class="structured-field"
-                          class:structured-invalid={issuesAt(itemAnchor)
-                            .length > 0}
+                          class={[
+                            'structured-field',
+                            {
+                              'structured-invalid':
+                                issuesAt(itemAnchor).length > 0
+                            }
+                          ]}
                           data-editor-field={itemAnchor}
                         >
                           <div class="structured-field-heading">
@@ -424,10 +431,14 @@
               {/if}
             </fieldset>
           {:else}
-            {@const fieldAnchor = structuredFieldAnchor(surface.id, field.path)}
+            {const fieldAnchor = $derived(
+              structuredFieldAnchor(surface.id, field.path)
+            )}
             <div
-              class="structured-field"
-              class:structured-invalid={issuesAt(fieldAnchor).length > 0}
+              class={[
+                'structured-field',
+                { 'structured-invalid': issuesAt(fieldAnchor).length > 0 }
+              ]}
               data-editor-field={fieldAnchor}
             >
               <div class="structured-field-heading">

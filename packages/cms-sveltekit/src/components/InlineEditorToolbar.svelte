@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
   import { resolve } from '$app/paths';
   import {
     Check,
@@ -31,7 +32,6 @@
     X
   } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
-  import type { Action } from 'svelte/action';
   import type { LocaleCode } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {
@@ -109,7 +109,7 @@
   // Publishes the space the toolbar takes at the foot of the viewport as
   // `--cms-editor-toolbar-space`, so focus scrolling clears it and a
   // full-height section can leave room for it.
-  const publishSpace: Action<HTMLElement> = (node) => {
+  const publishSpace: Attachment<HTMLElement> = (node) => {
     const update = () => measureToolbarSpace(node);
     const observer =
       typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
@@ -117,21 +117,19 @@
     window.addEventListener('resize', update);
     shownToolbars.push(node);
     update();
-    return {
-      destroy() {
-        observer?.disconnect();
-        window.removeEventListener('resize', update);
-        shownToolbars = shownToolbars.filter(
-          (toolbar) => toolbar !== node && toolbar.isConnected
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+      shownToolbars = shownToolbars.filter(
+        (toolbar) => toolbar !== node && toolbar.isConnected
+      );
+      // Another toolbar, mounted before this one left, keeps its space.
+      const remaining = shownToolbars.at(-1);
+      if (remaining) measureToolbarSpace(remaining);
+      else
+        document.documentElement.style.removeProperty(
+          '--cms-editor-toolbar-space'
         );
-        // Another toolbar, mounted before this one left, keeps its space.
-        const remaining = shownToolbars.at(-1);
-        if (remaining) measureToolbarSpace(remaining);
-        else
-          document.documentElement.style.removeProperty(
-            '--cms-editor-toolbar-space'
-          );
-      }
     };
   };
 </script>
@@ -140,7 +138,7 @@
   class="inline-editor-toolbar"
   lang={format.language}
   aria-label={t('controlsLabel')}
-  use:publishSpace
+  {@attach publishSpace}
 >
   {#if notice}<div class="inline-editor-notice">{@render notice()}</div>{/if}
   <div class="inline-editor-state">
@@ -202,7 +200,7 @@
           )}
         </a>{/if}
       {#if translationHref}<a
-          class:translation-view-active={translationMode}
+          class={{ 'translation-view-active': translationMode }}
           href={resolve(
             (translationMode
               ? `${exitHref}?edit=1#main-content`

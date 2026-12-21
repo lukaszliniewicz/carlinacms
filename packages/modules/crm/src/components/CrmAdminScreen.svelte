@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { enhanceForm, type EnhanceSubmit } from '@carlinacms/sveltekit/forms';
   import { SvelteURLSearchParams, SvelteMap } from 'svelte/reactivity';
   import { resolve } from '$app/paths';
-  import { enhance } from '$app/forms';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
-  import type { SubmitFunction } from '@sveltejs/kit';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {
     useInterfaceFormat,
@@ -295,13 +294,13 @@
     const serialized = query.toString();
     return serialized ? `/admin/crm?${serialized}` : '/admin/crm';
   }
-  const saveEnhance: SubmitFunction =
+  const saveEnhance: EnhanceSubmit =
     () =>
     async ({ result, update }) => {
       await update({ reset: false });
       if (result.type === 'success') partyDirty = false;
     };
-  const createEnhance: SubmitFunction =
+  const createEnhance: EnhanceSubmit =
     ({ submitter }) =>
     async ({ result, update }) => {
       // Candidate lookup is non-mutating; leave the form visibly dirty. A
@@ -313,7 +312,7 @@
       if (created) partyDirty = false;
       await update({ reset: false });
     };
-  const noteEnhance: SubmitFunction = ({ cancel }) => {
+  const noteEnhance: EnhanceSubmit = ({ cancel }) => {
     if (
       (partyDirty || tagDirty || relationshipDirty) &&
       !window.confirm(t('noteReloadConfirm'))
@@ -330,9 +329,7 @@
     };
   };
 
-  const associationEnhance: (
-    kind: 'tags' | 'relationships'
-  ) => SubmitFunction =
+  const associationEnhance: (kind: 'tags' | 'relationships') => EnhanceSubmit =
     (kind) =>
     ({ cancel }) => {
       const otherDirty =
@@ -531,7 +528,7 @@
         {#each data.page?.items ?? [] as party (party.id)}
           <li>
             <a
-              class:current={party.id === data.selected?.id}
+              class={{ current: party.id === data.selected?.id }}
               href={resolve(crmHref({ partyId: party.id }) as `/${string}`)}
             >
               <span>
@@ -593,7 +590,7 @@
         <form
           method="POST"
           action="?/update"
-          use:enhance={saveEnhance}
+          {@attach enhanceForm(saveEnhance)}
           oninput={() => (partyDirty = true)}
         >
           <input type="hidden" name="partyId" value={data.selected.id} />
@@ -658,7 +655,7 @@
           <form
             method="POST"
             action="?/createInteraction"
-            use:enhance={noteEnhance}
+            {@attach enhanceForm(noteEnhance)}
             oninput={() => (noteDirty = true)}
           >
             <input type="hidden" name="partyId" value={data.selected.id} />
@@ -771,7 +768,7 @@
                 <form
                   method="POST"
                   action="?/replaceTags"
-                  use:enhance={associationEnhance('tags')}
+                  {@attach enhanceForm(associationEnhance('tags'))}
                   oninput={() => (tagDirty = true)}
                 >
                   <input
@@ -834,7 +831,7 @@
                 <form
                   method="POST"
                   action="?/replaceRelationships"
-                  use:enhance={associationEnhance('relationships')}
+                  {@attach enhanceForm(associationEnhance('relationships'))}
                   oninput={() => {
                     relationshipDirty = true;
                     relationshipRecoveryRequiresReview = false;
@@ -968,8 +965,10 @@
             </p>
           </header>
           {#if form?.mergeReview}
-            {@const survivor = mergeParty(form.mergeReview.survivorPartyId)}
-            {@const loser = mergeParty(form.mergeReview.loserPartyId)}
+            {const survivor = $derived(
+              mergeParty(form.mergeReview.survivorPartyId)
+            )}
+            {const loser = $derived(mergeParty(form.mergeReview.loserPartyId))}
             <aside class="warning-summary" role="alert">
               <strong>{t('irreversibleAction')}</strong>
               {t('mergeReviewExpires', {
@@ -1173,7 +1172,7 @@
         <form
           method="POST"
           action="?/create"
-          use:enhance={createEnhance}
+          {@attach enhanceForm(createEnhance)}
           oninput={() => (partyDirty = true)}
         >
           <input

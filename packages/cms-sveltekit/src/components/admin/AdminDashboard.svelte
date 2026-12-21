@@ -176,7 +176,7 @@
   </div>
   <div class="admin-page-grid">
     {#each data.pages.slice(0, 8) as item (item.id)}
-      {@const target = translationTarget(item)}
+      {const target = $derived(translationTarget(item))}
       <article>
         <div>
           <span

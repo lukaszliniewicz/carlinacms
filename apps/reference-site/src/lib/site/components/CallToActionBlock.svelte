@@ -30,9 +30,13 @@
 </script>
 
 <aside
-  class="call-to-action"
-  class:call-to-action-quiet={values.tone === 'quiet'}
-  class:call-to-action-with-image={Boolean(image)}
+  class={[
+    'call-to-action',
+    {
+      'call-to-action-quiet': values.tone === 'quiet',
+      'call-to-action-with-image': Boolean(image)
+    }
+  ]}
 >
   <div class="call-to-action-copy">
     <h2>{values.heading}</h2>

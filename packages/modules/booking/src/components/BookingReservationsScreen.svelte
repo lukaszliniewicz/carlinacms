@@ -128,7 +128,7 @@
           {#each data.items as reservation (reservation.id)}
             <a
               href={resolve(href(reservation.id))}
-              class:selected={selected?.id === reservation.id}
+              class={{ selected: selected?.id === reservation.id }}
               aria-current={selected?.id === reservation.id
                 ? 'page'
                 : undefined}
@@ -258,13 +258,15 @@
           <p class="scope-note">{t('checkInHint')}</p>
         {/if}
         {#if price && !data.error && (selected.state === 'checked-in' || data.canCheckIn)}
-          {@const action =
-            selected.state === 'confirmed' ? 'checkIn' : 'complete'}
-          {@const retry =
+          {const action = $derived(
+            selected.state === 'confirmed' ? 'checkIn' : 'complete'
+          )}
+          {const retry = $derived(
             form?.retry?.action === action &&
-            form.retry.reservationId === selected.id
+              form.retry.reservationId === selected.id
               ? form.retry
-              : undefined}
+              : undefined
+          )}
           <form
             method="POST"
             action={`?/${action}&reservationId=${encodeURIComponent(selected.id)}`}

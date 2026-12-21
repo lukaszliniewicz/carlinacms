@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import { RotateCcw, Save } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
@@ -164,7 +164,12 @@
 {#if data.error}
   <section class="warning-summary"><p>{errorText(data.error)}</p></section>
 {:else if definition}
-  <form method="POST" action="?/save" use:enhance class="presentation-form">
+  <form
+    method="POST"
+    action="?/save"
+    {@attach enhanceForm()}
+    class="presentation-form"
+  >
     <input type="hidden" name="lockVersion" value={data.theme.lockVersion} />
     <input type="hidden" name="payload" value={payloadJson} />
 
@@ -178,8 +183,7 @@
       <div class="theme-previews">
         {#each colorModes as mode (mode)}
           <article
-            class="theme-preview"
-            class:dark={mode === 'dark'}
+            class={['theme-preview', { dark: mode === 'dark' }]}
             style={previewVariables(mode as 'light' | 'dark')}
           >
             <span>{modeLabel(mode)}</span>
@@ -306,7 +310,7 @@
               </strong>
               <p>{format.date(revision.createdAt)}</p>
             </div>
-            <form method="POST" action="?/restore" use:enhance>
+            <form method="POST" action="?/restore" {@attach enhanceForm()}>
               <input type="hidden" name="revisionId" value={revision.id} />
               <input
                 type="hidden"

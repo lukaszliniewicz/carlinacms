@@ -76,8 +76,7 @@
         {t('controllerReadinessHeading')}
       </h2>
       <div
-        class:ready={readiness.ready}
-        class="readiness-summary"
+        class={['readiness-summary', { ready: readiness.ready }]}
         role="status"
         aria-live="polite"
       >
@@ -158,8 +157,10 @@
     {/if}
 
     {#each catalogue.documents as document (document.id)}
-      {@const versions = catalogue.versions.filter(
-        (item: any) => item.documentId === document.id
+      {const versions = $derived(
+        catalogue.versions.filter(
+          (item: any) => item.documentId === document.id
+        )
       )}
       <article class="document-card">
         <header class="document-heading">
@@ -231,9 +232,11 @@
 
             {#if version.state === 'draft'}
               {#each data.activeLocales as locale (locale)}
-                {@const localization = catalogue.localizations.find(
-                  (item: any) =>
-                    item.versionId === version.id && item.locale === locale
+                {const localization = $derived(
+                  catalogue.localizations.find(
+                    (item: any) =>
+                      item.versionId === version.id && item.locale === locale
+                  )
                 )}
                 <form
                   method="POST"

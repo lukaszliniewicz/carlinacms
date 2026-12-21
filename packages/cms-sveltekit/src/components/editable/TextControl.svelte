@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { onMount, untrack } from 'svelte';
   import { useInterfaceFormat } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import type { EditableAddress } from './context';
@@ -151,16 +152,14 @@
 </script>
 
 {#if field && editable}<span
-    class="cms-edit-text"
-    class:cms-edit-invalid={issues.length > 0}
+    class={['cms-edit-text', { 'cms-edit-invalid': issues.length > 0 }]}
     data-editor-field={field.anchor}
     lang={format.language}
   >
     <span
       bind:this={element}
-      use:plainTextEditing={live}
-      class="cms-edit-text-value"
-      class:cms-edit-text-multiline={multiline}
+      {@attach fromAction(plainTextEditing, () => live)}
+      class={['cms-edit-text-value', { 'cms-edit-text-multiline': multiline }]}
       contenteditable="false"
       role="textbox"
       tabindex={live ? 0 : -1}
@@ -184,8 +183,10 @@
     >
       {initial}
     </span>{#if focused && maxLength}<span
-        class="cms-edit-counter"
-        class:cms-edit-counter-over={length > maxLength}
+        class={[
+          'cms-edit-counter',
+          { 'cms-edit-counter-over': length > maxLength }
+        ]}
         id={counterId}
         aria-live="polite"
       >

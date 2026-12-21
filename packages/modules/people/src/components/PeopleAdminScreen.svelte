@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { enhanceForm, type EnhanceSubmit } from '@carlinacms/sveltekit/forms';
   import { beforeNavigate } from '$app/navigation';
-  import { enhance } from '$app/forms';
   import { onMount } from 'svelte';
-  import type { SubmitFunction } from '@sveltejs/kit';
   import { Languages, Plus } from '@lucide/svelte';
   import RichTextEditor from '@carlinacms/sveltekit/components/admin/RichTextEditor.svelte';
   import { pageEditorText } from '@carlinacms/sveltekit/components/admin/page-editor.text';
@@ -84,7 +83,7 @@
     url.searchParams.set('target', target);
     window.location.href = url.toString();
   };
-  const saveEnhance: SubmitFunction =
+  const saveEnhance: EnhanceSubmit =
     () =>
     async ({ result, update }) => {
       await update();
@@ -184,8 +183,8 @@
   oninput={() => (dirty = true)}
 >
   {#each data.pairs as pair (pair.key)}
-    {@const source = pair.members[data.primaryLocale]}
-    {@const target = pair.members[data.targetLocale]}
+    {const source = $derived(pair.members[data.primaryLocale])}
+    {const target = $derived(pair.members[data.targetLocale])}
     <details ontoggle={(event) => setPairOpen(pair.key, event)}>
       <summary>
         <span class="team-pair-summary">
@@ -216,8 +215,10 @@
         <div class="team-translation-grid">
           {#each columns(pair) as column (column.locale)}
             <section
-              class="team-translation-column"
-              class:team-translation-missing={!column.member}
+              class={[
+                'team-translation-column',
+                { 'team-translation-missing': !column.member }
+              ]}
             >
               <header>
                 <div>
@@ -237,7 +238,7 @@
                   class="editor-panel"
                   method="POST"
                   action="?/save"
-                  use:enhance={saveEnhance}
+                  {@attach enhanceForm(saveEnhance)}
                   onsubmit={(event) => preparePublish(event, column.member)}
                 >
                   <input
@@ -348,7 +349,7 @@
                   <form
                     method="POST"
                     action="?/createTranslation"
-                    use:enhance={saveEnhance}
+                    {@attach enhanceForm(saveEnhance)}
                   >
                     <input
                       type="hidden"

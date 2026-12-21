@@ -202,7 +202,7 @@
 
 {#snippet confirmFooter()}
   {#if view.kind === 'revert' || view.kind === 'restore'}
-    {@const target = view}
+    {const target = $derived(view)}
     <button
       bind:this={focusTarget}
       class="button-secondary"
@@ -333,7 +333,7 @@
       </ol>
     {/if}
   {:else if view.kind === 'preview'}
-    {@const revision = view.revision}
+    {const revision = $derived(view.revision)}
     <div class="history-step">
       <div class="history-step-actions">
         <button

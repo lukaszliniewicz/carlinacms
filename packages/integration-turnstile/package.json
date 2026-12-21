@@ -46,6 +46,6 @@
     "@carlinacms/sveltekit": "workspace:0.13.1"
   },
   "peerDependencies": {
-    "svelte": "^5.56.5"
+    "svelte": "^5.60.2"
   }
 }

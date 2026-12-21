@@ -125,7 +125,7 @@
   </header>
 
   {#each fields.page as field (field)}
-    {@const address = { field }}
+    {const address = $derived({ field })}
     {#if field === 'heading' || field === 'introduction' || field === 'eyebrow'}
       <div class="field" data-editor-field={anchorAt(address)}>
         <label for={`${uid}-${field}`}>
@@ -165,7 +165,7 @@
   {/each}
 
   {#each fields.surfaces as entry (entry.surface.id)}
-    {@const surface = entry.surface}
+    {const surface = $derived(entry.surface)}
     <section class="cms-edit-panel-section">
       <h3>{surface.label}</h3>
       {#each entry.fields as definition (definition.path)}
@@ -197,11 +197,11 @@
                   />
                 </div>
                 {#each definition.fields as itemField (itemField.path)}
-                  {@const address = {
+                  {const address = $derived({
                     field: itemField.path,
                     surface: surface.id,
                     item: { collection: definition.path, id: item.id }
-                  }}
+                  })}
                   <div data-editor-field={anchorAt(address)}>
                     <StructuredInlineField
                       {surface}
@@ -232,7 +232,10 @@
             />
           </fieldset>
         {:else}
-          {@const address = { field: definition.path, surface: surface.id }}
+          {const address = $derived({
+            field: definition.path,
+            surface: surface.id
+          })}
           <div data-editor-field={anchorAt(address)}>
             <StructuredInlineField
               {surface}
@@ -258,11 +261,11 @@
             <div class="cms-edit-panel-item">
               <strong>{itemHeading(group.collection, item, index)}</strong>
               {#each group.fields as itemField (itemField.path)}
-                {@const address = {
+                {const address = $derived({
                   field: itemField.path,
                   surface: surface.id,
                   item: { collection: group.collection.path, id: item.id }
-                }}
+                })}
                 <div data-editor-field={anchorAt(address)}>
                   <StructuredInlineField
                     {surface}

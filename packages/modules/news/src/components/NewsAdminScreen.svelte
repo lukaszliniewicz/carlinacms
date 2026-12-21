@@ -82,8 +82,7 @@
   </div>
 </header>
 {#if form?.message}<div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({ message: form.message, ...serverTextParts(form) })}
@@ -118,9 +117,11 @@
     </div>
     <div class="author-localizations">
       {#each data.locales as locale (locale.code)}
-        {@const localization = data.ownAuthor
-          ? localizedAuthor(data.ownAuthor, locale.code)
-          : undefined}
+        {const localization = $derived(
+          data.ownAuthor
+            ? localizedAuthor(data.ownAuthor, locale.code)
+            : undefined
+        )}
         <form
           method="POST"
           action="?/saveAuthor"
@@ -293,8 +294,8 @@
   {#if data.groups.length}
     <div class="news-admin-list">
       {#each data.groups as group (group.id)}
-        {@const source = group.pages[data.primaryLocale]}
-        <article class:archived-entry={Boolean(group.entry?.archivedAt)}>
+        {const source = $derived(group.pages[data.primaryLocale])}
+        <article class={{ 'archived-entry': Boolean(group.entry?.archivedAt) }}>
           <header>
             <div>
               <span class="language-chip">
@@ -387,12 +388,14 @@
           </form>
           <div class="article-locale-list">
             {#each data.locales as locale (locale.code)}
-              {@const page = group.pages[locale.code]}
+              {const page = $derived(group.pages[locale.code])}
               {#if page}
-                {@const schedule = scheduleFor(page.id)}
-                {@const translationNeedsReview = Boolean(
-                  page.sourcePageId &&
-                  (page.needsReview || page.translationStatus !== 'current')
+                {const schedule = $derived(scheduleFor(page.id))}
+                {const translationNeedsReview = $derived(
+                  Boolean(
+                    page.sourcePageId &&
+                    (page.needsReview || page.translationStatus !== 'current')
+                  )
                 )}
                 <section>
                   <div>

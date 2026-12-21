@@ -91,9 +91,13 @@
       <fieldset>
         <legend>{message(messageKeys.optionalLegend)}</legend>
         {#each catalogue.purposes as purpose (purpose.purposeCode)}
-          {@const purposeId = `${headingId}-${purpose.purposeCode}`}
-          {@const purposeField = `${CONSENT_PREFERENCE_FORM_FIELDS.purposePrefix}${purpose.purposeCode}`}
-          {@const purposeError = error?.fieldMessageKeys?.[purposeField]}
+          {const purposeId = $derived(`${headingId}-${purpose.purposeCode}`)}
+          {const purposeField = $derived(
+            `${CONSENT_PREFERENCE_FORM_FIELDS.purposePrefix}${purpose.purposeCode}`
+          )}
+          {const purposeError = $derived(
+            error?.fieldMessageKeys?.[purposeField]
+          )}
           <div>
             <label for={purposeId}>
               <input

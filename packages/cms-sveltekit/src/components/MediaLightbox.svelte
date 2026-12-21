@@ -331,8 +331,10 @@
     {/if}
 
     <figure
-      class:lightbox-video={current.kind === 'video'}
-      class:lightbox-diagram={current.kind === 'diagram'}
+      class={{
+        'lightbox-video': current.kind === 'video',
+        'lightbox-diagram': current.kind === 'diagram'
+      }}
     >
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (The scrollable media region receives focus for keyboard panning.) -->
       <div

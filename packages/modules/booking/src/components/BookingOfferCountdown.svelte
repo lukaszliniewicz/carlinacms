@@ -33,7 +33,7 @@
   });
 </script>
 
-<div class="booking-offer-countdown" class:expired={remaining === 0}>
+<div class={['booking-offer-countdown', { expired: remaining === 0 }]}>
   {#if remaining === 0}
     <strong role="status">{expiredLabel}</strong>
   {:else}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import { Check, Copy, UserPlus } from '@lucide/svelte';
   import {
     useInterfaceText,
@@ -51,7 +51,7 @@
 
 <section class="editor-panel">
   <h2>{t('addUser')}</h2>
-  <form method="POST" action="?/invite" use:enhance>
+  <form method="POST" action="?/invite" {@attach enhanceForm()}>
     <div class="two-column-fields">
       <div class="field">
         <label for="invite-name">{t('name')}</label>
@@ -179,9 +179,13 @@
             <td>{user.email}</td>
             <td>
               <span
-                class:translation-outdated={user.banned}
-                class:translation-current={!user.banned}
-                class="status-pill"
+                class={[
+                  'status-pill',
+                  {
+                    'translation-outdated': user.banned,
+                    'translation-current': !user.banned
+                  }
+                ]}
               >
                 {user.banned ? t('banned') : roleLabel(user.role)}
               </span>
@@ -212,7 +216,7 @@
               <form
                 method="POST"
                 action="?/updateAccess"
-                use:enhance
+                {@attach enhanceForm()}
                 class="user-access-form"
               >
                 <input type="hidden" name="id" value={user.id} />

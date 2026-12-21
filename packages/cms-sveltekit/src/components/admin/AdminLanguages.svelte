@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhanceForm } from '../../forms';
   import { resolve } from '$app/paths';
   import {
     useInterfaceFormat,
@@ -103,8 +103,7 @@
 
 {#if form?.message}
   <div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({
@@ -119,7 +118,7 @@
   <p class="error-summary">{t('unavailable')}</p>
 {:else}
   {#if editingMessages}
-    {@const editor = editingMessages}
+    {const editor = $derived(editingMessages)}
     <section
       class="editor-panel language-messages"
       aria-labelledby="language-messages-title"
@@ -139,9 +138,11 @@
       <form
         method="POST"
         action="?/messages"
-        use:enhance={() =>
-          ({ update }) =>
-            update({ reset: false })}
+        {@attach enhanceForm(
+          () =>
+            ({ update }) =>
+              update({ reset: false })
+        )}
       >
         <input type="hidden" name="locale" value={editor.locale} />
         <input type="hidden" name="lockVersion" value={editor.lockVersion} />
@@ -149,7 +150,7 @@
           <fieldset class="language-message-group">
             <legend>{group.id}</legend>
             {#each group.messages as item (item.key)}
-              {@const id = `message-${editor.locale}-${item.key}`}
+              {const id = $derived(`message-${editor.locale}-${item.key}`)}
               <div class="field language-message">
                 <label for={id}>
                   <span>{item.reference || item.key}</span>
@@ -190,8 +191,8 @@
 
   <section class="admin-section language-list">
     {#each administration.locales as locale (locale.code)}
-      {@const readiness = readinessOf(locale.code)}
-      {@const isPrimary = locale.code === primaryLocale}
+      {const readiness = $derived(readinessOf(locale.code))}
+      {const isPrimary = $derived(locale.code === primaryLocale)}
       <article class="editor-panel language-card">
         <header class="language-card-heading">
           <h2 lang={locale.code} dir={locale.direction}>
@@ -201,8 +202,10 @@
             <span>{locale.englishName}</span>
             <code>{locale.code}</code>
             <span
-              class="language-status"
-              class:language-live={locale.status === 'active'}
+              class={[
+                'language-status',
+                { 'language-live': locale.status === 'active' }
+              ]}
             >
               {locale.status === 'active' ? t('live') : t('draft')}
             </span>
@@ -218,13 +221,17 @@
             <h3>{t('checklist')}</h3>
             <ul>
               <li
-                class:language-done={!readiness.missing.includes(
-                  'siteSettings'
-                )}
+                class={{
+                  'language-done': !readiness.missing.includes('siteSettings')
+                }}
               >
                 {t('siteSettings')}
               </li>
-              <li class:language-done={!readiness.missing.includes('messages')}>
+              <li
+                class={{
+                  'language-done': !readiness.missing.includes('messages')
+                }}
+              >
                 {readiness.missingMessageKeys.length
                   ? t('messagesMissing', {
                       count: readiness.missingMessageKeys.length
@@ -239,7 +246,9 @@
                 </a>
               </li>
               <li
-                class:language-done={!readiness.missing.includes('navigation')}
+                class={{
+                  'language-done': !readiness.missing.includes('navigation')
+                }}
               >
                 {t('navigation')}
                 <a
@@ -284,7 +293,7 @@
           <form
             method="POST"
             action="?/update"
-            use:enhance
+            {@attach enhanceForm()}
             onsubmit={(event) =>
               confirmStatus(
                 event,
@@ -327,7 +336,7 @@
 
         <details class="language-details">
           <summary>{t('details')}</summary>
-          <form method="POST" action="?/update" use:enhance>
+          <form method="POST" action="?/update" {@attach enhanceForm()}>
             <input type="hidden" name="code" value={locale.code} />
             <input
               type="hidden"
@@ -393,7 +402,12 @@
     <div class="section-title">
       <h2 id="add-language-title">{t('addLanguage')}</h2>
     </div>
-    <form method="POST" action="?/create" class="language-create" use:enhance>
+    <form
+      method="POST"
+      action="?/create"
+      class="language-create"
+      {@attach enhanceForm()}
+    >
       <input
         type="hidden"
         name="configurationLockVersion"

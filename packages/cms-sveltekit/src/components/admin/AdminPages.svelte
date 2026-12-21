@@ -122,8 +122,7 @@
 
 {#if form?.message}
   <div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({
@@ -221,10 +220,10 @@
   </div>
   <div class="bilingual-page-list" oninput={() => (dirty = true)}>
     {#each data.groups as group (group.id)}
-      {@const source = group.pages[data.primaryLocale]}
-      {@const target = data.targetLocale
-        ? group.pages[data.targetLocale]
-        : undefined}
+      {const source = $derived(group.pages[data.primaryLocale])}
+      {const target = $derived(
+        data.targetLocale ? group.pages[data.targetLocale] : undefined
+      )}
       <article>
         <div class="bilingual-page-pair">
           <section>

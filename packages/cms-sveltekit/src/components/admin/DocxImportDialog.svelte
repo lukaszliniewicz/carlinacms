@@ -146,7 +146,7 @@
   {onclose}
 >
   <div class="docx-import-dialog">
-    <label class="docx-file-picker" class:busy={converting || importing}>
+    <label class={['docx-file-picker', { busy: converting || importing }]}>
       {#if converting}<LoaderCircle
           class="spin"
           aria-hidden="true"

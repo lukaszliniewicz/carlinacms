@@ -46,8 +46,7 @@
 
 {#if form?.message}
   <div
-    class:warning-summary={form.success}
-    class:error-summary={!form.success}
+    class={{ 'warning-summary': form.success, 'error-summary': !form.success }}
     role="status"
   >
     {serverText({
@@ -95,7 +94,7 @@
   </div>
   <div class="redirect-list">
     {#each data.redirects as entry (entry.id)}
-      <form method="POST" action="?/save" class:inactive={!entry.active}>
+      <form method="POST" action="?/save" class={{ inactive: !entry.active }}>
         <input type="hidden" name="id" value={entry.id} />
         <input type="hidden" name="lockVersion" value={entry.lockVersion} />
         <label>

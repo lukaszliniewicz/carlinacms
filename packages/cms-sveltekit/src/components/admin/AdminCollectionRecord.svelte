@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { enhanceForm, type EnhanceSubmit } from '../../forms';
   import { untrack } from 'svelte';
-  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import {
     ArrowLeft,
@@ -163,7 +163,7 @@
         }
         await update({ reset: false });
       };
-    }) satisfies import('@sveltejs/kit').SubmitFunction;
+    }) satisfies EnhanceSubmit;
 </script>
 
 <svelte:head>
@@ -224,8 +224,7 @@
 
 {#if message}
   <div
-    class:warning-summary={message.ok}
-    class:error-summary={!message.ok}
+    class={{ 'warning-summary': message.ok, 'error-summary': !message.ok }}
     role={message.ok ? 'status' : 'alert'}
   >
     {message.text}
@@ -245,7 +244,7 @@
   method="POST"
   action="?/save"
   class="collection-record-form"
-  use:enhance={submit()}
+  {@attach enhanceForm(submit())}
 >
   <input type="hidden" name="lockVersion" value={data.record.lockVersion} />
   <input type="hidden" name="values" value="" />
@@ -334,7 +333,7 @@
     <div class="section-title"><h2>{t('translations')}</h2></div>
     <ul class="collection-translations">
       {#each data.locales as locale (locale.code)}
-        {@const id = data.translations[locale.code]}
+        {const id = $derived(data.translations[locale.code])}
         {#if id && id !== data.record.id}
           <li>
             <a
@@ -351,7 +350,7 @@
       {/each}
     </ul>
     {#each missingLanguages as locale (locale.code)}
-      <form method="POST" action="?/translate" use:enhance={submit()}>
+      <form method="POST" action="?/translate" {@attach enhanceForm(submit())}>
         <input type="hidden" name="locale" value={locale.code} />
         <input
           type="hidden"
@@ -374,7 +373,7 @@
       <form
         method="POST"
         action="?/unpublish"
-        use:enhance={submit(t('confirmUnpublish', { title }))}
+        {@attach enhanceForm(submit(t('confirmUnpublish', { title })))}
       >
         <input
           type="hidden"
@@ -390,7 +389,7 @@
       <form
         method="POST"
         action="?/remove"
-        use:enhance={submit(t('confirmRemove', { title }))}
+        {@attach enhanceForm(submit(t('confirmRemove', { title })))}
       >
         <input
           type="hidden"
