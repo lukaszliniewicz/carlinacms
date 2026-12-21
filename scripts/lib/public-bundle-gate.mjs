@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -149,12 +150,36 @@ function routeNodes(generatedClient, routeId) {
 }
 
 /**
+ * The directory of the generated client route table, relative to the site.
+ * SvelteKit 2 writes it under `generated/client-optimized`; SvelteKit 3 nests
+ * it under `generated/build`.
+ *
+ * @param {string} directory
+ * @returns {string}
+ */
+export function generatedClientPrefix(directory) {
+  for (const candidate of [
+    'client-optimized',
+    path.join('build', 'client-optimized')
+  ]) {
+    const prefix = normalizeSourcePath(
+      path.join('.svelte-kit', 'generated', candidate)
+    );
+    if (existsSync(path.join(directory, `${prefix}/app.js`))) return prefix;
+  }
+  throw new Error(
+    'The generated client route table is missing. Build the site first.'
+  );
+}
+
+/**
  * @param {Record<string, ManifestChunk>} manifest
  * @param {number} node
+ * @param {string} prefix
  * @returns {string | undefined}
  */
-function nodeKey(manifest, node) {
-  const source = `.svelte-kit/generated/client-optimized/nodes/${node}.js`;
+function nodeKey(manifest, node, prefix) {
+  const source = `${prefix}/nodes/${node}.js`;
   return Object.entries(manifest).find(
     ([, value]) => value.src === source
   )?.[0];
@@ -167,6 +192,7 @@ function nodeKey(manifest, node) {
  * @param {string} clientRoot
  * @param {Record<string, ManifestChunk>} manifest
  * @param {string} generatedClient
+ * @param {string} generatedPrefix
  * @param {string} routeId
  * @param {string[]} publicViews
  */
@@ -174,14 +200,15 @@ async function measureRoute(
   clientRoot,
   manifest,
   generatedClient,
+  generatedPrefix,
   routeId,
   publicViews
 ) {
   const { node, layouts } = routeNodes(generatedClient, routeId);
-  const entry = nodeKey(manifest, node);
+  const entry = nodeKey(manifest, node, generatedPrefix);
   if (!entry) {
     throw new Error(
-      `The public route ${routeId} (.svelte-kit/generated/client-optimized/nodes/${node}.js) is missing from the production manifest.`
+      `The public route ${routeId} (${generatedPrefix}/nodes/${node}.js) is missing from the production manifest.`
     );
   }
 
@@ -189,12 +216,12 @@ async function measureRoute(
   // and every layout the route lists.
   const routeGraph = collectStaticGraph(manifest, entry);
   for (const layoutNode of new Set([0, ...layouts])) {
-    const layout = nodeKey(manifest, layoutNode);
+    const layout = nodeKey(manifest, layoutNode, generatedPrefix);
     if (!layout) {
       // The root layout always exists in a real build; fixtures may omit it.
       if (layoutNode === 0) continue;
       throw new Error(
-        `The public route ${routeId}'s layout .svelte-kit/generated/client-optimized/nodes/${layoutNode}.js is missing from the production manifest.`
+        `The public route ${routeId}'s layout ${generatedPrefix}/nodes/${layoutNode}.js is missing from the production manifest.`
       );
     }
     for (const key of collectStaticGraph(manifest, layout)) {
@@ -354,14 +381,9 @@ async function measureRoute(
 export async function verifyAnonymousPublicBundle(directory, options = {}) {
   const publicViews = options.publicViews ?? DEFAULT_PUBLIC_VIEWS;
   const routes = options.routes ?? DEFAULT_ROUTES;
+  const generatedPrefix = generatedClientPrefix(directory);
   const generatedClient = await readFile(
-    path.join(
-      directory,
-      '.svelte-kit',
-      'generated',
-      'client-optimized',
-      'app.js'
-    ),
+    path.join(directory, `${generatedPrefix}/app.js`),
     'utf8'
   );
   const manifest = JSON.parse(
@@ -388,6 +410,7 @@ export async function verifyAnonymousPublicBundle(directory, options = {}) {
       clientRoot,
       manifest,
       generatedClient,
+      generatedPrefix,
       routeId,
       publicViews
     );

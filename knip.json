@@ -17,6 +17,7 @@
     },
     "apps/reference-site": {
       "entry": [
+        "src/env.ts",
         "src/lib/site/application.ts",
         "src/lib/site/registry.ts",
         "src/lib/site/server/operations.ts",

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
-  import SiteCollectionShell from '$lib/site/components/SiteCollectionShell.svelte';
+  import SiteCollectionShell from '#lib/site/components/SiteCollectionShell.svelte';
 
   const { data } = $props();
 
@@ -11,11 +11,11 @@
     );
   const pages = $derived(Math.ceil(data.posts.total / data.posts.pageSize));
   const pageHref = (page: number) =>
-    resolve(
+    cmsPath(
       `/${data.locale}/posts?${new URLSearchParams({
         ...(data.tag ? { tag: data.tag } : {}),
         ...(page > 1 ? { page: String(page) } : {})
-      })}` as `/${string}`
+      })}`
     );
 </script>
 
@@ -25,7 +25,7 @@
     {#if data.tag}
       <p>
         {data.copy.tagged} <span class="post-tag">{data.tag}</span>
-        <a href={resolve(`/${data.locale}/posts` as `/${string}`)}>
+        <a href={cmsPath(`/${data.locale}/posts`)}>
           {data.copy.allPosts}
         </a>
       </p>
@@ -51,7 +51,7 @@
               {date(post.firstPublishedAt)}
             </time>
             <h2>
-              <a href={resolve(post.href as `/${string}`)}>{post.title}</a>
+              <a href={cmsPath(post.href as string)}>{post.title}</a>
             </h2>
             {#if post.values.summary}<p>{post.values.summary}</p>{/if}
           </div>

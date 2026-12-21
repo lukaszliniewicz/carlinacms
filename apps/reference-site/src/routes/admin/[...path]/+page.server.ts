@@ -2,9 +2,9 @@ import { createAgentAccessAdminScreens } from '@carlinacms/agent/admin/agent-acc
 import { createMediaAdminScreens } from '@carlinacms/media/server/mount';
 import { createAdminRouter } from '@carlinacms/sveltekit/server/admin/router';
 import { createEngineAdminScreens } from '@carlinacms/sveltekit/server/admin/screens';
-import { northstarSiteDefinition } from '$lib/site/definition';
-import { northstarApplicationRuntime } from '$lib/site/server/application-runtime';
-import { getOperationRegistry } from '$lib/site/server/operations';
+import { northstarSiteDefinition } from '#lib/site/definition.ts';
+import { northstarApplicationRuntime } from '#lib/site/server/application-runtime.ts';
+import { getOperationRegistry } from '#lib/site/server/operations.ts';
 
 type NorthstarEditorData = {
   modules?: { northstar?: { featureGrid?: unknown } };

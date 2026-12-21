@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ContentRenderer from '@carlinacms/sveltekit/components/ContentRenderer.svelte';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import EditableLink from '@carlinacms/sveltekit/components/editable/EditableLink.svelte';
@@ -50,9 +50,7 @@
       : undefined
   );
   const linkHref = (href: string) =>
-    href.startsWith('/') && !href.startsWith('//')
-      ? resolve(href as `/${string}`)
-      : href;
+    href.startsWith('/') && !href.startsWith('//') ? cmsPath(href) : href;
 </script>
 
 <SiteHeader

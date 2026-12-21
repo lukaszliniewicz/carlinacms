@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import {
     dataBlockImage,
@@ -25,7 +25,7 @@
   const href = $derived(values.link?.href ?? '');
   const linkHref = (target: string) =>
     target.startsWith('/') && !target.startsWith('//')
-      ? resolve(target as `/${string}`)
+      ? cmsPath(target)
       : target;
 </script>
 

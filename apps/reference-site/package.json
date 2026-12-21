@@ -37,14 +37,16 @@
     "@carlinacms/core": "workspace:0.13.1",
     "@carlinacms/media": "workspace:0.13.1",
     "@carlinacms/sveltekit": "workspace:0.13.1",
-    "@sveltejs/kit": "2.70.1",
+    "@opentelemetry/api": "1.9.1",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "sharp": "0.35.6",
     "svelte": "5.63.0"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "5.5.7",
+    "@carlinacms/cli": "workspace:0.13.1",
+    "@sveltejs/adapter-node": "6.0.7",
+    "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "26.6.12",
     "dotenv": "18.0.10",
@@ -53,7 +55,9 @@
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vite": "8.4.4",
-    "vitest": "5.1.2",
-    "@carlinacms/cli": "workspace:0.13.1"
+    "vitest": "5.1.2"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

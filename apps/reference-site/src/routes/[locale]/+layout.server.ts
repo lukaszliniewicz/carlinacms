@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/public';
+import { PUBLIC_SITE_URL } from '$app/env/public';
 import { error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import {
@@ -15,7 +15,7 @@ import {
   readSitePresentation
 } from '@carlinacms/sveltekit/server/presentation-service';
 import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
-import '$lib/site/application';
+import '#lib/site/application.ts';
 
 export const load: LayoutServerLoad = async ({ params, locals }) => {
   const [locales, configuration] = await Promise.all([
@@ -45,7 +45,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
     settings,
     messages,
     presentation,
-    siteUrl: env.PUBLIC_SITE_URL,
+    siteUrl: PUBLIC_SITE_URL,
     user: locals.user
   };
   return locals.user ? data : projectAnonymousPublicData(data);

@@ -32,8 +32,10 @@ lint gate already fails on a directive that no longer suppresses anything.
   snapshots remain plain text.
 - **Navigation:** twenty sites accept external/fragment destinations as well
   as internal paths, or rewrite the page's own resolved address. Internal
-  destinations use the installed SvelteKit 2 `resolve` API with base-free
-  paths; external and fragment destinations retain their values. Narrow directives cover branches the rule cannot prove.
+  destinations go through `cmsPath()`, which calls `resolve` with a concrete
+  path on either supported SvelteKit major; external and fragment destinations
+  retain their values. Narrow directives cover branches the rule cannot
+  prove.
 - **Bindable props:** seven ordinary mixed `$props()` declarations contain
   writable bindings and read-only props. Keep the binding behavior; do not add
   wrappers or state solely to silence `prefer-const`.
