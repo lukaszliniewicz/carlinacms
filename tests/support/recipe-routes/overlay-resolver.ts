@@ -5,7 +5,8 @@ import type { Plugin } from 'vite';
 
 /**
  * Lets the unit tests import a recipe route in place. Inside a created site,
- * `$lib/...` and a relative import from `src/lib` resolve against the merged
+ * `$lib/...`, `#lib/...` and a relative import from `src/lib` resolve against
+ * the merged
  * site: the recipe files laid over the starter template. Recipe files live
  * apart in the repository, so this resolver rebuilds that overlay for
  * importers under `packages/cms-cli/template/recipes/` only; every other
@@ -63,6 +64,8 @@ export function recipeOverlayResolver(): Plugin {
       let siteRelative: string | undefined;
       if (source === '$lib' || source.startsWith('$lib/')) {
         siteRelative = path.join('src/lib', source.slice('$lib'.length));
+      } else if (source === '#lib' || source.startsWith('#lib/')) {
+        siteRelative = path.join('src/lib', source.slice('#lib'.length));
       } else if (source === aliasedLib || source.startsWith(`${aliasedLib}/`)) {
         siteRelative = path.join('src/lib', source.slice(aliasedLib.length));
       } else if (source.startsWith('./') || source.startsWith('../')) {

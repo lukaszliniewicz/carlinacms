@@ -29,7 +29,10 @@ the generated repository.
 
 `upgrade` is a preview unless `--apply` is supplied. Applied upgrades update
 exact package declarations and, when necessary, the conventional site module's
-`engineVersion` compatibility range. They install the train, write a
+`engineVersion` compatibility range, and install the train. On a SvelteKit 3
+site they also move `svelte.config.js` into the `sveltekit({...})` options of
+`vite.config.ts`, or refuse a configuration that cannot move mechanically. They
+write a
 reviewable plan to `node_modules/.cache/carlinacms/carlinacms-upgrade-plan.json`
 and print its path, and run the same compatibility inspection as `doctor`.
 Database work remains a separately reviewed operation.
@@ -106,8 +109,8 @@ Both `adopt` and `sync` preview by default. Adoption protects every
 pre-existing mount that differs from the installed template; it never assumes
 that an unknown difference is safe to overwrite. Review `customized`,
 `missing`, and retired entries explicitly. `sync` holds back, as `blocked`,
-any new or updated mount that imports a `$lib` module the site lacks and the
-profile does not provide. A generated site receives profile metadata
+any new or updated mount that imports a `$lib` or `#lib` module the site lacks
+and the profile does not provide. A generated site receives profile metadata
 automatically.
 
 ## Guarded package migrations

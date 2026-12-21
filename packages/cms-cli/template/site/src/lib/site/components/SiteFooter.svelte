@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+
   const {
     locale,
     settings,
@@ -14,13 +15,13 @@
 
 <footer class="site-footer">
   <div>
-    <a class="wordmark" href={resolve(`/${locale}` as `/${string}`)}>
+    <a class="wordmark" href={cmsPath(`/${locale}`)}>
       <img src="/mark.svg" alt="" width="48" height="48" />
       <span>__SITE_NAME__</span>
     </a>
     <p>{String(settings.footerText ?? '')}</p>
   </div>
   {#if editorLink}
-    <a href={resolve('/admin/login')}>Editor</a>
+    <a href={cmsPath('/admin/login')}>Editor</a>
   {/if}
 </footer>

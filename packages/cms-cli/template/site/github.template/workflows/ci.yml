@@ -95,5 +95,9 @@ jobs:
       - name: Build the production application
         run: pnpm build
 
+      - name: Verify the server build's runtime imports
+        if: steps.tier.outputs.tier != 'static'
+        run: pnpm verify:server-chunks
+
       - name: Verify built public metadata, privacy and asset budgets
         run: pnpm test:public

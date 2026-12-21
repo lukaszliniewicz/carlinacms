@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type {
     CorePageContent,
     NavItem,
@@ -7,7 +8,7 @@
   } from '@carlinacms/core/content-types';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import ThemeToggle from '@carlinacms/sveltekit/components/ThemeToggle.svelte';
-  import { rememberLocale } from '$lib/site/locale-cookie';
+  import { rememberLocale } from '#lib/site/locale-cookie.ts';
 
   const {
     locale,
@@ -78,7 +79,7 @@
         <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal paths use resolve; external and fragment navigation retains its destination. -->
         <a
           href={item.href.startsWith('/') && !item.href.startsWith('//')
-            ? resolve(item.href as `/${string}`)
+            ? cmsPath(item.href)
             : item.href}
           aria-current={item.href === currentPath ? 'page' : undefined}
         >
@@ -93,7 +94,7 @@
     {#if alternateLocale}
       <a
         class="language-link"
-        href={resolve(alternatePath as `/${string}`)}
+        href={cmsPath(alternatePath)}
         hreflang={alternateLocale}
         lang={alternateLocale}
         onclick={() => alternateLocale && rememberLocale(alternateLocale)}

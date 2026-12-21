@@ -1,10 +1,10 @@
 import { createBookingPublicPage } from '@carlinacms/module-booking/server/public-routes';
 import type { ConsentCatalogueCode } from '@carlinacms/module-consent/types';
 import type { Actions, PageServerLoad } from './$types';
-import { siteComposition } from '$lib/site/server/composition';
-import { booking, consent } from '$lib/site/server/selected-contributions';
-import { getOperationRegistry } from '$lib/site/server/operations';
-import { getSiteDatabase } from '$lib/site/server/site-database';
+import { siteComposition } from '#lib/site/server/composition.ts';
+import { booking, consent } from '#lib/site/server/selected-contributions.ts';
+import { getOperationRegistry } from '#lib/site/server/operations.ts';
+import { getSiteDatabase } from '#lib/site/server/site-database.ts';
 
 /**
  * The guest booking page. Booking owns the request, the offer, the review and

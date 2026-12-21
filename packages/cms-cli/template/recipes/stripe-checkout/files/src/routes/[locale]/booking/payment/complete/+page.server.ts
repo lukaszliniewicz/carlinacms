@@ -1,7 +1,7 @@
 import { createBookingPaymentReturnPage } from '@carlinacms/module-booking/server/public-routes';
-import { bookingPaymentPresentation } from '$lib/site/booking-payment-presentation';
-import { siteComposition } from '$lib/site/server/composition';
-import { booking } from '$lib/site/server/selected-contributions';
+import { bookingPaymentPresentation } from '#lib/site/booking-payment-presentation.ts';
+import { siteComposition } from '#lib/site/server/composition.ts';
+import { booking } from '#lib/site/server/selected-contributions.ts';
 import type { PageServerLoad } from './$types';
 
 export const load = createBookingPaymentReturnPage({

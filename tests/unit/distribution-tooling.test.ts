@@ -240,8 +240,9 @@ describe('CarlinaCMS distribution tooling', () => {
       workflow.match(/node-version: \$\{\{ matrix\.node \}\}/gu)
     ).toHaveLength(2);
     // The engine and browser matrices prove engines and the editor, not the
-    // runtime line, and stay on the lower supported line.
-    expect(workflow.match(/node-version: 24\n/gu)).toHaveLength(3);
+    // runtime line, and stay on the lower supported line. The SvelteKit 2
+    // packed consumer does the same.
+    expect(workflow.match(/node-version: 24\n/gu)).toHaveLength(4);
     const publish = await readFile(
       '.github/workflows/publish-packages.yml',
       'utf8'
@@ -1093,7 +1094,7 @@ export const GET: RequestHandler = () => ${handler}();
           path.join(projectDirectory, 'src/routes/robots.txt/+server.ts'),
           'utf8'
         )
-      ).toContain("from '$lib/site/server/tier'");
+      ).toContain("from '#lib/site/server/tier.ts'");
     } finally {
       await rm(temporaryRoot, { recursive: true, force: true });
     }
@@ -1107,12 +1108,15 @@ export const GET: RequestHandler = () => ${handler}();
     const projectDirectory = path.join(temporaryRoot, 'site');
     const templateRoot = path.join(packageDirectory, 'template', 'site');
     const mountPath = 'src/routes/admin/report/+server.ts';
+    const kitMountPath = 'src/routes/admin/audit/+server.ts';
     try {
       for (const root of [templateRoot, projectDirectory]) {
-        await mkdir(path.dirname(path.join(root, mountPath)), {
-          recursive: true
-        });
-        await writeFile(path.join(root, mountPath), 'export {};\n');
+        for (const relativePath of [mountPath, kitMountPath]) {
+          await mkdir(path.dirname(path.join(root, relativePath)), {
+            recursive: true
+          });
+          await writeFile(path.join(root, relativePath), 'export {};\n');
+        }
       }
       await adoptProfile({
         projectDirectory,
@@ -1124,10 +1128,19 @@ export const GET: RequestHandler = () => ${handler}();
         path.join(templateRoot, mountPath),
         "import { report } from '$lib/site/server/report';\nexport const GET = report;\n"
       );
+      await writeFile(
+        path.join(templateRoot, kitMountPath),
+        "import { audit } from '#lib/site/server/audit.ts';\nexport const GET = audit;\n"
+      );
       // A directory without an index does not resolve the import.
-      await mkdir(path.join(projectDirectory, 'src/lib/site/server/report'), {
-        recursive: true
-      });
+      for (const module of ['report', 'audit']) {
+        await mkdir(
+          path.join(projectDirectory, `src/lib/site/server/${module}`),
+          {
+            recursive: true
+          }
+        );
+      }
 
       const held = await syncProfile({
         projectDirectory,
@@ -1137,22 +1150,25 @@ export const GET: RequestHandler = () => ${handler}();
       });
       expect(held.changed).toEqual([]);
       expect(held.blocked).toEqual([
+        { path: kitMountPath, missingImports: ['#lib/site/server/audit.ts'] },
         { path: mountPath, missingImports: ['$lib/site/server/report'] }
       ]);
       expect(
         await readFile(path.join(projectDirectory, mountPath), 'utf8')
       ).toBe('export {};\n');
 
-      await writeFile(
-        path.join(projectDirectory, 'src/lib/site/server/report.ts'),
-        'export const report = () => new Response();\n'
-      );
+      for (const module of ['report', 'audit']) {
+        await writeFile(
+          path.join(projectDirectory, `src/lib/site/server/${module}.ts`),
+          `export const ${module} = () => new Response();\n`
+        );
+      }
       const released = await syncProfile({
         projectDirectory,
         packageDirectory,
         release: '1.1.0'
       });
-      expect(released.changed).toEqual([mountPath]);
+      expect(released.changed).toEqual([kitMountPath, mountPath]);
       expect(released.blocked).toEqual([]);
     } finally {
       await rm(temporaryRoot, { recursive: true, force: true });

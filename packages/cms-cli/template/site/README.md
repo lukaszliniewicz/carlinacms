@@ -110,7 +110,9 @@ Before the first deployment:
   `reset-password`, `set-role`, `suspend`, and `unsuspend` commands for
   installation maintenance; passwords are generated or read with
   `--password-stdin`, never passed as flags;
-- run `pnpm carlinacms:doctor`, `pnpm quality:static`, `pnpm test`, and `pnpm build`;
+- run `pnpm carlinacms:doctor`, `pnpm quality:static`, `pnpm test`, `pnpm build`
+  and then `pnpm verify:server-chunks`, which checks that every server chunk's
+  static import resolves from a production install;
 - deploy the Node adapter behind an HTTPS reverse proxy and verify login,
   password recovery, temporary-password replacement, two-factor enrollment,
   OAuth consent, `/api/mcp`, media, robots, sitemap, canonical URLs, every

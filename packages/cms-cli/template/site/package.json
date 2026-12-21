@@ -41,6 +41,7 @@
     "quality:prune": "node quality/run.mjs --prune",
     "docs:check": "node quality/run.mjs docs",
     "test:public": "node scripts/verify-public.mjs",
+    "verify:server-chunks": "node scripts/verify-server-chunks.mjs",
     "media:manifest": "tsx scripts/media-manifest.ts",
     "media:derive": "tsx scripts/media-derive.ts",
     "content:verify": "tsx scripts/content-verify.ts"
@@ -51,7 +52,7 @@
     "@carlinacms/core": "0.13.1",
     "@carlinacms/media": "0.13.1",
     "@carlinacms/sveltekit": "0.13.1",
-    "@sveltejs/kit": "2.70.1",
+    "@opentelemetry/api": "1.9.1",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "prosemirror-model": "1.25.13",
@@ -62,8 +63,9 @@
   "devDependencies": {
     "@carlinacms/cli": "0.13.1",
     "@eslint/js": "10.0.1",
-    "@sveltejs/adapter-node": "5.5.7",
-    "@sveltejs/adapter-static": "3.0.11",
+    "@sveltejs/adapter-node": "6.0.7",
+    "@sveltejs/adapter-static": "4.0.1",
+    "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@types/node": "26.6.12",
     "dependency-cruiser": "18.9.1",
@@ -81,5 +83,8 @@
     "typescript-eslint": "8.76.0",
     "vite": "8.4.4",
     "vitest": "5.1.2"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
   }
 }

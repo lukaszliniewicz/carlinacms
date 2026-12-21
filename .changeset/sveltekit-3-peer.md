@@ -17,8 +17,7 @@ The packages support SvelteKit 2.70.1 and SvelteKit 3. Each peer dependency on
 `@sveltejs/kit` reads `^2.70.1 || ^3`, so a site on either major installs
 without a peer warning and runs the same package source. The reference site
 builds and verifies on SvelteKit 3.5.3 with adapter-node 6.0.7, which exercises
-the upper bound in this repository; the CLI template still scaffolds a
-SvelteKit 2 site.
+the upper bound in this repository.
 
 Forms that use `enhanceForm` apply the action result to the page they were
 submitted from, so a panel or language view stays open when the page address

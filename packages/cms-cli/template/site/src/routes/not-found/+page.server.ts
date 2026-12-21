@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { siteDefinition } from '$lib/site/definition';
-import { localeChoices } from '$lib/site/server/locale-choices';
-import { staticTier } from '$lib/site/server/tier';
+import { siteDefinition } from '#lib/site/definition.ts';
+import { localeChoices } from '#lib/site/server/locale-choices.ts';
+import { staticTier } from '#lib/site/server/tier.ts';
 
 // A static host answers an address it has no file for with build/404.html,
 // which scripts/static-output.ts writes from this page. A server answers

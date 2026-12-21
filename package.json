@@ -31,6 +31,7 @@
     "release:archives": "node scripts/publish-package-artifacts.mjs --check",
     "packages:verify": "node scripts/verify-package-artifacts.mjs",
     "starter:verify": "node scripts/verify-starter.mjs",
+    "starter:verify:kit2": "node scripts/verify-starter.mjs --kit2",
     "starter:verify:crm": "node scripts/verify-crm-starter.mjs",
     "starter:verify:crm-consent": "node scripts/verify-crm-starter.mjs crm-consent",
     "starter:verify:crm-booking": "node scripts/verify-crm-starter.mjs crm-booking",

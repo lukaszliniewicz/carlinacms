@@ -3,9 +3,9 @@ import type { PageServerLoad } from './$types';
 import { collectionLabels } from '@carlinacms/core/collections';
 import { loadCollectionList } from '@carlinacms/sveltekit/server/collections/public';
 import { getSiteLocales } from '@carlinacms/sveltekit/server/locale';
-import '$lib/site/application';
-import { sitePosts, sitePostsCopy } from '$lib/site/collections';
-import { collectionListSeo } from '$lib/site/server/collection-pages';
+import '#lib/site/application.ts';
+import { sitePosts, sitePostsCopy } from '#lib/site/collections.ts';
+import { collectionListSeo } from '#lib/site/server/collection-pages.ts';
 
 export const load: PageServerLoad = async ({ params, url }) => {
   const requested = url.searchParams.get('page');

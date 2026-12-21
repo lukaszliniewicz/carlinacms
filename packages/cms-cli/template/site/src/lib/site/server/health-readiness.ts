@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { ApplicationRuntime } from '@carlinacms/core/application-runtime';
 
 const headers = {
@@ -30,8 +29,8 @@ export async function createSiteReadinessResponse(
         'A required application runtime contribution is unavailable.'
       );
     }
-    return json({ status: 'ok' }, { headers });
+    return Response.json({ status: 'ok' }, { headers });
   } catch {
-    return json({ status: 'unavailable' }, { status: 503, headers });
+    return Response.json({ status: 'unavailable' }, { status: 503, headers });
   }
 }

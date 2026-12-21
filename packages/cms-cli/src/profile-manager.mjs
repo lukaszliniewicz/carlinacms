@@ -106,7 +106,8 @@ async function defaultProfileFiles(packageDirectory) {
   return [...managedRoutes, ...presentManagedFiles].sort();
 }
 
-const LIB_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\$lib\/([^'"]+)['"]/g;
+const LIB_IMPORT =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\$lib|#lib)\/([^'"]+)['"]/g;
 // Vite's default resolve.extensions, plus Svelte components and directory indexes.
 const LIB_EXTENSIONS = [
   '',
@@ -123,7 +124,7 @@ const LIB_EXTENSIONS = [
   '/index.ts'
 ];
 
-/** The project files a `$lib/...` specifier can resolve to. */
+/** The project files a `$lib/...` or `#lib/...` specifier can resolve to. */
 function libCandidates(specifier) {
   const bases = [specifier];
   // TypeScript sources are often imported by their emitted `.js` name.
@@ -134,13 +135,13 @@ function libCandidates(specifier) {
 }
 
 /**
- * The `$lib` modules a template file imports that the site would still lack
+ * The `$lib` or `#lib` modules a template file imports that the site would still lack
  * after the sync: neither present in the project nor among the profile files
  * the sync writes. Writing the file anyway would break the site's build.
  */
 async function missingLibImports(payload, projectDirectory, written) {
   const missing = [];
-  for (const [, specifier] of payload.matchAll(LIB_IMPORT)) {
+  for (const [, prefix, specifier] of payload.matchAll(LIB_IMPORT)) {
     const candidates = libCandidates(specifier);
     if (candidates.some((candidate) => written.has(candidate))) continue;
     let present = false;
@@ -151,7 +152,7 @@ async function missingLibImports(payload, projectDirectory, written) {
         break;
       }
     }
-    if (!present) missing.push(`$lib/${specifier}`);
+    if (!present) missing.push(`${prefix}/${specifier}`);
   }
   return [...new Set(missing)].sort();
 }
@@ -233,9 +234,10 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
     });
   }
   /*
-   * A new or updated mount that imports a site module through `$lib` is held
-   * back as `blocked` while the site lacks that module and the profile does
-   * not provide it, so a sync never writes a file the site cannot build.
+   * A new or updated mount that imports a site module through `$lib` or
+   * `#lib` is held back as `blocked` while the site lacks that module and the
+   * profile does not provide it, so a sync never writes a file the site
+   * cannot build.
    */
   const written = new Set(
     records

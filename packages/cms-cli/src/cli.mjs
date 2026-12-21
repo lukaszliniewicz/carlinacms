@@ -29,6 +29,7 @@ import {
   syncProfile
 } from './profile-manager.mjs';
 import { planSiteModuleEngineUpdate } from './site-module-engine.mjs';
+import { planSvelteConfigMove } from './svelte-config-migration.mjs';
 import {
   importMovesForTarget,
   planImportRewrites,
@@ -305,6 +306,39 @@ function migrationPlan(report, fromVersions, target) {
   };
 }
 
+/**
+ * The site's SvelteKit major, from its installed copy when there is one and
+ * otherwise from a declared range that names a single major. An ambiguous
+ * range (`^2.70.1 || ^3`) with nothing installed has no answer.
+ */
+async function svelteKitMajor(manifest, projectDirectory) {
+  const installed = path.join(
+    projectDirectory,
+    'node_modules',
+    '@sveltejs',
+    'kit',
+    'package.json'
+  );
+  if (await pathExists(installed)) {
+    const version = JSON.parse(await readFile(installed, 'utf8')).version;
+    const major = Number.parseInt(String(version).split('.')[0], 10);
+    if (Number.isInteger(major)) return major;
+  }
+  const declared = ['dependencies', 'devDependencies', 'peerDependencies']
+    .map((section) => manifest[section]?.['@sveltejs/kit'])
+    .find(Boolean);
+  // One major per `||` alternative: `^2.70.1 || ^3` names two, so with
+  // nothing installed it has no single answer.
+  const majors = new Set(
+    String(declared ?? '')
+      .split('||')
+      .map((range) => range.match(/(\d+)/u))
+      .filter(Boolean)
+      .map((match) => Number(match[1]))
+  );
+  return majors.size === 1 ? [...majors][0] : undefined;
+}
+
 async function upgrade(flags) {
   const projectDirectory = normalizeDirectory(
     flagString(flags, 'cwd', process.cwd())
@@ -409,6 +443,31 @@ async function upgrade(flags) {
       );
     }
   }
+  // SvelteKit 3 refuses svelte.config.js; its options move into the
+  // sveltekit() call of vite.config.ts. A Kit 2 site keeps its configuration.
+  const svelteConfigPath = path.join(projectDirectory, 'svelte.config.js');
+  const viteConfigPath = path.join(projectDirectory, 'vite.config.ts');
+  let originalSvelteConfig;
+  let originalViteConfig;
+  let svelteConfigPlan = { status: 'none' };
+  if (
+    (await svelteKitMajor(manifest, projectDirectory)) === 3 &&
+    (await pathExists(svelteConfigPath))
+  ) {
+    originalSvelteConfig = await readFile(svelteConfigPath, 'utf8');
+    if (await pathExists(viteConfigPath)) {
+      originalViteConfig = await readFile(viteConfigPath, 'utf8');
+      svelteConfigPlan = planSvelteConfigMove({
+        svelteConfig: originalSvelteConfig,
+        viteConfig: originalViteConfig
+      });
+    } else {
+      svelteConfigPlan = {
+        status: 'refused',
+        reason: 'svelte.config.js cannot move: there is no vite.config.ts'
+      };
+    }
+  }
 
   console.log(
     `CarlinaCMS upgrade plan for ${manifest.name ?? projectDirectory}`
@@ -443,6 +502,15 @@ async function upgrade(flags) {
     }
   }
   for (const item of manualChanges) console.warn(`! ${item}`);
+  if (svelteConfigPlan.status === 'move') {
+    console.log(
+      `→ svelte.config.js -> vite.config.ts sveltekit(): ${svelteConfigPlan.options.join(', ')}`
+    );
+  } else if (svelteConfigPlan.status === 'refused') {
+    console.warn(
+      `! ${svelteConfigPlan.reason}. Move it into sveltekit({...}) in vite.config.ts by hand.`
+    );
+  }
   if (recipeRefresh.files.length > 0) {
     console.log(
       `! ${recipeRefresh.files.length} recorded recipe file${
@@ -518,9 +586,10 @@ async function upgrade(flags) {
     }
     const unrestored = [];
     for (const file of writtenFiles) {
-      await replaceFile(file.absolutePath, file.original).catch(() =>
-        unrestored.push(file.path)
-      );
+      const restore = file.removed
+        ? writeFile(file.absolutePath, file.original, 'utf8')
+        : replaceFile(file.absolutePath, file.original);
+      await restore.catch(() => unrestored.push(file.path));
     }
     if (unrestored.length) {
       throw new Error(
@@ -540,6 +609,21 @@ async function upgrade(flags) {
     for (const file of rewrittenFiles) {
       await replaceFile(file.absolutePath, file.payload);
       writtenFiles.push(file);
+    }
+    if (svelteConfigPlan.status === 'move') {
+      await replaceFile(viteConfigPath, svelteConfigPlan.viteConfig);
+      writtenFiles.push({
+        absolutePath: viteConfigPath,
+        path: 'vite.config.ts',
+        original: originalViteConfig
+      });
+      await rm(svelteConfigPath);
+      writtenFiles.push({
+        absolutePath: svelteConfigPath,
+        path: 'svelte.config.js',
+        original: originalSvelteConfig,
+        removed: true
+      });
     }
   } catch (cause) {
     await restoreDeclarations();
@@ -597,6 +681,7 @@ async function upgrade(flags) {
     for (const item of manualChanges) console.warn(`! ${item}`);
     process.exitCode = 1;
   }
+  if (svelteConfigPlan.status === 'refused') process.exitCode = 1;
   if (!report.ok) process.exitCode = 1;
 }
 
@@ -1533,7 +1618,9 @@ Usage:
 Safety:
   upgrade also rewrites site imports of modules that moved between packages,
   for a target at or after this CLI's own release; run it again after
-  installing a new train so the new CLI applies its moves.
+  installing a new train so the new CLI applies its moves. On a SvelteKit 3
+  site it moves svelte.config.js into the sveltekit() call of vite.config.ts,
+  or refuses a configuration it cannot move mechanically.
   doctor and upgrade never mutate a database. migrate execute is a separate
   guarded action requiring an exact plan digest and database-bound backup
   receipt. users mutations run through the installation's audited maintenance

@@ -5,23 +5,14 @@
     "checkJs": false
   },
   "include": [
-    ".svelte-kit/ambient.d.ts",
-    ".svelte-kit/env.d.ts",
-    ".svelte-kit/non-ambient.d.ts",
-    ".svelte-kit/types/**/*.d.ts",
+    "node_modules/$app/types/env.d.ts",
     "src/**/*.ts",
     "src/**/*.svelte",
     "src/routes/.well-known/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
+    ".svelte-kit/types/**/*.d.ts",
     "*.ts"
   ],
-  "exclude": [
-    "node_modules",
-    "build",
-    "dist",
-    "drizzle",
-    "var",
-    ".platform-source"
-  ]
+  "exclude": ["build", "dist", "drizzle", "var", ".platform-source"]
 }

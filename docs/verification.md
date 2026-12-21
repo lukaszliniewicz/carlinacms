@@ -10,13 +10,16 @@ The [quality policy](quality-gates.md) governs static, browser and release gates
 | Changed scope | Required commands |
 | --- | --- |
 | Platform source | `pnpm quality:static`, focused regressions, `pnpm test` |
-| Package exports/dependencies/templates | `pnpm packages:verify`, `pnpm starter:verify` |
+| Package exports/dependencies/templates | `pnpm packages:verify`, `pnpm starter:verify`, `pnpm starter:verify:kit2` |
 | Reference integration | `pnpm reference:verify` (schema drift, check, test, build, server chunk imports) |
 | CRM/Consent/Booking/Payments/Stripe/Calendar profiles | Matching `pnpm starter:verify:<profile>` |
 | Recipe public routes (booking page, payment, returns, Stripe webhook, privacy submit, abuse challenge) | `pnpm vitest run tests/unit/recipe-route-` (part of `pnpm test`), then the matching profile verifier |
 | Complete default release preparation | `pnpm release:verify` plus affected optional/domain commands |
 
 Supported profile commands match [recipes and creation profiles](architecture/creation-profiles.md).
+`pnpm starter:verify:kit2` builds the packed starter as a SvelteKit 2.70.1 site
+with adapter-node 5.5.7, proving the packages on the other major of their peer
+range.
 `pnpm starter:verify` also builds every former profile by `carlinacms add`ing
 its recipes one at a time (and the full one in reverse order) and requires the
 tree to equal direct `create --with` output, with `doctor`'s recipe check
