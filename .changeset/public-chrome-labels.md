@@ -1,6 +1,7 @@
 ---
 '@carlinacms/core': minor
 '@carlinacms/sveltekit': minor
+'@carlinacms/cli': patch
 ---
 
 The interface messages gain the public chrome labels a site needs in every
@@ -18,6 +19,10 @@ suffix.
 the page's language. Labels passed to `ContentRenderer` still take precedence,
 so a body rendered through `EditableRichText` now follows the page's language
 too.
+
+Sites created from the CLI template label their header, skip link and theme
+toggle from the page's messages, and their locale layout calls
+`setContentRendererMessages`.
 
 A stored message catalogue that lacks a key the engine added later takes the
 built-in text for that key instead of failing the page, as module messages

@@ -643,7 +643,7 @@
       },
       {
         "path": "packages/cms-cli/template/site/src/lib/site/components/SiteHeader.svelte",
-        "line": 79,
+        "line": 87,
         "directive": "eslint-disable svelte/no-navigation-without-resolve -- Internal paths use resolve; external and fragment navigation retains its destination. -->",
         "followingSource": "        <a\n          href={item.href.startsWith('/') && !item.href.startsWith('//')\n            ? cmsPath(item.href)"
       }
