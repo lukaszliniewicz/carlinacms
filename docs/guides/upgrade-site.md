@@ -313,19 +313,22 @@ pnpm add @opentelemetry/api
 ```
 
 `sv migrate` refuses a project whose `@sveltejs/kit` is in `dependencies`, so
-move it to `devDependencies` first. A deployment that installs without
-devDependencies lists it in `dependencies` instead, because the server needs
-it at runtime. adapter-node 6 imports `@opentelemetry/api`, an optional peer
-of SvelteKit, so the site declares it too.
+move it to `devDependencies` first. adapter-node 6 bundles devDependencies
+into the server build and leaves only the site's `dependencies` external, so a
+production install without devDependencies still runs the server; step 8
+checks that. The server build imports `@opentelemetry/api`, an optional peer
+of SvelteKit, so the site declares it in `dependencies`.
 
 Remove a `cookie` override pinned to 0.6 or 0.7 from `pnpm-workspace.yaml` or
 `package.json`. SvelteKit 3 needs `cookie` 2 and an override forces the older
 version into the whole install. A dependency that still asks for an older
 `cookie` gets its own copy under pnpm without one.
 
-adapter-node 6 reads the origin from the request, or from `paths.origin` when
-the site sets it, and ignores `ORIGIN`. CarlinaCMS and Better Auth still read
-`ORIGIN`, so keep it in the environment.
+adapter-node 6 takes the request origin from `ORIGIN` as before, or from
+`PROTOCOL_HEADER` and `HOST_HEADER` when `ORIGIN` is unset. A `paths.origin` in
+the SvelteKit configuration takes precedence, and the adapter then ignores
+`ORIGIN` with a warning. CarlinaCMS and Better Auth read `ORIGIN` too, so keep
+the origin there rather than in `paths.origin`.
 
 ### 2. `carlinacms upgrade`
 
