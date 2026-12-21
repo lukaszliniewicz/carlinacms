@@ -121,6 +121,66 @@ export default {
     );
   });
 
+  it('keeps its offsets past an emoji in a comment', () => {
+    const result = moved(
+      `import adapter from '@sveltejs/adapter-node';
+
+export default {
+  kit: { adapter: adapter() }
+};
+`,
+      `import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
+
+// Ship it 🚀
+export default defineConfig({
+  plugins: [sveltekit()]
+});
+`
+    );
+    expect(result).toContain('plugins: [sveltekit({');
+    expect(result).toContain('// Ship it 🚀');
+  });
+
+  it('refuses a quoted string continued over several lines', () => {
+    const plan = planSvelteConfigMove({
+      svelteConfig: `export default {
+  kit: {
+    version: { name: 'release-\\
+    candidate' }
+  }
+};
+`,
+      viteConfig
+    });
+    expect(plan).toMatchObject({ status: 'refused' });
+    expect(plan.status === 'refused' && plan.reason).toContain(
+      'string over several lines'
+    );
+  });
+
+  it('refuses a sveltekit() argument that is more than one object literal', () => {
+    const plan = planSvelteConfigMove({
+      svelteConfig: `import adapter from '@sveltejs/adapter-node';
+
+export default {
+  kit: { adapter: adapter() }
+};
+`,
+      viteConfig: `import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [sveltekit({ options: { inspector: true } }.options)]
+});
+`
+    });
+    expect(plan).toMatchObject({ status: 'refused' });
+    expect(plan.status === 'refused' && plan.reason).toContain(
+      'other than an object literal'
+    );
+  });
+
   it('refuses vitePlugin, which SvelteKit 3 removed', () => {
     const plan = planSvelteConfigMove({
       svelteConfig: `export default {

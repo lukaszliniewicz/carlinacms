@@ -1062,7 +1062,10 @@ export const GET: RequestHandler = () => ${handler}();
       );
       await writeFile(
         path.join(projectDirectory, 'package.json'),
-        `${JSON.stringify({ imports: { '#lib/*': './src/lib/*' } })}\n`
+        `${JSON.stringify({
+          devDependencies: { '@sveltejs/kit': '3.5.3' },
+          imports: { '#lib/*': './src/lib/*' }
+        })}\n`
       );
       await writeFile(
         path.join(projectDirectory, '.carlinacms-profile.json'),
@@ -1194,6 +1197,67 @@ export const GET: RequestHandler = () => ${handler}();
           missingImports: ['package.json "imports" has no "#lib/*"']
         }
       ]);
+    } finally {
+      await rm(temporaryRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('holds back a mount that imports a SvelteKit 3 module until the site runs SvelteKit 3', async () => {
+    const temporaryRoot = await mkdtemp(
+      path.join(tmpdir(), 'carlinacms-profile-kit-test-')
+    );
+    const packageDirectory = path.join(temporaryRoot, 'package');
+    const projectDirectory = path.join(temporaryRoot, 'site');
+    const templateRoot = path.join(packageDirectory, 'template', 'site');
+    const mountPath = 'src/routes/robots.txt/+server.ts';
+    const site = (kit: string) =>
+      writeFile(
+        path.join(projectDirectory, 'package.json'),
+        `${JSON.stringify({
+          devDependencies: { '@sveltejs/kit': kit },
+          imports: { '#lib/*': './src/lib/*' }
+        })}\n`
+      );
+    try {
+      for (const root of [templateRoot, projectDirectory]) {
+        await mkdir(path.dirname(path.join(root, mountPath)), {
+          recursive: true
+        });
+        await writeFile(path.join(root, mountPath), 'export {};\n');
+      }
+      await adoptProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.0.0',
+        apply: true
+      });
+      await writeFile(
+        path.join(templateRoot, mountPath),
+        "import { PUBLIC_SITE_URL } from '$app/env/public';\nexport const GET = () => new Response(PUBLIC_SITE_URL);\n"
+      );
+
+      await site('^2.70.1');
+      const held = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(held.changed).toEqual([]);
+      expect(held.blocked).toEqual([
+        {
+          path: mountPath,
+          missingImports: ['$app/env/public (SvelteKit 3)']
+        }
+      ]);
+
+      await site('3.5.3');
+      const released = await syncProfile({
+        projectDirectory,
+        packageDirectory,
+        release: '1.1.0'
+      });
+      expect(released.changed).toEqual([mountPath]);
+      expect(released.blocked).toEqual([]);
     } finally {
       await rm(temporaryRoot, { recursive: true, force: true });
     }

@@ -11,6 +11,7 @@ import {
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
+import { svelteKitMajor } from './sveltekit-major.mjs';
 
 export const PROFILE_STATE_FILE = '.carlinacms-profile.json';
 const DEFAULT_PROFILE_ID = 'default-editorial';
@@ -136,17 +137,28 @@ function libCandidates(specifier) {
 
 // Reported in place of a module when the site cannot resolve `#lib` at all.
 const UNMAPPED_LIB = 'package.json "imports" has no "#lib/*"';
+// SvelteKit 3 modules that SvelteKit 2 does not have.
+const KIT_THREE_IMPORT =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\$app\/env(?:\/(?:public|private))?)['"]/g;
 
-/** Whether the site's `package.json` maps `#lib/*`, as the template's does. */
-async function mapsLibImports(projectDirectory) {
+/** The site's `package.json`, or an empty object when it cannot be read. */
+async function siteManifest(projectDirectory) {
   try {
-    const manifest = JSON.parse(
-      await readFile(path.join(projectDirectory, 'package.json'), 'utf8')
+    return (
+      JSON.parse(
+        await readFile(path.join(projectDirectory, 'package.json'), 'utf8')
+      ) ?? {}
     );
-    return Boolean(manifest?.imports?.['#lib/*']);
   } catch {
-    return false;
+    return {};
   }
+}
+
+/** The SvelteKit 3 modules a mount imports, which a site on 2 lacks. */
+function kitThreeImports(payload) {
+  return [...payload.matchAll(KIT_THREE_IMPORT)].map(
+    ([, specifier]) => `${specifier} (SvelteKit 3)`
+  );
 }
 
 /**
@@ -262,8 +274,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
    * A new or updated mount that imports a site module through `$lib` or
    * `#lib` is held back as `blocked` while the site lacks that module and the
    * profile does not provide it, or, for `#lib`, while the site's
-   * `package.json` has no `#lib/*` import map, so a sync never writes a file
-   * the site cannot build.
+   * `package.json` has no `#lib/*` import map. A mount that imports a
+   * SvelteKit 3 module waits until the site runs SvelteKit 3. A sync never
+   * writes a file the site cannot build.
    */
   const written = new Set(
     records
@@ -272,7 +285,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       )
       .map((record) => record.path)
   );
-  const libMapped = await mapsLibImports(projectDirectory);
+  const manifest = await siteManifest(projectDirectory);
+  const libMapped = Boolean(manifest.imports?.['#lib/*']);
+  const onKitThree = (await svelteKitMajor(manifest, projectDirectory)) === 3;
   // Holding back a `$lib` profile file can hold back the mounts importing it.
   let held;
   do {
@@ -281,12 +296,19 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       if (record.status !== 'new' && record.status !== 'update_available') {
         continue;
       }
-      const missingImports = await missingLibImports(
-        await readFile(path.join(templateRoot, record.path), 'utf8'),
-        projectDirectory,
-        written,
-        libMapped
+      const payload = await readFile(
+        path.join(templateRoot, record.path),
+        'utf8'
       );
+      const missingImports = [
+        ...(onKitThree ? [] : kitThreeImports(payload)),
+        ...(await missingLibImports(
+          payload,
+          projectDirectory,
+          written,
+          libMapped
+        ))
+      ];
       if (missingImports.length) {
         record.status = 'blocked';
         record.missingImports = missingImports;

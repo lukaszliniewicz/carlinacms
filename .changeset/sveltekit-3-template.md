@@ -17,7 +17,10 @@ site's configuration alone; it reads the major from a declared range only
 when the range admits one major, and otherwise from the installed copy.
 The profile mounts now import `#lib`, so `carlinacms profile sync` holds a
 mount back until the site's `package.json` maps `#lib/*`, and checks that the
-site modules it imports exist through either prefix.
+site modules it imports exist through either prefix. A mount that imports a
+SvelteKit 3 module such as `$app/env/public` waits until the site runs
+SvelteKit 3. When `upgrade` both rewrites imports in `svelte.config.js` or
+`vite.config.ts` and moves the configuration, the move keeps the rewrites.
 
 `createSiteHandle` reads the query string only outside prerendering, so a
 static tier build with a database configured prerenders instead of failing on

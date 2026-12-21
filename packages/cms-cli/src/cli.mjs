@@ -30,6 +30,7 @@ import {
 } from './profile-manager.mjs';
 import { planSiteModuleEngineUpdate } from './site-module-engine.mjs';
 import { planSvelteConfigMove } from './svelte-config-migration.mjs';
+import { svelteKitMajor } from './sveltekit-major.mjs';
 import {
   importMovesForTarget,
   planImportRewrites,
@@ -306,45 +307,6 @@ function migrationPlan(report, fromVersions, target) {
   };
 }
 
-// A version or range that admits one major only: `3.5.3`, `^3.5.3`, `~3.5`, `3.x`.
-const SINGLE_MAJOR_RANGE =
-  /^(?:[\^~=]|v)?(\d+)(?:\.(?:\d+|[xX*])){0,2}(?:-[\w.]+)?$/u;
-
-/**
- * The site's SvelteKit major: the one its manifest declares, since that is
- * what `--apply` installs, and otherwise its installed copy. Only a
- * declaration whose every `||` alternative admits one and the same major
- * decides: `^2.70.1 || ^3`, `<3` or `>=2` defer to the installed copy, and
- * with nothing installed there is no answer.
- */
-async function svelteKitMajor(manifest, projectDirectory) {
-  const declared = ['dependencies', 'devDependencies', 'peerDependencies']
-    .map((section) => manifest[section]?.['@sveltejs/kit'])
-    .find(Boolean);
-  const alternatives = String(declared ?? '')
-    .split('||')
-    .map((range) => range.trim().match(SINGLE_MAJOR_RANGE));
-  const majors = new Set(
-    alternatives.filter(Boolean).map((match) => Number(match[1]))
-  );
-  if (alternatives.every(Boolean) && majors.size === 1) {
-    return [...majors][0];
-  }
-  const installed = path.join(
-    projectDirectory,
-    'node_modules',
-    '@sveltejs',
-    'kit',
-    'package.json'
-  );
-  if (await pathExists(installed)) {
-    const version = JSON.parse(await readFile(installed, 'utf8')).version;
-    const major = Number.parseInt(String(version).split('.')[0], 10);
-    if (Number.isInteger(major)) return major;
-  }
-  return undefined;
-}
-
 async function upgrade(flags) {
   const projectDirectory = normalizeDirectory(
     flagString(flags, 'cwd', process.cwd())
@@ -460,12 +422,18 @@ async function upgrade(flags) {
     (await svelteKitMajor(manifest, projectDirectory)) === 3 &&
     (await pathExists(svelteConfigPath))
   ) {
+    // The move starts from the import rewrites this upgrade makes to either
+    // file, so it does not undo them; the originals stay for a rollback.
+    const rewritten = (absolutePath) =>
+      sourcePlan?.files.find(
+        (file) => file.absolutePath === absolutePath && file.changed
+      )?.payload;
     originalSvelteConfig = await readFile(svelteConfigPath, 'utf8');
     if (await pathExists(viteConfigPath)) {
       originalViteConfig = await readFile(viteConfigPath, 'utf8');
       svelteConfigPlan = planSvelteConfigMove({
-        svelteConfig: originalSvelteConfig,
-        viteConfig: originalViteConfig
+        svelteConfig: rewritten(svelteConfigPath) ?? originalSvelteConfig,
+        viteConfig: rewritten(viteConfigPath) ?? originalViteConfig
       });
     } else {
       svelteConfigPlan = {
@@ -591,7 +559,9 @@ async function upgrade(flags) {
       await replaceFile(siteModulePath, originalSiteModulePayload);
     }
     const unrestored = [];
-    for (const file of writtenFiles) {
+    // Newest first: a file rewritten and then removed is recreated before
+    // its rewrite is undone.
+    for (const file of [...writtenFiles].reverse()) {
       const restore = file.removed
         ? writeFile(file.absolutePath, file.original, 'utf8')
         : replaceFile(file.absolutePath, file.original);
@@ -767,9 +737,7 @@ async function profileCommand(positionals, flags) {
       console.log(
         `Held back ${result.blocked.length} update${
           result.blocked.length === 1 ? '' : 's'
-        } that import${
-          result.blocked.length === 1 ? 's' : ''
-        } site modules the site lacks: ${result.blocked
+        } the site cannot build yet: ${result.blocked
           .map(
             (record) => `${record.path} (${record.missingImports.join(', ')})`
           )

@@ -216,6 +216,55 @@ describe('carlinacms upgrade and the SvelteKit configuration', () => {
     }
   });
 
+  it('moves the configuration with the import rewrites of the same upgrade', async () => {
+    const moduleBefore = '@carlinacms/core/calendar-channel-capabilities';
+    const moduleAfter =
+      '@carlinacms/domain-contracts/calendar-channel-capabilities';
+    const { root, target } = await siteWithKit({
+      kit: '3.5.3',
+      svelteConfig: `import adapter from '@sveltejs/adapter-node';
+import { channelCapabilities } from '${moduleBefore}';
+
+export default {
+  kit: {
+    adapter: adapter(),
+    version: { name: String(channelCapabilities) }
+  }
+};
+`,
+      vite: `import { sveltekit } from '@sveltejs/kit/vite';
+import { defineConfig } from 'vite';
+import { calendarChannels } from '${moduleBefore}';
+
+export default defineConfig({
+  define: { CHANNELS: JSON.stringify(calendarChannels) },
+  plugins: [sveltekit()]
+});
+`
+    });
+    try {
+      // The closing doctor fails on the uninstalled domain-contracts package,
+      // which --no-install leaves out; the files are what this checks.
+      const result = await upgrade(target, '--apply').catch(
+        (error: { stdout: string }) => error
+      );
+      expect(result.stdout).toContain(
+        'svelte.config.js -> vite.config.ts sveltekit(): adapter, version'
+      );
+      const moved = await readFile(path.join(target, 'vite.config.ts'), 'utf8');
+      expect(moved).not.toContain(moduleBefore);
+      expect(moved).toContain(
+        `import { calendarChannels } from '${moduleAfter}';`
+      );
+      expect(moved).toContain(
+        `import { channelCapabilities } from '${moduleAfter}';`
+      );
+      expect(moved).toContain('version: { name: String(channelCapabilities) }');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('follows the declared SvelteKit major over a stale installed copy', async () => {
     const { root, target } = await siteWithKit({
       kit: '3.5.3',

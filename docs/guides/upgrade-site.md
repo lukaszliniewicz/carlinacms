@@ -361,7 +361,7 @@ prompt; commit between tasks when the repository allows it.
 | `package-json` | Moves Kit to `devDependencies` and adapter-node to 6, and runs `tsconfig` and `svelte-config` with them | A `svelte.config.js` with spread syntax stops it: move that configuration by hand first |
 | `tsconfig` | Extends `$app/tsconfig`, sets `types: ["$app/types", "node"]` and an explicit include list | Keep the files the site checks, such as `scripts` and `tests`, in the include or in a quality tsconfig |
 | `svelte-config` | Writes the config into `sveltekit({...})` and deletes `svelte.config.js` | Skip it when `carlinacms upgrade` moved the file |
-| `environment` | Writes `src/env.ts` with `defineEnvVars` for the `$env/dynamic/public` variables, and `$app/environment` becomes `$app/env` | Give a required variable a schema; without one, `undefined` and an empty string are accepted |
+| `environment` | Writes `src/env.ts` with `defineEnvVars` for the `$env/dynamic/public` variables, and `$app/environment` becomes `$app/env` | Without a schema a variable must be set, though an empty string passes; an optional one needs a schema that accepts `undefined` |
 | `paths` | Rewrites `resolve('/x')` to a route ID | A computed path is not a route ID: see `cmsPath` below |
 | `external-redirects` | Adds `{ external: true }` to `redirect()` calls with a literal external URL | It cannot see a URL built at runtime: review each redirect |
 | `shallow-routing`, `params`, `imports`, `app-state` | Move `pushState`/`replaceState`, parameter matchers, moved SvelteKit APIs and `$app/stores` | Nothing to do when the site uses none of them |
@@ -384,10 +384,15 @@ warns about on every command. The supported form is a subpath import in
 A subpath import carries the file extension: `#lib/site/auth.ts`,
 `#lib/site/Component.svelte`. Add a bare `#lib` entry only if something imports
 `src/lib/index`. Vite resolves the map under SvelteKit 2 as well, so a site can
-make this move before the Kit one. The recipes and the profile mounts in this
-release import `#lib`, so a site adds the map before it adds a recipe or runs
-`carlinacms profile sync`, which holds back a `#lib` mount until the map is
-there.
+make this move before the Kit one. A site still on SvelteKit 2 also sets
+`"allowImportingTsExtensions": true` and `"noEmit": true` in its own
+`tsconfig.json`: SvelteKit 3's generated configuration has both, SvelteKit 2's
+does not, and the type check otherwise reports TS5097 for every `.ts`
+specifier. The recipes and the profile mounts in this release import `#lib`, so
+a site adds the map before it adds a recipe or runs `carlinacms profile sync`,
+which holds back a `#lib` mount until the map is there. Mounts that import
+SvelteKit 3 modules such as `$app/env/public` wait until the site runs
+SvelteKit 3.
 
 ### 5. `$app/env/public` and `defineEnvVars`
 
@@ -407,8 +412,12 @@ export const variables = defineEnvVars({
 ```
 
 and import it by name: `import { PUBLIC_SITE_URL } from '$app/env/public'`.
-Without a schema a variable may be missing or empty; add one where the value
-is required. `$app/environment` is `$app/env` in SvelteKit 3.
+Without a schema a variable must be set when the server starts, though an
+empty string passes. The schema above, which returns its input, makes
+`PUBLIC_SITE_URL` optional, since the engine falls back to `ORIGIN` and then to
+the request origin. A variable the site cannot run without needs a schema that
+rejects `undefined` and the empty string. `$app/environment` is `$app/env` in
+SvelteKit 3.
 
 ### 6. Computed links: `cmsPath`
 
@@ -440,7 +449,11 @@ that redirect to a payment provider already use the engine's wrapper.
 adapter-node 6 bundles devDependencies and Svelte libraries and leaves the
 site's `dependencies` external. A bundled package can still leave one of its own
 imports external, and that import resolves in a workspace checkout but not in a
-production install. After `pnpm build`:
+production install. A site created before 0.14 has neither the check nor its
+script: copy `scripts/verify-server-chunks.mjs` from
+`node_modules/@carlinacms/cli/template/site/scripts/` and add
+`"verify:server-chunks": "node scripts/verify-server-chunks.mjs"` to its
+`package.json` scripts. After `pnpm build`:
 
 ```sh
 pnpm verify:server-chunks

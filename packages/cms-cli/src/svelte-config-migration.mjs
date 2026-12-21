@@ -92,7 +92,7 @@ function blankTemplate(source, index) {
   while (cursor < source.length) {
     const character = source[cursor];
     if (character === '\\') {
-      result += source.slice(cursor, cursor + 2).replace(/[^\n]/gu, ' ');
+      result += source.slice(cursor, cursor + 2).replace(/[^\n]/g, ' ');
       cursor += 2;
       continue;
     }
@@ -123,7 +123,7 @@ function withoutComments(source) {
     }
     const afterComment = skipComment(source, index);
     if (afterComment !== index) {
-      result += source.slice(index, afterComment).replace(/[^\n]/gu, ' ');
+      result += source.slice(index, afterComment).replace(/[^\n]/g, ' ');
       index = afterComment;
       continue;
     }
@@ -144,14 +144,17 @@ function withComma(text) {
   return `${text.slice(0, code.length)},${text.slice(code.length)}`;
 }
 
-/** Whether `text` holds a template literal that spans lines. */
-function hasMultilineTemplate(text) {
+/**
+ * Whether `text` holds a string that spans lines: a template literal, or a
+ * quoted string continued with a backslash. Re-indenting would change either.
+ */
+function hasMultilineString(text) {
   let index = 0;
   while (index < text.length) {
     const character = text[index];
     if (character === "'" || character === '"' || character === '`') {
       const end = skipString(text, index);
-      if (character === '`' && text.slice(index, end).includes('\n')) {
+      if (text.slice(index, end).includes('\n')) {
         return true;
       }
       index = end;
@@ -165,6 +168,8 @@ function hasMultilineTemplate(text) {
 /**
  * The source with comments and string contents blanked, offsets kept. The
  * code inside a template's substitutions stays, since it can use an import.
+ * Blanking goes by UTF-16 code unit, without the `u` flag, so an emoji keeps
+ * the two offsets it takes in the source.
  */
 function codeOnly(source) {
   let result = '';
@@ -179,13 +184,13 @@ function codeOnly(source) {
     }
     if (character === "'" || character === '"') {
       const end = skipString(source, index);
-      result += source.slice(index, end).replace(/[^\n]/gu, ' ');
+      result += source.slice(index, end).replace(/[^\n]/g, ' ');
       index = end;
       continue;
     }
     const afterComment = skipComment(source, index);
     if (afterComment !== index) {
-      result += source.slice(index, afterComment).replace(/[^\n]/gu, ' ');
+      result += source.slice(index, afterComment).replace(/[^\n]/g, ' ');
       index = afterComment;
       continue;
     }
@@ -465,11 +470,11 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
   if (moved.length === 0) {
     return { status: 'refused', reason: 'svelte.config.js moves no options' };
   }
-  if (moved.some((property) => hasMultilineTemplate(property.value))) {
+  if (moved.some((property) => hasMultilineString(property.value))) {
     return {
       status: 'refused',
       reason:
-        'svelte.config.js has a template literal over several lines, which moving would re-indent'
+        'svelte.config.js has a string over several lines, which moving would re-indent'
     };
   }
 
@@ -498,7 +503,16 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
   const argument = viteConfig.slice(open + 1, close);
   const existing = [];
   if (argument.trim()) {
-    if (!argument.trim().startsWith('{')) {
+    const objectOpen = open + 1 + argument.indexOf('{');
+    // `sveltekit({ ... }.options)` would merge into the wrong object.
+    if (
+      !argument.trim().startsWith('{') ||
+      withoutComments(
+        viteConfig.slice(skipBalanced(viteConfig, objectOpen, '{', '}'), close)
+      )
+        .trim()
+        .replace(/^,$/u, '')
+    ) {
       return {
         status: 'refused',
         reason:
@@ -506,10 +520,7 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
       };
     }
     try {
-      for (const text of objectProperties(
-        viteConfig,
-        open + 1 + argument.indexOf('{')
-      )) {
+      for (const text of objectProperties(viteConfig, objectOpen)) {
         existing.push(parseProperty(text));
       }
     } catch (cause) {
@@ -520,11 +531,11 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
       };
     }
   }
-  if (hasMultilineTemplate(argument)) {
+  if (hasMultilineString(argument)) {
     return {
       status: 'refused',
       reason:
-        'the sveltekit() options hold a template literal over several lines, which moving would re-indent'
+        'the sveltekit() options hold a string over several lines, which moving would re-indent'
     };
   }
   const duplicate = moved.find((property) =>
