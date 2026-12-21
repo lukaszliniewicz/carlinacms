@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhanceForm, type EnhanceSubmit } from '@carlinacms/sveltekit/forms';
   import { SvelteURLSearchParams, SvelteMap } from 'svelte/reactivity';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
@@ -433,7 +433,7 @@
   </div>
   <a
     class="button-secondary"
-    href={resolve(crmHref({ clearParty: true }) as `/${string}`)}
+    href={cmsPath(crmHref({ clearParty: true }) as `/${string}`)}
   >
     {t('newParty')}
   </a>
@@ -529,7 +529,7 @@
           <li>
             <a
               class={{ current: party.id === data.selected?.id }}
-              href={resolve(crmHref({ partyId: party.id }) as `/${string}`)}
+              href={cmsPath(crmHref({ partyId: party.id }) as `/${string}`)}
             >
               <span>
                 <strong>{party.displayName}</strong><small>
@@ -545,7 +545,7 @@
     </nav>
     {#if data.page?.nextCursor}<a
         class="button-secondary"
-        href={resolve(
+        href={cmsPath(
           crmHref({ cursor: data.page.nextCursor }) as `/${string}`
         )}
       >
@@ -577,7 +577,7 @@
             </p>
             {#if data.selected.canonicalPartyId}<a
                 class="button-secondary"
-                href={resolve(
+                href={cmsPath(
                   crmHref({
                     partyId: data.selected.canonicalPartyId
                   }) as `/${string}`
@@ -643,7 +643,7 @@
           </ol>
           {#if data.interactions?.nextCursor}<a
               class="button-secondary"
-              href={resolve(
+              href={cmsPath(
                 crmHref({
                   partyId: data.selected.id,
                   interactionCursor: data.interactions.nextCursor
@@ -1201,7 +1201,7 @@
             <ul>
               {#each form.data as candidate (candidate.id)}<li>
                   <a
-                    href={resolve(
+                    href={cmsPath(
                       crmHref({
                         partyId: candidate.id
                       }) as `/${string}`

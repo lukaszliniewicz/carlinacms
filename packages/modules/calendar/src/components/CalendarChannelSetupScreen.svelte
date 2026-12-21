@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import type { CalendarChannelSetupScreenData } from '../types';
   import { calendarAdminText } from './calendar-admin.text';
@@ -34,7 +34,7 @@
 </svelte:head>
 
 <main class="channel-setup" aria-labelledby="channel-setup-title">
-  <a class="back" href={resolve('/admin/calendar' as `/${string}`)}>
+  <a class="back" href={cmsPath('/admin/calendar' as `/${string}`)}>
     {t('setupBack')}
   </a>
 

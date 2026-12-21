@@ -490,7 +490,8 @@ describe('presentation contracts', () => {
       site: northstarSiteDefinition,
       primaryLocale: 'en',
       brand,
-      siteSeo
+      siteSeo,
+      siteUrl: 'https://northstar.example'
     });
     expect(metadata).toMatchObject({
       title: 'Make progress legible. · Northstar Notes',
@@ -509,7 +510,8 @@ describe('presentation contracts', () => {
       {
         site: northstarSiteDefinition,
         brand,
-        siteSeo
+        siteSeo,
+        siteUrl: 'https://northstar.example'
       }
     )['@graph'];
     expect(graph[0]).toMatchObject({
@@ -529,7 +531,8 @@ describe('presentation contracts', () => {
       primaryLocale: 'en',
       organization: {},
       brand,
-      siteSeo
+      siteSeo,
+      siteUrl: 'https://northstar.example'
     });
     expect(presentation.metadata).toEqual(metadata);
     expect(presentation.structuredData).toEqual(
@@ -540,7 +543,8 @@ describe('presentation contracts', () => {
         {
           site: northstarSiteDefinition,
           brand,
-          siteSeo
+          siteSeo,
+          siteUrl: 'https://northstar.example'
         }
       )
     );

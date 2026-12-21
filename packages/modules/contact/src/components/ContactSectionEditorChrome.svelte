@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import { ExternalLink, Info, Pencil, Save, X } from '@lucide/svelte';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {
@@ -114,8 +113,8 @@
       <p>{noticeText.description}</p>
     </div>
     {#if editorNotice.href.startsWith('/') && !editorNotice.href.startsWith('//')}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Only internal paths reach this branch and they use resolve(); the rule does not see through the Pathname assertion. -->
-      <a class="button-secondary" href={resolve(editorNotice.href as Pathname)}>
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Only internal paths reach this branch and they use cmsPath(); the rule does not see through the helper. -->
+      <a class="button-secondary" href={cmsPath(editorNotice.href)}>
         {noticeText.label}
         <ExternalLink aria-hidden="true" />
       </a>

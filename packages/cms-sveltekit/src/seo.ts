@@ -9,15 +9,15 @@ import {
   applySiteTitleTemplate,
   type SiteSeoPayload
 } from '@carlinacms/core/site-seo';
-import { env } from '$env/dynamic/public';
 
 export const localizedPath = (page: PageContent) =>
   page.href ?? `/${page.locale}${page.slug ? `/${page.slug}` : ''}`;
 
-export function absoluteUrl(
-  path: string,
-  siteUrl = env.PUBLIC_SITE_URL ?? 'http://127.0.0.1:5173'
-) {
+/**
+ * An absolute URL on the site. `siteUrl` is the site's canonical origin, from
+ * its own configuration.
+ */
+export function absoluteUrl(path: string, siteUrl: string) {
   return new URL(path, siteUrl).toString();
 }
 
@@ -40,6 +40,7 @@ export function resolveSeo(
     defaultSocialImage?: string;
     brand?: ResolvedBrandProfile;
     siteSeo?: SiteSeoPayload;
+    siteUrl: string;
   }
 ) {
   const alternates = Array.isArray(alternateInput)
@@ -86,24 +87,24 @@ export function resolveSeo(
         : publicLogo
           ? publicLogo.alt || page.h1
           : page.h1;
-  const canonical = absoluteUrl(localizedPath(page));
+  const canonical = absoluteUrl(localizedPath(page), options.siteUrl);
   return {
     title,
     description,
     socialTitle,
     socialDescription,
-    socialImage: absoluteUrl(socialImage),
+    socialImage: absoluteUrl(socialImage, options.siteUrl),
     socialImageAlt,
     canonical,
     alternates: variants.map((variant) => ({
       locale: variant.locale,
-      url: absoluteUrl(localizedPath(variant))
+      url: absoluteUrl(localizedPath(variant), options.siteUrl)
     })),
     // Compatibility for integrations still reading the old singular shape.
     alternate: alternates[0]
       ? {
           locale: alternates[0].locale,
-          url: absoluteUrl(localizedPath(alternates[0]))
+          url: absoluteUrl(localizedPath(alternates[0]), options.siteUrl)
         }
       : undefined,
     xDefault: variants.find(
@@ -114,7 +115,8 @@ export function resolveSeo(
             variants.find(
               (variant) => variant.locale === options.primaryLocale
             )!
-          )
+          ),
+          options.siteUrl
         )
       : undefined,
     noindex:
@@ -139,11 +141,12 @@ export function structuredData(
     locales?: readonly SiteLocale[];
     brand?: ResolvedBrandProfile;
     siteSeo?: SiteSeoPayload;
+    siteUrl: string;
   }
 ) {
   const locales = options.locales ?? [];
   const { site: siteDefinition } = options;
-  const site = env.PUBLIC_SITE_URL ?? 'http://127.0.0.1:5173';
+  const site = options.siteUrl;
   const canonical = absoluteUrl(localizedPath(page), site);
   const organizationName =
     organizationDetails.siteName ||
@@ -287,6 +290,7 @@ export interface SeoPresentationOptions {
   readonly locales?: readonly SiteLocale[];
   readonly brand?: ResolvedBrandProfile;
   readonly siteSeo?: SiteSeoPayload;
+  readonly siteUrl: string;
 }
 
 /**
@@ -305,7 +309,8 @@ export function resolveSeoPresentation(
       primaryLocale: options.primaryLocale,
       defaultSocialImage: options.defaultSocialImage,
       brand: options.brand,
-      siteSeo: options.siteSeo
+      siteSeo: options.siteSeo,
+      siteUrl: options.siteUrl
     }),
     structuredData: structuredData(
       page,
@@ -315,7 +320,8 @@ export function resolveSeoPresentation(
         site: options.site,
         locales: options.locales,
         brand: options.brand,
-        siteSeo: options.siteSeo
+        siteSeo: options.siteSeo,
+        siteUrl: options.siteUrl
       }
     )
   };

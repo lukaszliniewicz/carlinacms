@@ -64,12 +64,12 @@ the new package, so change those before building.
 
 The release that introduces `@carlinacms/domain-contracts` moves these:
 
-| Old import | New import |
-| --- | --- |
-| `@carlinacms/core/private-domain-capabilities`, data-subject retention names | `@carlinacms/core/data-subject-retention` |
-| `@carlinacms/core/private-domain-capabilities`, every other name | `@carlinacms/domain-contracts` |
-| `@carlinacms/core/calendar-channel-capabilities` | `@carlinacms/domain-contracts/calendar-channel-capabilities` |
-| CRM, Booking, Payments and Calendar names from `@carlinacms/core` | `@carlinacms/domain-contracts` |
+| Old import                                                                   | New import                                                   |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `@carlinacms/core/private-domain-capabilities`, data-subject retention names | `@carlinacms/core/data-subject-retention`                    |
+| `@carlinacms/core/private-domain-capabilities`, every other name             | `@carlinacms/domain-contracts`                               |
+| `@carlinacms/core/calendar-channel-capabilities`                             | `@carlinacms/domain-contracts/calendar-channel-capabilities` |
+| CRM, Booking, Payments and Calendar names from `@carlinacms/core`            | `@carlinacms/domain-contracts`                               |
 
 ## Thin-mount synchronization
 
@@ -296,6 +296,29 @@ move them before the site moves its `svelte` pin past 5.61:
   of `use:enhance={submit}`; it takes the same callback.
 
 `svelte-check` lists what remains once the site runs Svelte 5.62 or later.
+
+## SEO origin and package links (0.14.0)
+
+The SEO helpers in `@carlinacms/sveltekit/seo` no longer read
+`$env/dynamic/public`, so a site moving to SvelteKit 3 does not depend on that
+module in the packages.
+
+- `handleRobotsTxt` and `handleSitemapXml` take the origin as an argument and
+  otherwise read `PUBLIC_SITE_URL`, or `ORIGIN`, from the process
+  environment, which is where adapter-node reads them in production. A static-tier site, or any build
+  that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it, as the
+  template does: `handleRobotsTxt(env.PUBLIC_SITE_URL)` and
+  `handleSitemapXml(undefined, { siteUrl: env.PUBLIC_SITE_URL })`, since a
+  build's process environment does not include `.env` values.
+- `SeoHead` uses the request's origin when it is not given a `siteUrl`. A site
+  whose `PUBLIC_SITE_URL` differs from the address it answers on, or that
+  answers on several hosts, passes `siteUrl`, as the template's layout does,
+  so its canonical URLs match its sitemap.
+
+A site that calls `absoluteUrl`, `resolveSeo`,
+`structuredData` or `resolveSeoPresentation` directly passes its origin, which
+its type check will point out. A Booking `handoffTarget` must return a site
+path starting with a single `/`.
 
 ## Migration review
 

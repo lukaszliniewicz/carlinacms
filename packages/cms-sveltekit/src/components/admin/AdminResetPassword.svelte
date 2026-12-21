@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { page } from '$app/state';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
@@ -77,6 +77,6 @@
     <p class="form-status" aria-live="polite">{message}</p>
   </form>
   {#if completed}
-    <a class="auth-link" href={resolve('/admin/login')}>{t('signIn')}</a>
+    <a class="auth-link" href={cmsPath('/admin/login')}>{t('signIn')}</a>
   {/if}
 </AdminAuthShell>

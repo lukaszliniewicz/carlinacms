@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import {
     ArrowDown,
     ArrowUp,
@@ -1412,7 +1412,7 @@
                                 <p>{t('managedOriginalLinked')}</p>
                               </div>
                               {#if managedDefinition(sourceManaged)?.adminPath}<a
-                                  href={resolve(
+                                  href={cmsPath(
                                     managedDefinition(sourceManaged)
                                       ?.adminPath as `/${string}`
                                   )}
@@ -1463,7 +1463,7 @@
                               <p>{t('managedOriginalReadOnly')}</p>
                             </div>
                             {#if managedDefinition(sourceManaged)?.adminPath}<a
-                                href={resolve(
+                                href={cmsPath(
                                   managedDefinition(sourceManaged)
                                     ?.adminPath as `/${string}`
                                 )}
@@ -1535,7 +1535,7 @@
                                 </p>
                               </div>
                               {#if managedDefinition(targetManaged)?.adminPath}<a
-                                  href={resolve(
+                                  href={cmsPath(
                                     managedDefinition(targetManaged)
                                       ?.adminPath as `/${string}`
                                   )}
@@ -1686,7 +1686,7 @@
                               <p>{t('managedTranslationOnly')}</p>
                             </div>
                             {#if managedDefinition(orphanManaged)?.adminPath}<a
-                                href={resolve(
+                                href={cmsPath(
                                   managedDefinition(orphanManaged)
                                     ?.adminPath as `/${string}`
                                 )}

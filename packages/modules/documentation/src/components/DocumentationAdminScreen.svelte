@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import { pageEditorText } from '@carlinacms/sveltekit/components/admin/page-editor.text';
   import {
@@ -67,7 +67,7 @@
   </div>
   <a
     class="button-secondary"
-    href={resolve(
+    href={cmsPath(
       `/${data.primaryLocale}/${data.configuration.slug}` as `/${string}`
     )}
   >
@@ -322,7 +322,7 @@
                     </p>
                     <a
                       class="button-secondary"
-                      href={resolve(
+                      href={cmsPath(
                         (page.documentationHref
                           ? `${page.documentationHref}?edit=1${page.sourcePageId ? '&translate=1' : ''}`
                           : `/admin/edit/${page.locale}/${page.slug}${page.sourcePageId ? `?translation=1&target=${page.locale}` : ''}`) as `/${string}`
@@ -338,7 +338,7 @@
                     </a>
                     <a
                       class="admin-text-link"
-                      href={resolve(
+                      href={cmsPath(
                         `/admin/edit/${page.locale}/${page.slug}${page.sourcePageId ? `?translation=1&target=${page.locale}` : ''}` as `/${string}`
                       )}
                     >

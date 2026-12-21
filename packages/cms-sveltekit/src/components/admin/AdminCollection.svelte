@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { ArrowDown, ArrowUp, Plus } from '@lucide/svelte';
   import {
     currentInterfaceLanguage,
@@ -82,7 +82,7 @@
   {#if data.locale === data.primaryLocale}
     <a
       class="button-primary"
-      href={resolve(
+      href={cmsPath(
         `/admin/collections/${data.collection.id}/new` as `/${string}`
       )}
     >
@@ -132,7 +132,7 @@
         <li>
           <div class="collection-record-main">
             <a
-              href={resolve(
+              href={cmsPath(
                 `/admin/collections/${data.collection.id}/${record.id}` as `/${string}`
               )}
             >

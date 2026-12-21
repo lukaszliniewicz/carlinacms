@@ -315,7 +315,7 @@ describe('normal-page unpublish administration', () => {
       '(data.canPublish ?? data.isAdmin) && target.isLive'
     );
     expect(list).toContain("pageEditor('unpublishConfirm'");
-    expect(list).toContain("href={resolve('/admin/navigation')}");
+    expect(list).toContain("href={cmsPath('/admin/navigation')}");
     // The editor's unpublish behaviour (blocked while edits are unsaved, in
     // flight or in conflict; the version and live state it adopts) is
     // exercised in page-editor-lifecycle.test.ts.

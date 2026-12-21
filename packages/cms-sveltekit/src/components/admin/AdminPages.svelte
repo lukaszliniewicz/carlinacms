@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import {
@@ -244,14 +244,14 @@
               </p>
               <div class="paired-actions">
                 <a
-                  href={resolve(
+                  href={cmsPath(
                     `${localizedPath(source)}?edit=1` as `/${string}`
                   )}
                 >
                   {t('editOnPage')}
                 </a>
                 <a
-                  href={resolve(
+                  href={cmsPath(
                     `/admin/edit/${source.locale}/${source.slug || '_home'}` as `/${string}`
                   )}
                 >
@@ -259,7 +259,7 @@
                 </a>
                 {#if target}
                   <a
-                    href={resolve(
+                    href={cmsPath(
                       `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1&target=${target.locale}` as `/${string}`
                     )}
                   >
@@ -285,7 +285,7 @@
                   </button>
                   {#if data.isAdmin}<a
                       class="button-secondary"
-                      href={resolve('/admin/navigation')}
+                      href={cmsPath('/admin/navigation')}
                     >
                       {pageEditor('reviewNavigation')}
                     </a>{/if}
@@ -323,14 +323,14 @@
                 </p>
                 <div class="paired-actions">
                   <a
-                    href={resolve(
+                    href={cmsPath(
                       `${localizedPath(target)}?edit=1&target=${target.locale}` as `/${string}`
                     )}
                   >
                     {t('editOnPage')}
                   </a>
                   <a
-                    href={resolve(
+                    href={cmsPath(
                       `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1&target=${target.locale}` as `/${string}`
                     )}
                   >
@@ -355,7 +355,7 @@
                     </button>
                     {#if data.isAdmin}<a
                         class="button-secondary"
-                        href={resolve('/admin/navigation')}
+                        href={cmsPath('/admin/navigation')}
                       >
                         {pageEditor('reviewNavigation')}
                       </a>{/if}

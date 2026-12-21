@@ -11,6 +11,7 @@ import {
 import { readSiteSeoSettings } from '@carlinacms/sveltekit/server/presentation-service';
 import { getServerApplicationRuntime } from '@carlinacms/sveltekit/server/application-runtime';
 import { absoluteUrl, localizedPath } from '@carlinacms/sveltekit/seo';
+import { publicSiteOrigin } from '@carlinacms/sveltekit/server/public-origin';
 
 const escapeXml = (value: string) =>
   value.replace(
@@ -35,7 +36,7 @@ type SitemapDocumentOptions = {
    * locale variants as hreflang alternates. Useful for split sitemaps.
    */
   includedLocales?: readonly string[];
-  siteUrl?: string;
+  siteUrl: string;
 };
 
 const normalizedLastModified = (value?: string) => {
@@ -179,7 +180,7 @@ export function buildSitemapXml({
   return xml;
 }
 
-export async function handleRobotsTxt() {
+export async function handleRobotsTxt(siteUrl?: string) {
   const seo = await readSiteSeoSettings();
   const indexingEnabled =
     process.env.STAGING_NOINDEX !== 'true' &&
@@ -193,7 +194,7 @@ export async function handleRobotsTxt() {
     ? 'User-agent: *\n' +
       'Allow: /\n' +
       'Disallow: /admin/\n' +
-      `Sitemap: ${absoluteUrl('/sitemap.xml')}\n`
+      `Sitemap: ${absoluteUrl('/sitemap.xml', publicSiteOrigin(siteUrl))}\n`
     : 'User-agent: *\nDisallow: /\n';
   return new Response(body, {
     headers: {
@@ -207,7 +208,11 @@ export async function handleRobotsTxt() {
 }
 
 export async function handleSitemapXml(
-  runtime: ApplicationRuntime = getServerApplicationRuntime()
+  runtime: ApplicationRuntime = getServerApplicationRuntime(),
+  options: {
+    /** The site's canonical origin, for the sitemap's absolute URLs. */
+    siteUrl?: string;
+  } = {}
 ) {
   const [configuration, locales, seo] = await Promise.all([
     getSiteConfiguration(),
@@ -233,7 +238,8 @@ export async function handleSitemapXml(
     pages,
     locales,
     primaryLocale: configuration.primaryLocale,
-    moduleEntries: indexingEnabled ? moduleEntries : []
+    moduleEntries: indexingEnabled ? moduleEntries : [],
+    siteUrl: publicSiteOrigin(options.siteUrl)
   });
   return new Response(xml, {
     headers: {

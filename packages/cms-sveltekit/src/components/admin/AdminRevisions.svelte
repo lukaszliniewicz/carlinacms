@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '../../forms';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { Eye, History, RotateCcw } from '@lucide/svelte';
   import type { PageContent } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
@@ -85,7 +85,7 @@
   </div>
   <a
     class="button-secondary"
-    href={resolve(
+    href={cmsPath(
       `/admin/edit/${data.page.locale}/${data.page.slug || '_home'}` as `/${string}`
     )}
   >

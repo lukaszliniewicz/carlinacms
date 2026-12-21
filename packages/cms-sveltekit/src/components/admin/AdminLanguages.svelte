@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '../../forms';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import {
     useInterfaceFormat,
     useInterfaceText,
@@ -131,7 +131,7 @@
           </h2>
           <p>{t('messagesIntroduction')}</p>
         </div>
-        <a class="text-button" href={resolve('/admin/languages')}>
+        <a class="text-button" href={cmsPath('/admin/languages')}>
           {t('closeMessages')}
         </a>
       </div>
@@ -238,7 +238,7 @@
                     })
                   : t('messages')}
                 <a
-                  href={resolve(
+                  href={cmsPath(
                     `/admin/languages?messages=${locale.code}#messages` as `/${string}`
                   )}
                 >
@@ -252,7 +252,7 @@
               >
                 {t('navigation')}
                 <a
-                  href={resolve(
+                  href={cmsPath(
                     `/admin/navigation?target=${locale.code}` as `/${string}`
                   )}
                 >
@@ -279,7 +279,7 @@
                 )
               })}
               <a
-                href={resolve(
+                href={cmsPath(
                   `/admin/pages?target=${locale.code}` as `/${string}`
                 )}
               >

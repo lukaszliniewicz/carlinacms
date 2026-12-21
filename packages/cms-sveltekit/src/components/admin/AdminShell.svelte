@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import type { AdminNavigationItem } from '@carlinacms/sveltekit/admin/profile';
   import {
@@ -201,7 +201,7 @@
   };
   const signOut = async () => {
     await authClient.signOut();
-    await goto(resolve('/admin/login'));
+    await goto(cmsPath('/admin/login'));
   };
 </script>
 
@@ -213,7 +213,7 @@
 <div class="admin-frame" lang={format.language}>
   <header class="admin-topbar">
     <div class="admin-brand-group">
-      <a href={resolve('/admin')} class="admin-brand">
+      <a href={cmsPath('/admin')} class="admin-brand">
         {#if brand?.logo}
           <img
             src={brand.logo.path}
@@ -281,10 +281,10 @@
         {#each visibleNavigation as item (item.id)}
           {const ItemIcon = $derived(itemIcon(item.icon))}
           <li>
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); configured external destinations are preserved. -->
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
             <a
               href={item.href.startsWith('/') && !item.href.startsWith('//')
-                ? resolve(item.href as `/${string}`)
+                ? cmsPath(item.href as `/${string}`)
                 : item.href}
               onclick={closeMobileNavigation}
               title={collapsed ? itemLabel(item) : undefined}
@@ -301,7 +301,7 @@
     <div class="admin-sidebar-footer">
       <a
         class="admin-site-link"
-        href={resolve('/')}
+        href={cmsPath('/')}
         data-sveltekit-reload
         title={collapsed ? t('backToWebsite') : undefined}
       >

@@ -14,7 +14,7 @@
 
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../kit-compat';
   import {
     Check,
     Cloud,
@@ -191,7 +191,7 @@
   <div class="inline-editor-actions">
     {#if !previewing}
       {#if alternateHref}<a
-          href={resolve(`${alternateHref}?edit=1` as `/${string}`)}
+          href={cmsPath(`${alternateHref}?edit=1` as `/${string}`)}
           data-sveltekit-reload
         >
           <Languages aria-hidden="true" />{format.languageName(
@@ -201,7 +201,7 @@
         </a>{/if}
       {#if translationHref}<a
           class={{ 'translation-view-active': translationMode }}
-          href={resolve(
+          href={cmsPath(
             (translationMode
               ? `${exitHref}?edit=1#main-content`
               : translationHref) as `/${string}`
@@ -233,10 +233,10 @@
           )}{:else}<Eye aria-hidden="true" />{t('preview')}{/if}
       </button>{/if}
     {#if !previewing}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom editor destinations may be external; internal destinations use resolve(). -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom editor destinations may be external; internal destinations use cmsPath(). -->
       <a
         href={fullEditorHref.startsWith('/') && !fullEditorHref.startsWith('//')
-          ? resolve(fullEditorHref as `/${string}`)
+          ? cmsPath(fullEditorHref as `/${string}`)
           : fullEditorHref}
         data-sveltekit-reload
       >
@@ -261,7 +261,7 @@
       </button>{/if}
     <a
       class="inline-editor-exit"
-      href={resolve(`${exitHref}?edit=0` as `/${string}`)}
+      href={cmsPath(`${exitHref}?edit=0` as `/${string}`)}
       data-sveltekit-reload
     >
       <X aria-hidden="true" /><span class="visually-hidden">

@@ -1,4 +1,4 @@
-import type { BeforeNavigate } from '@sveltejs/kit';
+import type { BeforeNavigate } from '../kit-compat';
 import {
   mergeEditorIssues,
   noEditorIssues,

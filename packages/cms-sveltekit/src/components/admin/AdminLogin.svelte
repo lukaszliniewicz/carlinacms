@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import { serverCode } from '@carlinacms/sveltekit/i18n/server-text';
   import {
@@ -38,7 +38,7 @@
         (result.data as { twoFactorRedirect?: boolean } | null)
           ?.twoFactorRedirect
       ) {
-        await goto(resolve('/admin/two-factor'));
+        await goto(cmsPath('/admin/two-factor'));
         return;
       }
       const current = await authClient.getSession();
@@ -46,7 +46,7 @@
         message = t('sessionNotStarted');
         return;
       }
-      window.location.assign(resolve('/admin'));
+      window.location.assign(cmsPath('/admin'));
     } catch {
       message = t('signInUnreachable');
     } finally {
@@ -91,7 +91,7 @@
       {busy ? t('signingIn') : t('signIn')}
     </button>
   </form>
-  <a class="auth-link" href={resolve('/admin/forgot-password')}>
+  <a class="auth-link" href={cmsPath('/admin/forgot-password')}>
     {t('forgotPassword')}
   </a>
 </AdminAuthShell>

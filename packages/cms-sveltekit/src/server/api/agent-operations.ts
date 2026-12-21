@@ -77,6 +77,7 @@ import {
 } from '@carlinacms/sveltekit/server/content/page-blocks';
 import { structuredReferenceValues } from '@carlinacms/core/editable-surfaces';
 import { findFirstMissingReference } from '@carlinacms/sveltekit/server/references';
+import { publicSiteOrigin } from '@carlinacms/sveltekit/server/public-origin';
 import { readPageSchedule } from '@carlinacms/sveltekit/server/content/page-schedule-service';
 
 export type PageListInput = {
@@ -893,7 +894,8 @@ export async function previewApiPageSeo(
   pageId: string,
   decoratePage?: PageDecorator,
   loadSeoContext?: PageSeoContextLoader,
-  source: 'draft' | 'published' = 'draft'
+  source: 'draft' | 'published' = 'draft',
+  siteUrl?: string
 ) {
   if (!db)
     return {
@@ -944,7 +946,8 @@ export async function previewApiPageSeo(
     organization: seoContext.organization,
     locales,
     brand: seoContext.brand,
-    siteSeo: seoContext.siteSeo
+    siteSeo: seoContext.siteSeo,
+    siteUrl: publicSiteOrigin(siteUrl)
   });
   const seo = presentation.metadata;
   const structuredText = structuredPlainText(

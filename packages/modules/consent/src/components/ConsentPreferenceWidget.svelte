@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import {
     CONSENT_PREFERENCE_BROWSER_FORM_FIELDS,
     CONSENT_PREFERENCE_FORM_FIELDS,
@@ -149,11 +149,11 @@
               )}
               value={purpose.notice.locale}
             />
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external and fragment destinations are preserved. -->
             <a
               href={purpose.notice.href.startsWith('/') &&
               !purpose.notice.href.startsWith('//')
-                ? resolve(purpose.notice.href as `/${string}`)
+                ? cmsPath(purpose.notice.href as `/${string}`)
                 : purpose.notice.href}
             >
               {message(purpose.notice.labelMessageKey)}
@@ -165,22 +165,22 @@
     {/if}
 
     <nav aria-label={message(messageKeys.linksLabel)}>
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external and fragment destinations are preserved. -->
       <a
         href={links.policy.href.startsWith('/') &&
         !links.policy.href.startsWith('//')
-          ? resolve(links.policy.href as `/${string}`)
+          ? cmsPath(links.policy.href as `/${string}`)
           : links.policy.href}
       >
         {message(links.policy.labelMessageKey)}
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {#if links.settings}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external and fragment destinations are preserved. -->
         <a
           href={links.settings.href.startsWith('/') &&
           !links.settings.href.startsWith('//')
-            ? resolve(links.settings.href as `/${string}`)
+            ? cmsPath(links.settings.href as `/${string}`)
             : links.settings.href}
         >
           {message(links.settings.labelMessageKey)}

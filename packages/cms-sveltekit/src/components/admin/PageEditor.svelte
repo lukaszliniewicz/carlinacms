@@ -1,7 +1,6 @@
 <script lang="ts">
   import { beforeNavigate, invalidateAll } from '$app/navigation';
-  import { resolve } from '$app/paths';
-  import type { Pathname } from '$app/types';
+  import { cmsPath } from '../../kit-compat';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type {
@@ -824,7 +823,7 @@
             )}{:else}<Columns2 aria-hidden="true" />{t('translationView')}{/if}
         </button>{:else if translationTarget}<a
           class="button-secondary"
-          href={resolve(
+          href={cmsPath(
             `/admin/edit/${translationTarget.locale}/${translationTarget.slug || '_home'}?translation=1`
           )}
         >
@@ -833,14 +832,14 @@
       <!-- The draft as visitors will see it, in the site's own layout. -->
       <a
         class="button-secondary"
-        href={resolve(`${localizedPath(page)}?edit=1&preview=1` as Pathname)}
+        href={cmsPath(`${localizedPath(page)}?edit=1&preview=1`)}
         data-sveltekit-reload
       >
         <Eye aria-hidden="true" />{t('preview')}
       </a>
       {#if isAdmin}<a
           class="button-secondary"
-          href={resolve(`/admin/revisions/${page.id}`)}
+          href={cmsPath(`/admin/revisions/${page.id}`)}
         >
           <History aria-hidden="true" />{t('history')}
         </a>{/if}
@@ -908,7 +907,7 @@
         </button>
         {#if isAdmin}<a
             class="button-secondary"
-            href={resolve('/admin/navigation')}
+            href={cmsPath('/admin/navigation')}
           >
             {t('reviewNavigation')}
           </a>{/if}
@@ -969,10 +968,7 @@
         <p>{moduleNotice.description}</p>
       </div>
       {#if moduleNotice.href.startsWith('/') && !moduleNotice.href.startsWith('//')}
-        <a
-          class="button-secondary"
-          href={resolve(moduleNotice.href as Pathname)}
-        >
+        <a class="button-secondary" href={cmsPath(moduleNotice.href)}>
           {moduleNotice.label}
           <ExternalLink aria-hidden="true" />
         </a>

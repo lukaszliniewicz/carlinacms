@@ -58,6 +58,7 @@
   primaryLocale={data.primaryLocale}
   brand={data.presentation?.brand?.resolved}
   siteSeo={data.presentation?.seo?.payload}
+  siteUrl={data.siteUrl}
 />
 
 <View {data} {brand} {currentPath} />
