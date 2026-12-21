@@ -82,13 +82,102 @@ function skipBalanced(source, index, open, close) {
   return fail(`has an unbalanced ${open}${close}`);
 }
 
-/** The source with comments and string contents blanked, offsets kept. */
-function codeOnly(source) {
+/**
+ * A template literal at `index` with its text blanked and the code of its
+ * `${...}` substitutions kept, offsets kept, and the index after it.
+ */
+function blankTemplate(source, index) {
+  let result = ' ';
+  let cursor = index + 1;
+  while (cursor < source.length) {
+    const character = source[cursor];
+    if (character === '\\') {
+      result += source.slice(cursor, cursor + 2).replace(/[^\n]/gu, ' ');
+      cursor += 2;
+      continue;
+    }
+    if (character === '$' && source[cursor + 1] === '{') {
+      const end = skipBalanced(source, cursor + 1, '{', '}');
+      result += `  ${codeOnly(source.slice(cursor + 2, end - 1))} `;
+      cursor = end;
+      continue;
+    }
+    if (character === '`') return { text: `${result} `, end: cursor + 1 };
+    result += character === '\n' ? '\n' : ' ';
+    cursor += 1;
+  }
+  return fail('has an unterminated template');
+}
+
+/** The source with comments blanked and strings kept, offsets kept. */
+function withoutComments(source) {
   let result = '';
   let index = 0;
   while (index < source.length) {
     const character = source[index];
     if (character === "'" || character === '"' || character === '`') {
+      const end = skipString(source, index);
+      result += source.slice(index, end);
+      index = end;
+      continue;
+    }
+    const afterComment = skipComment(source, index);
+    if (afterComment !== index) {
+      result += source.slice(index, afterComment).replace(/[^\n]/gu, ' ');
+      index = afterComment;
+      continue;
+    }
+    result += character;
+    index += 1;
+  }
+  return result;
+}
+
+/**
+ * `text` followed by a comma placed after its last code, so a trailing
+ * comment keeps the comment and not the comma. A text that already ends in a
+ * comma is returned as it is.
+ */
+function withComma(text) {
+  const code = withoutComments(text).trimEnd();
+  if (code.endsWith(',')) return text;
+  return `${text.slice(0, code.length)},${text.slice(code.length)}`;
+}
+
+/** Whether `text` holds a template literal that spans lines. */
+function hasMultilineTemplate(text) {
+  let index = 0;
+  while (index < text.length) {
+    const character = text[index];
+    if (character === "'" || character === '"' || character === '`') {
+      const end = skipString(text, index);
+      if (character === '`' && text.slice(index, end).includes('\n')) {
+        return true;
+      }
+      index = end;
+      continue;
+    }
+    index = Math.max(index + 1, skipComment(text, index));
+  }
+  return false;
+}
+
+/**
+ * The source with comments and string contents blanked, offsets kept. The
+ * code inside a template's substitutions stays, since it can use an import.
+ */
+function codeOnly(source) {
+  let result = '';
+  let index = 0;
+  while (index < source.length) {
+    const character = source[index];
+    if (character === '`') {
+      const template = blankTemplate(source, index);
+      result += template.text;
+      index = template.end;
+      continue;
+    }
+    if (character === "'" || character === '"') {
       const end = skipString(source, index);
       result += source.slice(index, end).replace(/[^\n]/gu, ' ');
       index = end;
@@ -125,7 +214,7 @@ function statementEnd(source, index) {
     else if ('}])'.includes(character)) depth -= 1;
     else if (character === ';' && depth === 0) return cursor + 1;
     else if (character === '\n' && depth === 0) {
-      const text = source.slice(index, cursor);
+      const text = withoutComments(source.slice(index, cursor));
       if (
         /from\s*['"][^'"]+['"]\s*$/u.test(text) ||
         /^\s*import\s*['"]/u.test(text)
@@ -344,6 +433,11 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
   try {
     for (const text of objectProperties(svelteConfig, parsed.object.open)) {
       const property = parseProperty(text);
+      if (property.key === 'vitePlugin') {
+        fail(
+          'sets vitePlugin, which SvelteKit 3 removed: its options go into sveltekit({...}) directly'
+        );
+      }
       if (property.key !== 'kit') {
         moved.push(property);
         continue;
@@ -361,6 +455,13 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
   }
   if (moved.length === 0) {
     return { status: 'refused', reason: 'svelte.config.js moves no options' };
+  }
+  if (moved.some((property) => hasMultilineTemplate(property.value))) {
+    return {
+      status: 'refused',
+      reason:
+        'svelte.config.js has a template literal over several lines, which moving would re-indent'
+    };
   }
 
   const viteCode = codeOnly(viteConfig);
@@ -409,6 +510,13 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
         reason: `the sveltekit() options ${cause.message}`
       };
     }
+  }
+  if (hasMultilineTemplate(argument)) {
+    return {
+      status: 'refused',
+      reason:
+        'the sveltekit() options hold a template literal over several lines, which moving would re-indent'
+    };
   }
   const duplicate = moved.find((property) =>
     existing.some((option) => option.key === property.key)
@@ -469,21 +577,23 @@ export function planSvelteConfigMove({ svelteConfig, viteConfig }) {
     ? indentBlock(
         argument
           .slice(argument.indexOf('{') + 1, argument.lastIndexOf('}'))
-          .trim()
-          .replace(/,$/u, ''),
+          .trim(),
         propertyIndent
       )
     : '';
-  const movedText = moved
-    .map(
-      (property) =>
-        `${propertyIndent}${property.key}: ${indentValue(
-          property.value,
-          propertyIndent
-        )}`
+  const movedLines = moved.map(
+    (property) =>
+      `${propertyIndent}${property.key}: ${indentValue(
+        property.value,
+        propertyIndent
+      )}`
+  );
+  const pieces = [existingText, ...movedLines].filter(Boolean);
+  const body = pieces
+    .map((piece, index) =>
+      index < pieces.length - 1 ? withComma(piece) : piece
     )
-    .join(',\n');
-  const body = [existingText, movedText].filter(Boolean).join(',\n');
+    .join('\n');
   let payload = `${viteConfig.slice(0, call)}sveltekit({\n${body}\n${lineIndent}})${viteConfig.slice(close + 1)}`;
   if (addedImports.length) {
     const last = leadingImports(payload).at(-1);

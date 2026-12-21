@@ -216,6 +216,28 @@ describe('carlinacms upgrade and the SvelteKit configuration', () => {
     }
   });
 
+  it('follows the declared SvelteKit major over a stale installed copy', async () => {
+    const { root, target } = await siteWithKit({
+      kit: '3.5.3',
+      svelteConfig: kitThreeConfig,
+      vite: viteConfig
+    });
+    try {
+      // Kit 2 is still installed; --apply would install the declared Kit 3.
+      await mkdir(path.join(target, 'node_modules', '@sveltejs', 'kit'), {
+        recursive: true
+      });
+      await writeFile(
+        path.join(target, 'node_modules', '@sveltejs', 'kit', 'package.json'),
+        `${JSON.stringify({ name: '@sveltejs/kit', version: '2.70.1' })}\n`
+      );
+      const result = await upgrade(target);
+      expect(result.stdout).toContain('svelte.config.js -> vite.config.ts');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("leaves a Kit 2 site's configuration untouched", async () => {
     const { root, target } = await siteWithKit({
       kit: '^2.70.1',

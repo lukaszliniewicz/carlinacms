@@ -307,11 +307,24 @@ function migrationPlan(report, fromVersions, target) {
 }
 
 /**
- * The site's SvelteKit major, from its installed copy when there is one and
- * otherwise from a declared range that names a single major. An ambiguous
- * range (`^2.70.1 || ^3`) with nothing installed has no answer.
+ * The site's SvelteKit major: the one its manifest declares, since that is
+ * what `--apply` installs, and otherwise its installed copy. A declared range
+ * that names two majors (`^2.70.1 || ^3`) defers to the installed copy; with
+ * nothing installed it has no answer.
  */
 async function svelteKitMajor(manifest, projectDirectory) {
+  const declared = ['dependencies', 'devDependencies', 'peerDependencies']
+    .map((section) => manifest[section]?.['@sveltejs/kit'])
+    .find(Boolean);
+  // One major per `||` alternative: `^2.70.1 || ^3` names two.
+  const majors = new Set(
+    String(declared ?? '')
+      .split('||')
+      .map((range) => range.match(/(\d+)/u))
+      .filter(Boolean)
+      .map((match) => Number(match[1]))
+  );
+  if (majors.size === 1) return [...majors][0];
   const installed = path.join(
     projectDirectory,
     'node_modules',
@@ -324,19 +337,7 @@ async function svelteKitMajor(manifest, projectDirectory) {
     const major = Number.parseInt(String(version).split('.')[0], 10);
     if (Number.isInteger(major)) return major;
   }
-  const declared = ['dependencies', 'devDependencies', 'peerDependencies']
-    .map((section) => manifest[section]?.['@sveltejs/kit'])
-    .find(Boolean);
-  // One major per `||` alternative: `^2.70.1 || ^3` names two, so with
-  // nothing installed it has no single answer.
-  const majors = new Set(
-    String(declared ?? '')
-      .split('||')
-      .map((range) => range.match(/(\d+)/u))
-      .filter(Boolean)
-      .map((match) => Number(match[1]))
-  );
-  return majors.size === 1 ? [...majors][0] : undefined;
+  return undefined;
 }
 
 async function upgrade(flags) {
