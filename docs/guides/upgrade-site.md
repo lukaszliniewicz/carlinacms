@@ -279,8 +279,11 @@ Svelte 5.62 and later without warnings. Svelte 5.62 deprecates three forms a
 site's own components may still use. The replacements compile on 5.60.2, so
 move them before the site moves its `svelte` pin past 5.61:
 
-- `{@const x = y}` becomes `{const x = $derived(y)}`. `npx sv migrate const`
-  rewrites them.
+- In a component that uses runes, `{@const x = y}` becomes
+  `{const x = $derived(y)}`; `npx sv migrate const` rewrites them. A legacy
+  component, one that still declares props with `export let`, keeps
+  `{@const}` until it moves to `$props()`, since `$derived` does not compile
+  there; Svelte 5.62 deprecates legacy mode as well.
 - `class:name={condition}` becomes part of the `class` attribute:
   `class={['card', { active: condition }]}`, or `class={{ active: condition }}`
   when the element has no other class. Where an element also spreads props
