@@ -252,8 +252,6 @@ async function installFreshSchema(): Promise<void> {
     CREATE TABLE site_configuration (
       id VARCHAR(32) NOT NULL,
       primary_locale VARCHAR(35) NOT NULL DEFAULT 'en',
-      news_enabled TINYINT(1) NOT NULL DEFAULT 1,
-      news_slug VARCHAR(180) NOT NULL DEFAULT 'news',
       translation_review_policy VARCHAR(16) NOT NULL DEFAULT 'advisory',
       lock_version INT NOT NULL DEFAULT 1,
       created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

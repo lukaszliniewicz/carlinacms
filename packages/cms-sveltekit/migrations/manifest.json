@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "owner": "@carlinacms/sveltekit",
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "migrations": [
     {
       "id": "@carlinacms/sveltekit:0001",
@@ -333,6 +333,39 @@
         "postRollback": {
           "file": "migrations/0009-schedule-version-and-worker-heartbeats.post-rollback.sql",
           "checksum": "ed9085b0ff4fd03d04abe0960394af7f45e48fa3bd33180728a923f159da9a48"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/sveltekit:0010",
+      "introducedIn": "0.13.1",
+      "checksum": "ba419f9a70665b4d3506cb910cab5f856ccde7c27aa37936ac506bf129c2a905",
+      "file": "migrations/0010-drop-legacy-news-columns.sql",
+      "dependsOn": [
+        "@carlinacms/sveltekit:0009"
+      ],
+      "description": "Drop the legacy News flag and address from site_configuration; the News module owns them in news_configuration.",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0010-drop-legacy-news-columns.preflight.sql",
+          "checksum": "b798ec8ceafc069177c3b398d0158daf8e73f844662ebebaf9638f0345ed1ab3"
+        },
+        "postflight": {
+          "file": "migrations/0010-drop-legacy-news-columns.postflight.sql",
+          "checksum": "f671d8c2f6cc242845b7d3cffecc0452291b4b5d9d4911ec4ded010218c49cea"
+        },
+        "rollback": {
+          "file": "migrations/0010-drop-legacy-news-columns.rollback.sql",
+          "checksum": "b4f367191dee16bf635908383ece00142810f8b68f8bb1129a94e858273f4922"
+        },
+        "postRollback": {
+          "file": "migrations/0010-drop-legacy-news-columns.post-rollback.sql",
+          "checksum": "c7dd99be32d08dd147306333a33ff7126bfc575a1625c74ce0c01c80e5fa96f2"
         }
       }
     }

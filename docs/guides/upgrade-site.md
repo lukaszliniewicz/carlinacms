@@ -320,6 +320,40 @@ A site that calls `absoluteUrl`, `resolveSeo`,
 its type check will point out. A Booking `handoffTarget` must return a site
 path starting with a single `/`.
 
+## Legacy News columns (0.14.0)
+
+`@carlinacms/sveltekit:0010` drops `site_configuration.news_enabled` and
+`site_configuration.news_slug`. The News module has kept both settings in
+`news_configuration` since `@carlinacms/module-news:0002`, and `0003` copied
+every site row there; 0.13.0 stopped writing the columns. A site without the
+News module loses two columns nothing reads.
+
+Site work: bump the SvelteKit schema version from 10 to 11 in
+`carlinacms.schema.json` and in `package.json` (`carlinacms.schema.owners`).
+An executor-applied installation applies the migration. Its preflight refuses
+a `site_configuration` row that has no News row and names
+`@carlinacms/module-news:0003`, so a site with the module applies that first;
+it does not compare the legacy values with the News row. A site-history
+installation runs `pnpm db:generate`, reviews the two `DROP COLUMN`
+statements, applies its own migration, and adds
+`@carlinacms/sveltekit:0010` to `adoptedMigrations`. The reference site's
+generated migration is `0012_glossy_sprite.sql`.
+
+A site whose Drizzle snapshot is older than the package migrations its ledger
+already applied sees the same two `DROP COLUMN` statements in
+`pnpm db:generate`. The database lacks the columns after `carlinacms migrate
+execute`, so remove those two statements and keep the generated snapshot, as
+the [migration review](#migration-review) rule says for package-owned
+statements.
+
+To return a migrated site to 0.13.0 code, roll `@carlinacms/sveltekit:0010`
+back through the guarded CLI before redeploying, or restore the backup taken
+before it. Its rollback restores both columns with their original types and
+defaults and copies `enabled` and `slug` from the News row. 0.13.0 declares
+the columns in its Drizzle schema and selects the whole `site_configuration`
+row in its admin configuration and locale services, so it fails against a
+database where they are gone.
+
 ## Migration review
 
 For a release with package migrations:

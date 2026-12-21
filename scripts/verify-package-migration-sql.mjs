@@ -103,6 +103,20 @@ const referenceScheduleMigration = async () => {
   ).replaceAll('--> statement-breakpoint', '');
 };
 
+const referenceNewsDropMigration = async () => {
+  const candidates = (await readdir(referenceMigrationRoot)).filter((file) =>
+    /^0012_[^/]+\.sql$/u.test(file)
+  );
+  if (candidates.length !== 1) {
+    throw new Error(
+      `Expected exactly one generated reference-site legacy News column migration, found ${candidates.length}.`
+    );
+  }
+  return (
+    await readFile(path.join(referenceMigrationRoot, candidates[0]), 'utf8')
+  ).replaceAll('--> statement-breakpoint', '');
+};
+
 const files = {
   newsConfiguration: {
     preflight: await newsMigration('0002-news-configuration.preflight.sql'),
@@ -310,6 +324,16 @@ const files = {
       '0009-schedule-version-and-worker-heartbeats.post-rollback.sql'
     ),
     referenceSite: await referenceScheduleMigration()
+  },
+  legacyNewsColumns: {
+    preflight: await migration('0010-drop-legacy-news-columns.preflight.sql'),
+    apply: await migration('0010-drop-legacy-news-columns.sql'),
+    postflight: await migration('0010-drop-legacy-news-columns.postflight.sql'),
+    rollback: await migration('0010-drop-legacy-news-columns.rollback.sql'),
+    postRollback: await migration(
+      '0010-drop-legacy-news-columns.post-rollback.sql'
+    ),
+    referenceSite: await referenceNewsDropMigration()
   }
 };
 
@@ -3697,6 +3721,145 @@ try {
     newsRow,
     [{ id: 'site', enabled: 0, slug: 'journal' }],
     'News row kept without the legacy columns'
+  );
+
+  // Dropping the legacy News columns: the News row already holds every site's
+  // settings, and the columns may differ from it because 0.13.0 stopped
+  // writing them. The preflight checks rows, not values; the rollback copies
+  // the News row back into the restored columns.
+  await clearFixture();
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin')"
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query(
+    "UPDATE news_configuration SET enabled = 0, slug = 'journal' WHERE id = 'site'"
+  );
+  await expectRows(
+    legacyRow,
+    [{ id: 'site', news_enabled: 1, news_slug: 'bulletin' }],
+    'Legacy columns before the drop keep a value the News row no longer holds'
+  );
+  await check(
+    files.legacyNewsColumns.preflight,
+    1,
+    'Legacy News column preflight with a drifted legacy value'
+  );
+  await connection.query(files.legacyNewsColumns.apply);
+  await check(
+    files.legacyNewsColumns.postflight,
+    1,
+    'Legacy News column postflight'
+  );
+  await expectRows(
+    "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'site_configuration' AND column_name IN ('news_enabled', 'news_slug')",
+    [{ total: 0 }],
+    'Legacy News columns after the drop'
+  );
+  await connection.query(files.legacyNewsColumns.rollback);
+  await check(
+    files.legacyNewsColumns.postRollback,
+    1,
+    'Legacy News column rollback'
+  );
+  await expectRows(
+    legacyRow,
+    [{ id: 'site', news_enabled: 0, news_slug: 'journal' }],
+    'Legacy columns restored from the News row'
+  );
+  await check(
+    files.legacyNewsColumns.preflight,
+    1,
+    'Legacy News column re-apply preflight'
+  );
+  await connection.query(files.legacyNewsColumns.apply);
+  await check(
+    files.legacyNewsColumns.postflight,
+    1,
+    'Legacy News column re-apply postflight'
+  );
+
+  await clearFixture();
+
+  // A site without the News module keeps no News settings in the columns, so
+  // they are dropped without a row check, and a rollback restores their
+  // defaults.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 0, 'journal')"
+  );
+  await check(
+    files.legacyNewsColumns.preflight,
+    1,
+    'Legacy News column preflight without the News table'
+  );
+  await connection.query(files.legacyNewsColumns.apply);
+  await check(
+    files.legacyNewsColumns.postflight,
+    1,
+    'Legacy News column postflight without the News table'
+  );
+  await connection.query(files.legacyNewsColumns.rollback);
+  await check(
+    files.legacyNewsColumns.postRollback,
+    1,
+    'Legacy News column rollback without the News table'
+  );
+  await expectRows(
+    legacyRow,
+    [{ id: 'site', news_enabled: 1, news_slug: 'news' }],
+    'Legacy columns restored with their defaults without the News table'
+  );
+
+  await clearFixture();
+
+  // A site_configuration row without a News row has settings the News module
+  // never copied. Refuse before dropping, and name the module migration that
+  // writes the row.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin'), ('other', 1, 'news')"
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query("DELETE FROM news_configuration WHERE id = 'other'");
+  const missingNewsRowMessage = await check(
+    files.legacyNewsColumns.preflight,
+    0,
+    'Legacy News column preflight with a site row that has no News row'
+  );
+  if (!missingNewsRowMessage.includes('@carlinacms/module-news:0003')) {
+    throw new Error(
+      `Legacy News column preflight did not name the News module migration: ${missingNewsRowMessage}`
+    );
+  }
+  await expectRows(
+    "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'site_configuration' AND column_name IN ('news_enabled', 'news_slug')",
+    [{ total: 2 }],
+    'Legacy News columns kept by the refused preflight'
+  );
+  await expectRows(
+    "SELECT COUNT(*) AS total FROM news_configuration WHERE id = 'site'",
+    [{ total: 1 }],
+    'News row kept by the refused preflight'
+  );
+
+  await clearFixture();
+
+  // A site-history installation generated the drop in its own journal, so the
+  // columns are already gone: the package migration is adopted, and its
+  // postflight proves the shape.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(files.legacyNewsColumns.referenceSite);
+  await check(
+    files.legacyNewsColumns.preflight,
+    0,
+    'Legacy News column adoption preflight'
+  );
+  await check(
+    files.legacyNewsColumns.postflight,
+    1,
+    'Legacy News column adoption postflight'
   );
 
   completed = true;

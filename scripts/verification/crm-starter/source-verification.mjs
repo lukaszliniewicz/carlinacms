@@ -649,9 +649,9 @@ export function createSourceVerification(context) {
     );
     const sveltekitOwner = adoption.owners['@carlinacms/sveltekit'];
     assert(
-      sveltekitOwner?.schemaVersion === 10 &&
+      sveltekitOwner?.schemaVersion === 11 &&
         sveltekitOwner.mode === 'site-history',
-      'Generated SvelteKit adoption owner is not site-history v10.'
+      'Generated SvelteKit adoption owner is not site-history v11.'
     );
     assert(
       JSON.stringify(sveltekitOwner.adoptedMigrations) ===
