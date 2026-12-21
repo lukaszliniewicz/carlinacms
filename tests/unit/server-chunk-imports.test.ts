@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -56,6 +63,16 @@ afterEach(async () => {
 });
 
 describe('the server chunk import check', () => {
+  it('ships to generated sites as the same file', async () => {
+    const template = path.join(
+      root,
+      'packages/cms-cli/template/site/scripts/verify-server-chunks.mjs'
+    );
+    expect(await readFile(template, 'utf8')).toBe(
+      await readFile(verifier, 'utf8')
+    );
+  });
+
   it('accepts relative imports and declared production dependencies', async () => {
     const site = await fixtureSite();
     await writeFile(
@@ -83,6 +100,22 @@ describe('the server chunk import check', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('server/broken.js');
     expect(result.stderr).toContain('missing-chunk-dependency');
+  });
+
+  it('leaves the browser assets and prerendered pages alone', async () => {
+    const site = await fixtureSite();
+    // A static asset may import by its URL, which is no path on the server.
+    for (const directory of ['client', 'prerendered']) {
+      await mkdir(path.join(site, 'build', directory), { recursive: true });
+      await writeFile(
+        path.join(site, 'build', directory, 'widget.js'),
+        "import { helper } from '/helper.js';\nexport { helper };\n"
+      );
+    }
+
+    const result = verify(site);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Verified 1 server chunks');
   });
 
   it('accepts a relative import with a query string', async () => {

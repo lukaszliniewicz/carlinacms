@@ -11,6 +11,7 @@ import {
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
+import { svelteKitMajor } from './sveltekit-major.mjs';
 
 export const PROFILE_STATE_FILE = '.carlinacms-profile.json';
 const DEFAULT_PROFILE_ID = 'default-editorial';
@@ -106,7 +107,8 @@ async function defaultProfileFiles(packageDirectory) {
   return [...managedRoutes, ...presentManagedFiles].sort();
 }
 
-const LIB_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]\$lib\/([^'"]+)['"]/g;
+const LIB_IMPORT =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\$lib|#lib)\/([^'"]+)['"]/g;
 // Vite's default resolve.extensions, plus Svelte components and directory indexes.
 const LIB_EXTENSIONS = [
   '',
@@ -123,7 +125,7 @@ const LIB_EXTENSIONS = [
   '/index.ts'
 ];
 
-/** The project files a `$lib/...` specifier can resolve to. */
+/** The project files a `$lib/...` or `#lib/...` specifier can resolve to. */
 function libCandidates(specifier) {
   const bases = [specifier];
   // TypeScript sources are often imported by their emitted `.js` name.
@@ -133,14 +135,91 @@ function libCandidates(specifier) {
   );
 }
 
+// Reported in place of a module when the site cannot resolve `#lib` at all.
+const UNMAPPED_LIB = 'package.json "imports" has no "#lib/*"';
+// SvelteKit 3 modules that SvelteKit 2 does not have.
+const KIT_THREE_IMPORT =
+  /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\$app\/env(?:\/(?:public|private))?)['"]/g;
+
+/** The site's `package.json`, or an empty object when it cannot be read. */
+async function siteManifest(projectDirectory) {
+  try {
+    return (
+      JSON.parse(
+        await readFile(path.join(projectDirectory, 'package.json'), 'utf8')
+      ) ?? {}
+    );
+  } catch {
+    return {};
+  }
+}
+
+// Named imports from SvelteKit 3's declared environment modules.
+const DECLARED_ENV_IMPORT =
+  /\bimport\s*\{([^}]*)\}\s*from\s*['"]\$app\/env\/(?:public|private)['"]/g;
+
 /**
- * The `$lib` modules a template file imports that the site would still lack
- * after the sync: neither present in the project nor among the profile files
- * the sync writes. Writing the file anyway would break the site's build.
+ * The variables a mount imports from `$app/env/public` or `$app/env/private`
+ * that the site's `src/env.ts` does not declare: SvelteKit 3 exports only
+ * declared variables, so the mount would not build.
  */
-async function missingLibImports(payload, projectDirectory, written) {
+async function undeclaredEnvVariables(payload, projectDirectory) {
+  const names = [...payload.matchAll(DECLARED_ENV_IMPORT)].flatMap(([, list]) =>
+    list
+      .split(',')
+      .map((entry) =>
+        entry
+          .trim()
+          .replace(/^type\s+/u, '')
+          .split(/\s+as\s+/u)[0]
+          .trim()
+      )
+      .filter(Boolean)
+  );
+  if (names.length === 0) return [];
+  let declarations = '';
+  for (const file of ['src/env.ts', 'src/env.js']) {
+    try {
+      declarations += await readFile(path.join(projectDirectory, file), 'utf8');
+    } catch {
+      // The site declares no variables in this file.
+    }
+  }
+  return names
+    .filter(
+      (name) =>
+        !new RegExp(`(?<![\\w$])${name.replaceAll('$', '\\$')}\\s*:`, 'u').test(
+          declarations
+        )
+    )
+    .map((name) => `${name} in src/env.ts`);
+}
+
+/** The SvelteKit 3 modules a mount imports, which a site on 2 lacks. */
+function kitThreeImports(payload) {
+  return [...payload.matchAll(KIT_THREE_IMPORT)].map(
+    ([, specifier]) => `${specifier} (SvelteKit 3)`
+  );
+}
+
+/**
+ * The `$lib` or `#lib` modules a template file imports that the site would still lack
+ * after the sync: neither present in the project nor among the profile files
+ * the sync writes, or a `#lib` import in a site without the `#lib/*` map.
+ * Writing the file anyway would break the site's build.
+ */
+async function missingLibImports(
+  payload,
+  projectDirectory,
+  written,
+  libMapped
+) {
   const missing = [];
-  for (const [, specifier] of payload.matchAll(LIB_IMPORT)) {
+  for (const [, prefix, specifier] of payload.matchAll(LIB_IMPORT)) {
+    if (prefix === '#lib' && !libMapped) {
+      missing.push(UNMAPPED_LIB);
+      continue;
+    }
     const candidates = libCandidates(specifier);
     if (candidates.some((candidate) => written.has(candidate))) continue;
     let present = false;
@@ -151,7 +230,7 @@ async function missingLibImports(payload, projectDirectory, written) {
         break;
       }
     }
-    if (!present) missing.push(`$lib/${specifier}`);
+    if (!present) missing.push(`${prefix}/${specifier}`);
   }
   return [...new Set(missing)].sort();
 }
@@ -233,9 +312,13 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
     });
   }
   /*
-   * A new or updated mount that imports a site module through `$lib` is held
-   * back as `blocked` while the site lacks that module and the profile does
-   * not provide it, so a sync never writes a file the site cannot build.
+   * A new or updated mount that imports a site module through `$lib` or
+   * `#lib` is held back as `blocked` while the site lacks that module and the
+   * profile does not provide it, or, for `#lib`, while the site's
+   * `package.json` has no `#lib/*` import map. A mount that imports a
+   * SvelteKit 3 module waits until the site runs SvelteKit 3, and one that
+   * imports an environment variable until `src/env.ts` declares it. A sync
+   * never writes a file the site cannot build.
    */
   const written = new Set(
     records
@@ -244,6 +327,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       )
       .map((record) => record.path)
   );
+  const manifest = await siteManifest(projectDirectory);
+  const libMapped = Boolean(manifest.imports?.['#lib/*']);
+  const onKitThree = (await svelteKitMajor(manifest, projectDirectory)) === 3;
   // Holding back a `$lib` profile file can hold back the mounts importing it.
   let held;
   do {
@@ -252,11 +338,21 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
       if (record.status !== 'new' && record.status !== 'update_available') {
         continue;
       }
-      const missingImports = await missingLibImports(
-        await readFile(path.join(templateRoot, record.path), 'utf8'),
-        projectDirectory,
-        written
+      const payload = await readFile(
+        path.join(templateRoot, record.path),
+        'utf8'
       );
+      const missingImports = [
+        ...(onKitThree
+          ? await undeclaredEnvVariables(payload, projectDirectory)
+          : kitThreeImports(payload)),
+        ...(await missingLibImports(
+          payload,
+          projectDirectory,
+          written,
+          libMapped
+        ))
+      ];
       if (missingImports.length) {
         record.status = 'blocked';
         record.missingImports = missingImports;

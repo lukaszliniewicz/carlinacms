@@ -129,6 +129,8 @@ interface EventOptions {
   cookie?: string;
   edit?: string;
   locale?: string;
+  /** Shadow the query getters with the error SvelteKit throws while prerendering. */
+  prerendering?: boolean;
 }
 
 function createEvent({
@@ -137,15 +139,27 @@ function createEvent({
   accept = 'text/html',
   cookie,
   edit,
-  locale
+  locale,
+  prerendering = false
 }: EventOptions = {}) {
   const url = new URL(path, 'http://localhost:4173');
   if (edit) url.searchParams.set('edit', edit);
   const headers = new Headers({ accept });
   if (cookie) headers.set('cookie', cookie);
+  const request = new Request(url, { method, headers });
+  if (prerendering) {
+    for (const name of ['search', 'searchParams'] as const) {
+      Object.defineProperty(url, name, {
+        configurable: true,
+        get() {
+          throw new Error(`Cannot access url.${name} during prerendering`);
+        }
+      });
+    }
+  }
   return {
     url,
-    request: new Request(url, { method, headers }),
+    request,
     params: locale ? { locale } : {},
     locals: {} as App.Locals
   } as unknown as RequestEvent;
@@ -217,6 +231,30 @@ describe('createSiteHandle', () => {
     const before = process.listenerCount('sveltekit:shutdown');
     createSiteHandle({ auth, building: true });
     expect(process.listenerCount('sveltekit:shutdown')).toBe(before);
+  });
+
+  it('does not read the query string while prerendering', async () => {
+    // Both majors throw when url.search or url.searchParams is read during
+    // prerendering. A prerender is a build, and it may still have a database.
+    fixture.state.editorSessionAllowed = true;
+    const session = await run(
+      { path: '/page', prerendering: true },
+      { building: true }
+    );
+    expect(session.response.status).toBe(200);
+    expect(fixture.state.sessionReads).toBe(1);
+
+    fixture.state.redirectRows = [
+      [{ toPath: '/new', statusCode: 302, active: true }]
+    ];
+    const redirected = await run(
+      { path: '/old', prerendering: true },
+      { building: true }
+    );
+    expect(redirected.response.status).toBe(302);
+    expect(redirected.response.headers.get('Location')).toBe(
+      'http://localhost:4173/new'
+    );
   });
 
   it('initialises request locals and validates configuration except on /healthz', async () => {

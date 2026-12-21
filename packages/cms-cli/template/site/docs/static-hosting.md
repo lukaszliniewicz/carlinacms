@@ -56,7 +56,7 @@ with `404.html` and a 404 status. The build writes `404.html` from
 | --- | --- |
 | Build command | `pnpm install --frozen-lockfile && pnpm build` |
 | Output directory | `build` |
-| Node.js | 22 or 24 |
+| Node.js | 24 |
 | Environment | `PUBLIC_SITE_URL=https://www.example.com`; `STAGING_NOINDEX=true` on previews |
 
 `_headers` sends on every path the same security headers the full tier's

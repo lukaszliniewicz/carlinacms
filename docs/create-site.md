@@ -276,7 +276,7 @@ Add schemas exported by selected modules only. Point the application's own
 Create the runtime auth instance with `createCmsAuth(siteDefinition)` and
 register it with `configureCmsAuth`. The site hook mounts the engine's
 `createSiteHandle` with that auth instance and `building` from
-`$app/environment`. The shared handle validates runtime configuration, sets
+`$app/env`. The shared handle validates runtime configuration, sets
 request locals, answers database redirects and an installation interceptor,
 reads the editor session only when an editor may be signed in, applies the
 temporary-password gate, routes through `svelteKitHandler`, invalidates the

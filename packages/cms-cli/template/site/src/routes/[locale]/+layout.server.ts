@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/public';
+import { PUBLIC_SITE_URL } from '$app/env/public';
 import { error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import {
@@ -15,8 +15,8 @@ import {
   readSitePresentation
 } from '@carlinacms/sveltekit/server/presentation-service';
 import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
-import '$lib/site/application';
-import { staticTier } from '$lib/site/server/tier';
+import '#lib/site/application.ts';
+import { staticTier } from '#lib/site/server/tier.ts';
 
 export const prerender = staticTier;
 
@@ -48,7 +48,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
     settings,
     messages,
     presentation,
-    siteUrl: env.PUBLIC_SITE_URL,
+    siteUrl: PUBLIC_SITE_URL,
     // A static site has no editor to sign in to.
     staticTier,
     user: locals.user

@@ -2,11 +2,11 @@ import { createConsentPreferenceSubmit } from '@carlinacms/module-consent/server
 import {
   consentPreferencePolicy,
   consentPreferencePresentation
-} from '$lib/site/consent-preference-policy';
-import { siteComposition } from '$lib/site/server/composition';
-import { getOperationRegistry } from '$lib/site/server/operations';
-import { consent } from '$lib/site/server/selected-contributions';
-import { getSiteDatabase } from '$lib/site/server/site-database';
+} from '#lib/site/consent-preference-policy.ts';
+import { siteComposition } from '#lib/site/server/composition.ts';
+import { getOperationRegistry } from '#lib/site/server/operations.ts';
+import { consent } from '#lib/site/server/selected-contributions.ts';
+import { getSiteDatabase } from '#lib/site/server/site-database.ts';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = createConsentPreferenceSubmit({

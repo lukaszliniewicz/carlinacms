@@ -155,6 +155,226 @@ function run(command, arguments_, cwd = repositoryRoot, options = {}) {
 const productionOrigin = 'http://127.0.0.1:4175';
 
 /**
+ * `--kit2` turns each generated site back into a SvelteKit 2.70.1 site with
+ * adapter-node 5.5.7, so the packed packages are proven on both majors while
+ * their peer range accepts both. It is a small explicit transformation, not a
+ * second template: the configuration returns to svelte.config.js, the
+ * environment modules to their Kit 2 names and the manifest to Kit 2 versions.
+ * `#lib` subpath imports stay; Vite resolves package `imports` under Kit 2 too.
+ */
+const kitTwoVariant = process.argv.includes('--kit2');
+
+const kitTwoSvelteConfig = `import { existsSync, readFileSync } from 'node:fs';
+import adapterNode from '@sveltejs/adapter-node';
+import adapterStatic from '@sveltejs/adapter-static';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+// \`"carlinacms": { "tier": "static" }\` in package.json builds plain files for
+// a static host (docs/static-hosting.md); otherwise the site is a Node server.
+const manifest = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+);
+const staticTier = manifest.carlinacms?.tier === 'static';
+
+// Prerendering follows links from page to page. A static host answers a
+// redirect from content/redirects.json, which the build has no server to
+// answer, so a link to one is not a broken link. Any other error fails the
+// build.
+const redirectsFile = new URL('./content/redirects.json', import.meta.url);
+const redirectSources = new Set(
+  staticTier && existsSync(redirectsFile)
+    ? JSON.parse(readFileSync(redirectsFile, 'utf8')).redirects.map(
+        (redirect) => redirect.from.toLowerCase()
+      )
+    : []
+);
+
+export default {
+  preprocess: vitePreprocess(),
+  kit: {
+    adapter: staticTier
+      ? adapterStatic({
+          pages: 'build',
+          assets: 'build',
+          // Administration and API routes exist but are never prerendered;
+          // scripts/static-output.ts checks that every public page was.
+          strict: false
+        })
+      : adapterNode({ out: 'build' }),
+    ...(staticTier
+      ? {
+          // Absolute asset addresses, so a page reached at /en/about/ still
+          // finds its styles and scripts.
+          paths: { relative: false },
+          prerender: {
+            handleHttpError: ({ status, path, message }) => {
+              if (status === 404 && redirectSources.has(path.toLowerCase())) {
+                return;
+              }
+              throw new Error(message);
+            }
+          }
+        }
+      : {})
+  }
+};
+`;
+
+const kitTwoViteConfig = `import { sveltekit } from '@sveltejs/kit/vite';
+import {
+  carlinaCms,
+  carlinaCmsCodeSplitting
+} from '@carlinacms/sveltekit/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [sveltekit(), carlinaCms()],
+  build: {
+    assetsInlineLimit: 0,
+    rollupOptions: {
+      output: {
+        codeSplitting: carlinaCmsCodeSplitting()
+      }
+    }
+  },
+  server: { host: '127.0.0.1', port: 5173 },
+  preview: { host: '127.0.0.1', port: 4173 }
+});
+`;
+
+const kitTwoTsconfig = `{
+  "extends": "./.svelte-kit/tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "sourceMap": true,
+    "strict": true,
+    "types": ["node"]
+  }
+}
+`;
+
+const kitTwoTsconfigQuality = `{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": [
+    ".svelte-kit/ambient.d.ts",
+    ".svelte-kit/env.d.ts",
+    ".svelte-kit/non-ambient.d.ts",
+    ".svelte-kit/types/**/*.d.ts",
+    "src/**/*.ts",
+    "src/**/*.svelte",
+    "src/routes/.well-known/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "build",
+    "dist",
+    "drizzle",
+    "var",
+    ".platform-source"
+  ]
+}
+`;
+
+/** Replaces each exact text once, failing when a file no longer has it. */
+async function rewriteGeneratedFile(directory, relative, replacements) {
+  const file = path.join(directory, relative);
+  let payload = await readFile(file, 'utf8');
+  for (const [from, to] of replacements) {
+    const first = payload.indexOf(from);
+    if (first === -1 || payload.indexOf(from, first + 1) !== -1) {
+      throw new Error(
+        `${relative} does not have exactly one ${JSON.stringify(from)} to rewrite for the Kit 2 variant.`
+      );
+    }
+    payload = `${payload.slice(0, first)}${to}${payload.slice(first + from.length)}`;
+  }
+  await writeFile(file, payload, 'utf8');
+}
+
+async function convertStarterToKitTwo(directory) {
+  const manifestPath = path.join(directory, 'package.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  delete manifest.dependencies['@opentelemetry/api'];
+  delete manifest.devDependencies['@sveltejs/kit'];
+  manifest.dependencies['@sveltejs/kit'] = '2.70.1';
+  manifest.devDependencies['@sveltejs/adapter-node'] = '5.5.7';
+  manifest.devDependencies['@sveltejs/adapter-static'] = '3.0.11';
+  await writeFile(
+    manifestPath,
+    `${JSON.stringify(manifest, null, 2)}\n`,
+    'utf8'
+  );
+  for (const [relative, payload] of [
+    ['svelte.config.js', kitTwoSvelteConfig],
+    ['vite.config.ts', kitTwoViteConfig],
+    ['tsconfig.json', kitTwoTsconfig],
+    ['tsconfig.quality.json', kitTwoTsconfigQuality]
+  ]) {
+    await writeFile(path.join(directory, relative), payload, 'utf8');
+  }
+  await rm(path.join(directory, 'src', 'env.ts'));
+  const knipPath = path.join(directory, 'knip.json');
+  const knip = JSON.parse(await readFile(knipPath, 'utf8'));
+  knip.entry = knip.entry.filter((entry) => entry !== 'src/env.ts');
+  knip.ignoreDependencies = (knip.ignoreDependencies ?? []).filter(
+    (name) => name !== '@opentelemetry/api'
+  );
+  await writeFile(knipPath, `${JSON.stringify(knip, null, 2)}\n`, 'utf8');
+
+  await rewriteGeneratedFile(directory, 'src/hooks.server.ts', [
+    ["from '$app/env'", "from '$app/environment'"]
+  ]);
+  await rewriteGeneratedFile(
+    directory,
+    'src/lib/site/server/load-public-page.ts',
+    [["from '$app/env'", "from '$app/environment'"]]
+  );
+  await rewriteGeneratedFile(
+    directory,
+    'src/routes/[locale]/+layout.server.ts',
+    [
+      [
+        "import { PUBLIC_SITE_URL } from '$app/env/public';",
+        "import { env } from '$env/dynamic/public';"
+      ],
+      ['siteUrl: PUBLIC_SITE_URL', 'siteUrl: env.PUBLIC_SITE_URL']
+    ]
+  );
+  await rewriteGeneratedFile(directory, 'src/routes/robots.txt/+server.ts', [
+    [
+      "import { PUBLIC_SITE_URL } from '$app/env/public';",
+      "import { env } from '$env/dynamic/public';"
+    ],
+    ['handleRobotsTxt(PUBLIC_SITE_URL)', 'handleRobotsTxt(env.PUBLIC_SITE_URL)']
+  ]);
+  await rewriteGeneratedFile(directory, 'src/routes/sitemap.xml/+server.ts', [
+    [
+      "import { PUBLIC_SITE_URL } from '$app/env/public';",
+      "import { env } from '$env/dynamic/public';"
+    ],
+    ['siteUrl: PUBLIC_SITE_URL', 'siteUrl: env.PUBLIC_SITE_URL']
+  ]);
+  console.log(
+    `The Kit 2 variant of ${path.basename(directory)} uses SvelteKit 2.70.1 and adapter-node 5.5.7.`
+  );
+}
+
+/**
  * Start the built starter exactly as production does, wait for /healthz, run
  * the callback and stop it again.
  */
@@ -323,7 +543,10 @@ async function verifyProductionStart(directory) {
     });
     const unknownEndpoint = await fetch(`${origin}/api/v1/not-an-endpoint`);
     const wrongMethod = await fetch(`${origin}/api/v1/site`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      // SvelteKit refuses an unsafe request without a matching Origin before
+      // the route answers, so the router's own 405 is what this checks.
+      headers: { origin }
     });
     const unauthenticatedRest = await fetch(`${origin}/api/v1/site`);
     if (
@@ -1004,6 +1227,7 @@ async function verifyStaticTier(cliPackageRoot, workDirectory) {
     ],
     workDirectory
   );
+  if (kitTwoVariant) await convertStarterToKitTwo(directory);
   const manifestPath = path.join(directory, 'package.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   if (manifest.carlinacms?.tier !== 'static') {
@@ -1561,6 +1785,7 @@ try {
     ],
     verificationDirectory
   );
+  if (kitTwoVariant) await convertStarterToKitTwo(siteDirectory);
 
   await verifyRecipeAdditions(
     path.join(cliExtractDirectory, 'package'),
@@ -1811,6 +2036,10 @@ try {
     'utf8'
   );
   await run('pnpm', ['build'], siteDirectory);
+  // adapter-node 6's runtime-import surface; the Kit 2 variant uses adapter-node 5.
+  if (!kitTwoVariant) {
+    await run('pnpm', ['verify:server-chunks'], siteDirectory);
+  }
   console.log(
     formatAnonymousPublicBundleLine(
       await verifyAnonymousPublicBundle(siteDirectory)
@@ -1845,6 +2074,7 @@ try {
       {
         formatVersion: 1,
         release: artifactManifest.release,
+        variant: kitTwoVariant ? 'kit2' : 'kit3',
         verifiedAt: new Date().toISOString(),
         packages: artifactManifest.packages.map(
           ({ name, version, sha256 }) => ({

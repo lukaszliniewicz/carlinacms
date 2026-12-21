@@ -1,7 +1,7 @@
 <script lang="ts">
   import '../app.css';
-  import LanguageList from '$lib/site/components/LanguageList.svelte';
-  import SiteNotice from '$lib/site/components/SiteNotice.svelte';
+  import LanguageList from '#lib/site/components/LanguageList.svelte';
+  import SiteNotice from '#lib/site/components/SiteNotice.svelte';
   import type { PageData } from './$types';
 
   const { data }: { data: PageData } = $props();

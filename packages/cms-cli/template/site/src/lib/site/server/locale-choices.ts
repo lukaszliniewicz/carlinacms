@@ -1,4 +1,4 @@
-import { siteDefinition } from '$lib/site/definition';
+import { siteDefinition } from '#lib/site/definition.ts';
 
 /** The site's active languages, in its order, for a list of choices. */
 export const localeChoices = () =>

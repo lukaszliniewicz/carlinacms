@@ -174,6 +174,10 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
     let passwordGateResponse: Response | undefined;
     let sessionUnavailableResponse: Response | undefined;
     const cookieHeader = event.request.headers.get('cookie') ?? '';
+    // A prerendered page has no query string, and both SvelteKit majors throw
+    // when url.search or url.searchParams is read while prerendering.
+    const search = building ? '' : event.url.search;
+    const editMode = building ? null : event.url.searchParams.get('edit');
 
     if (process.env.DATABASE_URL) {
       try {
@@ -181,7 +185,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
           const mapping = await findRedirect(event.url.pathname);
           if (mapping && mapping.toPath !== event.url.pathname) {
             const location = new URL(mapping.toPath, event.url.origin);
-            location.search = event.url.search;
+            location.search = search;
             return new Response(null, {
               status: [301, 302, 307].includes(mapping.statusCode)
                 ? (mapping.statusCode as 301 | 302 | 307)
@@ -204,7 +208,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
         const mayHaveEditorSession = shouldLoadEditorSession(
           event.url.pathname,
           cookieHeader,
-          event.url.searchParams.get('edit')
+          editMode
         );
         if (mayHaveEditorSession) {
           const current = await auth.api.getSession({
@@ -220,7 +224,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
               passwordChangeRestrictedRequest(
                 event.url.pathname,
                 cookieHeader,
-                event.url.searchParams.get('edit')
+                editMode
               )
             ) {
               const htmlRequest =
@@ -250,7 +254,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
           editorSessionFailureAffectsRequest(
             event.url.pathname,
             cookieHeader,
-            event.url.searchParams.get('edit')
+            editMode
           )
         ) {
           sessionUnavailableResponse = createEditorSessionUnavailableResponse(

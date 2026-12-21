@@ -4,6 +4,7 @@
     "src/routes/**/+*.{ts,js,svelte}",
     "src/hooks*.{ts,js}",
     "src/service-worker.{ts,js}",
+    "src/env.ts",
     "scripts/**/*.{ts,mjs}",
     "quality/**/*.mjs",
     "tests/**/*.{test,spec}.ts",
@@ -23,6 +24,7 @@
   "ignoreDependencies": [
     "dependency-cruiser",
     "@better-auth/oauth-provider",
+    "@opentelemetry/api",
     "prosemirror-model",
     "prosemirror-state",
     "sharp"

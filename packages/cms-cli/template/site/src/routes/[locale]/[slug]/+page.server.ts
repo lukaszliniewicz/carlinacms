@@ -1,7 +1,7 @@
 import type { EntryGenerator, PageServerLoad } from './$types';
-import { loadPublicPage } from '$lib/site/server/load-public-page';
-import { staticPageEntries } from '$lib/site/server/static-entries';
-import { staticTier } from '$lib/site/server/tier';
+import { loadPublicPage } from '#lib/site/server/load-public-page.ts';
+import { staticPageEntries } from '#lib/site/server/static-entries.ts';
+import { staticTier } from '#lib/site/server/tier.ts';
 
 // Every published page, so none depends on a link to be prerendered.
 export const entries: EntryGenerator | undefined = staticTier

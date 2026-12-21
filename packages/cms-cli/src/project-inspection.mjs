@@ -1131,9 +1131,9 @@ export function createProjectInspector({ packageDirectory }) {
           'profile-blocked',
           `${blocked.length} profile update${
             blocked.length === 1 ? ' is' : 's are'
-          } held back because ${
-            blocked.length === 1 ? 'it imports' : 'they import'
-          } site modules the site lacks: ${blocked
+          } held back until the site can build ${
+            blocked.length === 1 ? 'it' : 'them'
+          }: ${blocked
             .map(
               (record) => `${record.path} (${record.missingImports.join(', ')})`
             )

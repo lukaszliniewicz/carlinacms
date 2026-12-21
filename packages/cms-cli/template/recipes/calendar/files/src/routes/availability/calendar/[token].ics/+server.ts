@@ -2,8 +2,8 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { publishICalendarAvailability } from '@carlinacms/integration-icalendar/server';
 import { hashCalendarBearerToken } from '@carlinacms/module-calendar/server/configuration';
-import { siteComposition } from '$lib/site/server/composition';
-import { calendar } from '$lib/site/server/selected-contributions';
+import { siteComposition } from '#lib/site/server/composition.ts';
+import { calendar } from '#lib/site/server/selected-contributions.ts';
 
 function civilDate(value: Date, offset: number): string {
   return new Date(

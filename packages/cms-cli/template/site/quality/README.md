@@ -33,7 +33,8 @@ are exact development dependencies; CMS package versions are independent.
   `dependency-cruiser`, whose manifest-resolved CLI the shared runner invokes
   dynamically; Sharp, which must resolve its platform binary from the site's
   own install (without it the packed production OpenAPI endpoint returned
-  500); and, in a generated site, `@better-auth/oauth-provider`,
+  500); `@opentelemetry/api`, which SvelteKit's adapter-node build imports as
+  its optional peer; and, in a generated site, `@better-auth/oauth-provider`,
   `prosemirror-model` and `prosemirror-state`, which the server build compiles
   from the platform packages. Remove an entry when its requirement goes. The
   maintainer owns these exceptions, created 2026-09-23 and moved from the

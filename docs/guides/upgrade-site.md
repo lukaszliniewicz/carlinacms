@@ -91,10 +91,10 @@ meanwhile, usually one that exports `serveOriginalMedia`, shows it as
 `untracked`: delete the file and sync to take the template's, which serves the
 1200 px JPEG.
 
-The sync holds back a new or updated mount that imports a `$lib` module the
-site lacks and the profile does not provide, and names the module; doctor
-reports it as `profile-blocked`. Add the module, or keep the site's own copy
-of the mount. A site created before the static tier receives
+The sync holds back a new or updated mount that imports a `$lib` or `#lib`
+module the site lacks and the profile does not provide, and names the module;
+doctor reports it as `profile-blocked`. Add the module, or keep the site's own
+copy of the mount. A site created before the static tier receives
 `src/lib/site/server/tier.ts` together with its `robots.txt` and
 `sitemap.xml` mounts that import it, provided those mounts still match their
 recorded baseline. A site that adopts its profile only after this upgrade has
@@ -297,6 +297,182 @@ move them before the site moves its `svelte` pin past 5.61:
 
 `svelte-check` lists what remains once the site runs Svelte 5.62 or later.
 
+## SvelteKit 3 (0.14.0)
+
+The packages accept SvelteKit 2.70.1 or 3 (`^2.70.1 || ^3`), and a site created
+from the 0.14.0 template starts on SvelteKit 3.5.3 with adapter-node 6.0.7.
+SvelteKit 2 leaves the range in 0.15. These are the steps in the order the
+template and the reference site took them.
+
+### 1. Declare SvelteKit 3
+
+```sh
+pnpm add -D @sveltejs/kit@3 @sveltejs/adapter-node@6
+pnpm add -D @sveltejs/adapter-static@4   # a static tier site
+pnpm add @opentelemetry/api
+```
+
+`sv migrate` refuses a project whose `@sveltejs/kit` is in `dependencies`, so
+move it to `devDependencies` first. adapter-node 6 bundles devDependencies
+into the server build and leaves only the site's `dependencies` external, so a
+production install without devDependencies still runs the server; step 8
+checks that. The server build imports `@opentelemetry/api`, an optional peer
+of SvelteKit, so the site declares it in `dependencies`.
+
+Remove a `cookie` override pinned to 0.6 or 0.7 from `pnpm-workspace.yaml` or
+`package.json`. SvelteKit 3 needs `cookie` 2 and an override forces the older
+version into the whole install. A dependency that still asks for an older
+`cookie` gets its own copy under pnpm without one.
+
+adapter-node 6 takes the request origin from `ORIGIN` as before, or from
+`PROTOCOL_HEADER` and `HOST_HEADER` when `ORIGIN` is unset. A `paths.origin` in
+the SvelteKit configuration takes precedence, and the adapter then ignores
+`ORIGIN` with a warning. CarlinaCMS and Better Auth read `ORIGIN` too, so keep
+the origin there rather than in `paths.origin`.
+
+### 2. `carlinacms upgrade`
+
+```sh
+pnpm exec carlinacms upgrade --to <version>
+pnpm exec carlinacms upgrade --to <version> --apply
+```
+
+On a site whose `@sveltejs/kit` is major 3 and that still has a
+`svelte.config.js`, `upgrade` moves the exported options into the
+`sveltekit({...})` call of `vite.config.ts`, copies the imports they use, and
+removes `svelte.config.js`. It refuses to move a configuration it cannot read
+mechanically, such as one with a spread, a computed key or a value built by
+local code, and names the reason: move that one by hand. On SvelteKit 2 it
+leaves the configuration alone.
+
+### 3. `sv migrate sveltekit-3`, one task at a time
+
+```sh
+npx sv@1.11.0 migrate sveltekit-3 --cwd . --no-git-check --no-install --confirm --tasks <task>
+```
+
+The migration acts on one `package.json`, has no workspace mode, and is not
+idempotent: a second run on a migrated project fails in `package-json`. Run one
+task per invocation and review its diff. `--no-git-check` skips the clean-tree
+prompt; commit between tasks when the repository allows it.
+
+| Task | What it does | What to review |
+| --- | --- | --- |
+| `package-json` | Moves Kit to `devDependencies` and adapter-node to 6, and runs `tsconfig` and `svelte-config` with them | A `svelte.config.js` with spread syntax stops it: move that configuration by hand first |
+| `tsconfig` | Extends `$app/tsconfig`, sets `types: ["$app/types", "node"]` and an explicit include list | Keep the files the site checks, such as `scripts` and `tests`, in the include or in a quality tsconfig |
+| `svelte-config` | Writes the config into `sveltekit({...})` and deletes `svelte.config.js` | Skip it when `carlinacms upgrade` moved the file |
+| `environment` | Writes `src/env.ts` with `defineEnvVars` for the `$env/dynamic/public` variables, and `$app/environment` becomes `$app/env` | Without a schema a variable must be set, though an empty string passes; an optional one needs a schema that accepts `undefined` |
+| `paths` | Rewrites `resolve('/x')` to a route ID | A computed path is not a route ID: see `cmsPath` below |
+| `external-redirects` | Adds `{ external: true }` to `redirect()` calls with a literal external URL | It cannot see a URL built at runtime: review each redirect |
+| `shallow-routing`, `params`, `imports`, `app-state` | Move `pushState`/`replaceState`, parameter matchers, moved SvelteKit APIs and `$app/stores` | Nothing to do when the site uses none of them |
+| `lib-alias` | Adds the `#lib` imports map and rewrites `$lib` imports with file extensions | It skips dot directories, so rewrite `.well-known` routes by hand |
+| `collect-migration-instructions` | Writes `MIGRATION_TASKS.md` | Work through it and delete it |
+
+The codemods reprint the code around what they change, so run the site's
+Prettier after each task.
+
+### 4. `#lib`
+
+`$lib` still works through SvelteKit's alias, which SvelteKit 3 deprecates and
+warns about on every command. The supported form is a subpath import in
+`package.json`:
+
+```json
+"imports": { "#lib/*": "./src/lib/*" }
+```
+
+A subpath import carries the file extension: `#lib/site/auth.ts`,
+`#lib/site/Component.svelte`. Add a bare `#lib` entry only if something imports
+`src/lib/index`. Vite resolves the map under SvelteKit 2 as well, so a site can
+make this move before the Kit one. A site still on SvelteKit 2 also sets
+`"allowImportingTsExtensions": true` and `"noEmit": true` in its own
+`tsconfig.json`: SvelteKit 3's generated configuration has both, SvelteKit 2's
+does not, and the type check otherwise reports TS5097 for every `.ts`
+specifier. The recipes and the profile mounts in this release import `#lib`, so
+a site adds the map before it adds a recipe or runs `carlinacms profile sync`,
+which holds back a `#lib` mount until the map is there. Mounts that import
+SvelteKit 3 modules such as `$app/env/public` wait until the site runs
+SvelteKit 3.
+
+### 5. `$app/env/public` and `defineEnvVars`
+
+`$env/dynamic/public` is deprecated in SvelteKit 3. Declare each public
+variable in `src/env.ts`:
+
+```ts
+import { defineEnvVars } from '@sveltejs/kit/env';
+
+export const variables = defineEnvVars({
+  PUBLIC_SITE_URL: {
+    public: true,
+    description: 'The public origin, such as https://example.com',
+    schema: (input) => input
+  }
+});
+```
+
+and import it by name: `import { PUBLIC_SITE_URL } from '$app/env/public'`.
+Without a schema a variable must be set when the server starts, though an
+empty string passes. The schema above, which returns its input, makes
+`PUBLIC_SITE_URL` optional, since the engine falls back to `ORIGIN` and then to
+the request origin. A variable the site cannot run without needs a schema that
+rejects `undefined` and the empty string. `$app/environment` is `$app/env` in
+SvelteKit 3.
+
+### 6. Computed links: `cmsPath`
+
+SvelteKit 3 types a path with a leading slash as a route ID and asks for its
+parameters. A path built from content, a locale or a read model is not a route
+ID, so use `cmsPath()` from `@carlinacms/sveltekit/kit-compat`:
+
+```svelte
+<script lang="ts">
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+</script>
+
+<a href={cmsPath(page.href)}>{page.title}</a>
+```
+
+Keep `resolve('/[locale]', { locale })` for a route ID whose parameters the
+site knows. At runtime both majors return a concrete path unchanged, with the
+configured base path.
+
+### 7. External redirects
+
+A `redirect()` to another origin needs `{ external: true }` in SvelteKit 3; without
+it the response is a 500. Add it to the site's own redirects to other origins,
+or `{ external: ['https://provider.example'] }` to allow one origin. Engine routes
+that redirect to a payment provider already use the engine's wrapper.
+
+### 8. Server chunks
+
+adapter-node 6 bundles devDependencies and Svelte libraries and leaves the
+site's `dependencies` external. A bundled package can still leave one of its own
+imports external, and that import resolves in a workspace checkout but not in a
+production install. A site created before 0.14 has neither the check nor its
+script: copy `scripts/verify-server-chunks.mjs` from
+`node_modules/@carlinacms/cli/template/site/scripts/` and add
+`"verify:server-chunks": "node scripts/verify-server-chunks.mjs"` to its
+`package.json` scripts. After `pnpm build`:
+
+```sh
+pnpm verify:server-chunks
+```
+
+parses every server chunk and fails when a static import does not resolve from
+the build, or when a bare package is not a production dependency. Declare the
+missing package in `dependencies`, or bundle it through `carlinaCms()`.
+
+### 9. `enhanceForm`
+
+`enhanceForm()` from `@carlinacms/sveltekit/forms` is an attachment that applies
+each action result to the page the form was submitted from. SvelteKit 3
+otherwise navigates to the action result's own location after a non-redirect
+result, which drops the query string an editor panel or a language view is keyed
+by. SvelteKit 2 applies the result in place. A form that uses its own
+`use:enhance` callback keeps the navigation; use
+`{@attach enhanceForm(submit)}` or return `navigate: false` from `update`.
+
 ## SEO origin and package links (0.14.0)
 
 The SEO helpers in `@carlinacms/sveltekit/seo` no longer read
@@ -305,10 +481,10 @@ module in the packages.
 
 - `handleRobotsTxt` and `handleSitemapXml` take the origin as an argument and
   otherwise read `PUBLIC_SITE_URL`, or `ORIGIN`, from the process
-  environment, which is where adapter-node reads them in production. A static-tier site, or any build
+  environment, which is where the server reads them in production. A static-tier site, or any build
   that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it, as the
-  template does: `handleRobotsTxt(env.PUBLIC_SITE_URL)` and
-  `handleSitemapXml(undefined, { siteUrl: env.PUBLIC_SITE_URL })`, since a
+  template does: `handleRobotsTxt(PUBLIC_SITE_URL)` and
+  `handleSitemapXml(undefined, { siteUrl: PUBLIC_SITE_URL })`, since a
   build's process environment does not include `.env` values.
 - `SeoHead` uses the request's origin when it is not given a `siteUrl`. A site
   whose `PUBLIC_SITE_URL` differs from the address it answers on, or that

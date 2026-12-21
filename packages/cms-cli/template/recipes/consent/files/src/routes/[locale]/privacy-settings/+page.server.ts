@@ -2,9 +2,9 @@ import { createConsentPreferencePage } from '@carlinacms/module-consent/server/p
 import {
   consentPreferencePolicy,
   consentPreferencePresentation
-} from '$lib/site/consent-preference-policy';
-import { siteComposition } from '$lib/site/server/composition';
-import { consent } from '$lib/site/server/selected-contributions';
+} from '#lib/site/consent-preference-policy.ts';
+import { siteComposition } from '#lib/site/server/composition.ts';
+import { consent } from '#lib/site/server/selected-contributions.ts';
 import type { PageServerLoad } from './$types';
 
 export const load = createConsentPreferencePage({
