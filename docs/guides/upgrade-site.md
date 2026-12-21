@@ -301,11 +301,21 @@ move them before the site moves its `svelte` pin past 5.61:
 
 The SEO helpers in `@carlinacms/sveltekit/seo` no longer read
 `$env/dynamic/public`, so a site moving to SvelteKit 3 does not depend on that
-module in the packages. Nothing needs to change for robots, sitemap or
-`SeoHead`: server code reads `PUBLIC_SITE_URL`, or the development origin when
-it is unset, and `SeoHead` uses the request's origin when it is not given a
-`siteUrl`. Passing `siteUrl` to `SeoHead` keeps the canonical origin fixed when
-a site answers on several hosts. A site that calls `absoluteUrl`, `resolveSeo`,
+module in the packages.
+
+- `handleRobotsTxt` and `handleSitemapXml` take the origin as an argument and
+  otherwise read `PUBLIC_SITE_URL` from the process environment, which is
+  where adapter-node reads it in production. A static-tier site, or any build
+  that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it, as the
+  template does: `handleRobotsTxt(env.PUBLIC_SITE_URL)` and
+  `handleSitemapXml(undefined, { siteUrl: env.PUBLIC_SITE_URL })`, since a
+  build's process environment does not include `.env` values.
+- `SeoHead` uses the request's origin when it is not given a `siteUrl`. A site
+  whose `PUBLIC_SITE_URL` differs from the address it answers on, or that
+  answers on several hosts, passes `siteUrl`, as the template's layout does,
+  so its canonical URLs match its sitemap.
+
+A site that calls `absoluteUrl`, `resolveSeo`,
 `structuredData` or `resolveSeoPresentation` directly passes its origin, which
 its type check will point out. A Booking `handoffTarget` must return a site
 path starting with a single `/`.

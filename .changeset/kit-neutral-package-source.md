@@ -23,9 +23,13 @@ canonical origin, and `SeoHead` takes it as `siteUrl` or uses the request's
 origin. Server code reads `PUBLIC_SITE_URL`, or the development origin when it
 is unset, so robots and sitemap output keep today's URLs.
 
-Site work: none for robots, sitemap or `SeoHead`. They read `PUBLIC_SITE_URL` on
-the server or use the request origin; passing `siteUrl` to `SeoHead` keeps the
-canonical origin fixed when a site answers on several hosts. A site that calls
+Site work: robots, sitemap and `SeoHead` keep working on a server that has
+`PUBLIC_SITE_URL` in its process environment, where adapter-node reads it in
+production; `SeoHead` otherwise uses the request origin. A static-tier site,
+or a build that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it to
+`handleRobotsTxt` and `handleSitemapXml`, as the template does. A site whose
+`PUBLIC_SITE_URL` differs from the address it answers on passes `siteUrl` to
+`SeoHead`, so canonical URLs match the sitemap. A site that calls
 `absoluteUrl`, `resolveSeo`, `structuredData` or `resolveSeoPresentation`
 directly passes its origin, which its type check will point out. A Booking
 `handoffTarget` must return a site path starting with a single `/`.

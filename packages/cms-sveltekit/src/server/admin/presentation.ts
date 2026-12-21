@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { publicSiteOrigin } from '@carlinacms/sveltekit/server/public-origin';
 import { getConfiguredSiteDefinition } from '@carlinacms/core/application-context';
 import type { BrandProfilePayload } from '@carlinacms/core/brand';
 import type { SiteSeoPayload } from '@carlinacms/core/site-seo';
@@ -192,7 +193,7 @@ export async function loadAdminSiteSeo(
   const context = adminContext(event as AdminEvent);
   const site = getConfiguredSiteDefinition();
   const result = await registry.invoke<any>('site-seo.read', {}, context);
-  const publicOrigin = event.url.origin;
+  const publicOrigin = new URL(publicSiteOrigin()).origin;
   return {
     siteName: site.name,
     locales: site.localization.locales,
