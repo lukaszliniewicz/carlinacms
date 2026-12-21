@@ -28,8 +28,7 @@ describe('SvelteKit 0009 schedule version and worker heartbeats migration', () =
       (item) => item.id === migrationId
     );
 
-    expect(packageJson.carlinacms.schemaVersion).toBe(10);
-    expect(manifest.schemaVersion).toBe(10);
+    expect(manifest.schemaVersion).toBe(packageJson.carlinacms.schemaVersion);
     expect(migration).toMatchObject({
       id: migrationId,
       introducedIn: '0.9.0',
@@ -125,12 +124,14 @@ describe('SvelteKit 0009 schedule version and worker heartbeats migration', () =
     ]) {
       const schema = JSON.parse(await readFile(file, 'utf8'));
       const owner = schema.owners['@carlinacms/sveltekit'];
-      expect(owner.schemaVersion, file).toBe(10);
+      expect(owner.schemaVersion, file).toBeGreaterThanOrEqual(10);
       expect(owner.adoptedMigrations, file).toEqual(
-        Array.from(
-          { length: 9 },
-          (_, index) =>
-            `@carlinacms/sveltekit:${String(index + 1).padStart(4, '0')}`
+        expect.arrayContaining(
+          Array.from(
+            { length: 9 },
+            (_, index) =>
+              `@carlinacms/sveltekit:${String(index + 1).padStart(4, '0')}`
+          )
         )
       );
     }
@@ -142,7 +143,7 @@ describe('SvelteKit 0009 schedule version and worker heartbeats migration', () =
       expect(
         packageJson.carlinacms.schema.owners['@carlinacms/sveltekit'],
         file
-      ).toBe(10);
+      ).toBeGreaterThanOrEqual(10);
     }
   });
 });

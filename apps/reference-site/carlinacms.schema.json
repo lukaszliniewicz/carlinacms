@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "owners": {
     "@carlinacms/sveltekit": {
-      "schemaVersion": 10,
+      "schemaVersion": 11,
       "mode": "site-history",
       "sourceJournal": "drizzle/meta/_journal.json",
       "adoptedMigrations": [
@@ -14,7 +14,8 @@
         "@carlinacms/sveltekit:0006",
         "@carlinacms/sveltekit:0007",
         "@carlinacms/sveltekit:0008",
-        "@carlinacms/sveltekit:0009"
+        "@carlinacms/sveltekit:0009",
+        "@carlinacms/sveltekit:0010"
       ]
     }
   }

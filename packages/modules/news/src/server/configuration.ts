@@ -45,10 +45,8 @@ async function loadNewsConfiguration(): Promise<StoredNewsConfiguration> {
       // The News row is the source of truth for the settings, and the site
       // row supplies the lock version a save sends back. One statement, so
       // both come from the same committed state. A missing News row reads as
-      // the defaults: a code-first deploy before the re-sync migration, or a
-      // site that never saved News settings. The legacy columns stay in
-      // site_configuration for a rollback to the previous release, which
-      // reads them, but nothing here reads them any more.
+      // the defaults: a code-first deploy before the module migration, or a
+      // site that never saved News settings.
       const [row] = await db
         .select({
           lockVersion: siteConfiguration.lockVersion,
@@ -87,12 +85,8 @@ export function getNewsConfiguration(): Promise<StoredNewsConfiguration> {
 /**
  * News keeps its enabled flag and address in its own `news_configuration`
  * row, and saves write it together with the core settings under the site
- * configuration's lock version.
- *
- * Reads use the News row. Saves still write the legacy compatibility columns
- * in `site_configuration` as well, because the previous release reads only
- * them, so a code rollback keeps serving the same settings. The dual write
- * stays in one transaction under the row lock.
+ * configuration's lock version. The engine's legacy News columns are gone,
+ * so the row is the only stored copy.
  */
 export async function updateNewsConfiguration(
   input: Record<string, unknown>,
@@ -213,9 +207,6 @@ export async function updateNewsConfiguration(
       const update = await tx
         .update(siteConfiguration)
         .set({
-          // The legacy site_configuration columns are no longer written: the
-          // previous release (0.12) reads the News row too, and 0.14.0 drops
-          // them.
           translationReviewPolicy,
           lockVersion: nextVersion,
           updatedAt: new Date()

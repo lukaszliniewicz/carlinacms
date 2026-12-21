@@ -8,12 +8,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { SiteActor } from '@carlinacms/sveltekit/server/actor';
 
 // The News configuration against a real, freshly migrated schema: the
-// defaults before a News row exists, the read switch from the legacy columns
-// to the News row, the re-sync migration that carries a column-only write
-// over, the write under the shared site lock, the stale refusal, the
-// single-row upsert, the legacy compatibility columns kept in step, the
-// rollback of both writes when the shared transaction fails after the News
-// write, and the default fallback while the News table is absent.
+// defaults before a News row exists, the read from the News row, the write
+// under the shared site lock, the stale refusal, the single-row upsert, the
+// rollback of the write when the shared transaction fails after it, and the
+// default fallback while the News table is absent. The schema is the
+// reference site's journal, so the engine's legacy News columns are already
+// gone and nothing here can read or write them.
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -127,37 +127,6 @@ async function siteLockVersion(): Promise<number> {
   return Number(row.lockVersion);
 }
 
-/**
- * The legacy site_configuration columns. Releases before 0.12.0 read them;
- * this release leaves them as the last of those releases wrote them.
- */
-async function legacyNews(): Promise<{
-  enabled: boolean;
-  slug: string;
-} | null> {
-  const [row] = await rows<{
-    newsEnabled: number | string;
-    newsSlug: string;
-  }>(
-    "SELECT news_enabled AS newsEnabled, news_slug AS newsSlug FROM site_configuration WHERE id = 'site'"
-  );
-  return row
-    ? { enabled: Number(row.newsEnabled) === 1, slug: row.newsSlug }
-    : null;
-}
-
-/**
- * A write in the previous release's style: it touches only the legacy columns
- * and does not know about the News row or the server cache.
- */
-async function writeLegacyNews(enabled: boolean, slug: string) {
-  await fixture.query(
-    "UPDATE site_configuration SET news_enabled = ?, news_slug = ?, lock_version = lock_version + 1 WHERE id = 'site'",
-    [enabled ? 1 : 0, slug]
-  );
-  engine.invalidateNewsCache();
-}
-
 beforeAll(async () => {
   fixture = createPool({
     uri: testDatabaseUrl,
@@ -176,9 +145,9 @@ beforeAll(async () => {
     );
   }
   await migrate(drizzle({ client: fixture }), { migrationsFolder });
-  // The engine's migrations do not create the News table and keep the legacy
-  // columns, but no site configuration row exists yet, so the module's own
-  // migrations create the table and copy nothing.
+  // The reference journal carries the same drop as the engine's 0010, so the
+  // legacy columns are already gone. No site configuration row exists yet, so
+  // the module's own migrations create the table and copy nothing.
   await applyNewsMigration('0002-news-configuration.sql');
   await applyNewsMigration('0003-news-configuration-resync.sql');
   engine = await loadEngine();
@@ -191,9 +160,22 @@ afterAll(async () => {
 });
 
 describe('News configuration', () => {
+  it('keeps the legacy News columns out of the migrated schema', async () => {
+    const columns = await rows<{ name: string }>(
+      "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'site_configuration' ORDER BY ordinal_position"
+    );
+    expect(columns.map((column) => column.name)).toEqual([
+      'id',
+      'primary_locale',
+      'translation_review_policy',
+      'lock_version',
+      'created_at',
+      'updated_at'
+    ]);
+  });
+
   it('reads the defaults when the site has no News configuration row', async () => {
     expect(await newsRows()).toEqual([]);
-    expect(await legacyNews()).toEqual({ enabled: true, slug: 'news' });
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: true,
       slug: 'news',
@@ -201,26 +183,16 @@ describe('News configuration', () => {
     });
   });
 
-  it('does not read a legacy-only write until 0003 re-syncs it', async () => {
-    await writeLegacyNews(false, 'journal');
-    // The News row is still missing: only the legacy columns hold the write,
-    // and this release reads the row, so it is not visible yet.
-    expect(await newsRows()).toEqual([]);
-    await expect(engine.getNewsConfiguration()).resolves.toEqual({
-      enabled: true,
-      slug: 'news',
-      lockVersion: 2
-    });
-    await applyNewsMigration('0003-news-configuration-resync.sql');
+  it('reads the stored settings from the News row', async () => {
+    await fixture.query(
+      "INSERT INTO news_configuration (id, enabled, slug) VALUES ('site', 0, 'journal')"
+    );
     engine.invalidateNewsCache();
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: false,
       slug: 'journal',
-      lockVersion: 2
+      lockVersion: 1
     });
-    expect(await newsRows()).toEqual([
-      { id: 'site', enabled: false, slug: 'journal' }
-    ]);
   });
 
   it('keeps the stored settings when a save changes only the review policy', async () => {
@@ -245,8 +217,6 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: false, slug: 'journal' }
     ]);
-    // The legacy columns keep the previous release's write.
-    expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     expect(await siteLockVersion()).toBe(before.lockVersion + 1);
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: false,
@@ -309,8 +279,6 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: true, slug: 'updates' }
     ]);
-    // A save no longer writes the legacy columns.
-    expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     expect(await siteLockVersion()).toBe(current.lockVersion + 1);
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
       enabled: true,
@@ -351,7 +319,6 @@ describe('News configuration', () => {
     expect(await newsRows()).toEqual([
       { id: 'site', enabled: true, slug: 'updates' }
     ]);
-    expect(await legacyNews()).toEqual({ enabled: false, slug: 'journal' });
     await expect(engine.getNewsConfiguration()).resolves.toEqual(before);
   });
 
@@ -368,20 +335,15 @@ describe('News configuration', () => {
       lockVersion: 1
     });
     // Restore the table the way the migrations create it, so the suite leaves
-    // a complete schema behind.
+    // a complete schema behind. The legacy columns it copied from on an older
+    // schema are gone, so the restored table stays empty.
     await applyNewsMigration('0002-news-configuration.sql');
     await applyNewsMigration('0003-news-configuration-resync.sql');
     engine.invalidateNewsCache();
-    // 0003 re-syncs from the legacy columns, which this release no longer
-    // writes, so re-running the News migrations brings back the last setting
-    // an older release saved. A rollback after 0.13.0 restores the backup
-    // instead.
-    expect(await newsRows()).toEqual([
-      { id: 'site', enabled: false, slug: 'journal' }
-    ]);
+    expect(await newsRows()).toEqual([]);
     await expect(engine.getNewsConfiguration()).resolves.toEqual({
-      enabled: false,
-      slug: 'journal',
+      enabled: true,
+      slug: 'news',
       lockVersion: before.lockVersion
     });
   });

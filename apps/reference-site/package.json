@@ -13,7 +13,7 @@
       "journal": "drizzle/meta/_journal.json",
       "adoptionManifest": "carlinacms.schema.json",
       "owners": {
-        "@carlinacms/sveltekit": 10
+        "@carlinacms/sveltekit": 11
       }
     }
   },

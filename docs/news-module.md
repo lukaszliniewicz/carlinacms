@@ -167,16 +167,15 @@ composition work with only the core module selected.
 News keeps its enabled flag and address in its own `news_configuration` row
 (`@carlinacms/module-news:0002`). The row is keyed like the site configuration
 it belongs to, and a missing row reads as the defaults (enabled, `/news`).
+The site's `lockVersion` guards a save, which writes the News row and the core
+settings in one transaction.
 
-Reads use the News row. Saves still write the legacy
-`site_configuration.news_enabled` and `site_configuration.news_slug` columns
-as well, in the same transaction under the site configuration's `lockVersion`,
-because the previous release reads only them: a code rollback keeps serving the
-same settings. `@carlinacms/module-news:0003` re-syncs the row from the columns
-once, so a write that reached the columns alone while the previous release
-served is not lost when reads switch to the row. It is safe to repeat and it
-also creates the row on a site that has none. The columns stay until the later
-contract train drops them.
+The engine's `site_configuration` table carries only the core settings.
+`@carlinacms/sveltekit:0010` drops `news_enabled` and `news_slug`.
+`@carlinacms/module-news:0003` copied the site rows that existed when it ran;
+a row added later, such as the seed's site row on a fresh schema, has no News
+row and reads as the defaults until the News settings are saved. Since 0.13.0
+nothing writes the columns, so the News row is the stored copy.
 
 `@carlinacms/module-news:0002` creates the table in InnoDB and copies the values
 that exist when it runs. Its preflight refuses a site whose
@@ -193,28 +192,49 @@ drop the only copy of non-default settings.
 refuses a site that holds only one legacy column, and names both collations
 when the legacy columns and the News columns disagree. Its postflight checks
 that every `site_configuration` row has a matching News row and that the
-primary key is the single `id` column. Its rollback restores nothing: the row
-is derived data and the legacy columns stay authoritative for any release that
-ships with them, so it only checks that the table is still there.
+primary key is the single `id` column. Its rollback restores nothing: it only
+checks that the table is still there.
 
-Reading the row is safe only while every release that serves after `0003` also
-writes the row. The previous release (0.11.0) does; 0.10.0 writes only the
-columns. So a code rollback to a release before 0.11.0 also rolls back
-`@carlinacms/module-news:0003`. That rollback changes no data, but it removes
-the ledger entry, so the next upgrade re-syncs the row from whatever the older
-release wrote.
+`@carlinacms/sveltekit:0010` drops the columns. Its preflight requires them to
+be present, so a site-history installation puts the same drop in its own
+journal, applies it, and adopts the identity; it applies or adopts
+`@carlinacms/module-news:0003` first, because its journal applies the drop
+without this preflight. The preflight does not compare the legacy values with
+the News row, because 0.13.0 stopped writing the columns and the row holds the
+newer copy. Where `news_configuration` exists, a row without a News row passes
+when it still holds the defaults (enabled, `news`), because a missing News row
+reads as those defaults. Only non-default values that never reached
+`news_configuration` are refused; the message names
+`@carlinacms/module-news:0003` when it is pending and otherwise says to copy
+the row's `news_enabled` and `news_slug` into `news_configuration`, as the
+upgrade guide shows. The admin edits only the `site` row and shows the
+defaults for a missing News row, so saving there without entering the values
+would store the defaults. Where the module is not installed the columns
+are dropped without a row check. Its postflight requires both columns to be
+absent. Its rollback adds them back with their original types and defaults and
+copies `enabled` and `slug` from the News row; the post-rollback check verifies
+the types, nullability and defaults.
 
-An executor-applied installation bumps the News schema version from 3 to 4 in
-its `carlinacms.schema.json` and in `package.json`
-(`carlinacms.schema.owners`), then runs the reviewed plan; the executor applies
-the migrations and no Drizzle regeneration is needed. A site-history
-installation creates and fills the table in its own migration, using the
-database default collation, and adopts `@carlinacms/module-news:0002` (and,
-after re-syncing the row there, `0003`) under the `@carlinacms/module-news`
-owner in `adoptedMigrations`.
+Returning a migrated installation to 0.13.0 code needs the columns, so roll
+`@carlinacms/sveltekit:0010` back through the guarded CLI before redeploying it,
+or restore the backup taken before the migration. 0.13.0 declares both columns
+in its Drizzle schema and selects the whole `site_configuration` row in the
+admin configuration and locale services, so it cannot serve against a database
+where they are gone.
 
-A seed or script that writes `legacyModuleEnabled` or `legacyModuleSlug`
-directly no longer changes what News reads; move it to the News service.
+An executor-applied installation raises the SvelteKit schema version from 10
+to 11 in its `carlinacms.schema.json` and in `package.json`
+(`carlinacms.schema.owners`), then runs the reviewed plan. A site-history
+installation generates the drop in its own Drizzle journal, applies it, and
+adopts `@carlinacms/sveltekit:0010` under the `@carlinacms/sveltekit` owner in
+`adoptedMigrations`. The News manifest is at schema version 4; an installation
+that has not adopted the module's own migrations adds
+`@carlinacms/module-news:0002` and `0003` under the `@carlinacms/module-news`
+owner, and a site-history installation creates and fills the table in its own
+migration with the database default collation.
+
+A seed or script that writes News settings directly to the database writes
+`news_configuration`; the engine columns it may have used before are gone.
 
 ## Boundary rules
 

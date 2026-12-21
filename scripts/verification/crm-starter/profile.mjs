@@ -67,7 +67,7 @@ export function createStarterProfile(creationFeature = 'crm') {
   ];
   const altchaMigrationIds = ['@carlinacms/integration-altcha:0001'];
   const sveltekitMigrationIds = Array.from(
-    { length: 9 },
+    { length: 10 },
     (_, index) => `@carlinacms/sveltekit:${String(index + 1).padStart(4, '0')}`
   );
   const expectedAdoptionMigrationCount =

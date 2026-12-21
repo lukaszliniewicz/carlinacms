@@ -320,6 +320,66 @@ A site that calls `absoluteUrl`, `resolveSeo`,
 its type check will point out. A Booking `handoffTarget` must return a site
 path starting with a single `/`.
 
+## Legacy News columns (0.14.0)
+
+`@carlinacms/sveltekit:0010` drops `site_configuration.news_enabled` and
+`site_configuration.news_slug`. The News module has kept both settings in
+`news_configuration` since `@carlinacms/module-news:0002`, and `0003` copied
+the site rows that existed when it ran. A row added later, such as the seed's
+site row on a fresh schema, has no News row and reads as the defaults. 0.13.0
+stopped writing the columns. A site without the News module loses two columns
+nothing reads.
+
+Site work: bump the SvelteKit schema version from 10 to 11 in
+`carlinacms.schema.json` and in `package.json` (`carlinacms.schema.owners`).
+An executor-applied installation applies the migration. A row without a News
+row passes the preflight when it still holds the defaults; only non-default
+values that never reached `news_configuration` are refused, and the message
+names `@carlinacms/module-news:0003` when it is pending. Otherwise copy the
+row's values into `news_configuration`, as `0003` does, then retry:
+
+```sql
+START TRANSACTION;
+INSERT INTO news_configuration (id, enabled, slug)
+SELECT id, news_enabled, news_slug FROM site_configuration
+ WHERE id = 'site';
+UPDATE site_configuration SET lock_version = lock_version + 1
+ WHERE id = 'site';
+COMMIT;
+```
+
+Use the refused row's `id` in place of `'site'`. Raising `lock_version`
+makes a News settings form opened before the copy refuse to save, so it cannot
+store the defaults it showed over the copied values. For the `site` row, entering
+the two values in the News settings and saving does the same; saving there
+without entering them stores the defaults the admin shows for a missing News
+row, and the drop would then discard the legacy values. The preflight does not compare the
+legacy values with the News row. A site-history installation applies or adopts
+`@carlinacms/module-news:0003` before it generates its own drop, because its
+journal applies the drop without that preflight; it then runs
+`pnpm db:generate`, reviews the two `DROP COLUMN` statements, applies its own
+migration, and adds `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The
+reference site's generated migration is `0012_glossy_sprite.sql`.
+
+The code that starts after the migration is 0.14 or later. 0.14 reads the News
+row and works with the columns present or absent, so switching the code first
+is also safe; never run 0.13 against a database where 0010 dropped them.
+
+A site whose Drizzle snapshot is older than the package migrations its ledger
+already applied sees the same two `DROP COLUMN` statements in
+`pnpm db:generate`. The database lacks the columns after `carlinacms migrate
+execute`, so remove those two statements and keep the generated snapshot, as
+the [migration review](#migration-review) rule says for package-owned
+statements.
+
+To return a migrated site to 0.13.0 code, roll `@carlinacms/sveltekit:0010`
+back through the guarded CLI before redeploying, or restore the backup taken
+before it. Its rollback restores both columns with their original types and
+defaults and copies `enabled` and `slug` from the News row. 0.13.0 declares
+the columns in its Drizzle schema and selects the whole `site_configuration`
+row in its admin configuration and locale services, so it fails against a
+database where they are gone.
+
 ## Migration review
 
 For a release with package migrations:

@@ -397,8 +397,6 @@ describe('News article schedule versions', () => {
       {
         id: 'site',
         lockVersion: 2,
-        legacyModuleEnabled: true,
-        legacyModuleSlug: 'news',
         translationReviewPolicy: 'open',
         primaryLocale: 'en'
       }
