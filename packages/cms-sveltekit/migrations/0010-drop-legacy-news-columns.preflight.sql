@@ -56,6 +56,6 @@ SELECT
     WHEN @legacy_column_count <> 2
       THEN 'The legacy News columns are not both present; verify migration history before adopting this migration.'
     WHEN @unrecorded_news_rows <> 0
-      THEN 'A site_configuration row holds News settings that never reached news_configuration. Apply the News module migration @carlinacms/module-news:0003 if it is pending; otherwise read news_enabled and news_slug from that row, enter those values in the News settings and save them, then retry. Saving without entering them stores the defaults the admin shows.'
+      THEN 'A site_configuration row holds News settings that never reached news_configuration. Apply the News module migration @carlinacms/module-news:0003 if it is pending; otherwise copy the row''s news_enabled and news_slug into news_configuration, as the upgrade guide shows, then retry. Saving the News settings in the admin without entering those values stores the defaults it shows.'
     ELSE 'ready'
   END AS message;

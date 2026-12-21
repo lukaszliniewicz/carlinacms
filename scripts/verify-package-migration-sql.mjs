@@ -3858,7 +3858,7 @@ try {
   for (const expected of [
     'never reached news_configuration',
     '@carlinacms/module-news:0003',
-    'enter those values in the News settings'
+    "copy the row's news_enabled and news_slug into news_configuration"
   ]) {
     if (!unrecordedMessage.includes(expected)) {
       throw new Error(

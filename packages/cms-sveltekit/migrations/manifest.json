@@ -353,7 +353,7 @@
         },
         "preflight": {
           "file": "migrations/0010-drop-legacy-news-columns.preflight.sql",
-          "checksum": "a70ffaf9ac0bdf6c633efaa30920b0dc22b574767cc08b81db2e0222008a31d1"
+          "checksum": "30aadaa748649e8038dcc93b19ec033a4b48d65d6649f1fd027f07081d6d04d1"
         },
         "postflight": {
           "file": "migrations/0010-drop-legacy-news-columns.postflight.sql",

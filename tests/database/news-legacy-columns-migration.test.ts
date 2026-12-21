@@ -340,7 +340,7 @@ describe('the 0.14.0 legacy News column migration', () => {
     expect(preflight.message).toContain('never reached news_configuration');
     expect(preflight.message).toContain('@carlinacms/module-news:0003');
     expect(preflight.message).toContain(
-      'enter those values in the News settings'
+      "copy the row's news_enabled and news_slug into news_configuration"
     );
 
     const [columns] = await connection.query<RowDataPacket[]>(`

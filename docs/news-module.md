@@ -205,9 +205,11 @@ newer copy. Where `news_configuration` exists, a row without a News row passes
 when it still holds the defaults (enabled, `news`), because a missing News row
 reads as those defaults. Only non-default values that never reached
 `news_configuration` are refused; the message names
-`@carlinacms/module-news:0003` when it is pending and otherwise says to enter
-the row's `news_enabled` and `news_slug` in the News settings before saving,
-since the admin shows the defaults for a missing News row. Where the module is not installed the columns
+`@carlinacms/module-news:0003` when it is pending and otherwise says to copy
+the row's `news_enabled` and `news_slug` into `news_configuration`, as the
+upgrade guide shows. The admin edits only the `site` row and shows the
+defaults for a missing News row, so saving there without entering the values
+would store the defaults. Where the module is not installed the columns
 are dropped without a row check. Its postflight requires both columns to be
 absent. Its rollback adds them back with their original types and defaults and
 copies `enabled` and `slug` from the News row; the post-rollback check verifies
