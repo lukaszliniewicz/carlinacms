@@ -68,7 +68,8 @@ beforeEach(() => {
   // A German catalogue stored before this release, with one edited label.
   state.stored = Object.fromEntries(
     Object.entries(defaultLocaleMessages.de!).filter(
-      ([key]) => !added.includes(key)
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !added.includes(entry[0])
     )
   );
   state.stored.home = 'Start';
