@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { schema } from 'prosemirror-schema-basic';
+import { basicSchema as schema } from '@carlinacms/sveltekit/editor/basic-schema';
 import { EditorState } from 'prosemirror-state';
 import {
   duplicateTopLevelBlock,
