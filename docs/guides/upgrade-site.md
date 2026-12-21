@@ -181,6 +181,16 @@ from an older one. Choose **create column** for every prompt; the backfill
 below moves the data. Review the generated SQL. It creates the three new
 tables, adds the new columns, and drops `public` and `type` at the end.
 
+If the site's composition schema re-exports package schemas, and its last
+Drizzle snapshot is older than the package migrations it has applied since,
+the generated SQL also repeats those package changes: tables, columns and
+indexes that `carlinacms migrate` already owns. Remove every statement that
+does not touch an auth table, and keep the generated snapshot as it is, so the
+site's next `pnpm db:generate` reports no changes. Running the package
+statements a second time would fail on tables the database already has. The
+auth statements match the reference site's migration
+`apps/reference-site/drizzle/0011_dapper_captain_cross.sql`.
+
 The migration makes the token and consent timestamps, and the access-token
 value, `NOT NULL`. Better Auth 1.6 always fills them, but the 1.6 columns
 allowed `NULL`, and MySQL cannot roll back a half-applied migration. Put this

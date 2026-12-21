@@ -101,6 +101,21 @@ describe('editor authentication resilience', () => {
       expect(logged.mock.calls.flat().map(String).join('\n')).not.toContain(
         'could not seed'
       );
+
+      const signIn = await createCmsAuth(northstarSiteDefinition).handler(
+        new Request('http://127.0.0.1:5173/api/auth/sign-in/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'http://127.0.0.1:5173'
+          },
+          body: JSON.stringify({
+            email: 'nobody@example.test',
+            password: 'not-a-real-password'
+          })
+        })
+      );
+      expect(signIn.status).toBe(401);
     } finally {
       logged.mockRestore();
     }
