@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/integration-altcha",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Self-hosted, durable single-use ALTCHA proof-of-work integration for CarlinaCMS public protocols.",
   "type": "module",
   "sideEffects": false,
@@ -53,8 +53,8 @@
     "./components/*": "./src/components/*"
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.13.0",
-    "@carlinacms/sveltekit": "workspace:0.13.0",
+    "@carlinacms/core": "workspace:0.13.1",
+    "@carlinacms/sveltekit": "workspace:0.13.1",
     "altcha": "3.9.0",
     "altcha-lib": "2.10.0",
     "drizzle-orm": "0.45.4"

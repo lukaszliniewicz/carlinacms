@@ -166,7 +166,7 @@ export const coreCmsModule = {
   id: 'core',
   label: 'CMS core',
   version: '1.0.0',
-  engineVersion: '^0.13.0',
+  engineVersion: '^0.13.1',
   contentTypes: [
     { id: 'page', moduleId: 'core', label: 'Page', localized: true }
   ],
