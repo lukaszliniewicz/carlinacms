@@ -116,17 +116,18 @@ const isFile = (target) => {
     return false;
   }
 };
-// Containment is judged on the real file, so a link inside build/ that points
-// out of it does not count as shipped.
+// A target ships only if both its path and the file it really is lie inside
+// build/: a link in either direction across the boundary is not shipped.
 const realBuildDir = realpathSync(buildDir);
+const within = (root, target) =>
+  target === root || target.startsWith(`${root}${path.sep}`);
 const insideBuild = (target) => {
-  let real;
+  if (!within(buildDir, target)) return false;
   try {
-    real = realpathSync(target);
+    return within(realBuildDir, realpathSync(target));
   } catch {
-    real = target;
+    return true;
   }
-  return real === realBuildDir || real.startsWith(`${realBuildDir}${path.sep}`);
 };
 
 const files = javascriptFiles(buildDir);

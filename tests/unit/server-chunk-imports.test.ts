@@ -98,17 +98,36 @@ describe('the server chunk import check', () => {
 
   it('rejects a link inside build that points out of it', async () => {
     const site = await fixtureSite();
+    await mkdir(path.join(site, 'outside'));
     await writeFile(
-      path.join(site, 'outside.js'),
+      path.join(site, 'outside', 'outside.js'),
       'export const outside = 1;\n'
     );
     await symlink(
-      path.join(site, 'outside.js'),
-      path.join(site, 'build', 'server', 'linked.js')
+      path.join(site, 'outside'),
+      path.join(site, 'build', 'server', 'linked'),
+      'junction'
     );
     await writeFile(
       path.join(site, 'build', 'server', 'uses-link.js'),
-      "import { outside } from './linked.js';\nexport { outside };\n"
+      "import { outside } from './linked/outside.js';\nexport { outside };\n"
+    );
+
+    const result = verify(site);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('points outside the build directory');
+  });
+
+  it('rejects a link outside build that points into it', async () => {
+    const site = await fixtureSite();
+    await symlink(
+      path.join(site, 'build', 'other'),
+      path.join(site, 'linked-in'),
+      'junction'
+    );
+    await writeFile(
+      path.join(site, 'build', 'server', 'uses-link.js'),
+      "import { sibling } from '../../linked-in/sibling.js';\nexport { sibling };\n"
     );
 
     const result = verify(site);
