@@ -8,7 +8,7 @@ import { getSiteConfiguration } from '@carlinacms/sveltekit/server/locale';
 import { localizedPath } from '@carlinacms/sveltekit/seo';
 import { projectAnonymousPublicData } from '@carlinacms/sveltekit/server/public-data';
 import { isDataBlock } from '@carlinacms/core/data-blocks';
-import '$lib/site/application';
+import '#lib/site/application.ts';
 import { northstarCmsRegistry } from '../registry';
 import { northstarApplicationRuntime } from './application-runtime';
 import { loadHomeCollections } from './home-collections';

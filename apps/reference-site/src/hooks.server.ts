@@ -1,6 +1,6 @@
-import '$lib/site/application';
-import { building } from '$app/environment';
+import '#lib/site/application.ts';
+import { building } from '$app/env';
 import { createSiteHandle } from '@carlinacms/sveltekit/server/site-handle';
-import { auth } from '$lib/site/server/auth';
+import { auth } from '#lib/site/server/auth.ts';
 
 export const handle = createSiteHandle({ auth, building });

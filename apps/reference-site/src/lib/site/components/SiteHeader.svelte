@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type {
     CorePageContent,
     NavItem
@@ -49,7 +49,7 @@
 <header class="site-header">
   <a
     class="wordmark"
-    href={resolve(`/${locale}` as `/${string}`)}
+    href={cmsPath(`/${locale}`)}
     aria-label={`${brand?.name ?? 'Northstar'} home`}
   >
     {#if brand?.logo}
@@ -65,10 +65,10 @@
   <div class="header-actions">
     <nav class="primary-nav" aria-label="Primary navigation">
       {#each primary as item (item.id)}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); configured external destinations are preserved. -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
         <a
           href={item.href.startsWith('/') && !item.href.startsWith('//')
-            ? resolve(item.href as `/${string}`)
+            ? cmsPath(item.href)
             : item.href}
           aria-current={item.href === currentPath ? 'page' : undefined}
         >
@@ -82,7 +82,7 @@
     {/if}
     <nav class="language-nav" aria-label="Choose language">
       <a
-        href={resolve(alternatePath as `/${string}`)}
+        href={cmsPath(alternatePath)}
         hreflang={alternateLocale}
         lang={alternateLocale}
       >

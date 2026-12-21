@@ -324,7 +324,7 @@
     if (url.searchParams.has('preview')) {
       url.searchParams.delete('preview');
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- The page's own address, already resolved, less one parameter.
-      replaceState(url, {});
+      void replaceState(url, {});
     }
   };
   $effect(() => {

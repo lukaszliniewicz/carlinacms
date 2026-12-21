@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import { northstarPostsCopy } from '../collections';
 
@@ -45,12 +45,12 @@
           <time datetime={post.firstPublishedAt}>
             {date(post.firstPublishedAt)}
           </time>
-          <a href={resolve(post.href as `/${string}`)}>{post.title}</a>
+          <a href={cmsPath(post.href as string)}>{post.title}</a>
           {#if post.values.summary}<p>{post.values.summary}</p>{/if}
         </li>
       {/each}
     </ul>
-    <a href={resolve(`/${locale}/posts` as `/${string}`)}>{copy.allPosts}</a>
+    <a href={cmsPath(`/${locale}/posts`)}>{copy.allPosts}</a>
   </section>
 {/if}
 

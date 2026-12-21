@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ContentRenderer from '@carlinacms/sveltekit/components/ContentRenderer.svelte';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import {
     isStructuredReferenceValue,
     referenceKey
   } from '@carlinacms/core/editable-surfaces';
-  import SiteCollectionShell from '$lib/site/components/SiteCollectionShell.svelte';
-  import { northstarPostsCopy } from '$lib/site/collections';
+  import SiteCollectionShell from '#lib/site/components/SiteCollectionShell.svelte';
+  import { northstarPostsCopy } from '#lib/site/collections.ts';
 
   const { data } = $props();
 
@@ -42,8 +42,8 @@
           {#each post.tags as tag (tag)}
             <a
               class="post-tag"
-              href={resolve(
-                `/${data.locale}/posts?tag=${encodeURIComponent(tag)}` as `/${string}`
+              href={cmsPath(
+                `/${data.locale}/posts?tag=${encodeURIComponent(tag)}`
               )}
             >
               {tag}
@@ -71,7 +71,7 @@
     {#if readNext?.href}
       <aside class="post-read-next">
         <span>{copy.readNext}</span>
-        <a href={resolve(readNext.href as `/${string}`)}>{readNext.title}</a>
+        <a href={cmsPath(readNext.href as string)}>{readNext.title}</a>
       </aside>
     {/if}
   </article>

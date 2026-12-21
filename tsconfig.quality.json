@@ -16,9 +16,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
-    "apps/reference-site/.svelte-kit/ambient.d.ts",
-    "apps/reference-site/.svelte-kit/env.d.ts",
-    "apps/reference-site/.svelte-kit/non-ambient.d.ts",
+    "apps/reference-site/node_modules/$app/types/env.d.ts",
     "apps/reference-site/src/app.d.ts",
     "packages/*/src/**/*.ts",
     "packages/*/src/**/*.svelte",

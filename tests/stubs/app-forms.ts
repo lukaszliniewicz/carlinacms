@@ -1,5 +1,5 @@
 import { parse } from 'devalue';
-import type { ActionResult } from '@sveltejs/kit';
+import type { ActionResult } from '$app/forms';
 
 export function enhance() {
   return { destroy() {} };

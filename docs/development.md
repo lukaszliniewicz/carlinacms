@@ -29,6 +29,14 @@ The workspace root is tooling and test orchestration. Reusable source lives
 under `packages`, the generic consumer under `apps/reference-site`, and the
 one-time generated seed under `packages/cms-cli/template/site`.
 
+The reference site runs on SvelteKit 3 with adapter-node 6: its configuration
+lives in `vite.config.ts`, it reads public environment variables through
+`$app/env/public`, and it imports its own modules through `#lib` subpath
+imports. The CLI template still scaffolds a SvelteKit 2 site, so
+`pnpm starter:verify` proves the packed packages on SvelteKit 2.
+`pnpm reference:verify` builds the workspace packages into the reference site
+on SvelteKit 3; it does not install the tarballs.
+
 Keep dated source and deployment evidence in the installation's own records,
 not in this repository's permanent documentation.
 
@@ -95,7 +103,7 @@ iterating, then run the complete gate before publication.
 | `pnpm reference:check` | Type and Svelte correctness for the generic core-only consumer |
 | `pnpm reference:test` | Reference-site composition behavior |
 | `pnpm reference:build` | Production bundling of the reference consumer |
-| `pnpm reference:verify` | Reference migration drift, check, tests, and build |
+| `pnpm reference:verify` | Reference migration drift, check, tests, build, and server chunk imports |
 | `pnpm packages:verify` | Publishable manifests, file lists, exports, and tarball artifacts |
 | `pnpm starter:verify` | Generated site using tarballs rather than workspace links |
 | `MIGRATION_TEST_DATABASE_URL=... pnpm migrations:verify` | Fresh apply, reverse rollback, and site-history adoption against an empty disposable MariaDB/MySQL database |

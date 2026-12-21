@@ -87,8 +87,8 @@ installs it.
   implementation-owned renderer. Its former managed feature-grid marker is a
   compatibility fixture.
 
-Packages must never import `$lib`, `$server`, `$components`, `src/lib/site`, or
-another application's code. Engine packages must not import optional modules
+Packages must never import `#lib`, `$server`, `$components`, `src/lib/site`,
+or another application's code. Engine packages must not import optional modules
 or the domain contracts.
 The boundary tests in `tests/unit/package-boundaries.test.ts` enforce these
 rules as well as version pins, export targets, core portability, and absence
@@ -100,8 +100,12 @@ Server processes configure their code-owned application before importing
 services that need active deployment metadata:
 
 ```ts
-import '$lib/site/application';
+import '#lib/site/application.ts';
 ```
+
+A SvelteKit 2 site resolves the same file through the `$lib` alias; the
+reference site and SvelteKit 3 use `#lib` subpath imports declared in the
+site's `package.json`.
 
 `src/lib/site/application.ts` installs:
 

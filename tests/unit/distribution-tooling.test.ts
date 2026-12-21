@@ -534,10 +534,6 @@ describe('CarlinaCMS distribution tooling', () => {
           2
         )}\n`
       );
-      await writeFile(
-        path.join(root, 'svelte.config.js'),
-        'export default {};\n'
-      );
       await mkdir(path.join(root, 'src', 'routes'), { recursive: true });
       await writeFile(
         path.join(root, 'src', 'app.html'),
