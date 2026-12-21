@@ -54,13 +54,14 @@
   let activeIndex = $state(-1);
   let trigger = $state<HTMLElement | null>(null);
   let lightboxSequence = 0;
-  // Labels passed in win; otherwise the page's language from the locale
-  // layout's context; otherwise English.
+  // Labels passed in win, field by field; otherwise the page's language from
+  // the locale layout's context; otherwise English.
   const contextLabels = contentRendererLabelsFromContext();
   const pageLabels = $derived(contextLabels?.());
-  const resolvedLightboxLabels = $derived(
-    lightboxLabels ?? pageLabels?.lightboxLabels
-  );
+  const resolvedLightboxLabels = $derived({
+    ...pageLabels?.lightboxLabels,
+    ...lightboxLabels
+  });
   const resolvedCodeLabels = $derived(
     codeLabels ??
       pageLabels?.codeLabels ?? { copy: 'Copy code', copied: 'Copied' }

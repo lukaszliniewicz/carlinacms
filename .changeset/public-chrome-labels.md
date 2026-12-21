@@ -16,9 +16,9 @@ suffix.
 `setContentRendererMessages(() => data.messages)` from
 `@carlinacms/sveltekit/content/content-renderer-labels` gives every
 `ContentRenderer` below it the media viewer, code block and diagram labels of
-the page's language. Labels passed to `ContentRenderer` still take precedence,
-so a body rendered through `EditableRichText` now follows the page's language
-too.
+the page's language, so a body rendered through `EditableRichText` now
+follows it too. A label passed to `ContentRenderer` replaces only its own
+field; the others keep the page's language.
 
 Sites created from the CLI template label their header, skip link and theme
 toggle from the page's messages, and their locale layout calls
