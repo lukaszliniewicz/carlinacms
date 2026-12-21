@@ -304,8 +304,8 @@ The SEO helpers in `@carlinacms/sveltekit/seo` no longer read
 module in the packages.
 
 - `handleRobotsTxt` and `handleSitemapXml` take the origin as an argument and
-  otherwise read `PUBLIC_SITE_URL` from the process environment, which is
-  where adapter-node reads it in production. A static-tier site, or any build
+  otherwise read `PUBLIC_SITE_URL`, or `ORIGIN`, from the process
+  environment, which is where adapter-node reads them in production. A static-tier site, or any build
   that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it, as the
   template does: `handleRobotsTxt(env.PUBLIC_SITE_URL)` and
   `handleSitemapXml(undefined, { siteUrl: env.PUBLIC_SITE_URL })`, since a

@@ -21,8 +21,15 @@ describe('the server-side site origin', () => {
     expect(publicSiteOrigin()).toBe('https://configured.example');
   });
 
+  it('reads ORIGIN when PUBLIC_SITE_URL is unset', () => {
+    vi.stubEnv('PUBLIC_SITE_URL', undefined);
+    vi.stubEnv('ORIGIN', 'https://origin.example');
+    expect(publicSiteOrigin()).toBe('https://origin.example');
+  });
+
   it('falls back to the development origin when nothing is set', () => {
     vi.stubEnv('PUBLIC_SITE_URL', undefined);
+    vi.stubEnv('ORIGIN', undefined);
     expect(publicSiteOrigin()).toBe('http://127.0.0.1:5173');
   });
 

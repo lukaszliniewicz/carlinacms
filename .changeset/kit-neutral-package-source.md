@@ -24,8 +24,9 @@ origin. Server code reads `PUBLIC_SITE_URL`, or the development origin when it
 is unset, so robots and sitemap output keep today's URLs.
 
 Site work: robots, sitemap and `SeoHead` keep working on a server that has
-`PUBLIC_SITE_URL` in its process environment, where adapter-node reads it in
-production; `SeoHead` otherwise uses the request origin. A static-tier site,
+`PUBLIC_SITE_URL` or `ORIGIN` in its process environment, where adapter-node
+reads them in production; `SeoHead` otherwise uses the request origin. A
+static-tier site,
 or a build that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it to
 `handleRobotsTxt` and `handleSitemapXml`, as the template does. A site whose
 `PUBLIC_SITE_URL` differs from the address it answers on passes `siteUrl` to
