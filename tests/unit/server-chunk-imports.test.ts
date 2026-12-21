@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -56,6 +63,16 @@ afterEach(async () => {
 });
 
 describe('the server chunk import check', () => {
+  it('ships to generated sites as the same file', async () => {
+    const template = path.join(
+      root,
+      'packages/cms-cli/template/site/scripts/verify-server-chunks.mjs'
+    );
+    expect(await readFile(template, 'utf8')).toBe(
+      await readFile(verifier, 'utf8')
+    );
+  });
+
   it('accepts relative imports and declared production dependencies', async () => {
     const site = await fixtureSite();
     await writeFile(

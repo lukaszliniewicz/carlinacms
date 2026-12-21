@@ -3,10 +3,10 @@
  * Fail when a chunk of the adapter-node server build imports something a
  * production install cannot resolve from `build/`.
  *
- * adapter-node 6 asks Vite to leave the site's `dependencies` external and to
- * bundle everything else (`@sveltejs/adapter-server`, `bundleRuntime`). A
- * bundled package can still leave one of its own imports external; such an
- * import resolves in a workspace checkout, where the devDependencies and their
+ * adapter-node 6 leaves the site's `dependencies` external and bundles
+ * everything else (`@sveltejs/adapter-server`, `bundleRuntime`). A bundled
+ * package can still leave one of its own imports external; such an import
+ * resolves in a workspace checkout, where the devDependencies and their
  * hoisted transitive packages sit beside the build, and fails in a production
  * install, where they do not.
  *
@@ -16,7 +16,7 @@
  * inside `build/` counts as shipped. Dynamic imports are outside this check;
  * they run only when their code path does.
  *
- * Usage: node scripts/verify-server-chunks.mjs [site-directory]
+ * Usage: node scripts/verify-server-chunks.mjs [site-directory] (default: the current directory)
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -48,7 +48,7 @@ if (!vm.SourceTextModule) {
   process.exit(child.status ?? 1);
 }
 
-const siteDir = path.resolve(process.argv[2] ?? 'apps/reference-site');
+const siteDir = path.resolve(process.argv[2] ?? '.');
 const buildDir = path.join(siteDir, 'build');
 const manifestPath = path.join(siteDir, 'package.json');
 

@@ -23,6 +23,7 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   statSync,
   unlinkSync,
   writeFileSync
@@ -108,6 +109,27 @@ async function resolverFor(directory) {
   return probe.resolve;
 }
 
+const isFile = (target) => {
+  try {
+    return statSync(target).isFile();
+  } catch {
+    return false;
+  }
+};
+// A target ships only if both its path and the file it really is lie inside
+// build/: a link in either direction across the boundary is not shipped.
+const realBuildDir = realpathSync(buildDir);
+const within = (root, target) =>
+  target === root || target.startsWith(`${root}${path.sep}`);
+const insideBuild = (target) => {
+  if (!within(buildDir, target)) return false;
+  try {
+    return within(realBuildDir, realpathSync(target));
+  } catch {
+    return true;
+  }
+};
+
 const files = javascriptFiles(buildDir);
 const problems = [];
 const context = vm.createContext({});
@@ -128,7 +150,27 @@ try {
 
     const resolve = await resolverFor(path.dirname(file));
     for (const specifier of module.dependencySpecifiers) {
-      if (specifier.startsWith('.') || specifier.startsWith('/')) continue;
+      // A relative or absolute import ships only if it lands on a file inside
+      // build/: a path into the checkout exists here and nowhere else.
+      if (
+        specifier.startsWith('.') ||
+        specifier.startsWith('/') ||
+        specifier.startsWith('file:')
+      ) {
+        // Resolve as Node does: a query or fragment is not part of the file
+        // name, and percent-escapes are decoded.
+        const target = fileURLToPath(new URL(specifier, pathToFileURL(file)));
+        if (!insideBuild(target)) {
+          problems.push(
+            `${relative}: "${specifier}" points outside the build directory`
+          );
+        } else if (!isFile(target)) {
+          problems.push(
+            `${relative}: "${specifier}" is missing from the build`
+          );
+        }
+        continue;
+      }
       if (isBuiltin(specifier)) continue;
 
       let resolved;
@@ -141,8 +183,15 @@ try {
 
       if (resolved.protocol === 'file:') {
         const target = fileURLToPath(resolved);
-        if (target === buildDir || target.startsWith(`${buildDir}${path.sep}`))
+        // import.meta.resolve answers with a URL even when the package's
+        // exports point at a file that is not there.
+        if (!isFile(target)) {
+          problems.push(
+            `${relative}: "${specifier}" resolves to a missing file`
+          );
           continue;
+        }
+        if (insideBuild(target)) continue;
       }
 
       const name = packageName(specifier);
