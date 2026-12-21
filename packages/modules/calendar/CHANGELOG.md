@@ -1,5 +1,15 @@
 # @carlinacms/module-calendar
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [[`2638e79`](https://github.com/lukaszliniewicz/carlinacms/commit/2638e7927a214059543dcde915668324002aca8d)]:
+  - @carlinacms/sveltekit@0.13.1
+  - @carlinacms/agent@0.13.1
+  - @carlinacms/core@0.13.1
+  - @carlinacms/domain-contracts@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes

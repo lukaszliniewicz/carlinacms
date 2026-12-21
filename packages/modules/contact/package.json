@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-contact",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Reusable contact form, delivery, settings, and structured-data module for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -37,9 +37,9 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.13.0",
-    "@carlinacms/core": "workspace:0.13.0",
-    "@carlinacms/sveltekit": "workspace:0.13.0",
+    "@carlinacms/agent": "workspace:0.13.1",
+    "@carlinacms/core": "workspace:0.13.1",
+    "@carlinacms/sveltekit": "workspace:0.13.1",
     "@lucide/svelte": "1.94.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.6.7"

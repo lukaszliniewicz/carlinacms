@@ -25,7 +25,7 @@ import {
   type ResolvedPageEditorProfile
 } from './page-editor-profile';
 
-export const CMS_ENGINE_VERSION = '0.13.0';
+export const CMS_ENGINE_VERSION = '0.13.1';
 
 export type OperationKind = 'query' | 'command';
 /**

@@ -21,7 +21,7 @@ export const peopleCmsModule = {
   id: 'people',
   label: 'People',
   version: '1.0.0',
-  engineVersion: '^0.13.0',
+  engineVersion: '^0.13.1',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   contentTypes: [
     {

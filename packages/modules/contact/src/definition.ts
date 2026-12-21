@@ -9,7 +9,7 @@ export const contactCmsModule = {
   id: 'contact',
   label: 'Contact',
   version: '1.0.0',
-  engineVersion: '^0.13.0',
+  engineVersion: '^0.13.1',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   contentTypes: [
     {

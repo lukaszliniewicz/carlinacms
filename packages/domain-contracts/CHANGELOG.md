@@ -1,5 +1,12 @@
 # @carlinacms/domain-contracts
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @carlinacms/core@0.13.1
+
 ## 0.13.0
 
 ### Minor Changes
