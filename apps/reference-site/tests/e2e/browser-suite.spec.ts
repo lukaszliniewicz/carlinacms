@@ -469,6 +469,56 @@ test.describe.serial('browser suite', () => {
     }
   });
 
+  test('German public page: the chrome is labelled in German', async ({
+    browser
+  }) => {
+    const anonymous = await browser.newContext();
+    try {
+      const publicPage = await anonymous.newPage();
+      await publicPage.goto('/de');
+      await expect(
+        publicPage.getByRole('navigation', { name: 'Hauptnavigation' })
+      ).toBeVisible();
+      await expect(
+        publicPage.getByRole('navigation', { name: 'Fußzeilennavigation' })
+      ).toBeVisible();
+      await expect(
+        publicPage.getByRole('navigation', { name: 'Sprache wählen' })
+      ).toBeVisible();
+      await expect(
+        publicPage.getByRole('link', { name: 'Zum Inhalt springen' })
+      ).toHaveCount(1);
+
+      // No English chrome label remains in any accessible name or title,
+      // including the closed media viewer and the theme toggle.
+      const english = [
+        'Skip to content',
+        'Primary navigation',
+        'Footer navigation',
+        'Choose language',
+        'Media viewer',
+        'Use light theme',
+        'Use dark theme',
+        'Use system theme',
+        'Website home'
+      ];
+      const labels = await publicPage.evaluate(() => [
+        ...[...document.querySelectorAll('[aria-label], [title]')].flatMap(
+          (element) => [
+            element.getAttribute('aria-label') ?? '',
+            element.getAttribute('title') ?? ''
+          ]
+        ),
+        ...[...document.querySelectorAll('a.skip-link')].map(
+          (link) => link.textContent?.trim() ?? ''
+        )
+      ]);
+      expect(labels.filter((label) => english.includes(label))).toEqual([]);
+    } finally {
+      await anonymous.close();
+    }
+  });
+
   async function tabUntilButtonFocused(
     page: Page,
     accessibleName: string,

@@ -6,6 +6,11 @@
   } from '@carlinacms/core/content-types';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import ThemeToggle from '@carlinacms/sveltekit/components/ThemeToggle.svelte';
+  import {
+    fallbackLocaleMessages,
+    themeToggleLabels,
+    type LocaleMessages
+  } from '@carlinacms/sveltekit/i18n/messages';
 
   const {
     locale,
@@ -13,9 +18,11 @@
     variants = [],
     currentPath,
     brand,
-    themeStorageKey
+    themeStorageKey,
+    messages = fallbackLocaleMessages(locale)
   }: {
     locale: string;
+    messages?: LocaleMessages;
     navigation: NavItem[];
     variants?: CorePageContent<string>[];
     currentPath: string;
@@ -50,7 +57,7 @@
   <a
     class="wordmark"
     href={cmsPath(`/${locale}`)}
-    aria-label={`${brand?.name ?? 'Northstar'} home`}
+    aria-label={messages.homeAria}
   >
     {#if brand?.logo}
       <img
@@ -63,7 +70,7 @@
     <span>{brand?.name ?? 'Northstar'}</span>
   </a>
   <div class="header-actions">
-    <nav class="primary-nav" aria-label="Primary navigation">
+    <nav class="primary-nav" aria-label={messages.primaryNavigation}>
       {#each primary as item (item.id)}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
         <a
@@ -78,9 +85,12 @@
       {/each}
     </nav>
     {#if themeStorageKey}
-      <ThemeToggle storageKey={themeStorageKey} />
+      <ThemeToggle
+        storageKey={themeStorageKey}
+        labels={themeToggleLabels(messages)}
+      />
     {/if}
-    <nav class="language-nav" aria-label="Choose language">
+    <nav class="language-nav" aria-label={messages.languageMenu}>
       <a
         href={cmsPath(alternatePath)}
         hreflang={alternateLocale}

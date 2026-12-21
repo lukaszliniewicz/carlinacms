@@ -451,8 +451,10 @@ The matching
 guide covers real-composition editing, bounded collections, custom module
 integration, and acceptance tests.
 Use the same storage key for a public `ThemeToggle`; the generated admin
-layout already consumes it. The application still owns its markup and layout;
-the stored theme cannot supply arbitrary selectors or CSS.
+layout already consumes it. Give it `labels={themeToggleLabels(messages)}`
+from `@carlinacms/sveltekit/i18n/messages` so its label follows the page's
+language. The application still owns its markup and layout; the stored theme
+cannot supply arbitrary selectors or CSS.
 
 Build a core operation registry with `createPageOperationRegistrations`.
 Passing it to `createCmsMcpHandler` activates generic read, draft, translation,

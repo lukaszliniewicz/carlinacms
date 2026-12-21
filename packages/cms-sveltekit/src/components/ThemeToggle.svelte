@@ -51,8 +51,7 @@
   data-theme-preference={preference}
   data-theme-mode={mode}
   aria-label={labels[preference]}
-  title={titles?.[preference] ??
-    `${labels[preference]} (currently ${preference})`}
+  title={titles?.[preference] ?? labels[preference]}
   onclick={chooseNext}
 >
   {#if preference === 'system'}

@@ -10,6 +10,7 @@
   import {
     fallbackLocaleMessages,
     interpolateMessage,
+    themeToggleLabels,
     type LocaleMessages
   } from '@carlinacms/sveltekit/i18n/messages';
   import { headerLanguageMode } from '@carlinacms/sveltekit/i18n/variants';
@@ -138,7 +139,10 @@
   </nav>
   <div class="header-actions">
     {#if themeStorageKey}
-      <ThemeToggle storageKey={themeStorageKey} />
+      <ThemeToggle
+        storageKey={themeStorageKey}
+        labels={themeToggleLabels(messages)}
+      />
     {/if}
     {#if languageMode !== 'menu'}
       <div class="language-switcher" aria-label={messages.language}>

@@ -42,6 +42,7 @@
 
 <SiteHeader
   locale={data.locale}
+  messages={data.messages}
   navigation={data.navigation}
   {variants}
   currentPath={localizedPath(seo.page)}
@@ -55,6 +56,7 @@
 
 <SiteFooter
   locale={data.locale}
+  messages={data.messages}
   navigation={data.navigation}
   settings={data.settings}
 />

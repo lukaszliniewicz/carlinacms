@@ -1,13 +1,19 @@
 <script lang="ts">
   import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type { NavItem } from '@carlinacms/core/content-types';
+  import {
+    fallbackLocaleMessages,
+    type LocaleMessages
+  } from '@carlinacms/sveltekit/i18n/messages';
 
   const {
     locale,
     navigation,
-    settings
+    settings,
+    messages = fallbackLocaleMessages(locale)
   }: {
     locale: string;
+    messages?: LocaleMessages;
     navigation: NavItem[];
     settings: Record<string, unknown>;
   } = $props();
@@ -23,7 +29,7 @@
     </a>
     <p>{String(settings.footerText ?? '')}</p>
   </div>
-  <nav class="footer-nav" aria-label="Footer navigation">
+  <nav class="footer-nav" aria-label={messages.footerNavigation}>
     {#each footer as item (item.id)}
       <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
       <a

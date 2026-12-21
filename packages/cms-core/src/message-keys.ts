@@ -35,5 +35,10 @@ export const coreLocaleMessageKeys = [
   'copiedCode',
   'enlargeDiagram',
   'renderingDiagram',
-  'diagramRenderError'
+  'diagramRenderError',
+  'skipToContent',
+  'footerNavigation',
+  'themeUseLight',
+  'themeUseDark',
+  'themeUseSystem'
 ] as const;

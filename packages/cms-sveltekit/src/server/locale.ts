@@ -47,6 +47,13 @@ const moduleLocaleMessageDefaults = (code: LocaleCode) =>
     getConfiguredSiteDefinition().localization.fallbackLocale
   );
 
+const builtInLocaleMessages = (code: LocaleCode) =>
+  defaultLocaleMessages[code] ??
+  defaultLocaleMessages[
+    getConfiguredSiteDefinition().localization.fallbackLocale
+  ] ??
+  defaultLocaleMessages.en;
+
 const optionalTranslationContentTypes = () =>
   getConfiguredCmsRegistry()
     .contentTypes.filter(
@@ -223,8 +230,12 @@ async function loadLocaleMessages(code: LocaleCode): Promise<LocaleMessages> {
         .limit(1);
       if (row) {
         const payload = fromJsonColumn<Partial<LocaleMessages>>(row.payload);
+        // A key the stored catalogue lacks, such as one a newer engine or
+        // module added, takes its built-in text until `pnpm db:seed` stores
+        // it, so an upgrade never fails a page over a missing label.
         const moduleDefaults = moduleLocaleMessageDefaults(code);
         const effectiveMessages = {
+          ...builtInLocaleMessages(code),
           ...moduleDefaults,
           ...payload
         };

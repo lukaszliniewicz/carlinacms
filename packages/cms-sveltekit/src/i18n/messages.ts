@@ -45,7 +45,12 @@ const en: LocaleMessages = {
   enlargeDiagram: 'Enlarge diagram',
   renderingDiagram: 'Rendering diagram…',
   diagramRenderError:
-    'The diagram could not be rendered. Its source is shown instead.'
+    'The diagram could not be rendered. Its source is shown instead.',
+  skipToContent: 'Skip to content',
+  footerNavigation: 'Footer navigation',
+  themeUseLight: 'Use light theme',
+  themeUseDark: 'Use dark theme',
+  themeUseSystem: 'Use system theme'
 };
 
 const de: LocaleMessages = {
@@ -86,7 +91,12 @@ const de: LocaleMessages = {
   enlargeDiagram: 'Diagramm vergrößern',
   renderingDiagram: 'Diagramm wird gerendert…',
   diagramRenderError:
-    'Das Diagramm konnte nicht gerendert werden. Stattdessen wird der Quelltext angezeigt.'
+    'Das Diagramm konnte nicht gerendert werden. Stattdessen wird der Quelltext angezeigt.',
+  skipToContent: 'Zum Inhalt springen',
+  footerNavigation: 'Fußzeilennavigation',
+  themeUseLight: 'Helles Design verwenden',
+  themeUseDark: 'Dunkles Design verwenden',
+  themeUseSystem: 'Systemdesign verwenden'
 };
 
 export const defaultLocaleMessages: Record<string, LocaleMessages> = { en, de };
@@ -140,6 +150,18 @@ export function contentRendererLabels(messages: LocaleMessages) {
       loading: messages.renderingDiagram,
       error: messages.diagramRenderError
     }
+  };
+}
+
+/**
+ * The theme toggle's labels in the page's language: each names the theme the
+ * next press switches to, as `ThemeToggle` expects.
+ */
+export function themeToggleLabels(messages: LocaleMessages) {
+  return {
+    system: messages.themeUseLight,
+    light: messages.themeUseDark,
+    dark: messages.themeUseSystem
   };
 }
 
