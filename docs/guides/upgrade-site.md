@@ -335,8 +335,11 @@ Site work: bump the SvelteKit schema version from 10 to 11 in
 An executor-applied installation applies the migration. A row without a News
 row passes the preflight when it still holds the defaults; only non-default
 values that never reached `news_configuration` are refused, and the message
-names `@carlinacms/module-news:0003` when it is pending and otherwise says to
-save the News settings once in the admin. The preflight does not compare the
+names `@carlinacms/module-news:0003` when it is pending. Otherwise read
+`news_enabled` and `news_slug` from that row and enter those values in the News
+settings before saving: the admin shows the defaults for a missing News row,
+so saving unchanged would store the defaults and the drop would then discard
+the legacy values. The preflight does not compare the
 legacy values with the News row. A site-history installation applies or adopts
 `@carlinacms/module-news:0003` before it generates its own drop, because its
 journal applies the drop without that preflight; it then runs

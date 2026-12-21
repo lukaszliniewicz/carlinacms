@@ -105,7 +105,7 @@ describe('SvelteKit 0010 legacy News column migration', () => {
       /NOT \(site\.news_enabled = 1 AND site\.news_slug = ''news''\)/u
     );
     expect(preflight).toMatch(/never reached news_configuration/u);
-    expect(preflight).toMatch(/save the News settings once in the admin/u);
+    expect(preflight).toMatch(/enter those values in the News settings/u);
     // The legacy columns may legitimately differ from the row that readers
     // use because 0.13.0 stopped writing them, so the preflight must not
     // compare values with the News row.

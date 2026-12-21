@@ -15,7 +15,9 @@ preflight accepts a row without a News row when it still holds the defaults
 (enabled, `news`), because a missing News row reads as those defaults. It
 refuses only non-default values that never reached `news_configuration`, and
 the message names `@carlinacms/module-news:0003` when that is pending and
-otherwise says to save the News settings once in the admin, then retry. It
+otherwise says to enter the row's `news_enabled` and `news_slug` in the News
+settings and save them, then retry, since the admin shows the defaults for a
+missing News row. It
 does not compare the legacy values with the News row, which may be newer. Its
 postflight requires both columns to be absent. Its rollback restores them with
 their original types and defaults and copies `enabled` and `slug` back from

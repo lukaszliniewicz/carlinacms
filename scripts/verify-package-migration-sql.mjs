@@ -3858,7 +3858,7 @@ try {
   for (const expected of [
     'never reached news_configuration',
     '@carlinacms/module-news:0003',
-    'save the News settings once in the admin'
+    'enter those values in the News settings'
   ]) {
     if (!unrecordedMessage.includes(expected)) {
       throw new Error(
