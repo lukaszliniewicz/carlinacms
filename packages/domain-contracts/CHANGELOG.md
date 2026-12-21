@@ -1,5 +1,12 @@
 # @carlinacms/domain-contracts
 
+## 0.14.0
+
+### Patch Changes
+
+- Updated dependencies [[`3395673`](https://github.com/lukaszliniewicz/carlinacms/commit/33956732085f17535ee9949c66edf8099c5b0b12)]:
+  - @carlinacms/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes

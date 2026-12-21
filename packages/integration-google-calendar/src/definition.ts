@@ -9,7 +9,7 @@ export const googleCalendarCmsModule = {
   id: 'google-calendar',
   label: 'Google Calendar',
   version: '1.0.0',
-  engineVersion: '^0.13.1',
+  engineVersion: '^0.14.0',
   dependencies: [
     { id: 'core', version: '^1.0.0' },
     { id: 'calendar', version: '^1.0.0' }
