@@ -3814,24 +3814,57 @@ try {
 
   await clearFixture();
 
-  // A site_configuration row without a News row has settings the News module
-  // never copied. Refuse before dropping, and name the module migration that
-  // writes the row.
+  // A site_configuration row added after the News migrations (the seed's site
+  // row) has no News row and reads as the defaults, so it does not block the
+  // drop.
   await connection.query(legacySiteConfigurationShape);
   await connection.query(
     "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin'), ('other', 1, 'news')"
   );
   await connection.query(files.newsConfiguration.apply);
   await connection.query("DELETE FROM news_configuration WHERE id = 'other'");
-  const missingNewsRowMessage = await check(
+  await check(
+    files.legacyNewsColumns.preflight,
+    1,
+    'Legacy News column preflight with a default-valued row that has no News row'
+  );
+  await connection.query(files.legacyNewsColumns.apply);
+  await check(
+    files.legacyNewsColumns.postflight,
+    1,
+    'Legacy News column postflight with a default-valued row that has no News row'
+  );
+  await expectRows(
+    "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'site_configuration' AND column_name IN ('news_enabled', 'news_slug')",
+    [{ total: 0 }],
+    'Legacy News columns dropped beside a default-valued row that has no News row'
+  );
+
+  await clearFixture();
+
+  // A row without a News row that holds non-default values keeps settings the
+  // News module never received. Refuse before dropping and name both ways out.
+  await connection.query(legacySiteConfigurationShape);
+  await connection.query(
+    "INSERT INTO site_configuration (id, news_enabled, news_slug) VALUES ('site', 1, 'bulletin'), ('other', 0, 'updates')"
+  );
+  await connection.query(files.newsConfiguration.apply);
+  await connection.query("DELETE FROM news_configuration WHERE id = 'other'");
+  const unrecordedMessage = await check(
     files.legacyNewsColumns.preflight,
     0,
-    'Legacy News column preflight with a site row that has no News row'
+    'Legacy News column preflight with non-default values that have no News row'
   );
-  if (!missingNewsRowMessage.includes('@carlinacms/module-news:0003')) {
-    throw new Error(
-      `Legacy News column preflight did not name the News module migration: ${missingNewsRowMessage}`
-    );
+  for (const expected of [
+    'never reached news_configuration',
+    '@carlinacms/module-news:0003',
+    'save the News settings once in the admin'
+  ]) {
+    if (!unrecordedMessage.includes(expected)) {
+      throw new Error(
+        `Legacy News column preflight did not name "${expected}": ${unrecordedMessage}`
+      );
+    }
   }
   await expectRows(
     "SELECT COUNT(*) AS total FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'site_configuration' AND column_name IN ('news_enabled', 'news_slug')",

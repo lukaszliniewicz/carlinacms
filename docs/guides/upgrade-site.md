@@ -325,19 +325,28 @@ path starting with a single `/`.
 `@carlinacms/sveltekit:0010` drops `site_configuration.news_enabled` and
 `site_configuration.news_slug`. The News module has kept both settings in
 `news_configuration` since `@carlinacms/module-news:0002`, and `0003` copied
-every site row there; 0.13.0 stopped writing the columns. A site without the
-News module loses two columns nothing reads.
+the site rows that existed when it ran. A row added later, such as the seed's
+site row on a fresh schema, has no News row and reads as the defaults. 0.13.0
+stopped writing the columns. A site without the News module loses two columns
+nothing reads.
 
 Site work: bump the SvelteKit schema version from 10 to 11 in
 `carlinacms.schema.json` and in `package.json` (`carlinacms.schema.owners`).
-An executor-applied installation applies the migration. Its preflight refuses
-a `site_configuration` row that has no News row and names
-`@carlinacms/module-news:0003`, so a site with the module applies that first;
-it does not compare the legacy values with the News row. A site-history
-installation runs `pnpm db:generate`, reviews the two `DROP COLUMN`
-statements, applies its own migration, and adds
-`@carlinacms/sveltekit:0010` to `adoptedMigrations`. The reference site's
-generated migration is `0012_glossy_sprite.sql`.
+An executor-applied installation applies the migration. A row without a News
+row passes the preflight when it still holds the defaults; only non-default
+values that never reached `news_configuration` are refused, and the message
+names `@carlinacms/module-news:0003` when it is pending and otherwise says to
+save the News settings once in the admin. The preflight does not compare the
+legacy values with the News row. A site-history installation applies or adopts
+`@carlinacms/module-news:0003` before it generates its own drop, because its
+journal applies the drop without that preflight; it then runs
+`pnpm db:generate`, reviews the two `DROP COLUMN` statements, applies its own
+migration, and adds `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The
+reference site's generated migration is `0012_glossy_sprite.sql`.
+
+The code that starts after the migration is 0.14 or later. 0.14 reads the News
+row and works with the columns present or absent, so switching the code first
+is also safe; never run 0.13 against a database where 0010 dropped them.
 
 A site whose Drizzle snapshot is older than the package migrations its ledger
 already applied sees the same two `DROP COLUMN` statements in

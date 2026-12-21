@@ -171,9 +171,11 @@ The site's `lockVersion` guards a save, which writes the News row and the core
 settings in one transaction.
 
 The engine's `site_configuration` table carries only the core settings.
-`@carlinacms/sveltekit:0010` drops `news_enabled` and `news_slug`;
-`@carlinacms/module-news:0003` had copied every site row into
-`news_configuration`, and since 0.13.0 the News row is the only stored copy.
+`@carlinacms/sveltekit:0010` drops `news_enabled` and `news_slug`.
+`@carlinacms/module-news:0003` copied the site rows that existed when it ran;
+a row added later, such as the seed's site row on a fresh schema, has no News
+row and reads as the defaults until the News settings are saved. Since 0.13.0
+nothing writes the columns, so the News row is the stored copy.
 
 `@carlinacms/module-news:0002` creates the table in InnoDB and copies the values
 that exist when it runs. Its preflight refuses a site whose
@@ -195,11 +197,16 @@ checks that the table is still there.
 
 `@carlinacms/sveltekit:0010` drops the columns. Its preflight requires them to
 be present, so a site-history installation puts the same drop in its own
-journal, applies it, and adopts the identity. Its preflight does not compare
-the legacy values with the News row, because 0.13.0 stopped writing the
-columns and the row holds the newer copy. Where `news_configuration` exists it
-refuses a `site_configuration` row that has no News row and names
-`@carlinacms/module-news:0003`; where the module is not installed the columns
+journal, applies it, and adopts the identity; it applies or adopts
+`@carlinacms/module-news:0003` first, because its journal applies the drop
+without this preflight. The preflight does not compare the legacy values with
+the News row, because 0.13.0 stopped writing the columns and the row holds the
+newer copy. Where `news_configuration` exists, a row without a News row passes
+when it still holds the defaults (enabled, `news`), because a missing News row
+reads as those defaults. Only non-default values that never reached
+`news_configuration` are refused; the message names
+`@carlinacms/module-news:0003` when it is pending and otherwise says to save the
+News settings once in the admin. Where the module is not installed the columns
 are dropped without a row check. Its postflight requires both columns to be
 absent. Its rollback adds them back with their original types and defaults and
 copies `enabled` and `slug` from the News row; the post-rollback check verifies

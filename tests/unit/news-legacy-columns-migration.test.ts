@@ -87,7 +87,7 @@ describe('SvelteKit 0010 legacy News column migration', () => {
     ).toEqual([migrationId]);
   });
 
-  it('drops both columns, checks rows rather than values, and restores them', async () => {
+  it('drops both columns, blocks only unrecorded non-default values, and restores them', async () => {
     const forward = await readPackage(`migrations/${migrationPrefix}.sql`);
     expect(forward).toMatch(/ALTER TABLE site_configuration/u);
     expect(forward).toMatch(/DROP COLUMN news_enabled/u);
@@ -98,9 +98,17 @@ describe('SvelteKit 0010 legacy News column migration', () => {
     );
     expect(preflight).toMatch(/news\.id = site\.id/u);
     expect(preflight).toMatch(/@carlinacms\/module-news:0003/u);
+    // A row added after the News migrations, such as the seed's site row,
+    // has no News row and reads as the defaults, so only non-default values
+    // block the drop.
+    expect(preflight).toMatch(
+      /NOT \(site\.news_enabled = 1 AND site\.news_slug = ''news''\)/u
+    );
+    expect(preflight).toMatch(/never reached news_configuration/u);
+    expect(preflight).toMatch(/save the News settings once in the admin/u);
     // The legacy columns may legitimately differ from the row that readers
     // use because 0.13.0 stopped writing them, so the preflight must not
-    // compare values.
+    // compare values with the News row.
     expect(preflight).not.toMatch(/news\.enabled = site\.news_enabled/u);
     expect(preflight).not.toMatch(/news\.slug = site\.news_slug/u);
 

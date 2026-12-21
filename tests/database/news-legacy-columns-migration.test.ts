@@ -289,7 +289,7 @@ describe('the 0.14.0 legacy News column migration', () => {
     expect(postflight).toEqual({ ok: true, message: 'ready' });
   });
 
-  it('refuses a site row that has no News row and names the module migration', async () => {
+  it('drops the columns beside a site row that has no News row and holds the defaults', async () => {
     await applyEngineMigration(connection, 'rollback');
     await connection.query(`
       INSERT INTO site_configuration (id, primary_locale, news_enabled, news_slug)
@@ -303,8 +303,54 @@ describe('the 0.14.0 legacy News column migration', () => {
         'utf8'
       )
     );
+    expect(preflight).toEqual({ ok: true, message: 'ready' });
+
+    await connection.query(
+      readFileSync(
+        path.join(engineMigrationsFolder, `${migrationPrefix}.sql`),
+        'utf8'
+      )
+    );
+    const postflight = await check(
+      connection,
+      readFileSync(
+        path.join(engineMigrationsFolder, `${migrationPrefix}.postflight.sql`),
+        'utf8'
+      )
+    );
+    expect(postflight).toEqual({ ok: true, message: 'ready' });
+  });
+
+  it('refuses non-default values that never reached the News row', async () => {
+    await applyEngineMigration(connection, 'rollback');
+    await connection.query(`
+      UPDATE site_configuration
+         SET news_enabled = 0, news_slug = 'updates'
+       WHERE id = 'other'
+    `);
+
+    const preflight = await check(
+      connection,
+      readFileSync(
+        path.join(engineMigrationsFolder, `${migrationPrefix}.preflight.sql`),
+        'utf8'
+      )
+    );
     expect(preflight.ok).toBe(false);
+    expect(preflight.message).toContain('never reached news_configuration');
     expect(preflight.message).toContain('@carlinacms/module-news:0003');
+    expect(preflight.message).toContain(
+      'save the News settings once in the admin'
+    );
+
+    const [columns] = await connection.query<RowDataPacket[]>(`
+      SELECT COUNT(*) AS total
+        FROM information_schema.columns
+       WHERE table_schema = DATABASE()
+         AND table_name = 'site_configuration'
+         AND column_name IN ('news_enabled', 'news_slug')
+    `);
+    expect(Number(columns[0]?.total)).toBe(2);
 
     await connection.query("DELETE FROM site_configuration WHERE id = 'other'");
     await connection.query(
