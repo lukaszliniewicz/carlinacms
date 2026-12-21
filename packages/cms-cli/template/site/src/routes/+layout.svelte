@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { page } from '$app/state';
+
   const { children } = $props();
+  // Public pages carry their language's messages; the admin and the root
+  // redirect fall back to English.
+  const skipLabel = $derived(
+    (page.data.messages as { skipToContent?: string } | undefined)
+      ?.skipToContent ?? 'Skip to content'
+  );
 </script>
 
-<a class="skip-link" href="#main-content">Skip to content</a>
+<a class="skip-link" href="#main-content">{skipLabel}</a>
 {@render children()}
 
 <style>

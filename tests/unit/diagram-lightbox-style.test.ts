@@ -2,6 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ContentRenderer from '@carlinacms/sveltekit/components/ContentRenderer.svelte';
+import {
+  contentRendererLabels,
+  fallbackLocaleMessages
+} from '@carlinacms/sveltekit/i18n/messages';
+import PageLanguageRenderer from '../support/content/PageLanguageRenderer.svelte';
 
 vi.mock('@carlinacms/sveltekit/diagrams/mermaid', () => ({
   renderMermaidSvg: async () => ({
@@ -16,6 +21,69 @@ afterEach(async () => {
   document.body.replaceChildren();
   for (const restore of restoreDom.splice(0)) restore();
   vi.unstubAllGlobals();
+});
+
+const diagramHtml =
+  '<figure class="content-diagram" data-content-block="mermaid" data-diagram-title="Test"><pre class="content-diagram-source"><code>flowchart TB\nA--&gt;B</code></pre></figure>';
+
+function stubLightboxDom() {
+  for (const [prototype, name] of [
+    [HTMLElement.prototype, 'scrollTo'],
+    [HTMLDialogElement.prototype, 'showModal'],
+    [HTMLDialogElement.prototype, 'close']
+  ] as const) {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+    Object.defineProperty(prototype, name, {
+      configurable: true,
+      value: vi.fn()
+    });
+    restoreDom.push(() => {
+      if (descriptor) Object.defineProperty(prototype, name, descriptor);
+      else Reflect.deleteProperty(prototype, name);
+    });
+  }
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  );
+}
+
+describe('media viewer labels', () => {
+  it('keeps the page language for the labels an override leaves out', async () => {
+    stubLightboxDom();
+    const german = fallbackLocaleMessages('de');
+    const pageLabels = contentRendererLabels(german).lightboxLabels;
+    const target = document.createElement('div');
+    document.body.append(target);
+    const component = flushSync(() =>
+      mount(PageLanguageRenderer, {
+        target,
+        props: {
+          messages: german,
+          html: diagramHtml,
+          lightboxLabels: { close: 'Eigener Text' }
+        }
+      })
+    );
+    teardown.push(() => unmount(component));
+    await vi.waitFor(() =>
+      expect(target.querySelector('[data-diagram-lightbox]')).not.toBeNull()
+    );
+    flushSync(() =>
+      target
+        .querySelector<HTMLButtonElement>('[data-diagram-lightbox]')!
+        .click()
+    );
+    const viewer = document.querySelector('dialog')!;
+    expect(viewer.getAttribute('aria-label')).toBe(pageLabels.viewer);
+    expect(pageLabels.viewer).not.toBe('Media viewer');
+    expect(viewer.textContent).toContain('Eigener Text');
+    expect(viewer.textContent).toContain(pageLabels.zoomIn);
+  });
 });
 
 describe('enlarged Mermaid styling', () => {

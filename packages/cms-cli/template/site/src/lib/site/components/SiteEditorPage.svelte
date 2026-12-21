@@ -15,6 +15,7 @@
 {#snippet header()}
   <SiteHeader
     locale={data.locale}
+    messages={data.messages}
     navigation={data.navigation}
     variants={data.variants}
     locales={data.locales}

@@ -61,6 +61,7 @@
 
 <SiteHeader
   locale={data.locale}
+  messages={data.messages}
   navigation={data.navigation}
   {variants}
   locales={data.locales}

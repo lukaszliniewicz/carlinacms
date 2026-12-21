@@ -8,6 +8,11 @@
   } from '@carlinacms/core/content-types';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import ThemeToggle from '@carlinacms/sveltekit/components/ThemeToggle.svelte';
+  import {
+    fallbackLocaleMessages,
+    themeToggleLabels,
+    type LocaleMessages
+  } from '@carlinacms/sveltekit/i18n/messages';
   import { rememberLocale } from '#lib/site/locale-cookie.ts';
 
   const {
@@ -17,9 +22,12 @@
     locales = [],
     currentPath,
     brand,
-    themeStorageKey
+    themeStorageKey,
+    messages = fallbackLocaleMessages(locale)
   }: {
     locale: string;
+    /** The page's interface messages, which label the header's controls. */
+    messages?: LocaleMessages;
     navigation: NavItem[];
     variants?: CorePageContent<string>[];
     locales?: Pick<SiteLocale, 'code' | 'status'>[];
@@ -61,7 +69,7 @@
   <a
     class="wordmark"
     href={resolve('/[locale]', { locale })}
-    aria-label={`${brand?.name ?? '__SITE_NAME__'} home`}
+    aria-label={`${brand?.name ?? '__SITE_NAME__'}, ${messages.home}`}
   >
     {#if brand?.logo}
       <img
@@ -74,7 +82,7 @@
     <span>{brand?.name ?? '__SITE_NAME__'}</span>
   </a>
   <div class="header-actions">
-    <nav class="primary-nav" aria-label="Primary navigation">
+    <nav class="primary-nav" aria-label={messages.primaryNavigation}>
       {#each primary as item (item.id)}
         <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal paths use resolve; external and fragment navigation retains its destination. -->
         <a
@@ -89,7 +97,10 @@
       {/each}
     </nav>
     {#if themeStorageKey}
-      <ThemeToggle storageKey={themeStorageKey} />
+      <ThemeToggle
+        storageKey={themeStorageKey}
+        labels={themeToggleLabels(messages)}
+      />
     {/if}
     {#if alternateLocale}
       <a

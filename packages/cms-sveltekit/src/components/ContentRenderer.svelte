@@ -14,6 +14,7 @@
     dataBlockComponent,
     dataBlockRendering
   } from '@carlinacms/sveltekit/content/data-block-rendering';
+  import { contentRendererLabelsFromContext } from '@carlinacms/sveltekit/content/content-renderer-labels';
 
   export type DiagramLabels = {
     expand: string;
@@ -30,8 +31,8 @@
   const {
     html,
     lightboxLabels,
-    codeLabels = { copy: 'Copy code', copied: 'Copied' },
-    diagramLabels = defaultDiagramLabels
+    codeLabels,
+    diagramLabels
   }: {
     html: string;
     lightboxLabels?: Partial<MediaLightboxLabels>;
@@ -53,8 +54,21 @@
   let activeIndex = $state(-1);
   let trigger = $state<HTMLElement | null>(null);
   let lightboxSequence = 0;
+  // Labels passed in win, field by field; otherwise the page's language from
+  // the locale layout's context; otherwise English.
+  const contextLabels = contentRendererLabelsFromContext();
+  const pageLabels = $derived(contextLabels?.());
+  const resolvedLightboxLabels = $derived({
+    ...pageLabels?.lightboxLabels,
+    ...lightboxLabels
+  });
+  const resolvedCodeLabels = $derived(
+    codeLabels ??
+      pageLabels?.codeLabels ?? { copy: 'Copy code', copied: 'Copied' }
+  );
   const resolvedDiagramLabels = $derived({
     ...defaultDiagramLabels,
+    ...pageLabels?.diagramLabels,
     ...diagramLabels
   });
 
@@ -300,19 +314,19 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'content-code-copy';
-      button.textContent = codeLabels.copy;
-      button.setAttribute('aria-label', codeLabels.copy);
+      button.textContent = resolvedCodeLabels.copy;
+      button.setAttribute('aria-label', resolvedCodeLabels.copy);
       const copyCode = async () => {
         try {
           await navigator.clipboard.writeText(code.textContent ?? '');
-          button.textContent = codeLabels.copied;
-          button.setAttribute('aria-label', codeLabels.copied);
+          button.textContent = resolvedCodeLabels.copied;
+          button.setAttribute('aria-label', resolvedCodeLabels.copied);
           window.setTimeout(() => {
-            button.textContent = codeLabels.copy;
-            button.setAttribute('aria-label', codeLabels.copy);
+            button.textContent = resolvedCodeLabels.copy;
+            button.setAttribute('aria-label', resolvedCodeLabels.copy);
           }, 1_500);
         } catch {
-          button.textContent = codeLabels.copy;
+          button.textContent = resolvedCodeLabels.copy;
         }
       };
       const copy = () => {
@@ -367,6 +381,6 @@
 <MediaLightbox
   {items}
   bind:activeIndex
-  labels={lightboxLabels}
+  labels={resolvedLightboxLabels}
   onrequestclose={restoreTrigger}
 />

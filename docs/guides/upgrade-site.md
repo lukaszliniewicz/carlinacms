@@ -496,6 +496,59 @@ A site that calls `absoluteUrl`, `resolveSeo`,
 its type check will point out. A Booking `handoffTarget` must return a site
 path starting with a single `/`.
 
+## Public chrome labels (0.14.0)
+
+The engine's interface messages now carry the labels a site's header, footer
+and skip link need in every language, and a body rendered through
+`EditableRichText` can take its media viewer, code and diagram labels from the
+page. A site that still writes these labels in English changes four places.
+
+1. Give the header and footer the page's messages, which the locale layout
+   already loads, and read the labels from them:
+
+   ```svelte
+   <nav aria-label={messages.primaryNavigation}>…</nav>
+   <nav aria-label={messages.languageMenu}>…</nav>
+   <ThemeToggle storageKey={themeStorageKey} labels={themeToggleLabels(messages)} />
+   <nav aria-label={messages.footerNavigation}>…</nav>
+   ```
+
+   `themeToggleLabels` comes from `@carlinacms/sveltekit/i18n/messages`.
+
+2. Label the skip link from the page data in the root layout, which also
+   serves pages without messages:
+
+   ```svelte
+   <script lang="ts">
+     import { page } from '$app/state';
+     const skipLabel = $derived(
+       page.data.messages?.skipToContent ?? 'Skip to content'
+     );
+   </script>
+
+   <a class="skip-link" href="#main-content">{skipLabel}</a>
+   ```
+
+3. In the locale layout, hand the messages to every `ContentRenderer` on the
+   page:
+
+   ```svelte
+   <script lang="ts">
+     import { setContentRendererMessages } from '@carlinacms/sveltekit/content/content-renderer-labels';
+     const { data, children } = $props();
+     setContentRendererMessages(() => data.messages);
+   </script>
+   ```
+
+4. Run `pnpm db:seed` after deploying. It adds the new keys to each stored
+   language with the built-in text, so editors find them among the language's
+   messages in the admin. Until then the pages use the built-in text: a stored
+   catalogue no longer fails a page over a key the engine added later.
+
+The engine ships English and German text for the new keys. A site with other
+languages translates them in the admin; until it does, they read in the
+site's fallback language.
+
 ## Legacy News columns (0.14.0)
 
 `@carlinacms/sveltekit:0010` drops `site_configuration.news_enabled` and

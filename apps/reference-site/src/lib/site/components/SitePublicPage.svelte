@@ -55,6 +55,7 @@
 
 <SiteHeader
   locale={data.locale}
+  messages={data.messages}
   navigation={data.navigation}
   variants={data.variants}
   {currentPath}
@@ -139,6 +140,7 @@
 
 <SiteFooter
   locale={data.locale}
+  messages={data.messages}
   navigation={data.navigation}
   settings={data.settings}
 />

@@ -10,6 +10,7 @@
   import {
     fallbackLocaleMessages,
     interpolateMessage,
+    themeToggleLabels,
     type LocaleMessages
   } from '@carlinacms/sveltekit/i18n/messages';
   import { headerLanguageMode } from '@carlinacms/sveltekit/i18n/variants';
@@ -92,7 +93,9 @@
     class="site-brand"
     href={cmsPath(`/${locale}` as `/${string}`)}
     data-sveltekit-reload
-    aria-label={messages.homeAria}
+    aria-label={brand?.logo
+      ? messages.homeAria
+      : `${brand?.name ?? 'Website'}, ${messages.home}`}
   >
     {#if brand?.logo}
       <img
@@ -138,7 +141,10 @@
   </nav>
   <div class="header-actions">
     {#if themeStorageKey}
-      <ThemeToggle storageKey={themeStorageKey} />
+      <ThemeToggle
+        storageKey={themeStorageKey}
+        labels={themeToggleLabels(messages)}
+      />
     {/if}
     {#if languageMode !== 'menu'}
       <div class="language-switcher" aria-label={messages.language}>
