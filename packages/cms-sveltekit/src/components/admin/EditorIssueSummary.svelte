@@ -6,7 +6,7 @@
 <svelte:options css="injected" />
 
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { CircleAlert } from '@lucide/svelte';
   import {
     withFieldLabel,
@@ -58,7 +58,7 @@
   // Internal destinations keep the app's base path; others are used as given.
   const elsewhereHref = $derived(
     elsewhere?.href.startsWith('/') && !elsewhere.href.startsWith('//')
-      ? resolve(elsewhere.href as `/${string}`)
+      ? cmsPath(elsewhere.href as `/${string}`)
       : elsewhere?.href
   );
 </script>
@@ -89,7 +89,7 @@
           {:else}
             <span>{issueText(issue)}</span>
             {#if issue.target && elsewhere}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external destinations are kept. -->
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external destinations are kept. -->
               <a href={elsewhereHref} data-sveltekit-reload>
                 {elsewhere.label}
               </a>

@@ -174,7 +174,8 @@ describe('Northstar reference consumer', () => {
     const seo = resolveSeo(page!, variants, {
       site: northstarSiteDefinition,
       primaryLocale: 'en',
-      defaultSocialImage: '/social-card.svg'
+      defaultSocialImage: '/social-card.svg',
+      siteUrl: 'https://example.test'
     });
     expect(seo.title).toContain('Northstar');
     expect(seo.alternates.map((item) => item.locale)).toEqual(['en', 'de']);

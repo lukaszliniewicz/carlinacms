@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '@carlinacms/sveltekit/forms';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import { Mail, Send } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import type { LocaleCode } from '@carlinacms/core/content-types';
@@ -173,10 +173,10 @@
     </div>
     <p id="privacy-acknowledgement" class="contact-privacy-note">
       {t.privacy}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external and fragment destinations are preserved. -->
       <a
         href={privacyHref.startsWith('/') && !privacyHref.startsWith('//')
-          ? resolve(privacyHref as `/${string}`)
+          ? cmsPath(privacyHref as `/${string}`)
           : privacyHref}
         data-sveltekit-reload
       >

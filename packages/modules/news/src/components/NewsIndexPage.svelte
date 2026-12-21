@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import SeoHead from '@carlinacms/sveltekit/components/SeoHead.svelte';
   import SiteHeader from '@carlinacms/sveltekit/components/SiteHeader.svelte';
@@ -15,6 +15,7 @@
     brand,
     resolvedBrand,
     siteSeo,
+    siteUrl,
     editorStylesheetUrl,
     footer
   }: {
@@ -26,6 +27,7 @@
     };
     resolvedBrand?: ResolvedBrandProfile;
     siteSeo?: SiteSeoPayload;
+    siteUrl?: string;
     editorStylesheetUrl?: string;
     footer?: import('svelte').Snippet;
   } = $props();
@@ -46,6 +48,7 @@
   primaryLocale={data.primaryLocale}
   brand={resolvedBrand}
   {siteSeo}
+  {siteUrl}
 />
 <svelte:head>
   <link
@@ -96,7 +99,7 @@
         >
           {#if article.hero}<a
               class="article-card-image"
-              href={resolve(articleHref as `/${string}`)}
+              href={cmsPath(articleHref as `/${string}`)}
               tabindex="-1"
               aria-hidden="true"
             >
@@ -123,7 +126,7 @@
                 </span>{/if}
             </p>
             <h2>
-              <a href={resolve(articleHref as `/${string}`)}>{article.title}</a>
+              <a href={cmsPath(articleHref as `/${string}`)}>{article.title}</a>
             </h2>
             <p>{article.introduction}</p>
             {#if data.editMode}
@@ -135,7 +138,7 @@
             {:else}
               <a
                 class="article-read-more"
-                href={resolve(articleHref as `/${string}`)}
+                href={cmsPath(articleHref as `/${string}`)}
               >
                 {data.messages.readArticle}<span aria-hidden="true"> →</span>
               </a>
@@ -150,7 +153,7 @@
       >
         <a
           class="button-secondary"
-          href={resolve(
+          href={cmsPath(
             (indexPath +
               `?cursor=${encodeURIComponent(data.nextCursor)}`) as `/${string}`
           )}

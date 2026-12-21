@@ -1,6 +1,6 @@
 <script lang="ts">
   import BookingCancellationPanel from './BookingCancellationPanel.svelte';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import type {
     BookingAdminReservationPage,
@@ -94,7 +94,7 @@
       <h1 id="reservations-title">{t('title')}</h1>
       <p>{t('lifecycleIntro')}</p>
     </div>
-    <form method="GET" action={resolve(basePath)} class="lookup">
+    <form method="GET" action={cmsPath(basePath)} class="lookup">
       <label for="reservation-reference">{t('reference')}</label>
       <div>
         <input
@@ -127,7 +127,7 @@
         <nav class="reservation-list" aria-label={t('stays')}>
           {#each data.items as reservation (reservation.id)}
             <a
-              href={resolve(href(reservation.id))}
+              href={cmsPath(href(reservation.id))}
               class={{ selected: selected?.id === reservation.id }}
               aria-current={selected?.id === reservation.id
                 ? 'page'
@@ -151,8 +151,8 @@
         </nav>
       {:else if !data.error}<p class="empty">{t('empty')}</p>{/if}
       <nav class="pagination" aria-label={t('stays')}>
-        <a href={resolve(basePath)}>{t('latest')}</a>
-        {#if data.next}<a href={resolve(href(undefined, data.next))}>
+        <a href={cmsPath(basePath)}>{t('latest')}</a>
+        {#if data.next}<a href={cmsPath(href(undefined, data.next))}>
             {t('older')} <span aria-hidden="true">→</span>
           </a>{/if}
       </nav>

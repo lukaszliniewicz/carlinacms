@@ -21,6 +21,7 @@ import {
 } from '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure';
 import { paymentCollectionCapabilityV2 } from '@carlinacms/domain-contracts';
 import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
+import { redirectExternal } from '@carlinacms/sveltekit/server/kit-compat';
 import {
   BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
   BOOKING_PUBLIC_RESERVATION_PAYMENT_HANDOFF_PROOF_KIND,
@@ -216,7 +217,20 @@ async function redirectToCollection(
   );
   if (handoff.kind !== 'redirect') {
     const target = options.handoffTarget?.({ handoff, locale });
-    if (target !== undefined) redirect(303, target);
+    if (target !== undefined) {
+      // The site supplies this path, and a redirect answers every guest, so
+      // it may not leave the site. Browsers read a backslash as a slash.
+      if (
+        !target.startsWith('/') ||
+        target.startsWith('//') ||
+        target.includes('\\')
+      ) {
+        throw new TypeError(
+          'The booking handoffTarget must be a site path starting with a single "/".'
+        );
+      }
+      redirect(303, target);
+    }
     return new Response(null, {
       status: handoff.kind === 'retry' ? 503 : 400,
       headers: { 'cache-control': 'no-store' }
@@ -233,7 +247,7 @@ async function redirectToCollection(
   }
   // The adapter validates the allowlisted Checkout origin; the route receives
   // the URL only as a stack-local value and never serializes it into a replay.
-  redirect(303, handoff.url);
+  redirectExternal(303, handoff.url);
 }
 
 /**

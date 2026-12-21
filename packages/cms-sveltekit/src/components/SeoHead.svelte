@@ -11,6 +11,7 @@
     resolveSeoPresentation,
     serializeJsonLd
   } from '@carlinacms/sveltekit/seo';
+  import { page as currentPage } from '$app/state';
 
   const {
     page,
@@ -21,7 +22,8 @@
     locales = [],
     primaryLocale = 'en',
     brand,
-    siteSeo
+    siteSeo,
+    siteUrl
   }: {
     page: PageContent;
     alternates?: PageContent[];
@@ -40,7 +42,12 @@
     primaryLocale?: string;
     brand?: ResolvedBrandProfile;
     siteSeo?: SiteSeoPayload;
+    /** The site's canonical origin, for absolute URLs. */
+    siteUrl?: string;
   } = $props();
+  // A site that answers on several hosts keeps one canonical origin by
+  // passing siteUrl; otherwise the address of this request is the origin.
+  const origin = $derived(siteUrl ?? currentPage.url.origin);
   const presentation = $derived(
     resolveSeoPresentation(page, alternates, {
       site,
@@ -49,7 +56,8 @@
       organization,
       locales,
       brand,
-      siteSeo
+      siteSeo,
+      siteUrl: origin
     })
   );
   const seo = $derived(presentation.metadata);

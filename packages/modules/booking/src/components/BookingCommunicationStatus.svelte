@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type { BookingCommunicationStatusItems } from '../server/admin-communication';
   import { reservationsAdminText } from './reservations-admin.text';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
@@ -83,7 +83,7 @@
             <tr>
               <td>
                 <a
-                  href={resolve(
+                  href={cmsPath(
                     `/admin/booking/reservations?reservationId=${encodeURIComponent(item.reservationId)}`
                   )}
                 >

@@ -39,6 +39,7 @@
     "./auth-client": "./src/auth-client.ts",
     "./theme-preference": "./src/theme-preference.ts",
     "./forms": "./src/forms.ts",
+    "./kit-compat": "./src/kit-compat.ts",
     "./auth/*": "./src/auth/*.ts",
     "./admin/*": "./src/admin/*.ts",
     "./components/*.text": "./src/components/*.text.ts",

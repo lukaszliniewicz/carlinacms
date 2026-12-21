@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type { NewsArticlePage } from '../seo';
   import type { NewsLocaleMessages } from '../messages';
 
@@ -48,11 +48,11 @@
       <div>
         {#if page.author.url}
           <h2>
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); external and fragment destinations are preserved. -->
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); external and fragment destinations are preserved. -->
             <a
               href={page.author.url.startsWith('/') &&
               !page.author.url.startsWith('//')
-                ? resolve(page.author.url as `/${string}`)
+                ? cmsPath(page.author.url as `/${string}`)
                 : page.author.url}
             >
               {page.author.displayName}

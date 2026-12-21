@@ -2,7 +2,7 @@
   import { enhanceForm } from '../../forms';
   import { fromAction } from 'svelte/attachments';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { invalidateAll } from '$app/navigation';
   import {
     Crop,
@@ -387,7 +387,7 @@
     <nav class="openverse-pagination" aria-label={picker('mediaLibraryPages')}>
       <a
         class="button-secondary"
-        href={resolve(('/admin/media' + olderAssetsHref()) as `/${string}`)}
+        href={cmsPath(('/admin/media' + olderAssetsHref()) as `/${string}`)}
       >
         {picker('loadOlderMedia')}
       </a>

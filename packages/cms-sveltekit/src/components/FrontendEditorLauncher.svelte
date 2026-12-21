@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../kit-compat';
   import { page } from '$app/state';
   import { LayoutDashboard, Pencil } from '@lucide/svelte';
   import { isInterfaceLanguage } from '@carlinacms/sveltekit/i18n/interface-languages';
@@ -42,17 +42,17 @@
   >
     <a
       class="cms-frontend-editor-launcher__edit"
-      href={resolve(editHref as `/${string}`)}
+      href={cmsPath(editHref as `/${string}`)}
       data-sveltekit-reload
     >
       <Pencil aria-hidden="true" />
       <span>{editLabel ?? text('editThisPage')}</span>
     </a>
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom admin destinations may be external; internal destinations use resolve(). -->
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom admin destinations may be external; internal destinations use cmsPath(). -->
     <a
       class="cms-frontend-editor-launcher__admin"
       href={adminHref.startsWith('/') && !adminHref.startsWith('//')
-        ? resolve(adminHref as `/${string}`)
+        ? cmsPath(adminHref as `/${string}`)
         : adminHref}
       data-sveltekit-reload
     >

@@ -1,3 +1,4 @@
+import { env } from '$env/dynamic/public';
 import { error } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import {
@@ -44,6 +45,7 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
     settings,
     messages,
     presentation,
+    siteUrl: env.PUBLIC_SITE_URL,
     user: locals.user
   };
   return locals.user ? data : projectAnonymousPublicData(data);

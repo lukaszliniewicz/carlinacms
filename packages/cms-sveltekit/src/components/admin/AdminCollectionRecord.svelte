@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhanceForm, type EnhanceSubmit } from '../../forms';
   import { untrack } from 'svelte';
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import {
     ArrowLeft,
     ExternalLink,
@@ -180,7 +180,7 @@
   <div>
     <a
       class="collection-back"
-      href={resolve(
+      href={cmsPath(
         `/admin/collections/${data.collection.id}${data.collection.localized ? `?locale=${data.record.locale}` : ''}` as `/${string}`
       )}
     >
@@ -205,7 +205,7 @@
         </span>
         {#if data.publication.href}
           <a
-            href={resolve(data.publication.href as `/${string}`)}
+            href={cmsPath(data.publication.href as `/${string}`)}
             target="_blank"
             rel="noopener"
           >
@@ -337,7 +337,7 @@
         {#if id && id !== data.record.id}
           <li>
             <a
-              href={resolve(
+              href={cmsPath(
                 `/admin/collections/${data.collection.id}/${id}` as `/${string}`
               )}
             >

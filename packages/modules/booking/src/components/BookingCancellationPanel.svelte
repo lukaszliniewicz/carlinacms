@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import type {
     BookingAdminReservationPage,
     BookingAdminReservationActionData
@@ -203,7 +203,7 @@
     {/if}
     {#if cancellation.error || progress}
       <a
-        href={resolve(
+        href={cmsPath(
           `/admin/booking/reservations?reservationId=${encodeURIComponent(selected.id)}#reservation-detail`
         )}
       >

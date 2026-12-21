@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import {
     useInterfaceFormat,
     useInterfaceText
@@ -136,7 +136,7 @@
         {#each data.providerActions as action (action.id)}
           <a
             class={{ primary: action.primary }}
-            href={resolve(action.href as `/${string}`)}
+            href={cmsPath(action.href as `/${string}`)}
           >
             <strong>{providerActionLabel(action)}</strong>
             <span>{providerActionDescription(action)}</span>
@@ -166,7 +166,7 @@
           {#each data.connections as connection (connection.id)}
             <a
               class={{ selected: connection.id === selected?.id }}
-              href={resolve(
+              href={cmsPath(
                 `/admin/calendar?connectionId=${encodeURIComponent(connection.id)}` as `/${string}`
               )}
               aria-current={connection.id === selected?.id ? 'page' : undefined}

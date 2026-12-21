@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import {
     useInterfaceFormat,
     useInterfaceText
@@ -63,7 +63,7 @@
   </div>
   <a
     class="button-secondary"
-    href={resolve(`/${data.primaryLocale}` as `/${string}`)}
+    href={cmsPath(`/${data.primaryLocale}` as `/${string}`)}
   >
     {t('viewWebsite')}
   </a>
@@ -109,7 +109,7 @@
           ? t('defaultSharedImageSet')
           : t('noDefaultSharedImage')}
       </p>
-      <a href={resolve('/admin/brand')}>{t('manageBrand')}</a>
+      <a href={cmsPath('/admin/brand')}>{t('manageBrand')}</a>
     </article>
     <article>
       <span>{t('themeLabel')}</span>
@@ -123,7 +123,7 @@
           count: data.presentation.theme?.issues?.length ?? 0
         })}
       </p>
-      <a href={resolve('/admin/theme')}>{t('manageTheme')}</a>
+      <a href={cmsPath('/admin/theme')}>{t('manageTheme')}</a>
     </article>
     <article>
       <span>{t('searchEnginesLabel')}</span>
@@ -133,15 +133,15 @@
           : t('indexingDisabled')}
       </strong>
       <p>
-        <a href={resolve(data.presentation.robotsPath as `/${string}`)}>
+        <a href={cmsPath(data.presentation.robotsPath as `/${string}`)}>
           robots.txt
         </a>
         ·
-        <a href={resolve(data.presentation.sitemapPath as `/${string}`)}>
+        <a href={cmsPath(data.presentation.sitemapPath as `/${string}`)}>
           sitemap.xml
         </a>
       </p>
-      <a href={resolve('/admin/seo')}>{t('manageSearchEngines')}</a>
+      <a href={cmsPath('/admin/seo')}>{t('manageSearchEngines')}</a>
     </article>
     <article>
       <span>{t('redirectsLabel')}</span>
@@ -153,7 +153,7 @@
           count: data.presentation.redirects.total
         })}
       </p>
-      <a href={resolve('/admin/redirects')}>{t('manageRedirects')}</a>
+      <a href={cmsPath('/admin/redirects')}>{t('manageRedirects')}</a>
     </article>
   </div>
 </section>
@@ -172,7 +172,7 @@
 <section class="admin-section">
   <div class="section-title">
     <h2>{t('pagesHeading')}</h2>
-    <a href={resolve('/admin/pages')}>{t('viewAllPages')}</a>
+    <a href={cmsPath('/admin/pages')}>{t('viewAllPages')}</a>
   </div>
   <div class="admin-page-grid">
     {#each data.pages.slice(0, 8) as item (item.id)}
@@ -194,7 +194,7 @@
         </p>
         <div class="paired-actions">
           <a
-            href={resolve(
+            href={cmsPath(
               `/admin/edit/${item.locale}/${item.slug || '_home'}` as `/${string}`
             )}
           >
@@ -202,7 +202,7 @@
           </a>
           {#if target}
             <a
-              href={resolve(
+              href={cmsPath(
                 `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1` as `/${string}`
               )}
             >

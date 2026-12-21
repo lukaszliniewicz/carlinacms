@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../../kit-compat';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
@@ -19,7 +19,7 @@
    * server redirects back; with it the choice applies in place.
    */
   const t = useInterfaceText(commonText);
-  const action = resolve('/api/interface-language');
+  const action = cmsPath('/api/interface-language');
   let enhanced = $state(false);
   let pending = $state(false);
   let failed = $state(false);

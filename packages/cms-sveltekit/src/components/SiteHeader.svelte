@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '../kit-compat';
   import { Languages, Menu, X } from '@lucide/svelte';
   import type {
     LocaleCode,
@@ -72,7 +72,7 @@
       variant.href ??
       `/${variant.locale}${variant.slug ? `/${variant.slug}` : ''}`;
     return href.startsWith('/') && !href.startsWith('//')
-      ? resolve(href as `/${string}`)
+      ? cmsPath(href as `/${string}`)
       : href;
   };
   const close = () => {
@@ -90,7 +90,7 @@
 <header class="site-header">
   <a
     class="site-brand"
-    href={resolve(`/${locale}` as `/${string}`)}
+    href={cmsPath(`/${locale}` as `/${string}`)}
     data-sveltekit-reload
     aria-label={messages.homeAria}
   >
@@ -109,7 +109,7 @@
     <ul>
       <li>
         <a
-          href={resolve(`/${locale}` as `/${string}`)}
+          href={cmsPath(`/${locale}` as `/${string}`)}
           data-sveltekit-reload
           aria-current={currentPath === `/${locale}` ? 'page' : undefined}
         >
@@ -118,10 +118,10 @@
       </li>
       {#each primary as item (item.id)}
         <li>
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); configured external destinations are preserved. -->
+          <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
           <a
             href={item.href.startsWith('/') && !item.href.startsWith('//')
-              ? resolve(item.href as `/${string}`)
+              ? cmsPath(item.href as `/${string}`)
               : item.href}
             data-sveltekit-reload={!item.external ? true : undefined}
             rel={item.external ? 'noopener noreferrer' : undefined}
@@ -197,7 +197,7 @@
     {/if}
     {#if user}<a
         class="editor-link"
-        href={resolve(
+        href={cmsPath(
           (editMode
             ? `${currentPath}?edit=0`
             : `${currentPath}?edit=1`) as `/${string}`
@@ -230,7 +230,7 @@
   <ul>
     <li>
       <a
-        href={resolve(`/${locale}` as `/${string}`)}
+        href={cmsPath(`/${locale}` as `/${string}`)}
         data-sveltekit-reload
         aria-current={currentPath === `/${locale}` ? 'page' : undefined}
         onclick={close}
@@ -240,10 +240,10 @@
     </li>
     {#each primary as item (item.id)}
       <li>
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use resolve(); configured external destinations are preserved. -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal destinations use cmsPath(); configured external destinations are preserved. -->
         <a
           href={item.href.startsWith('/') && !item.href.startsWith('//')
-            ? resolve(item.href as `/${string}`)
+            ? cmsPath(item.href as `/${string}`)
             : item.href}
           data-sveltekit-reload={!item.external ? true : undefined}
           rel={item.external ? 'noopener noreferrer' : undefined}
@@ -260,7 +260,7 @@
     {#if user}<li>
         <a
           class="mobile-editor-link"
-          href={resolve(
+          href={cmsPath(
             (editMode
               ? `${currentPath}?edit=0`
               : `${currentPath}?edit=1`) as `/${string}`

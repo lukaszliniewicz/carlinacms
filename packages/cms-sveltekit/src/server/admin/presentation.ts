@@ -8,7 +8,6 @@ import {
   type ServerOperationRegistry
 } from '@carlinacms/sveltekit/server/operations';
 import { requireAdmin } from '@carlinacms/sveltekit/server/permissions';
-import { absoluteUrl } from '@carlinacms/sveltekit/seo';
 
 type AdminEvent = {
   locals: App.Locals;
@@ -193,7 +192,7 @@ export async function loadAdminSiteSeo(
   const context = adminContext(event as AdminEvent);
   const site = getConfiguredSiteDefinition();
   const result = await registry.invoke<any>('site-seo.read', {}, context);
-  const publicOrigin = new URL(absoluteUrl('/')).origin;
+  const publicOrigin = event.url.origin;
   return {
     siteName: site.name,
     locales: site.localization.locales,

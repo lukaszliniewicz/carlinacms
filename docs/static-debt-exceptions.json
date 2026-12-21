@@ -536,13 +536,13 @@
         },
         {
           "path": "packages/cms-sveltekit/src/components/FrontendEditorLauncher.svelte",
-          "expression": "adminHref.startsWith('/') && !adminHref.startsWith('//') ? resolve(adminHref as `/${string}`) : adminHref",
-          "reason": "Custom admin destinations may be external; internal destinations use resolve()."
+          "expression": "adminHref.startsWith('/') && !adminHref.startsWith('//') ? cmsPath(adminHref as `/${string}`) : adminHref",
+          "reason": "Custom admin destinations may be external; internal destinations use cmsPath()."
         },
         {
           "path": "packages/cms-sveltekit/src/components/InlineEditorToolbar.svelte",
-          "expression": "fullEditorHref.startsWith('/') && !fullEditorHref.startsWith('//') ? resolve(fullEditorHref as `/${string}`) : fullEditorHref",
-          "reason": "Custom editor destinations may be external; internal destinations use resolve()."
+          "expression": "fullEditorHref.startsWith('/') && !fullEditorHref.startsWith('//') ? cmsPath(fullEditorHref as `/${string}`) : fullEditorHref",
+          "reason": "Custom editor destinations may be external; internal destinations use cmsPath()."
         },
         {
           "path": "apps/reference-site/src/lib/site/components/SitePublicPage.svelte",
@@ -571,8 +571,8 @@
         },
         {
           "path": "packages/modules/contact/src/components/ContactSectionEditorChrome.svelte",
-          "expression": "resolve(editorNotice.href as Pathname)",
-          "reason": "Only the internal-path branch reaches this anchor and it resolves; the rule does not see through the type assertion. External destinations take the other branch with rel=\"external\"."
+          "expression": "cmsPath(editorNotice.href)",
+          "reason": "Only the internal-path branch reaches this anchor and it resolves; the rule does not see through the helper. External destinations take the other branch with rel=\"external\"."
         }
       ]
     },

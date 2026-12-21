@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
   import MediaPicker, {
     type MediaPickerAsset
   } from '@carlinacms/sveltekit/components/admin/MediaPicker.svelte';
@@ -316,7 +316,7 @@
             </div>
             {#if source}<a
                 class="button-secondary"
-                href={resolve(
+                href={cmsPath(
                   `/admin/edit/${source.locale}/${source.slug}` as `/${string}`
                 )}
               >
@@ -415,13 +415,13 @@
                   </div>
                   <div class="paired-actions">
                     <a
-                      href={resolve(
+                      href={cmsPath(
                         `/admin/edit/${page.locale}/${page.slug}${page.sourcePageId ? '?translation=1' : ''}` as `/${string}`
                       )}
                     >
                       {common('edit')}
                     </a><a
-                      href={resolve(
+                      href={cmsPath(
                         `/${page.locale}/${data.newsSlug}/${page.slug}?edit=1` as `/${string}`
                       )}
                     >

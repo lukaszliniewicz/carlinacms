@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import type { Handle, RequestEvent } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
+import type { Handle } from '../kit-compat';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import {
   PASSWORD_CHANGE_PATH,
