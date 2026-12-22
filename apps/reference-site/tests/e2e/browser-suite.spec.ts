@@ -1,5 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Dialog, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type Dialog,
+  type Locator,
+  type Page
+} from '@playwright/test';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,6 +98,22 @@ function editingToolbar(page: Page) {
   return page.getByRole('complementary', { name: 'Editing controls' });
 }
 
+/** An image that answered 404 is still visible to Playwright, but has no size. */
+async function expectImageLoaded(image: Locator) {
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() =>
+      image.evaluate((element) => (element as HTMLImageElement).naturalWidth)
+    )
+    .toBeGreaterThan(0);
+}
+
+/** The editor's buttons do nothing until the page has hydrated. */
+async function editorReady(page: Page) {
+  // A field becomes editable at that point.
+  await expect(page.getByLabel('Page heading', { exact: true })).toBeEditable();
+}
+
 function replaceText(
   page: Page,
   locator: ReturnType<Page['getByLabel']>,
@@ -161,6 +183,23 @@ test.describe.serial('browser suite', () => {
       ).toBeVisible();
     });
 
+    await test.step('the media library shows its thumbnail', async () => {
+      const thumbnail = page
+        .getByRole('article')
+        .filter({ hasText: FIXTURE_IMAGE })
+        .locator('img');
+      // The library shows the original until the worker has made the thumbnail.
+      await expect(async () => {
+        await page.reload();
+        await expect(thumbnail).toHaveAttribute(
+          'src',
+          /^\/media\/[\w-]+\/\d+\.webp$/u,
+          { timeout: 1_000 }
+        );
+      }).toPass({ timeout: 30_000 });
+      await expectImageLoaded(thumbnail);
+    });
+
     await test.step('create the original page', async () => {
       await gotoPages(page);
       await page
@@ -220,9 +259,12 @@ test.describe.serial('browser suite', () => {
         .first()
         .click();
       const dialog = page.getByRole('dialog', { name: 'Hero image' });
-      await dialog
-        .getByRole('button', { name: `Use: ${FIXTURE_IMAGE}`, exact: true })
-        .click();
+      const choice = dialog.getByRole('button', {
+        name: `Use: ${FIXTURE_IMAGE}`,
+        exact: true
+      });
+      await expectImageLoaded(choice.locator('img'));
+      await choice.click();
       await dialog
         .getByLabel('Image description', { exact: true })
         .fill(HERO_ALT);
@@ -591,6 +633,7 @@ test.describe.serial('browser suite', () => {
   }) => {
     await withSignedInPage(browser, async (page) => {
       await page.goto(`/en/${PAGE_SLUG}?edit=1`);
+      await editorReady(page);
       const addBlock = editingToolbar(page).getByRole('button', {
         name: 'Add block',
         exact: true
@@ -820,9 +863,7 @@ test.describe.serial('browser suite', () => {
     await withSignedInPage(browser, async (page) => {
       await page.emulateMedia({ colorScheme: 'dark' });
       await page.goto(`/en/${PAGE_SLUG}?edit=1`);
-      await expect(
-        page.getByLabel('Page heading', { exact: true })
-      ).toBeVisible();
+      await editorReady(page);
       await page
         .getByRole('button', { name: /Hero image/u })
         .first()
@@ -1058,9 +1099,7 @@ test.describe.serial('browser suite', () => {
   }) => {
     await withSignedInPage(browser, async (page) => {
       await page.goto(`/en/${PAGE_SLUG}?edit=1`);
-      await expect(
-        page.getByLabel('Page heading', { exact: true })
-      ).toBeVisible();
+      await editorReady(page);
 
       // The hero renders the page-introduction surface's label, so the
       // core page field is not offered a second time.
@@ -1242,9 +1281,7 @@ test.describe.serial('browser suite', () => {
 
       await test.step('the feature page offers only its three allowed blocks', async () => {
         await page.goto('/en/features?edit=1');
-        await expect(
-          page.getByLabel('Page heading', { exact: true })
-        ).toBeVisible();
+        await editorReady(page);
         await editingToolbar(page)
           .getByRole('button', { name: 'Add block', exact: true })
           .click();

@@ -282,6 +282,14 @@ async function originalMediaResponse(
   );
 }
 
+/**
+ * The variant kinds `/media/<id>/<width>.<extension>` serves, in the order
+ * that decides which one answers when two share a width and format.
+ * `management` is the small copy the media library and the media picker show;
+ * the original it is made from is public at `/media/<id>`.
+ */
+const servedVariantKinds = ['responsive', 'logo', 'management'] as const;
+
 export async function serveMediaVariant(event: {
   params: { id: string; variant: string };
   request: Request;
@@ -292,7 +300,7 @@ export async function serveMediaVariant(event: {
   const width = Number(match[1]);
   const recipes = getConfiguredCmsRegistry().mediaDerivatives;
   const resolved = await (async () => {
-    for (const kind of ['responsive', 'logo'] as const) {
+    for (const kind of servedVariantKinds) {
       const kindRecipes = recipes.filter((recipe) => recipe.kind === kind);
       const definition = mediaDerivativeFormatForExtension(
         kindRecipes,
