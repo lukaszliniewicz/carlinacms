@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/integration-turnstile",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Provider-neutral CarlinaCMS public-protocol adapter and accessible widget for Cloudflare Turnstile.",
   "type": "module",
   "sideEffects": false,
@@ -42,8 +42,8 @@
     "./components/*": "./src/components/*.svelte"
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.14.0",
-    "@carlinacms/sveltekit": "workspace:0.14.0"
+    "@carlinacms/core": "workspace:0.14.1",
+    "@carlinacms/sveltekit": "workspace:0.14.1"
   },
   "peerDependencies": {
     "svelte": "^5.60.2"
