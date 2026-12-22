@@ -1,5 +1,26 @@
 # @carlinacms/integration-stripe-checkout
 
+## 0.15.0
+
+### Minor Changes
+
+- [#97](https://github.com/lukaszliniewicz/carlinacms/pull/97) [`fad39b6`](https://github.com/lukaszliniewicz/carlinacms/commit/fad39b6f659daac725228709277281648f38cfef) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Stripe adapter uses `stripe` 23.4.0 and API version `2026-12-16.endive`, and
+  accepts webhook events in that version only. A site that takes payments needs a
+  second webhook endpoint before it deploys this release. `paymentMethodTypes` now
+  limits Checkout to the listed methods that are also turned on in the Stripe
+  Dashboard. The steps are in the
+  [upgrade guide](https://github.com/lukaszliniewicz/carlinacms/blob/main/docs/guides/upgrade-site.md#stripe-api-version-2026-12-16endive-0150).
+  
+  Migration: None.
+
+### Patch Changes
+
+- Updated dependencies [[`5984090`](https://github.com/lukaszliniewicz/carlinacms/commit/5984090fa5f95b8c4a202e42bba497442ae8275d)]:
+  - @carlinacms/sveltekit@0.15.0
+  - @carlinacms/module-payments@0.15.0
+  - @carlinacms/core@0.15.0
+  - @carlinacms/domain-contracts@0.15.0
+
 ## 0.14.2
 
 ### Patch Changes

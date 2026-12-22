@@ -1,5 +1,33 @@
 # @carlinacms/module-documentation
 
+## 0.15.0
+
+### Minor Changes
+
+- [#96](https://github.com/lukaszliniewicz/carlinacms/pull/96) [`5984090`](https://github.com/lukaszliniewicz/carlinacms/commit/5984090fa5f95b8c4a202e42bba497442ae8275d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages need SvelteKit 3: the peer range is `^3` and no longer accepts
+  SvelteKit 2.70. A site on SvelteKit 2 upgrades to the 0.14 train first, which
+  runs on both, and moves to SvelteKit 3 there. `carlinacms upgrade` refuses a
+  0.15 target on a SvelteKit 2 site, and `carlinacms doctor` reports one as an
+  error.
+  
+  `cmsPath` moves from `@carlinacms/sveltekit/kit-compat` to
+  `@carlinacms/sveltekit/paths`. The rest of the compatibility modules is gone:
+  `Handle` comes from `@sveltejs/kit/hooks`, `BeforeNavigate` from
+  `$app/navigation`, and `redirectExternal(status, location)` is
+  `redirect(status, location, { external: true })`.
+  
+  Site work: run `carlinacms upgrade` twice, since the new CLI rewrites the
+  `cmsPath` imports in the second run. Change imports of the other names by hand.
+  
+  Migration: None.
+
+### Patch Changes
+
+- Updated dependencies [[`5984090`](https://github.com/lukaszliniewicz/carlinacms/commit/5984090fa5f95b8c4a202e42bba497442ae8275d)]:
+  - @carlinacms/sveltekit@0.15.0
+  - @carlinacms/agent@0.15.0
+  - @carlinacms/core@0.15.0
+
 ## 0.14.2
 
 ### Patch Changes
