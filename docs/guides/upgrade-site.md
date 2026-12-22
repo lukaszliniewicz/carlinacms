@@ -529,6 +529,11 @@ Two differences to look for:
   not. A script that sends one without a Bearer credential adds the site's
   `Origin` or a JSON content type.
 
+Do not set `Referrer-Policy: no-referrer` on a page with a form. The browser
+then sends `Origin: null` with it, and the check refuses the form, as
+SvelteKit's own check does. `same-origin` also keeps the page's address from
+other sites and lets the form through.
+
 After deploying, a token request without an `Origin` should reach the auth
 handler and answer 400, not 403:
 
@@ -784,6 +789,16 @@ again the events that 0.15 refused. After more than three days it has given up
 on the older ones: if 0.15 did not handle such an event from the second endpoint
 either, resend it to the first one. The Dashboard can resend an event for 15
 days and the Stripe CLI for 30.
+
+## Booking payment pages (0.15.0)
+
+The payment, completion and cancellation pages get the site's copy as
+`data.paymentPresentation`. It was `data.presentation`, which replaced the
+layout's theme and brand of the same name on these pages. Rename it in the
+three `+page.svelte` files under `src/routes/[locale]/booking/payment`, and in
+any data that `siteCollectionView` or `decorate` returns for them. The
+`presentation` option in the `+page.server.ts` files keeps its name. A page
+that applies the layout's theme can now read it from `data.presentation`.
 
 ## Migration review
 

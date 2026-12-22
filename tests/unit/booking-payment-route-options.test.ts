@@ -668,7 +668,9 @@ describe('payment page decorate', () => {
     );
     expect(data).not.toHaveProperty('added');
     expect(data.action).toBe('/en/booking/payment/start');
-    expect(data.presentation).toEqual(presentation('en', 'awaiting-payment'));
+    expect(data.paymentPresentation).toEqual(
+      presentation('en', 'awaiting-payment')
+    );
   });
 
   it.each([
@@ -763,7 +765,7 @@ describe('payment page siteCollectionView', () => {
     awaitingPayment();
     const siteCollectionView = vi.fn(async () => ({
       bankTransfer: { iban: 'GB00 TEST' },
-      presentation: { title: 'bank', body: 'transfer' }
+      paymentPresentation: { title: 'bank', body: 'transfer' }
     }));
     const data = pageData(
       await runPage(pageRoute({ siteCollectionView }), {
@@ -783,7 +785,7 @@ describe('payment page siteCollectionView', () => {
       csrfToken: null,
       idempotencyKey: null,
       bankTransfer: { iban: 'GB00 TEST' },
-      presentation: { title: 'bank', body: 'transfer' }
+      paymentPresentation: { title: 'bank', body: 'transfer' }
     });
   });
 
@@ -825,7 +827,7 @@ describe('payment page siteCollectionView', () => {
     expect(data).toMatchObject({
       action: '/en/booking/payment/start',
       idempotencyKey: CLAIM_KEY,
-      presentation: presentation('en', 'awaiting-payment')
+      paymentPresentation: presentation('en', 'awaiting-payment')
     });
   });
 });

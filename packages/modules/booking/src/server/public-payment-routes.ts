@@ -102,7 +102,7 @@ type BookingPaymentPageSiteData<TPresentation> = {
   readonly csrfToken: null;
   readonly idempotencyKey: null;
   readonly transportFields: typeof BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS;
-  readonly presentation: TPresentation;
+  readonly paymentPresentation: TPresentation;
 };
 
 function noStore(response: Response): Response {
@@ -571,8 +571,9 @@ export type BookingPaymentPagePresentationStatus =
 
 /**
  * The payment page's options. `presentation` is the site's copy for the
- * status the page shows; the page renders it and a site that keeps its own
- * payment page passes its own function.
+ * status the page shows. The page gets it as `paymentPresentation`, because a
+ * layout may already return its theme and brand as `presentation`. A site that
+ * keeps its own payment page passes its own function.
  */
 export interface BookingPaymentPageFactoryOptions<
   TPresentation,
@@ -639,7 +640,7 @@ export function createBookingPaymentPage<
             csrfToken: null,
             idempotencyKey: null,
             transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
-            presentation: options.presentation(locale, status)
+            paymentPresentation: options.presentation(locale, status)
           };
           return Object.freeze(
             mergeBookingPublicData(siteData, siteView)
@@ -666,7 +667,7 @@ export function createBookingPaymentPage<
               csrfToken: null,
               idempotencyKey: null,
               transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
-              presentation: options.presentation(
+              paymentPresentation: options.presentation(
                 locale,
                 status === 'awaiting-payment' ? 'needs-assistance' : status
               )
@@ -694,7 +695,10 @@ export function createBookingPaymentPage<
               BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID
             ),
             abuseFallbackHref: abuse.fallbackHref(locale),
-            presentation: options.presentation(locale, 'awaiting-payment')
+            paymentPresentation: options.presentation(
+              locale,
+              'awaiting-payment'
+            )
           },
           options
         );
@@ -760,7 +764,7 @@ export function createBookingPaymentPage<
             BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID
           ),
           abuseFallbackHref: abuse.fallbackHref(locale),
-          presentation: options.presentation(locale, 'ready')
+          paymentPresentation: options.presentation(locale, 'ready')
         },
         options,
         review

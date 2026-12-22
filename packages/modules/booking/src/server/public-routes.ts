@@ -149,7 +149,7 @@ export function createBookingPaymentReturnPage<TPresentation>(
       const status = 'needs-assistance' as const;
       return {
         status,
-        presentation: options.presentation(params.locale, status),
+        paymentPresentation: options.presentation(params.locale, status),
         resumeHref: null,
         resumeLabel: null
       };
@@ -176,7 +176,7 @@ export function createBookingPaymentReturnPage<TPresentation>(
       const status = resolved.status.state;
       return {
         status,
-        presentation: options.presentation(params.locale, status),
+        paymentPresentation: options.presentation(params.locale, status),
         resumeHref:
           status === 'awaiting-payment'
             ? `/${encodeURIComponent(params.locale)}/booking/payment`
