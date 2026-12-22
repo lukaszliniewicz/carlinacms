@@ -583,12 +583,45 @@ store the defaults it showed over the copied values. For the `site` row, enterin
 the two values in the News settings and saving does the same; saving there
 without entering them stores the defaults the admin shows for a missing News
 row, and the drop would then discard the legacy values. The preflight does not compare the
-legacy values with the News row. A site-history installation applies or adopts
-`@carlinacms/module-news:0003` before it generates its own drop, because its
-journal applies the drop without that preflight; it then runs
-`pnpm db:generate`, reviews the two `DROP COLUMN` statements, applies its own
-migration, and adds `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The
-reference site's generated migration is `0012_glossy_sprite.sql`.
+legacy values with the News row.
+
+`0003` belongs to the upgrade to 0.12 and overwrites every News row with the
+legacy columns, so it has to run before 0.13 does: 0.13 saves the News settings
+to the News row alone. If it is still pending on a site that has run 0.13, stop
+everything that writes to the site's database and copy the News rows back into
+the columns first, so that `0003` changes none of them:
+
+```sql
+UPDATE site_configuration AS site
+  JOIN news_configuration AS news ON news.id = site.id
+   SET site.news_enabled = news.enabled, site.news_slug = news.slug;
+```
+
+A site-history installation applies its own drop, which skips the `0010`
+preflight, so it makes the same check itself:
+
+1. With the News module, confirm that `carlinacms_migrations` records
+   `@carlinacms/module-news:0003`.
+2. Run `pnpm db:generate` and review the two `DROP COLUMN` statements.
+3. Stop everything that writes to the site's database, scripts included, and
+   keep it stopped until the drop has run. With the News module, list the rows
+   that would lose a non-default value:
+
+   ```sql
+   SELECT site.id, site.news_enabled, site.news_slug
+     FROM site_configuration AS site
+    WHERE NOT EXISTS (
+            SELECT 1 FROM news_configuration AS news WHERE news.id = site.id
+          )
+      AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
+   ```
+
+   Copy each row it returns with the `INSERT` transaction above, until it
+   returns none.
+4. Apply the site's own migration and add `@carlinacms/sveltekit:0010` to
+   `adoptedMigrations`.
+
+The reference site's generated migration is `0012_glossy_sprite.sql`.
 
 The code that starts after the migration is 0.14 or later. 0.14 reads the News
 row and works with the columns present or absent, so switching the code first
@@ -608,6 +641,13 @@ defaults and copies `enabled` and `slug` from the News row. 0.13.0 declares
 the columns in its Drizzle schema and selects the whole `site_configuration`
 row in its admin configuration and locale services, so it fails against a
 database where they are gone.
+
+A site-history installation that adopted `0010` and rolls it back also removes
+`@carlinacms/sveltekit:0010` from `adoptedMigrations`. Otherwise the next plan
+adopts it again, and its postflight refuses the restored columns. Its own drop
+stays recorded in the site journal and does not run again, so when the site
+returns to 0.14, `carlinacms migrate` applies `0010` itself, preflight
+included.
 
 ## Migration review
 

@@ -1,6 +1,6 @@
 {
-  "release": "0.13.0",
-  "note": "Migration ids in each schema owner manifest at the 0.13.0 release (origin/main). The distribution CI checkout has no release-tag history, so tests compare new entries with this record. Refresh it from the new release tag when publishing a train.",
+  "release": "0.14.0",
+  "note": "Migration ids in each schema owner manifest at the 0.14.0 release (origin/main). The distribution CI checkout has no release-tag history, so tests compare new entries with this record. Refresh it from the new release tag when publishing a train.",
   "owners": {
     "@carlinacms/sveltekit": [
       "@carlinacms/sveltekit:0001",
@@ -11,7 +11,8 @@
       "@carlinacms/sveltekit:0006",
       "@carlinacms/sveltekit:0007",
       "@carlinacms/sveltekit:0008",
-      "@carlinacms/sveltekit:0009"
+      "@carlinacms/sveltekit:0009",
+      "@carlinacms/sveltekit:0010"
     ],
     "@carlinacms/integration-altcha": ["@carlinacms/integration-altcha:0001"],
     "@carlinacms/module-booking": [
