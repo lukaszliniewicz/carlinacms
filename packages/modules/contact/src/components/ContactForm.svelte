@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '@carlinacms/sveltekit/forms';
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { Mail, Send } from '@lucide/svelte';
   import { untrack } from 'svelte';
   import type { LocaleCode } from '@carlinacms/core/content-types';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import { pageEditorText } from '@carlinacms/sveltekit/components/admin/page-editor.text';
   import {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import MediaPicker, {
     type MediaPickerAsset
   } from '@carlinacms/sveltekit/components/admin/MediaPicker.svelte';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import type { AdminNavigationItem } from '@carlinacms/sveltekit/admin/profile';
   import {

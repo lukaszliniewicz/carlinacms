@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -149,46 +148,16 @@ function routeNodes(generatedClient, routeId) {
   };
 }
 
-/**
- * The directory of the generated client route table, relative to the site.
- * SvelteKit 2 writes it under `generated/client-optimized`; SvelteKit 3 nests
- * it under `generated/build`. A checkout built under both majors can hold
- * both, so the one the production manifest was built from wins.
- *
- * @param {string} directory
- * @param {Record<string, ManifestChunk>} [manifest]
- * @returns {string}
- */
-export function generatedClientPrefix(directory, manifest) {
-  const candidates = [
-    'client-optimized',
-    path.join('build', 'client-optimized')
-  ]
-    .map((candidate) =>
-      normalizeSourcePath(path.join('.svelte-kit', 'generated', candidate))
-    )
-    .filter((prefix) => existsSync(path.join(directory, `${prefix}/app.js`)));
-  if (candidates.length === 0) {
-    throw new Error(
-      'The generated client route table is missing. Build the site first.'
-    );
-  }
-  const sources = Object.values(manifest ?? {}).map((chunk) => chunk.src ?? '');
-  return (
-    candidates.find((prefix) =>
-      sources.some((source) => source.startsWith(`${prefix}/`))
-    ) ?? candidates[0]
-  );
-}
+/** Where SvelteKit writes the generated client route table. */
+const generatedClientPrefix = '.svelte-kit/generated/build/client-optimized';
 
 /**
  * @param {Record<string, ManifestChunk>} manifest
  * @param {number} node
- * @param {string} prefix
  * @returns {string | undefined}
  */
-function nodeKey(manifest, node, prefix) {
-  const source = `${prefix}/nodes/${node}.js`;
+function nodeKey(manifest, node) {
+  const source = `${generatedClientPrefix}/nodes/${node}.js`;
   return Object.entries(manifest).find(
     ([, value]) => value.src === source
   )?.[0];
@@ -201,7 +170,6 @@ function nodeKey(manifest, node, prefix) {
  * @param {string} clientRoot
  * @param {Record<string, ManifestChunk>} manifest
  * @param {string} generatedClient
- * @param {string} generatedPrefix
  * @param {string} routeId
  * @param {string[]} publicViews
  */
@@ -209,15 +177,14 @@ async function measureRoute(
   clientRoot,
   manifest,
   generatedClient,
-  generatedPrefix,
   routeId,
   publicViews
 ) {
   const { node, layouts } = routeNodes(generatedClient, routeId);
-  const entry = nodeKey(manifest, node, generatedPrefix);
+  const entry = nodeKey(manifest, node);
   if (!entry) {
     throw new Error(
-      `The public route ${routeId} (${generatedPrefix}/nodes/${node}.js) is missing from the production manifest.`
+      `The public route ${routeId} (${generatedClientPrefix}/nodes/${node}.js) is missing from the production manifest.`
     );
   }
 
@@ -225,12 +192,12 @@ async function measureRoute(
   // and every layout the route lists.
   const routeGraph = collectStaticGraph(manifest, entry);
   for (const layoutNode of new Set([0, ...layouts])) {
-    const layout = nodeKey(manifest, layoutNode, generatedPrefix);
+    const layout = nodeKey(manifest, layoutNode);
     if (!layout) {
       // The root layout always exists in a real build; fixtures may omit it.
       if (layoutNode === 0) continue;
       throw new Error(
-        `The public route ${routeId}'s layout ${generatedPrefix}/nodes/${layoutNode}.js is missing from the production manifest.`
+        `The public route ${routeId}'s layout ${generatedClientPrefix}/nodes/${layoutNode}.js is missing from the production manifest.`
       );
     }
     for (const key of collectStaticGraph(manifest, layout)) {
@@ -403,9 +370,8 @@ export async function verifyAnonymousPublicBundle(directory, options = {}) {
       'utf8'
     )
   );
-  const generatedPrefix = generatedClientPrefix(directory, manifest);
   const generatedClient = await readFile(
-    path.join(directory, `${generatedPrefix}/app.js`),
+    path.join(directory, `${generatedClientPrefix}/app.js`),
     'utf8'
   );
   const clientRoot = path.join(directory, '.svelte-kit', 'output', 'client');
@@ -419,7 +385,6 @@ export async function verifyAnonymousPublicBundle(directory, options = {}) {
       clientRoot,
       manifest,
       generatedClient,
-      generatedPrefix,
       routeId,
       publicViews
     );

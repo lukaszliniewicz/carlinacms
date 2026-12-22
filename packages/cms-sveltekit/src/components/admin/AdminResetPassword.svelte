@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { page } from '$app/state';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';

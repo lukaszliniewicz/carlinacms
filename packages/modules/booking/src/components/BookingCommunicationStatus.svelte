@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import type { BookingCommunicationStatusItems } from '../server/admin-communication';
   import { reservationsAdminText } from './reservations-admin.text';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';

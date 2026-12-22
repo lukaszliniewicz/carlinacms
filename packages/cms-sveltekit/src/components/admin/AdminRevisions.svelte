@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '../../forms';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { Eye, History, RotateCcw } from '@lucide/svelte';
   import type { PageContent } from '@carlinacms/core/content-types';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';

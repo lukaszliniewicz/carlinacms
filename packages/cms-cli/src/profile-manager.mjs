@@ -11,7 +11,6 @@ import {
   writeFile
 } from 'node:fs/promises';
 import path from 'node:path';
-import { svelteKitMajor } from './sveltekit-major.mjs';
 
 export const PROFILE_STATE_FILE = '.carlinacms-profile.json';
 const DEFAULT_PROFILE_ID = 'default-editorial';
@@ -137,9 +136,6 @@ function libCandidates(specifier) {
 
 // Reported in place of a module when the site cannot resolve `#lib` at all.
 const UNMAPPED_LIB = 'package.json "imports" has no "#lib/*"';
-// SvelteKit 3 modules that SvelteKit 2 does not have.
-const KIT_THREE_IMPORT =
-  /(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\$app\/env(?:\/(?:public|private))?)['"]/g;
 
 /** The site's `package.json`, or an empty object when it cannot be read. */
 async function siteManifest(projectDirectory) {
@@ -154,13 +150,13 @@ async function siteManifest(projectDirectory) {
   }
 }
 
-// Named imports from SvelteKit 3's declared environment modules.
+// Named imports from SvelteKit's declared environment modules.
 const DECLARED_ENV_IMPORT =
   /\bimport\s*\{([^}]*)\}\s*from\s*['"]\$app\/env\/(?:public|private)['"]/g;
 
 /**
  * The variables a mount imports from `$app/env/public` or `$app/env/private`
- * that the site's `src/env.ts` does not declare: SvelteKit 3 exports only
+ * that the site's `src/env.ts` does not declare: SvelteKit exports only
  * declared variables, so the mount would not build.
  */
 async function undeclaredEnvVariables(payload, projectDirectory) {
@@ -193,13 +189,6 @@ async function undeclaredEnvVariables(payload, projectDirectory) {
         )
     )
     .map((name) => `${name} in src/env.ts`);
-}
-
-/** The SvelteKit 3 modules a mount imports, which a site on 2 lacks. */
-function kitThreeImports(payload) {
-  return [...payload.matchAll(KIT_THREE_IMPORT)].map(
-    ([, specifier]) => `${specifier} (SvelteKit 3)`
-  );
 }
 
 /**
@@ -315,10 +304,9 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
    * A new or updated mount that imports a site module through `$lib` or
    * `#lib` is held back as `blocked` while the site lacks that module and the
    * profile does not provide it, or, for `#lib`, while the site's
-   * `package.json` has no `#lib/*` import map. A mount that imports a
-   * SvelteKit 3 module waits until the site runs SvelteKit 3, and one that
-   * imports an environment variable until `src/env.ts` declares it. A sync
-   * never writes a file the site cannot build.
+   * `package.json` has no `#lib/*` import map. A mount that imports an
+   * environment variable waits until `src/env.ts` declares it. A sync never
+   * writes a file the site cannot build.
    */
   const written = new Set(
     records
@@ -329,7 +317,6 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
   );
   const manifest = await siteManifest(projectDirectory);
   const libMapped = Boolean(manifest.imports?.['#lib/*']);
-  const onKitThree = (await svelteKitMajor(manifest, projectDirectory)) === 3;
   // Holding back a `$lib` profile file can hold back the mounts importing it.
   let held;
   do {
@@ -343,9 +330,7 @@ export async function inspectProfile({ projectDirectory, packageDirectory }) {
         'utf8'
       );
       const missingImports = [
-        ...(onKitThree
-          ? await undeclaredEnvVariables(payload, projectDirectory)
-          : kitThreeImports(payload)),
+        ...(await undeclaredEnvVariables(payload, projectDirectory)),
         ...(await missingLibImports(
           payload,
           projectDirectory,

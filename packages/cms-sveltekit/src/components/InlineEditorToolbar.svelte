@@ -14,7 +14,7 @@
 
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
-  import { cmsPath } from '../kit-compat';
+  import { cmsPath } from '../paths';
   import {
     Check,
     Cloud,

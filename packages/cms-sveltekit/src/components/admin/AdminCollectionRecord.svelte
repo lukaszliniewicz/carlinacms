@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhanceForm, type EnhanceSubmit } from '../../forms';
   import { untrack } from 'svelte';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import {
     ArrowLeft,
     ExternalLink,

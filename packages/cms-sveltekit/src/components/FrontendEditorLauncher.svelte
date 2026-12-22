@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../kit-compat';
+  import { cmsPath } from '../paths';
   import { page } from '$app/state';
   import { LayoutDashboard, Pencil } from '@lucide/svelte';
   import { isInterfaceLanguage } from '@carlinacms/sveltekit/i18n/interface-languages';

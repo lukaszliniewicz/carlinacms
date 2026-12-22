@@ -2,7 +2,7 @@
   import { enhanceForm } from '../../forms';
   import { fromAction } from 'svelte/attachments';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { invalidateAll } from '$app/navigation';
   import {
     Crop,

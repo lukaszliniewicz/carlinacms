@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { onMount } from 'svelte';

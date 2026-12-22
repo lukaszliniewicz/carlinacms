@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { authClient } from '@carlinacms/sveltekit/auth-client';
   import { serverCode } from '@carlinacms/sveltekit/i18n/server-text';
   import {

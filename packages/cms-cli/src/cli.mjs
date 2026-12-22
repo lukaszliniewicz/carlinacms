@@ -33,6 +33,7 @@ import { planSvelteConfigMove } from './svelte-config-migration.mjs';
 import { svelteKitMajor } from './sveltekit-major.mjs';
 import {
   importMovesForTarget,
+  requiresKitThree,
   planImportRewrites,
   planSourceImportRewrites
 } from './import-rewrites.mjs';
@@ -326,6 +327,15 @@ async function upgrade(flags) {
     throw new Error('No @carlinacms dependencies were found.');
   }
 
+  const kitMajor = await svelteKitMajor(manifest, projectDirectory);
+  if (kitMajor < 3 && requiresKitThree(target)) {
+    throw new Error(
+      `CarlinaCMS ${target} needs SvelteKit 3 and this site uses SvelteKit ${kitMajor}. ` +
+        'The 0.14 train runs on both, so upgrade to it and move the site to SvelteKit 3 there first: ' +
+        'https://github.com/lukaszliniewicz/carlinacms/blob/main/docs/guides/upgrade-site.md#sveltekit-3-0140'
+    );
+  }
+
   const workspace = isEnabled(flags, 'workspace');
   const changes = dependencies.map((dependency) => ({
     ...dependency,
@@ -412,16 +422,13 @@ async function upgrade(flags) {
     }
   }
   // SvelteKit 3 refuses svelte.config.js; its options move into the
-  // sveltekit() call of vite.config.ts. A Kit 2 site keeps its configuration.
+  // sveltekit() call of vite.config.ts.
   const svelteConfigPath = path.join(projectDirectory, 'svelte.config.js');
   const viteConfigPath = path.join(projectDirectory, 'vite.config.ts');
   let originalSvelteConfig;
   let originalViteConfig;
   let svelteConfigPlan = { status: 'none' };
-  if (
-    (await svelteKitMajor(manifest, projectDirectory)) === 3 &&
-    (await pathExists(svelteConfigPath))
-  ) {
+  if (kitMajor === 3 && (await pathExists(svelteConfigPath))) {
     // The move starts from the import rewrites this upgrade makes to either
     // file, so it does not undo them; the originals stay for a rollback.
     const rewritten = (absolutePath) =>

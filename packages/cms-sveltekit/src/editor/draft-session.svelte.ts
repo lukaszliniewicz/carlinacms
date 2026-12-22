@@ -1,4 +1,4 @@
-import type { BeforeNavigate } from '../kit-compat';
+import type { BeforeNavigate } from '$app/navigation';
 import {
   mergeEditorIssues,
   noEditorIssues,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import ContentRenderer from '@carlinacms/sveltekit/components/ContentRenderer.svelte';
   import ResponsiveImage from '@carlinacms/sveltekit/components/ResponsiveImage.svelte';
   import {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import BookingCancellationPanel from './BookingCancellationPanel.svelte';
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import type {
     BookingAdminReservationPage,

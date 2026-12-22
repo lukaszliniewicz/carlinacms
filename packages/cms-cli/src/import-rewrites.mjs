@@ -14,6 +14,8 @@ const coreDomainCapabilities = '@carlinacms/core/private-domain-capabilities';
 const domainContractsRelease = '0.11.0';
 /** The first release in which the agent transport left the engine. */
 const agentTransportRelease = '0.11.0';
+/** The first release whose packages need SvelteKit 3. */
+const kitThreeRelease = '0.15.0';
 
 const engineApi = '@carlinacms/sveltekit/server/api';
 const agent = '@carlinacms/agent';
@@ -310,6 +312,12 @@ export const importMoves = Object.freeze([
     names: ['mcpValidAudiences'],
     to: engineOAuthConfig,
     rename: { mcpValidAudiences: 'agentResourceAudiences' }
+  }),
+  Object.freeze({
+    since: kitThreeRelease,
+    from: '@carlinacms/sveltekit/kit-compat',
+    names: ['cmsPath'],
+    to: '@carlinacms/sveltekit/paths'
   })
 ]);
 
@@ -402,15 +410,20 @@ export function unreleasedImportMoves(
   );
 }
 
+function reachesRelease(target, since) {
+  const [major, minor, patch] = releaseParts(target);
+  const [sinceMajor, sinceMinor, sincePatch] = releaseParts(since);
+  return (major - sinceMajor || minor - sinceMinor || patch - sincePatch) >= 0;
+}
+
 /** The moves an upgrade to `target` applies. */
 export function importMovesForTarget(target, moves = importMoves) {
-  const [major, minor, patch] = releaseParts(target);
-  return moves.filter((move) => {
-    const [sinceMajor, sinceMinor, sincePatch] = releaseParts(move.since);
-    return (
-      (major - sinceMajor || minor - sinceMinor || patch - sincePatch) >= 0
-    );
-  });
+  return moves.filter((move) => reachesRelease(target, move.since));
+}
+
+/** Whether the packages of release `target` need SvelteKit 3. */
+export function requiresKitThree(target) {
+  return reachesRelease(target, kitThreeRelease);
 }
 
 const sourceExtensions = new Set([

@@ -34,6 +34,11 @@ export async function svelteKitMajor(manifest, projectDirectory) {
   if (alternatives.every(Boolean) && majors.size === 1) {
     return [...majors][0];
   }
+  return installedSvelteKitMajor(projectDirectory);
+}
+
+/** The major of the site's installed SvelteKit, if one is installed. */
+export async function installedSvelteKitMajor(projectDirectory) {
   const installed = path.join(
     projectDirectory,
     'node_modules',

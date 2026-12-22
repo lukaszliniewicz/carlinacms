@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import { newsEditorText } from './news-editor.text';
 
