@@ -586,27 +586,35 @@ row, and the drop would then discard the legacy values. The preflight does not c
 legacy values with the News row.
 
 A site-history installation applies its own drop, which skips that preflight,
-so one with the News module runs the same check itself. It applies or adopts
-`@carlinacms/module-news:0003` first, on its own if `0010` is also pending:
-`--ids @carlinacms/module-news:0003` limits `carlinacms migrate plan` to it.
-`0003` copies only the rows that exist when it runs, so the site then lists
-the rows that would lose a non-default value:
+so it makes the same check itself. A site without the News module has nothing
+to check: it generates the drop in step 2 and applies it in step 4.
 
-```sql
-SELECT site.id, site.news_enabled, site.news_slug
-  FROM site_configuration AS site
- WHERE NOT EXISTS (
-         SELECT 1 FROM news_configuration AS news WHERE news.id = site.id
-       )
-   AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
-```
+1. Bring the News migrations up to `@carlinacms/module-news:0003`, before
+   `@carlinacms/sveltekit:0010` is listed in `adoptedMigrations`. Pass
+   `--ids` to `carlinacms migrate plan` with `0003` and any News migration
+   before it that is still pending. Use `--direction apply` when `0003` has to
+   copy the values, and `--direction adopt` only when every site row already
+   has a matching News row: adoption runs the postflight and copies nothing.
+2. Run `pnpm db:generate` and review the two `DROP COLUMN` statements.
+3. Stop or fence everything that writes to the site's database, scripts
+   included, and keep it so until the drop has run. `0003` copied only the
+   rows that existed when it ran, so list the rows that would lose a
+   non-default value:
 
-It copies each row the query returns with the statement above and runs the
-query again until it returns nothing. A site without the News module has
-nothing to check. Either then runs `pnpm db:generate`, reviews the two
-`DROP COLUMN` statements, applies its own migration, and adds
-`@carlinacms/sveltekit:0010` to `adoptedMigrations`. The reference site's
-generated migration is `0012_glossy_sprite.sql`.
+   ```sql
+   SELECT site.id, site.news_enabled, site.news_slug
+     FROM site_configuration AS site
+    WHERE NOT EXISTS (
+            SELECT 1 FROM news_configuration AS news WHERE news.id = site.id
+          )
+      AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
+   ```
+
+   Copy each row it returns with the statement above, until it returns none.
+4. Apply the site's own migration and add `@carlinacms/sveltekit:0010` to
+   `adoptedMigrations`.
+
+The reference site's generated migration is `0012_glossy_sprite.sql`.
 
 The code that starts after the migration is 0.14 or later. 0.14 reads the News
 row and works with the columns present or absent, so switching the code first
