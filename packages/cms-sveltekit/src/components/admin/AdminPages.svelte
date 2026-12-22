@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import {

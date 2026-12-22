@@ -420,11 +420,12 @@ describe('carlinacms upgrade import rewrites', () => {
   });
 
   it('applies a move only to targets at or after its first release', () => {
-    const since = importMoves[0].since;
-    expect(importMovesForTarget(since)).toHaveLength(importMoves.length);
-    expect(importMovesForTarget(`${since}-next.1`)).toHaveLength(
-      importMoves.length
-    );
+    for (const since of new Set(importMoves.map((move) => move.since))) {
+      const applied = importMovesForTarget(since);
+      expect(applied.map((move) => move.since)).toContain(since);
+      expect(importMovesForTarget(`${since}-next.1`)).toEqual(applied);
+    }
+    expect(importMovesForTarget('1.0.0')).toEqual(importMoves);
     expect(importMovesForTarget('0.9.0')).toEqual([]);
     expect(importMovesForTarget('0.10.0')).toEqual([]);
   });
@@ -458,6 +459,16 @@ describe('carlinacms upgrade import rewrites', () => {
     expect(runtime).toContain('partyDirectoryCapability');
     for (const name of runtime) expect(domainContractNames).toContain(name);
     expect(importMoves.map((move) => move.from)).toContain(oldDomain);
+  });
+
+  it('moves cmsPath out of the SvelteKit 2 compatibility module', () => {
+    const compat = '@carlinacms/sveltekit/kit-compat';
+    expect(rewrite(`import { cmsPath } from '${compat}';\n`).payload).toBe(
+      "import { cmsPath } from '@carlinacms/sveltekit/paths';\n"
+    );
+    // The engine no longer has the types; SvelteKit exports them.
+    const types = `import type { Handle } from '${compat}';\n`;
+    expect(rewrite(types).payload).toBe(types);
   });
 
   it('moves the agent transport out of the engine and drops the forwarding paths', () => {

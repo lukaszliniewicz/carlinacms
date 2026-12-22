@@ -10,8 +10,7 @@
  * and the Bearer credentials below. Both need a request without cookies, so
  * whatever a session cookie could authorise is always checked.
  *
- * The rule is SvelteKit 3's, on both supported majors: it also covers a
- * request without a content type, which SvelteKit 2 lets through.
+ * Like SvelteKit's own, the rule covers a request without a content type.
  */
 
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

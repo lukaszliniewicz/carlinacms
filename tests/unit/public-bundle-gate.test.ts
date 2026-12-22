@@ -12,6 +12,8 @@ import {
 
 const publicViewSource = 'src/lib/site/components/SitePublicPage.svelte';
 const editorViewSource = 'src/lib/site/components/SiteEditorPage.svelte';
+/** Where SvelteKit writes the generated client route table. */
+const generatedDirectory = '.svelte-kit/generated/build/client-optimized';
 const publicStyleFile = '_app/immutable/assets/public.css';
 
 type FixtureChunk = {
@@ -26,18 +28,15 @@ type FixtureChunk = {
 type Fixture = {
   files: Record<string, string>;
   manifest: Record<string, FixtureChunk>;
-  /** Where SvelteKit wrote the generated client route table. */
-  generatedDirectory?: string;
   /** The route table entry, such as `[~5,[2]]` for a route with a layout. */
   route?: string;
   /** The slug route's entry; the locale route's by default, `null` to omit. */
   slugRoute?: string | null;
 };
 
-function standardFixture(generatedDirectory = 'client-optimized'): Fixture {
-  const routeKey = `.svelte-kit/generated/${generatedDirectory}/nodes/5.js`;
+function standardFixture(): Fixture {
+  const routeKey = `${generatedDirectory}/nodes/5.js`;
   return {
-    generatedDirectory,
     manifest: {
       [routeKey]: {
         file: '_app/immutable/nodes/5.js',
@@ -96,19 +95,9 @@ async function writeFixture(fixture: Fixture): Promise<string> {
   );
   try {
     const clientRoot = path.join(directory, '.svelte-kit', 'output', 'client');
-    const generatedDirectory = fixture.generatedDirectory ?? 'client-optimized';
-    await mkdir(
-      path.join(directory, '.svelte-kit', 'generated', generatedDirectory),
-      { recursive: true }
-    );
+    await mkdir(path.join(directory, generatedDirectory), { recursive: true });
     await writeFile(
-      path.join(
-        directory,
-        '.svelte-kit',
-        'generated',
-        generatedDirectory,
-        'app.js'
-      ),
+      path.join(directory, generatedDirectory, 'app.js'),
       `export const dictionary = { "/[locale]": ${fixture.route ?? '[~5]'}${
         fixture.slugRoute === null
           ? ''
@@ -271,16 +260,20 @@ describe('verifyAnonymousPublicBundle', () => {
     const fixture = standardFixture();
     fixture.route = '[~5,[2]]';
     const layoutStyle = '_app/immutable/assets/layout.css';
-    fixture.manifest['.svelte-kit/generated/client-optimized/nodes/0.js'] = {
+    fixture.manifest[
+      '.svelte-kit/generated/build/client-optimized/nodes/0.js'
+    ] = {
       file: '_app/immutable/nodes/0.js',
       name: 'nodes/0',
-      src: '.svelte-kit/generated/client-optimized/nodes/0.js'
+      src: '.svelte-kit/generated/build/client-optimized/nodes/0.js'
     };
-    fixture.manifest['.svelte-kit/generated/client-optimized/nodes/2.js'] = {
+    fixture.manifest[
+      '.svelte-kit/generated/build/client-optimized/nodes/2.js'
+    ] = {
       css: [layoutStyle],
       file: '_app/immutable/nodes/2.js',
       name: 'nodes/2',
-      src: '.svelte-kit/generated/client-optimized/nodes/2.js'
+      src: '.svelte-kit/generated/build/client-optimized/nodes/2.js'
     };
     fixture.files['_app/immutable/nodes/0.js'] = 'root layout\n';
     fixture.files['_app/immutable/nodes/2.js'] = 'locale layout\n';
@@ -312,7 +305,7 @@ describe('verifyAnonymousPublicBundle', () => {
 
   it('checks the slug route as well as the locale route', async () => {
     const fixture = standardFixture();
-    const slugKey = '.svelte-kit/generated/client-optimized/nodes/6.js';
+    const slugKey = '.svelte-kit/generated/build/client-optimized/nodes/6.js';
     fixture.slugRoute = '[~6]';
     fixture.manifest[slugKey] = {
       file: '_app/immutable/nodes/6.js',
@@ -350,39 +343,6 @@ describe('verifyAnonymousPublicBundle', () => {
     });
   });
 
-  it('reads the route table SvelteKit 3 nests under generated/build', async () => {
-    const fixture = standardFixture('build/client-optimized');
-
-    await withFixture(fixture, async (directory) => {
-      const bundle = await verifyAnonymousPublicBundle(directory);
-
-      expect(bundle.chunks).toBe(4);
-      expect(bundle.publicViews).toEqual([publicViewSource]);
-    });
-  });
-
-  it('ignores a stale SvelteKit 2 route table beside a SvelteKit 3 build', async () => {
-    const fixture = standardFixture('build/client-optimized');
-
-    await withFixture(fixture, async (directory) => {
-      const stale = path.join(
-        directory,
-        '.svelte-kit',
-        'generated',
-        'client-optimized'
-      );
-      await mkdir(stale, { recursive: true });
-      await writeFile(
-        path.join(stale, 'app.js'),
-        'export const dictionary = { "/[locale]": [~9] };\n',
-        'utf8'
-      );
-
-      const bundle = await verifyAnonymousPublicBundle(directory);
-      expect(bundle.chunks).toBe(4);
-    });
-  });
-
   it('fails when a route never reaches a public view', async () => {
     const fixture = standardFixture();
     fixture.manifest['loader.js'].dynamicImports = ['editor-view', 'lazy.js'];
@@ -398,7 +358,7 @@ describe('verifyAnonymousPublicBundle', () => {
     const fixture = standardFixture();
     fixture.manifest['loader.js'].dynamicImports = ['editor-view'];
     fixture.manifest[
-      '.svelte-kit/generated/client-optimized/nodes/5.js'
+      '.svelte-kit/generated/build/client-optimized/nodes/5.js'
     ].imports = ['loader.js', 'public-shared.js'];
 
     await withFixture(fixture, async (directory) => {

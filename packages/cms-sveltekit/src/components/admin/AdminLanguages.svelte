@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhanceForm } from '../../forms';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import {
     useInterfaceFormat,
     useInterfaceText,

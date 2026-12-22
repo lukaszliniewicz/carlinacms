@@ -29,13 +29,11 @@ The workspace root is tooling and test orchestration. Reusable source lives
 under `packages`, the generic consumer under `apps/reference-site`, and the
 one-time generated seed under `packages/cms-cli/template/site`.
 
-The reference site runs on SvelteKit 3 with adapter-node 6: its configuration
-lives in `vite.config.ts`, it reads public environment variables through
+The packages need SvelteKit 3. The reference site runs on it with adapter-node
+6: its configuration lives in `vite.config.ts`, it reads public environment variables through
 `$app/env/public`, and it imports its own modules through `#lib` subpath
 imports. The CLI template scaffolds the same setup, so `pnpm starter:verify`
-proves the packed packages on SvelteKit 3. `pnpm starter:verify:kit2` turns a
-generated site back into a SvelteKit 2.70.1 site and proves the same packed
-packages there, while the peer range accepts both majors.
+proves the packed packages with it.
 `pnpm reference:verify` builds the workspace packages into the reference site;
 it does not install the tarballs.
 

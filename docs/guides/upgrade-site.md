@@ -299,10 +299,11 @@ move them before the site moves its `svelte` pin past 5.61:
 
 ## SvelteKit 3 (0.14.0)
 
-The packages accept SvelteKit 2.70.1 or 3 (`^2.70.1 || ^3`), and a site created
-from the 0.14.0 template starts on SvelteKit 3.5.3 with adapter-node 6.0.7.
-SvelteKit 2 leaves the range in 0.15. These are the steps in the order the
-template and the reference site took them.
+The 0.14 packages accept SvelteKit 2.70.1 or 3 (`^2.70.1 || ^3`), and a site
+created from the 0.14.0 template starts on SvelteKit 3.5.3 with adapter-node
+6.0.7. From 0.15 the packages need SvelteKit 3, so a site makes this move on the
+0.14 train. These are the steps in the order the template and the reference site
+took them.
 
 ### 1. Declare SvelteKit 3
 
@@ -431,11 +432,12 @@ aliases `$app/env/public` instead.
 
 SvelteKit 3 types a path with a leading slash as a route ID and asks for its
 parameters. A path built from content, a locale or a read model is not a route
-ID, so use `cmsPath()` from `@carlinacms/sveltekit/kit-compat`:
+ID, so use `cmsPath()`, from `@carlinacms/sveltekit/kit-compat` in 0.14 and from
+`@carlinacms/sveltekit/paths` since 0.15:
 
 ```svelte
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
 </script>
 
 <a href={cmsPath(page.href)}>{page.title}</a>
@@ -451,7 +453,7 @@ configured base path. A file in `static` takes `asset('logo.svg')` from
 A `redirect()` to another origin needs `{ external: true }` in SvelteKit 3; without
 it the response is a 500. Add it to the site's own redirects to other origins,
 or `{ external: ['https://provider.example'] }` to allow one origin. Engine routes
-that redirect to a payment provider already use the engine's wrapper.
+that redirect to a payment provider already do.
 
 ### 8. Server chunks
 
@@ -715,6 +717,26 @@ adopts it again, and its postflight refuses the restored columns. Its own drop
 stays recorded in the site journal and does not run again, so when the site
 returns to 0.14, `carlinacms migrate` applies `0010` itself, preflight
 included.
+
+## SvelteKit 2 support ends (0.15.0)
+
+The packages need SvelteKit 3 (`^3`). A site still on SvelteKit 2 first
+upgrades to the 0.14 train, which runs on both, and follows
+[SvelteKit 3](#sveltekit-3-0140) there. `carlinacms upgrade` refuses a 0.15
+target on a SvelteKit 2 site, and `carlinacms doctor` reports one as an error.
+
+The compatibility modules are gone:
+
+| Until 0.14 | Since 0.15 |
+| --- | --- |
+| `cmsPath` from `@carlinacms/sveltekit/kit-compat` | `cmsPath` from `@carlinacms/sveltekit/paths` |
+| `Handle` from `@carlinacms/sveltekit/kit-compat` | `Handle` from `@sveltejs/kit/hooks` |
+| `BeforeNavigate` from `@carlinacms/sveltekit/kit-compat` | `BeforeNavigate` from `$app/navigation` |
+| `redirectExternal(status, location)` from `@carlinacms/sveltekit/server/kit-compat` | `redirect(status, location, { external: true })` from `@sveltejs/kit` |
+
+`carlinacms upgrade` rewrites the `cmsPath` imports, in the second of the two
+runs that [Moved imports](#moved-imports) describes. Change the others by hand;
+the type check names them.
 
 ## Migration review
 

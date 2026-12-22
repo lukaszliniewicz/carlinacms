@@ -21,7 +21,6 @@ import {
 } from '@carlinacms/sveltekit/server/operations/public-protocol-infrastructure';
 import { paymentCollectionCapabilityV2 } from '@carlinacms/domain-contracts';
 import { getSiteLocale } from '@carlinacms/sveltekit/server/locale';
-import { redirectExternal } from '@carlinacms/sveltekit/server/kit-compat';
 import {
   BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
   BOOKING_PUBLIC_RESERVATION_PAYMENT_HANDOFF_PROOF_KIND,
@@ -253,7 +252,8 @@ async function redirectToCollection(
   }
   // The adapter validates the allowlisted Checkout origin; the route receives
   // the URL only as a stack-local value and never serializes it into a replay.
-  redirectExternal(303, handoff.url);
+  // SvelteKit refuses a redirect to another origin unless it is told.
+  redirect(303, handoff.url, { external: true });
 }
 
 /**

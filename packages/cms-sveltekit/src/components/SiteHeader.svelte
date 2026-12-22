@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../kit-compat';
+  import { cmsPath } from '../paths';
   import { Languages, Menu, X } from '@lucide/svelte';
   import type {
     LocaleCode,

@@ -171,13 +171,17 @@ async function siteWithKit({
 }
 
 function upgrade(target: string, ...flags: string[]) {
+  return upgradeTo(version, target, ...flags);
+}
+
+function upgradeTo(release: string, target: string, ...flags: string[]) {
   return execute(process.execPath, [
     cli,
     'upgrade',
     '--cwd',
     target,
     '--to',
-    version,
+    release,
     '--skip-registry',
     '--no-install',
     ...flags
@@ -287,45 +291,56 @@ export default defineConfig({
     }
   });
 
-  it('does not read a Kit 3 site into a range that also admits Kit 2', async () => {
-    const { root, target } = await siteWithKit({
-      kit: '<3',
-      svelteConfig: kitTwoConfig,
-      vite: viteConfig
-    });
-    try {
-      await mkdir(path.join(target, 'node_modules', '@sveltejs', 'kit'), {
-        recursive: true
+  it.each([
+    ['declared', '^2.70.1', undefined],
+    ['installed', '<3', '2.70.1']
+  ])(
+    'refuses 0.15 on a site whose %s SvelteKit is 2',
+    async (_source, kit, installed) => {
+      const { root, target } = await siteWithKit({
+        kit,
+        svelteConfig: kitTwoConfig,
+        vite: viteConfig
       });
-      await writeFile(
-        path.join(target, 'node_modules', '@sveltejs', 'kit', 'package.json'),
-        `${JSON.stringify({ name: '@sveltejs/kit', version: '2.70.1' })}\n`
-      );
-      const result = await upgrade(target, '--apply');
-      expect(result.stdout).not.toContain('svelte.config.js ->');
-      expect(
-        await readFile(path.join(target, 'svelte.config.js'), 'utf8')
-      ).toBe(kitTwoConfig);
-    } finally {
-      await rm(root, { recursive: true, force: true });
+      const read = (file: string) => readFile(path.join(target, file), 'utf8');
+      try {
+        if (installed) {
+          const directory = path.join(target, 'node_modules/@sveltejs/kit');
+          await mkdir(directory, { recursive: true });
+          await writeFile(
+            path.join(directory, 'package.json'),
+            `${JSON.stringify({ name: '@sveltejs/kit', version: installed })}\n`
+          );
+        }
+        const manifest = await read('package.json');
+        for (const flags of [[], ['--apply']]) {
+          await expect(
+            upgradeTo('0.15.0', target, ...flags)
+          ).rejects.toMatchObject({
+            stderr: expect.stringContaining(
+              'CarlinaCMS 0.15.0 needs SvelteKit 3 and this site uses SvelteKit 2.'
+            )
+          });
+        }
+        expect(await read('package.json')).toBe(manifest);
+        expect(await read('svelte.config.js')).toBe(kitTwoConfig);
+        expect(await read('vite.config.ts')).toBe(viteConfig);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
     }
-  });
+  );
 
-  it("leaves a Kit 2 site's configuration untouched", async () => {
+  it('still plans 0.14 for a Kit 2 site and leaves its configuration alone', async () => {
     const { root, target } = await siteWithKit({
       kit: '^2.70.1',
       svelteConfig: kitTwoConfig,
       vite: viteConfig
     });
     try {
-      const result = await upgrade(target, '--apply');
+      const result = await upgradeTo('0.14.2', target);
+      expect(result.stdout).toContain('-> 0.14.2');
       expect(result.stdout).not.toContain('svelte.config.js ->');
-      expect(
-        await readFile(path.join(target, 'svelte.config.js'), 'utf8')
-      ).toBe(kitTwoConfig);
-      expect(await readFile(path.join(target, 'vite.config.ts'), 'utf8')).toBe(
-        viteConfig
-      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }

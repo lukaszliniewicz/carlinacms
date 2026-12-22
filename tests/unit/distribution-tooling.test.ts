@@ -240,9 +240,8 @@ describe('CarlinaCMS distribution tooling', () => {
       workflow.match(/node-version: \$\{\{ matrix\.node \}\}/gu)
     ).toHaveLength(2);
     // The engine and browser matrices prove engines and the editor, not the
-    // runtime line, and stay on the lower supported line. The SvelteKit 2
-    // packed consumer does the same.
-    expect(workflow.match(/node-version: 24\n/gu)).toHaveLength(4);
+    // runtime line, and stay on the lower supported line.
+    expect(workflow.match(/node-version: 24\n/gu)).toHaveLength(3);
     const publish = await readFile(
       '.github/workflows/publish-packages.yml',
       'utf8'
@@ -1187,7 +1186,7 @@ export const GET: RequestHandler = () => ${handler}();
       expect(released.blocked).toEqual([]);
 
       // A site without the `#lib/*` map cannot resolve the import even though
-      // the module exists, as a SvelteKit 2 site that keeps `$lib` cannot.
+      // the module exists.
       await writeFile(path.join(projectDirectory, 'package.json'), '{}\n');
       const unmapped = await syncProfile({
         projectDirectory,
@@ -1206,22 +1205,14 @@ export const GET: RequestHandler = () => ${handler}();
     }
   });
 
-  it('holds back a mount that imports a SvelteKit 3 module until the site runs SvelteKit 3', async () => {
+  it('holds back a mount that imports an environment variable the site does not declare', async () => {
     const temporaryRoot = await mkdtemp(
-      path.join(tmpdir(), 'carlinacms-profile-kit-test-')
+      path.join(tmpdir(), 'carlinacms-profile-env-test-')
     );
     const packageDirectory = path.join(temporaryRoot, 'package');
     const projectDirectory = path.join(temporaryRoot, 'site');
     const templateRoot = path.join(packageDirectory, 'template', 'site');
     const mountPath = 'src/routes/robots.txt/+server.ts';
-    const site = (kit: string) =>
-      writeFile(
-        path.join(projectDirectory, 'package.json'),
-        `${JSON.stringify({
-          devDependencies: { '@sveltejs/kit': kit },
-          imports: { '#lib/*': './src/lib/*' }
-        })}\n`
-      );
     try {
       for (const root of [templateRoot, projectDirectory]) {
         await mkdir(path.dirname(path.join(root, mountPath)), {
@@ -1240,27 +1231,13 @@ export const GET: RequestHandler = () => ${handler}();
         "import { PUBLIC_SITE_URL } from '$app/env/public';\nexport const GET = () => new Response(PUBLIC_SITE_URL);\n"
       );
 
-      await site('^2.70.1');
-      const held = await syncProfile({
-        projectDirectory,
-        packageDirectory,
-        release: '1.1.0'
-      });
-      expect(held.changed).toEqual([]);
-      expect(held.blocked).toEqual([
-        {
-          path: mountPath,
-          missingImports: ['$app/env/public (SvelteKit 3)']
-        }
-      ]);
-
-      // SvelteKit 3 exports only the variables src/env.ts declares.
-      await site('3.5.3');
+      // SvelteKit exports only the variables src/env.ts declares.
       const undeclared = await syncProfile({
         projectDirectory,
         packageDirectory,
         release: '1.1.0'
       });
+      expect(undeclared.changed).toEqual([]);
       expect(undeclared.blocked).toEqual([
         { path: mountPath, missingImports: ['PUBLIC_SITE_URL in src/env.ts'] }
       ]);

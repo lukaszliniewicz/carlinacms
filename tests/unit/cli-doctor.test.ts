@@ -252,6 +252,28 @@ describe('carlinacms doctor and the migration journal', () => {
   });
 });
 
+describe('carlinacms doctor and the SvelteKit version', () => {
+  it.each([
+    ['^2.70.1', 'error'],
+    ['3.5.3', undefined]
+  ])('checks a site that declares %s', async (kit, status) => {
+    const { root, target } = await minimalSite();
+    try {
+      const file = path.join(target, 'package.json');
+      const manifest = JSON.parse(await readFile(file, 'utf8'));
+      manifest.devDependencies = { '@sveltejs/kit': kit };
+      await writeFile(file, `${JSON.stringify(manifest)}\n`);
+      const { report } = await doctorReport(target);
+      const check = report.checks.find(
+        (entry: { code: string }) => entry.code === 'sveltekit-version'
+      );
+      expect(check?.status).toBe(status);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("carlinacms doctor and SvelteKit's cross-site request check", () => {
   const handle = `import { createSiteHandle } from '@carlinacms/sveltekit/server/site-handle';
 export const handle = createSiteHandle({ auth, building });
@@ -283,11 +305,6 @@ export const handle = createSiteHandle({ auth, building });
     [
       'vite.config.js',
       config('csrf: { trustedOrigins: ["https://a.example", "*"] }')
-    ],
-    ['svelte.config.js', 'export default { kit: { csrf: carlinaCmsCsrf } };\n'],
-    [
-      'svelte.config.js',
-      'export default { kit: { csrf: { checkOrigin: false } } };\n'
     ]
   ])(
     'fails when %s switches it off and nothing replaces it',

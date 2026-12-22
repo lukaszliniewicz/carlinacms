@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import type { NewsArticlePage } from '../seo';
   import type { NewsLocaleMessages } from '../messages';
 

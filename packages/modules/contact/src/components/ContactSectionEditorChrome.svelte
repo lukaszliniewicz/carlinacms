@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { ExternalLink, Info, Pencil, Save, X } from '@lucide/svelte';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';
   import {

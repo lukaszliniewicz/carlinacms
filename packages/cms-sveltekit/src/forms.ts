@@ -27,10 +27,10 @@ type SubmitResult<
  * Progressive enhancement for a form as an attachment:
  * `<form method="POST" {@attach enhanceForm(submit)}>`.
  *
- * Every result is applied to the page the form was submitted from. SvelteKit 3
+ * Every result is applied to the page the form was submitted from. SvelteKit
  * otherwise navigates to the action result's own location for a non-redirect
  * result, which drops a query string that an editor panel or a language view
- * is keyed by; SvelteKit 2 applies the result in place and ignores the option.
+ * is keyed by.
  */
 export function enhanceForm<
   Success extends FormResult = Record<string, any>,

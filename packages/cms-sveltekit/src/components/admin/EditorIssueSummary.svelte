@@ -6,7 +6,7 @@
 <svelte:options css="injected" />
 
 <script lang="ts">
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { CircleAlert } from '@lucide/svelte';
   import {
     withFieldLabel,

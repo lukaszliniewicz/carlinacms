@@ -103,9 +103,9 @@ services that need active deployment metadata:
 import '#lib/site/application.ts';
 ```
 
-A site declares `#lib` subpath imports in its `package.json`; Vite resolves the
-same file through them under SvelteKit 2 and 3. SvelteKit 2 also offers the
-`$lib` alias, which SvelteKit 3 deprecates.
+A site declares `#lib` subpath imports in its `package.json`; Vite and Node
+resolve them. SvelteKit's `$lib` alias still works, but SvelteKit 3 deprecates
+it.
 
 `src/lib/site/application.ts` installs:
 

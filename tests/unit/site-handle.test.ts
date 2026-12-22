@@ -1,5 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import type { Handle } from '@carlinacms/sveltekit/kit-compat';
+import type { Handle } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiteHandleAuth } from '@carlinacms/sveltekit/server/site-handle';
 

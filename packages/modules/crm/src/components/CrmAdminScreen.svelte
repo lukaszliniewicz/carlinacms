@@ -1,7 +1,7 @@
 <script lang="ts">
   import { enhanceForm, type EnhanceSubmit } from '@carlinacms/sveltekit/forms';
   import { SvelteURLSearchParams, SvelteMap } from 'svelte/reactivity';
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { beforeNavigate } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
   import { commonText } from '@carlinacms/sveltekit/i18n/common.text';

@@ -9,6 +9,7 @@ import {
 } from './site-module-engine.mjs';
 import { collectSourceFiles } from './import-rewrites.mjs';
 import { withoutComments } from './svelte-config-migration.mjs';
+import { svelteKitMajor } from './sveltekit-major.mjs';
 
 const CARLINA_SCOPE = '@carlinacms/';
 const SITE_MODULE_FILE = ['src', 'lib', 'site', 'module.ts'].join('/');
@@ -156,9 +157,7 @@ async function siteHandlePosition(projectDirectory, hooks) {
 async function inspectCrossSiteCheck(projectDirectory, report) {
   const configuration = await codeOf(
     projectDirectory,
-    ['vite.config', 'svelte.config'].flatMap((name) =>
-      ['ts', 'js', 'mts', 'mjs'].map((extension) => `${name}.${extension}`)
-    )
+    ['ts', 'js', 'mts', 'mjs'].map((extension) => `vite.config.${extension}`)
   );
   const hooks = await codeOf(projectDirectory, [
     'src/hooks.server.ts',
@@ -171,8 +170,7 @@ async function inspectCrossSiteCheck(projectDirectory, report) {
   const switchedOff =
     /\bcarlinaCmsCsrf\b/u.test(configuration) ||
     (/\btrustedOrigins\b/u.test(configuration) &&
-      /(['"`])\*\1/u.test(configuration)) ||
-    /\bcheckOrigin\s*:\s*false\b/u.test(configuration);
+      /(['"`])\*\1/u.test(configuration));
   const handle = await siteHandlePosition(projectDirectory, hooks);
   if (switchedOff && handle === 'absent') {
     addResult(
@@ -635,6 +633,16 @@ export function createProjectInspector({ packageDirectory }) {
         'error',
         'dependencies',
         'No @carlinacms packages are declared.'
+      );
+    }
+
+    const kitMajor = await svelteKitMajor(manifest, projectDirectory);
+    if (kitMajor < 3) {
+      addResult(
+        report,
+        'error',
+        'sveltekit-version',
+        `The packages need SvelteKit 3 and the site uses SvelteKit ${kitMajor}.`
       );
     }
 

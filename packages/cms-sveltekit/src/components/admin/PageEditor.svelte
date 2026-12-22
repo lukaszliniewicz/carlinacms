@@ -1,6 +1,6 @@
 <script lang="ts">
   import { beforeNavigate, invalidateAll } from '$app/navigation';
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { BlockDefinition } from '@carlinacms/core/cms-registry';
   import type {

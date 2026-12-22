@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '../../kit-compat';
+  import { cmsPath } from '../../paths';
   import { ArrowDown, ArrowUp, Plus } from '@lucide/svelte';
   import {
     currentInterfaceLanguage,

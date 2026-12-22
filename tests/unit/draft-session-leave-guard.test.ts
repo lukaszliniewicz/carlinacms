@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { flushSync } from 'svelte';
-import type { BeforeNavigate } from '@carlinacms/sveltekit/kit-compat';
+import type { BeforeNavigate } from '$app/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectRoot } from '../helpers/effect-root.svelte';
 import {

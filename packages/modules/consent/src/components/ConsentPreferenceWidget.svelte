@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
+  import { cmsPath } from '@carlinacms/sveltekit/paths';
   import {
     CONSENT_PREFERENCE_BROWSER_FORM_FIELDS,
     CONSENT_PREFERENCE_FORM_FIELDS,

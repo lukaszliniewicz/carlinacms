@@ -39,7 +39,7 @@
     "./auth-client": "./src/auth-client.ts",
     "./theme-preference": "./src/theme-preference.ts",
     "./forms": "./src/forms.ts",
-    "./kit-compat": "./src/kit-compat.ts",
+    "./paths": "./src/paths.ts",
     "./auth/*": "./src/auth/*.ts",
     "./admin/*": "./src/admin/*.ts",
     "./components/*.text": "./src/components/*.text.ts",
@@ -100,7 +100,7 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^2.70.1 || ^3",
+    "@sveltejs/kit": "^3",
     "svelte": "^5.60.2"
   }
 }
