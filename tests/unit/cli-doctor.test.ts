@@ -251,3 +251,129 @@ describe('carlinacms doctor and the migration journal', () => {
     }
   });
 });
+
+describe("carlinacms doctor and SvelteKit's cross-site request check", () => {
+  const handle = `import { createSiteHandle } from '@carlinacms/sveltekit/server/site-handle';
+export const handle = createSiteHandle({ auth, building });
+`;
+  const config = (options: string) =>
+    `export default defineConfig({ plugins: [sveltekit({ adapter: adapter(), ${options} })] });\n`;
+
+  async function crossSiteCheck(files: Record<string, string>) {
+    const { root, target } = await minimalSite();
+    try {
+      for (const [file, source] of Object.entries(files)) {
+        await writeFile(path.join(target, file), source);
+      }
+      const { code, report } = await doctorReport(target);
+      return {
+        code,
+        check: report.checks.find(
+          (entry: { code: string }) => entry.code === 'cross-site-check'
+        )
+      };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  it.each([
+    ['vite.config.ts', config('csrf: carlinaCmsCsrf')],
+    ['vite.config.ts', config("csrf: { trustedOrigins: ['*'] }")],
+    [
+      'vite.config.js',
+      config('csrf: { trustedOrigins: ["https://a.example", "*"] }')
+    ],
+    ['svelte.config.js', 'export default { kit: { csrf: carlinaCmsCsrf } };\n'],
+    [
+      'svelte.config.js',
+      'export default { kit: { csrf: { checkOrigin: false } } };\n'
+    ]
+  ])(
+    'fails when %s switches it off and nothing replaces it',
+    async (file, source) => {
+      for (const hooks of [
+        undefined,
+        'export const handle = ({ event, resolve }) => resolve(event);\n',
+        '// export const handle = createSiteHandle({ auth, building });\n'
+      ]) {
+        const { code, check } = await crossSiteCheck({
+          [file]: source,
+          ...(hooks === undefined ? {} : { 'src/hooks.server.ts': hooks })
+        });
+        expect(check).toMatchObject({ status: 'error' });
+        expect(code).toBe(1);
+      }
+    }
+  );
+
+  it.each([
+    'csrf: staticTier ? undefined : carlinaCmsCsrf',
+    'csrf: { ...carlinaCmsCsrf }',
+    "csrf: { trustedOrigins: [origins[0], '*'] }"
+  ])('sees that %s switches it off', async (options) => {
+    const { check } = await crossSiteCheck({
+      'vite.config.ts': config(options)
+    });
+    expect(check).toMatchObject({ status: 'error' });
+  });
+
+  it('sees a wildcard kept in a variable', async () => {
+    const { check } = await crossSiteCheck({
+      'vite.config.ts': `const origins = ['*'];\n${config('csrf: { trustedOrigins: origins }')}`
+    });
+    expect(check).toMatchObject({ status: 'error' });
+  });
+
+  it.each([
+    handle,
+    'export const handle: Handle = createSiteHandle({ auth, building });\n',
+    'export const handle = sequence(createSiteHandle({ auth }), shop);\n',
+    'const site = createSiteHandle({ auth });\nexport const handle = sequence(site, shop);\n'
+  ])('accepts the setting when the site handle comes first', async (hooks) => {
+    const { check } = await crossSiteCheck({
+      'vite.config.ts': config('csrf: carlinaCmsCsrf'),
+      'src/hooks.server.ts': hooks
+    });
+    expect(check).toMatchObject({ status: 'ok' });
+  });
+
+  it.each([
+    'export const handle = sequence(shop, createSiteHandle({ auth }));\n',
+    'const site = createSiteHandle({ auth });\nexport const handle = (input) => shop(input) ?? site(input);\n',
+    "export { handle } from '#lib/site/handle.ts';\n",
+    "import { siteHandle } from '#lib/site/handle.ts';\nexport const handle = siteHandle();\n"
+  ])(
+    'warns when something may answer before the site handle',
+    async (hooks) => {
+      const { code, check } = await crossSiteCheck({
+        'vite.config.ts': config('csrf: carlinaCmsCsrf'),
+        'src/hooks.server.ts': hooks,
+        'src/lib/site/handle.ts': handle
+      });
+      expect(check).toMatchObject({ status: 'warning' });
+      expect(check.message).toContain('sequence()');
+      expect(code).toBe(0);
+    }
+  );
+
+  it.each([
+    config('csrf: { trustedOrigins: ["https://a.example"] }'),
+    config('// csrf: carlinaCmsCsrf\n')
+  ])('warns that agents cannot sign in while it is on', async (source) => {
+    const { code, check } = await crossSiteCheck({
+      'vite.config.ts': source,
+      'src/hooks.server.ts': handle
+    });
+    expect(check).toMatchObject({ status: 'warning' });
+    expect(check.message).toContain('carlinaCmsCsrf');
+    expect(code).toBe(0);
+  });
+
+  it('says nothing about a site that keeps its own handle and the check', async () => {
+    const { check } = await crossSiteCheck({
+      'vite.config.ts': config('')
+    });
+    expect(check).toBeUndefined();
+  });
+});

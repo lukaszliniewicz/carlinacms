@@ -39,6 +39,15 @@ export const carlinaCmsSsrNoExternal = Object.freeze([
   'w3c-keyname'
 ]);
 
+/**
+ * SvelteKit's `csrf` option for a site whose `src/hooks.server.ts` uses
+ * `createSiteHandle`. It turns SvelteKit's cross-site request check off,
+ * because the site handle applies the same rule and lets OAuth token requests
+ * and Bearer credentials through. Without `createSiteHandle` a site must not
+ * use it: its forms would accept submissions from any other site.
+ */
+export const carlinaCmsCsrf = Object.freeze({ trustedOrigins: ['*'] });
+
 const carlinaCmsPackage = /^@carlinacms\//;
 
 function siteDependencies(root) {

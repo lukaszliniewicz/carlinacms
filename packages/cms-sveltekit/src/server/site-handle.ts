@@ -7,6 +7,10 @@ import {
   passwordChangeRestrictedRequest
 } from '@carlinacms/sveltekit/auth/user-provisioning';
 import { createEditorSessionUnavailableResponse } from '@carlinacms/sveltekit/server/auth-session';
+import {
+  refuseCrossSiteRequest,
+  trustedOriginSet
+} from '@carlinacms/sveltekit/server/cross-site-requests';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
 import { redirects } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
@@ -64,6 +68,12 @@ export interface SiteHandleOptions {
     readonly imageSources?: readonly string[];
     readonly connectSources?: readonly string[];
   };
+  /**
+   * Other origins whose pages may submit forms to this site, for example
+   * `https://payments.example`. It takes the place of SvelteKit's
+   * `csrf.trustedOrigins`, which `carlinaCmsCsrf` sets to `*`. Default: none.
+   */
+  readonly trustedOrigins?: readonly string[];
   /**
    * Answers a request before database redirects, the editor session and
    * routing, for example retired URLs. Return `undefined` to continue. The
@@ -134,6 +144,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
     building,
     formActionSources = () => "'self'",
     contentSecurityPolicy,
+    trustedOrigins,
     intercept,
     redirectLookup = defaultRedirectLookup
   } = options;
@@ -148,6 +159,7 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
     'createSiteHandle option "contentSecurityPolicy.connectSources"',
     contentSecurityPolicy?.connectSources
   );
+  const formOrigins = trustedOriginSet(trustedOrigins);
 
   if (!building) {
     registerShutdownHook();
@@ -157,6 +169,15 @@ export function createSiteHandle(options: SiteHandleOptions): Handle {
   }
 
   const handleRequest: Handle = async ({ event, resolve }) => {
+    // First, as SvelteKit's own check is: nothing may read or write for a
+    // request another site's page sent.
+    const refused = refuseCrossSiteRequest(
+      event.request,
+      event.url,
+      formOrigins
+    );
+    if (refused) return refused;
+
     if (event.url.pathname !== '/healthz') {
       validateRuntimeConfiguration();
     }

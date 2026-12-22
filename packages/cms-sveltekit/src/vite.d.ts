@@ -12,6 +12,13 @@ export function carlinaCmsCodeSplitting(): {
 export const carlinaCmsSsrNoExternal: readonly (string | RegExp)[];
 
 /**
+ * SvelteKit's `csrf` option for a site that uses `createSiteHandle`, which
+ * applies the cross-site request check itself. Only for such a site: without
+ * the site handle its forms would accept submissions from any other site.
+ */
+export const carlinaCmsCsrf: Readonly<{ trustedOrigins: string[] }>;
+
+/**
  * The Vite plugin a site adds to `vite.config.ts`. It excludes every
  * `@carlinacms/*` dependency from dependency pre-bundling, keeps the
  * ProseMirror runtime in the server build, and removes every CMS package from

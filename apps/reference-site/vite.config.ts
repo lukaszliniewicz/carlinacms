@@ -3,6 +3,7 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import {
   carlinaCmsCodeSplitting,
+  carlinaCmsCsrf,
   carlinaCmsSsrNoExternal
 } from '@carlinacms/sveltekit/vite';
 import { defineConfig } from 'vitest/config';
@@ -11,7 +12,9 @@ export default defineConfig({
   plugins: [
     sveltekit({
       preprocess: vitePreprocess(),
-      adapter: adapter({ out: 'build' })
+      adapter: adapter({ out: 'build' }),
+      // src/hooks.server.ts applies this check through createSiteHandle.
+      csrf: carlinaCmsCsrf
     })
   ],
   ssr: { noExternal: [...carlinaCmsSsrNoExternal] },
