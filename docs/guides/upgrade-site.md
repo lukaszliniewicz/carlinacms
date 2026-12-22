@@ -688,11 +688,13 @@ The reference site's generated migration is `0012_glossy_sprite.sql`.
 From 0.13, switch the running code to 0.14 first, check the site, and drop the
 columns after that. 0.14 works with the columns present or absent. 0.13 selects
 the whole `site_configuration` row for every public page and in the admin, so a
-site that migrates first fails until its new code is running, and stays down if
-the deployment stops in between. A deployment that always migrates before it
-switches needs the other order for this release. Coming from an older release,
-upgrade to 0.13 first, or stop the site while all the migrations run: the ones
-before `0010` have to run before the code that needs them.
+site that migrates while 0.13 runs fails until the new code is running, and
+stays down if the deployment stops in between. A deployment that migrates a
+running site before it switches needs the other order for this release; one that
+stops the web process and the workers for both steps can keep its own. Coming
+from an older release, upgrade to 0.13 first, or stop the site while all the
+migrations run: the ones before `0010` have to run before the code that needs
+them.
 
 A site whose Drizzle snapshot is older than the package migrations its ledger
 already applied sees the same two `DROP COLUMN` statements in
