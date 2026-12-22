@@ -738,6 +738,43 @@ The compatibility modules are gone:
 runs that [Moved imports](#moved-imports) describes. Change the others by hand;
 the type check names them.
 
+## Stripe API version `2026-12-16.endive` (0.15.0)
+
+This section is for sites with `@carlinacms/integration-stripe-checkout`. The
+adapter now uses `stripe` 23.4.0 and API version `2026-12-16.endive`, and it
+accepts webhook events in that version only. Stripe fixes an endpoint's version
+when the endpoint is created, so the site needs a second endpoint. Rehearse
+these steps in test mode first; test and live mode have separate endpoints,
+secrets and payment method settings.
+
+1. In the Stripe Dashboard, turn on every payment method the site lists in
+   `paymentMethodTypes`. The list used to decide what Checkout offered. Stripe
+   now offers only the listed methods that are also turned on in the Dashboard,
+   and leaves out the others without an error.
+2. Create a second webhook endpoint with API version `2026-12-16.endive` and
+   the same four `checkout.session.*` events as the first. Use the site's
+   webhook URL with `?version=2026-12-16.endive` added, which tells the two
+   apart and which the route ignores. If the Dashboard does not offer this exact
+   version, create the endpoint through the Stripe API with `api_version`.
+   Leave the first endpoint on. Until the new release runs, the site answers
+   the second one with 400 and Stripe delivers those events again, for up to
+   three days in live mode and three times over a few hours in test mode.
+3. In the new release's environment, put the second endpoint's secret in
+   `STRIPE_WEBHOOK_CURRENT_ENDPOINT_SECRET` and the first one's in
+   `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET`.
+4. Just before the deployment, check that the first endpoint has no delivery
+   waiting for a retry. The new release refuses the old version, and an event
+   that 0.14 began and could not finish also blocks its copy from the second
+   endpoint. Resend such a delivery and wait for a 200 first.
+5. Deploy, make a test payment with each method, and check that the second
+   endpoint's deliveries are answered with 200. The first endpoint's are now
+   answered with 400.
+6. Turn off the first endpoint once a return to 0.14 is no longer needed, and
+   remove `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET` with a later release.
+
+To return to 0.14, restore its environment, with the first endpoint's secret as
+the current one. Stripe delivers again the events that 0.15 refused.
+
 ## Migration review
 
 For a release with package migrations:

@@ -36,7 +36,7 @@ import {
 /** The only provider key this package may register. */
 export const STRIPE_PROVIDER_KEY = 'stripe' as const;
 /** Pinned API version for this release of the adapter. */
-export const STRIPE_API_VERSION = '2026-08-26.dahlia' as const;
+export const STRIPE_API_VERSION = '2026-12-16.endive' as const;
 export const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 export const STRIPE_CHECKOUT_MIN_EXPIRY_SECONDS = 30 * 60;
 export const STRIPE_CHECKOUT_MAX_EXPIRY_SECONDS = 24 * 60 * 60;
@@ -907,7 +907,7 @@ function createSessionParams(
     payment_intent_data: { metadata: { ...metadata } },
     ...(config.paymentMethodTypes === undefined
       ? {}
-      : { payment_method_types: [...config.paymentMethodTypes] })
+      : { allowed_payment_method_types: [...config.paymentMethodTypes] })
   };
 }
 

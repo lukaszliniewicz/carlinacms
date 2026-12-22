@@ -1437,7 +1437,7 @@ https.request = function patchedStripeRequest(options, ...rest) {
     setImmediate(() => {
       try {
         const headers = Object.fromEntries(Object.entries(options.headers || {}).map(([key, value]) => [key.toLowerCase(), String(value)]));
-        if (headers['stripe-version'] !== '2026-08-26.dahlia') throw fail('missing pinned Stripe-Version');
+        if (headers['stripe-version'] !== '2026-12-16.endive') throw fail('missing pinned Stripe-Version');
         if (options.path === '/v1/checkout/sessions' && options.method === 'POST') {
           if (headers.authorization !== 'Bearer rk_test_verifier'
             || headers['content-type'] !== 'application/x-www-form-urlencoded'

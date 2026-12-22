@@ -54,6 +54,10 @@ export interface StripeCheckoutContributionOptions {
    */
   readonly enabled?:
     boolean | ((environment: CompositionEnvironment) => boolean);
+  /**
+   * Limits Checkout to these methods. Stripe offers only those that are also
+   * enabled in its Dashboard and leaves out the others without an error.
+   */
   readonly paymentMethodTypes?: readonly StripeCheckoutPaymentMethodType[];
 }
 
