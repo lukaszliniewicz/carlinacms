@@ -347,25 +347,88 @@ describe('media variant route', () => {
     expect(fixture.storage.read).not.toHaveBeenCalled();
   });
 
-  it.each(['management', 'unknown'])(
-    'does not expose %s derivative rows',
-    async (kind) => {
-      const row = variant(
-        kind,
-        'webp',
-        192,
-        `${kind}-192`,
-        `variants/${kind}.webp`,
-        1
-      );
-      configure([recipe(kind, [webp])], [{ row, body: new Uint8Array([1]) }]);
+  it('serves the management derivative the media library shows', async () => {
+    const body = new Uint8Array([6, 7]);
+    const row = variant(
+      'management',
+      'webp',
+      256,
+      'management-256',
+      'variants/management.webp',
+      body.byteLength
+    );
+    configure(
+      [
+        recipe('management', [webp], [256]),
+        recipe('logo', [webp]),
+        recipe('responsive', [webp])
+      ],
+      [{ row, body }]
+    );
 
-      await expectNotFound('192.webp');
+    const response = await serveMediaVariant(request('256.webp'));
 
-      expect(fixture.state.queries).toEqual([]);
-      expect(fixture.storage.read).not.toHaveBeenCalled();
-    }
-  );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/webp');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(body);
+    expect(fixture.state.queries.map((query) => query.kind)).toEqual([
+      'responsive',
+      'logo',
+      'management'
+    ]);
+  });
+
+  it('keeps logo variants ahead of overlapping management variants', async () => {
+    const logoBody = new Uint8Array([8, 9]);
+    const managementBody = new Uint8Array([6, 7]);
+    const logo = variant(
+      'logo',
+      'webp',
+      192,
+      'logo-192',
+      'variants/logo.webp',
+      logoBody.byteLength
+    );
+    const management = variant(
+      'management',
+      'webp',
+      192,
+      'management-192',
+      'variants/management.webp',
+      managementBody.byteLength
+    );
+    configure(
+      [recipe('management', [webp]), recipe('logo', [webp])],
+      [
+        { row: management, body: managementBody },
+        { row: logo, body: logoBody }
+      ]
+    );
+
+    const response = await serveMediaVariant(request('192.webp'));
+
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(logoBody);
+  });
+
+  it('does not expose derivative rows of an unknown kind', async () => {
+    const row = variant(
+      'unknown',
+      'webp',
+      192,
+      'unknown-192',
+      'variants/unknown.webp',
+      1
+    );
+    configure(
+      [recipe('unknown', [webp])],
+      [{ row, body: new Uint8Array([1]) }]
+    );
+
+    await expectNotFound('192.webp');
+
+    expect(fixture.state.queries).toEqual([]);
+    expect(fixture.storage.read).not.toHaveBeenCalled();
+  });
 
   it('returns 404 for malformed or unsupported variant paths without querying rows', async () => {
     configure([recipe('responsive', [webp]), recipe('logo', [webp])], []);

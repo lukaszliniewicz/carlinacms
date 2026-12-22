@@ -358,7 +358,9 @@ async function main() {
         ...siteEnvironment,
         NODE_ENV: 'production',
         HOST: '127.0.0.1',
-        PORT: String(port)
+        PORT: String(port),
+        // Uploads get their derivatives, as on a site with its workers up.
+        CARLINACMS_WORKERS: 'inline'
       },
       origin
     );

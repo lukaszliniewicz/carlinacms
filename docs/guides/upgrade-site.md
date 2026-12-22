@@ -685,9 +685,14 @@ preflight, so it makes the same check itself:
 
 The reference site's generated migration is `0012_glossy_sprite.sql`.
 
-The code that starts after the migration is 0.14 or later. 0.14 reads the News
-row and works with the columns present or absent, so switching the code first
-is also safe; never run 0.13 against a database where 0010 dropped them.
+From 0.13, switch the running code to 0.14 first, check the site, and drop the
+columns after that. 0.14 works with the columns present or absent. 0.13 selects
+the whole `site_configuration` row for every public page and in the admin, so a
+site that migrates first fails until its new code is running, and stays down if
+the deployment stops in between. A deployment that always migrates before it
+switches needs the other order for this release. Coming from an older release,
+upgrade to 0.13 first, or stop the site while all the migrations run: the ones
+before `0010` have to run before the code that needs them.
 
 A site whose Drizzle snapshot is older than the package migrations its ledger
 already applied sees the same two `DROP COLUMN` statements in
@@ -699,10 +704,8 @@ statements.
 To return a migrated site to 0.13.0 code, roll `@carlinacms/sveltekit:0010`
 back through the guarded CLI before redeploying, or restore the backup taken
 before it. Its rollback restores both columns with their original types and
-defaults and copies `enabled` and `slug` from the News row. 0.13.0 declares
-the columns in its Drizzle schema and selects the whole `site_configuration`
-row in its admin configuration and locale services, so it fails against a
-database where they are gone.
+defaults and copies `enabled` and `slug` from the News row. A process manager
+or script that returns to the previous release by itself has to do the same.
 
 A site-history installation that adopted `0010` and rolls it back also removes
 `@carlinacms/sveltekit:0010` from `adoptedMigrations`. Otherwise the next plan
