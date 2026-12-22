@@ -1,5 +1,15 @@
 # @carlinacms/module-booking
 
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @carlinacms/agent@0.14.2
+  - @carlinacms/core@0.14.2
+  - @carlinacms/sveltekit@0.14.2
+  - @carlinacms/domain-contracts@0.14.2
+
 ## 0.14.1
 
 ### Patch Changes

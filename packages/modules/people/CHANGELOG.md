@@ -1,5 +1,14 @@
 # @carlinacms/module-people
 
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @carlinacms/agent@0.14.2
+  - @carlinacms/core@0.14.2
+  - @carlinacms/sveltekit@0.14.2
+
 ## 0.14.1
 
 ### Patch Changes

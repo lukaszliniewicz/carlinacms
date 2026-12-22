@@ -1,5 +1,19 @@
 # @carlinacms/media
 
+## 0.14.2
+
+### Patch Changes
+
+- [#94](https://github.com/lukaszliniewicz/carlinacms/pull/94) [`957f623`](https://github.com/lukaszliniewicz/carlinacms/commit/957f623d51d8025a4206e51ce573195be762013e) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The media library and the media picker show their thumbnails again.
+  `/media/<id>/<width>.<extension>` answered 404 for the `management` derivative
+  both of them link to, and now serves it after the responsive and logo ones.
+  
+  Migration: None.
+- Updated dependencies []:
+  - @carlinacms/agent@0.14.2
+  - @carlinacms/core@0.14.2
+  - @carlinacms/sveltekit@0.14.2
+
 ## 0.14.1
 
 ### Patch Changes
