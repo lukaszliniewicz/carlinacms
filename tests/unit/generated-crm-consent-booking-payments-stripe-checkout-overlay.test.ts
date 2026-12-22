@@ -467,11 +467,13 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       );
       expect(compactCode(factories.payment)).toContain(
         compactCode(
-          "presentation: options.presentation(locale, 'awaiting-payment')"
+          "paymentPresentation: options.presentation(locale, 'awaiting-payment')"
         )
       );
       expect(compactCode(factories.payment)).toContain(
-        compactCode("presentation: options.presentation(locale, 'ready')")
+        compactCode(
+          "paymentPresentation: options.presentation(locale, 'ready')"
+        )
       );
       expect(factories.payment).toContain(
         'BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS'

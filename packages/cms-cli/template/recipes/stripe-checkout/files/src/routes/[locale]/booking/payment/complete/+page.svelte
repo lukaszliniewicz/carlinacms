@@ -3,13 +3,13 @@
 </script>
 
 <svelte:head>
-  <title>{data.presentation.title}</title>
+  <title>{data.paymentPresentation.title}</title>
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <main id="main-content" aria-labelledby="payment-status-title">
-  <h1 id="payment-status-title">{data.presentation.title}</h1>
-  <p role="status">{data.presentation.body}</p>
+  <h1 id="payment-status-title">{data.paymentPresentation.title}</h1>
+  <p role="status">{data.paymentPresentation.body}</p>
   {#if data.resumeHref}
     <a href={data.resumeHref}>{data.resumeLabel}</a>
   {/if}

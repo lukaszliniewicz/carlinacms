@@ -182,7 +182,10 @@ describe.each(localized)('localized %s page', (terminal, target) => {
       const { result } = await load(locale, cookies);
       expect(data(result)).toEqual({
         status: 'needs-assistance',
-        presentation: bookingPaymentPresentation(locale, 'needs-assistance'),
+        paymentPresentation: bookingPaymentPresentation(
+          locale,
+          'needs-assistance'
+        ),
         resumeHref: null,
         resumeLabel: null
       });
@@ -215,7 +218,7 @@ describe.each(localized)('localized %s page', (terminal, target) => {
       const { result } = await load('en', withCookie);
       expect(data(result)).toEqual({
         status,
-        presentation: bookingPaymentPresentation('en', status),
+        paymentPresentation: bookingPaymentPresentation('en', status),
         resumeHref: null,
         resumeLabel: null
       });
@@ -236,7 +239,10 @@ describe.each(localized)('localized %s page', (terminal, target) => {
       const { result } = await load(locale, withCookie);
       expect(data(result)).toEqual({
         status: 'awaiting-payment',
-        presentation: bookingPaymentPresentation(locale, 'awaiting-payment'),
+        paymentPresentation: bookingPaymentPresentation(
+          locale,
+          'awaiting-payment'
+        ),
         resumeHref: `/${locale}/booking/payment`,
         resumeLabel: label
       });

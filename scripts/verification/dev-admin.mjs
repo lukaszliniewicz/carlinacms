@@ -110,6 +110,12 @@ export async function verifyDevAdmin(
     const page = await browser.newPage();
     const failures = [];
     const pageErrors = [];
+    let networkChanged = false;
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText === 'net::ERR_NETWORK_CHANGED') {
+        networkChanged = true;
+      }
+    });
     page.on('response', (response) => {
       if (response.status() >= 500) {
         failures.push(`${response.status()} ${response.url()}`);
@@ -128,6 +134,13 @@ export async function verifyDevAdmin(
     let hydrated = false;
     while (Date.now() < hydrationDeadline) {
       try {
+        // Chromium drops its requests when a network interface of the host
+        // changes, for example when a container starts. Load the page again.
+        if (networkChanged) {
+          networkChanged = false;
+          pageErrors.length = 0;
+          await page.reload({ waitUntil: 'domcontentloaded' });
+        }
         const fallback = await page
           .locator('form.interface-language button[type=submit]')
           .count();

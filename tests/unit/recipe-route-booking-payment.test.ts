@@ -238,7 +238,10 @@ describe('payment page load', () => {
         locale: 'en',
         action: '/en/booking/payment/start',
         idempotencyKey: CLAIM_KEY,
-        presentation: bookingPaymentPresentation('en', 'awaiting-payment')
+        paymentPresentation: bookingPaymentPresentation(
+          'en',
+          'awaiting-payment'
+        )
       });
       expect(typeof data.csrfToken).toBe('string');
       expect(data.abuseChallengeUrl).toEqual(expect.any(String));
@@ -268,7 +271,10 @@ describe('payment page load', () => {
       });
       expect((result as { data: unknown }).data).toMatchObject({
         action: '/pl/booking/payment/start',
-        presentation: bookingPaymentPresentation('pl', 'awaiting-payment')
+        paymentPresentation: bookingPaymentPresentation(
+          'pl',
+          'awaiting-payment'
+        )
       });
     });
 
@@ -296,7 +302,10 @@ describe('payment page load', () => {
           action: null,
           csrfToken: null,
           idempotencyKey: null,
-          presentation: bookingPaymentPresentation('en', 'needs-assistance')
+          paymentPresentation: bookingPaymentPresentation(
+            'en',
+            'needs-assistance'
+          )
         });
         expect(written).toEqual([]);
       }
@@ -316,7 +325,10 @@ describe('payment page load', () => {
       expect((result as { data: unknown }).data).toMatchObject({
         action: null,
         csrfToken: null,
-        presentation: bookingPaymentPresentation('en', 'needs-assistance')
+        paymentPresentation: bookingPaymentPresentation(
+          'en',
+          'needs-assistance'
+        )
       });
     });
   });
@@ -339,7 +351,7 @@ describe('payment page load', () => {
         action: null,
         csrfToken: null,
         idempotencyKey: null,
-        presentation: bookingPaymentPresentation('en', status)
+        paymentPresentation: bookingPaymentPresentation('en', status)
       });
       expect(written).toEqual([]);
     }
@@ -363,7 +375,7 @@ describe('payment page load', () => {
       expect(data).toMatchObject({
         locale: 'en',
         action: '/en/booking/payment/start',
-        presentation: bookingPaymentPresentation('en', 'ready')
+        paymentPresentation: bookingPaymentPresentation('en', 'ready')
       });
       expect(data.idempotencyKey).toMatch(UUID_V4);
       expect(written.map((cookie) => cookie.name)).toEqual([

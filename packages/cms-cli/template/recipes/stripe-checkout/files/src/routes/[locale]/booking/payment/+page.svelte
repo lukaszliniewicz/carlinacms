@@ -5,13 +5,13 @@
 </script>
 
 <svelte:head>
-  <title>{data.presentation.title}</title>
+  <title>{data.paymentPresentation.title}</title>
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <main id="main-content" class="payment-interstitial">
-  <h1>{data.presentation.title}</h1>
-  <p>{data.presentation.body}</p>
+  <h1>{data.paymentPresentation.title}</h1>
+  <p>{data.paymentPresentation.body}</p>
   {#if data.action && data.csrfToken && data.idempotencyKey}
     <form method="POST" action={data.action}>
       <input
