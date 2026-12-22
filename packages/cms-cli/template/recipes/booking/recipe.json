@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
   "id": "booking",
-  "platformVersion": "0.14.2",
+  "platformVersion": "0.15.0",
   "summary": "Booking resources, availability and reservations.",
   "rank": 30,
   "requires": [
     "crm"
   ],
   "dependencies": {
-    "@carlinacms/module-booking": "0.14.2"
+    "@carlinacms/module-booking": "0.15.0"
   },
   "schemaOwners": {
     "@carlinacms/module-booking": {
@@ -84,7 +84,7 @@
   "with": {
     "consent": {
       "dependencies": {
-        "@carlinacms/integration-altcha": "0.14.2"
+        "@carlinacms/integration-altcha": "0.15.0"
       },
       "schemaOwners": {
         "@carlinacms/integration-altcha": {

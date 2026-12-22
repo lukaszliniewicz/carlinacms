@@ -44,7 +44,7 @@ export const stripeCheckoutCmsModule = {
   id: 'stripe-checkout',
   label: 'Stripe Checkout',
   version: '1.0.0',
-  engineVersion: '^0.14.2',
+  engineVersion: '^0.15.0',
   dependencies: [
     { id: 'core', version: '^1.0.0' },
     { id: 'payments', version: '^1.0.0' }

@@ -2,10 +2,8 @@ version: 2
 
 # Minor and patch updates arrive together, once a week, so a single review
 # covers the routine movement. Major updates stay separate pull requests and
-# are closed with a pointer to the implementation-plan item that schedules
-# them: @sveltejs/kit 3 and @sveltejs/adapter-node 6 (Q2), stripe 23 (Q3.2),
-# better-auth 1.7 (Q1.5), mermaid 13 and drizzle 1.0 (Not in this plan), and
-# TypeScript 7 as the `typescript` package (Not in this plan).
+# are closed with a pointer to the plan. Still waiting: mermaid 13, drizzle 1.0,
+# and TypeScript 7 as the `typescript` package.
 updates:
   - package-ecosystem: npm
     directory: /

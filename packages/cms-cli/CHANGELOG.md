@@ -1,5 +1,35 @@
 # @carlinacms/cli
 
+## 0.15.0
+
+### Minor Changes
+
+- [#98](https://github.com/lukaszliniewicz/carlinacms/pull/98) [`c0d9e5f`](https://github.com/lukaszliniewicz/carlinacms/commit/c0d9e5fb22dc5cb4f67ec469ac0e6281378a6be7) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Booking payment, completion and cancellation pages get the site's copy as
+  `paymentPresentation` instead of `presentation`, which replaced the layout's
+  theme and brand on those pages. A site renames it in its three payment
+  `+page.svelte` files; the
+  [upgrade guide](https://github.com/lukaszliniewicz/carlinacms/blob/main/docs/guides/upgrade-site.md#booking-payment-pages-0150)
+  has the details.
+  
+  Migration: None.
+
+- [#96](https://github.com/lukaszliniewicz/carlinacms/pull/96) [`5984090`](https://github.com/lukaszliniewicz/carlinacms/commit/5984090fa5f95b8c4a202e42bba497442ae8275d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages need SvelteKit 3: the peer range is `^3` and no longer accepts
+  SvelteKit 2.70. A site on SvelteKit 2 upgrades to the 0.14 train first, which
+  runs on both, and moves to SvelteKit 3 there. `carlinacms upgrade` refuses a
+  0.15 target on a SvelteKit 2 site, and `carlinacms doctor` reports one as an
+  error.
+  
+  `cmsPath` moves from `@carlinacms/sveltekit/kit-compat` to
+  `@carlinacms/sveltekit/paths`. The rest of the compatibility modules is gone:
+  `Handle` comes from `@sveltejs/kit/hooks`, `BeforeNavigate` from
+  `$app/navigation`, and `redirectExternal(status, location)` is
+  `redirect(status, location, { external: true })`.
+  
+  Site work: run `carlinacms upgrade` twice, since the new CLI rewrites the
+  `cmsPath` imports in the second run. Change imports of the other names by hand.
+  
+  Migration: None.
+
 ## 0.14.2
 
 No changes in this release.

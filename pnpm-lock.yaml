@@ -219,64 +219,64 @@ importers:
         specifier: 4.14.1
         version: 4.14.1(playwright-core@1.66.1)
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/cms-agent
       '@carlinacms/cli':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/cms-cli
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/domain-contracts
       '@carlinacms/integration-altcha':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/integration-altcha
       '@carlinacms/integration-google-calendar':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/integration-google-calendar
       '@carlinacms/integration-icalendar':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/integration-icalendar
       '@carlinacms/integration-stripe-checkout':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/integration-stripe-checkout
       '@carlinacms/integration-turnstile':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/integration-turnstile
       '@carlinacms/media':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/cms-media
       '@carlinacms/module-booking':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/booking
       '@carlinacms/module-calendar':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/calendar
       '@carlinacms/module-consent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/consent
       '@carlinacms/module-contact':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/contact
       '@carlinacms/module-crm':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/crm
       '@carlinacms/module-documentation':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/documentation
       '@carlinacms/module-news':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/news
       '@carlinacms/module-payments':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/payments
       '@carlinacms/module-people':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/modules/people
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:packages/cms-sveltekit
       '@changesets/changelog-github':
         specifier: 2.0.1
@@ -390,16 +390,16 @@ importers:
   apps/reference-site:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../packages/cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../packages/cms-core
       '@carlinacms/media':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../packages/cms-media
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../packages/cms-sveltekit
       '@opentelemetry/api':
         specifier: 1.9.1
@@ -418,7 +418,7 @@ importers:
         version: 5.63.0(@typescript-eslint/types@8.76.0)
     devDependencies:
       '@carlinacms/cli':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../packages/cms-cli
       '@sveltejs/adapter-node':
         specifier: 6.0.7
@@ -457,10 +457,10 @@ importers:
   packages/cms-agent:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       '@modelcontextprotocol/server':
         specifier: 2.6.0
@@ -483,13 +483,13 @@ importers:
   packages/cms-media:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       '@sveltejs/kit':
         specifier: ^3
@@ -507,7 +507,7 @@ importers:
         specifier: 1.7.31
         version: 1.7.31(cf4c3556946668df0284aec5d4fbe555)
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@lucide/svelte':
         specifier: 1.94.0
@@ -585,16 +585,16 @@ importers:
   packages/domain-contracts:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
 
   packages/integration-altcha:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       altcha:
         specifier: 3.9.0
@@ -612,13 +612,13 @@ importers:
   packages/integration-google-calendar:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/module-calendar':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../modules/calendar
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       google-auth-library:
         specifier: 11.4.1
@@ -627,16 +627,16 @@ importers:
   packages/integration-icalendar:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../domain-contracts
       '@carlinacms/module-calendar':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../modules/calendar
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       ical.js:
         specifier: 2.2.1
@@ -645,16 +645,16 @@ importers:
   packages/integration-stripe-checkout:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../domain-contracts
       '@carlinacms/module-payments':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../modules/payments
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       drizzle-orm:
         specifier: 0.45.4
@@ -666,10 +666,10 @@ importers:
   packages/integration-turnstile:
     dependencies:
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../cms-sveltekit
       svelte:
         specifier: ^5.60.2
@@ -678,16 +678,16 @@ importers:
   packages/modules/booking:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../domain-contracts
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@modelcontextprotocol/server':
         specifier: 2.6.0
@@ -708,16 +708,16 @@ importers:
   packages/modules/calendar:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../domain-contracts
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@sveltejs/kit':
         specifier: ^3
@@ -735,16 +735,16 @@ importers:
   packages/modules/consent:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../domain-contracts
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@sveltejs/kit':
         specifier: ^3
@@ -762,13 +762,13 @@ importers:
   packages/modules/contact:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@lucide/svelte':
         specifier: 1.94.0
@@ -789,16 +789,16 @@ importers:
   packages/modules/crm:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../domain-contracts
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@sveltejs/kit':
         specifier: ^3
@@ -819,13 +819,13 @@ importers:
   packages/modules/documentation:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@modelcontextprotocol/server':
         specifier: 2.6.0
@@ -846,13 +846,13 @@ importers:
   packages/modules/news:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@lucide/svelte':
         specifier: 1.94.0
@@ -876,16 +876,16 @@ importers:
   packages/modules/payments:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/domain-contracts':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../domain-contracts
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@sveltejs/kit':
         specifier: ^3
@@ -903,13 +903,13 @@ importers:
   packages/modules/people:
     dependencies:
       '@carlinacms/agent':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-agent
       '@carlinacms/core':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-core
       '@carlinacms/sveltekit':
-        specifier: workspace:0.14.2
+        specifier: workspace:0.15.0
         version: link:../../cms-sveltekit
       '@lucide/svelte':
         specifier: 1.94.0
