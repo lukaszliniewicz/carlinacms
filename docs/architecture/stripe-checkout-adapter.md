@@ -39,8 +39,8 @@ obligation.
 
 The first implementation pins:
 
-- `stripe@22.6.0` exactly;
-- Stripe API version `2026-08-26.dahlia` explicitly in the SDK and webhook
+- `stripe@23.4.0` exactly;
+- Stripe API version `2026-12-16.endive` explicitly in the SDK and webhook
   endpoint configuration;
 - provider key `stripe` as an adapter constant, not caller configuration;
 - Node 24.15 LTS or a later runtime supported by both CarlinaCMS and the

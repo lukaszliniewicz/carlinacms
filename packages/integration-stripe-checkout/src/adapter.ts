@@ -36,7 +36,7 @@ import {
 /** The only provider key this package may register. */
 export const STRIPE_PROVIDER_KEY = 'stripe' as const;
 /** Pinned API version for this release of the adapter. */
-export const STRIPE_API_VERSION = '2026-08-26.dahlia' as const;
+export const STRIPE_API_VERSION = '2026-12-16.endive' as const;
 export const STRIPE_WEBHOOK_TOLERANCE_SECONDS = 300;
 export const STRIPE_CHECKOUT_MIN_EXPIRY_SECONDS = 30 * 60;
 export const STRIPE_CHECKOUT_MAX_EXPIRY_SECONDS = 24 * 60 * 60;
@@ -907,7 +907,7 @@ function createSessionParams(
     payment_intent_data: { metadata: { ...metadata } },
     ...(config.paymentMethodTypes === undefined
       ? {}
-      : { payment_method_types: [...config.paymentMethodTypes] })
+      : { allowed_payment_method_types: [...config.paymentMethodTypes] })
   };
 }
 
@@ -1218,7 +1218,11 @@ export type StripeWebhookVerificationResult =
 export interface StripeVerifiedWebhookIdentity {
   readonly eventId: string;
   readonly eventType: StripeCheckoutEventType;
-  /** Domain-separated, bounded guard claim key; provider event IDs stay private. */
+  /**
+   * Domain-separated, bounded guard claim key; provider event IDs stay private.
+   * It covers the API version: during a version switch two endpoints can send
+   * one event ID with different bodies, and a claim fits one body only.
+   */
   readonly idempotencyKey: string;
   readonly secretVersion: 'current' | 'previous';
 }
@@ -1247,7 +1251,9 @@ export function stripeVerifiedWebhookIdentity(
   return Object.freeze({
     eventId: fields.id,
     eventType: fields.type,
-    idempotencyKey: `stripe-event-${createHash('sha256').update(fields.id, 'utf8').digest('hex')}`,
+    idempotencyKey: `stripe-event-${createHash('sha256')
+      .update(JSON.stringify([fields.apiVersion, fields.id]), 'utf8')
+      .digest('hex')}`,
     secretVersion: value.secretVersion
   });
 }

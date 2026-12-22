@@ -360,8 +360,8 @@ importers:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
       stripe:
-        specifier: 22.6.0
-        version: 22.6.0(@types/node@26.6.12)
+        specifier: 23.4.0
+        version: 23.4.0(@types/node@26.6.12)
       svelte:
         specifier: 5.63.0
         version: 5.63.0(@typescript-eslint/types@8.76.0)
@@ -660,8 +660,8 @@ importers:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
       stripe:
-        specifier: 22.6.0
-        version: 22.6.0(@types/node@26.6.12)
+        specifier: 23.4.0
+        version: 23.4.0(@types/node@26.6.12)
 
   packages/integration-turnstile:
     dependencies:
@@ -4003,11 +4003,11 @@ packages:
     resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
     engines: {node: '>=14.16'}
 
-  stripe@22.6.0:
-    resolution: {integrity: sha512-Ezk+WYEEwX2DLxFrKfb6coznlCMZvCaCYMNPXNHFSZkBIEzF5Hgm7RLb38q/0h9Ol5jsUJGJRorvhzAvckgfhw==}
-    engines: {node: '>=18'}
+  stripe@23.4.0:
+    resolution: {integrity: sha512-9TCSxe0M1pQheiq1CwF0at7AOLZn3FWQma5KOk3k239jNZRMbknTsMeNPQO2xCxXEzDAoYn9LNznScfroZq91A==}
+    engines: {node: '>=20'}
     peerDependencies:
-      '@types/node': '>=18'
+      '@types/node': '>=20'
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -7070,7 +7070,7 @@ snapshots:
 
   strip-json-comments@5.0.3: {}
 
-  stripe@22.6.0(@types/node@26.6.12):
+  stripe@23.4.0(@types/node@26.6.12):
     optionalDependencies:
       '@types/node': 26.6.12
 

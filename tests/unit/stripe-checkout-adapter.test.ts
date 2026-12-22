@@ -371,7 +371,7 @@ describe('Stripe Checkout integration', () => {
     const create = vi.fn(
       async (params: Stripe.Checkout.SessionCreateParams) => {
         expect(params.mode).toBe('payment');
-        expect(params.payment_method_types).toEqual(['card', 'blik']);
+        expect(params.allowed_payment_method_types).toEqual(['card', 'blik']);
         expect(params.line_items).toHaveLength(1);
         expect(params.line_items?.[0]?.quantity).toBe(1);
         expect(params.line_items?.[0]?.price_data?.currency).toBe('pln');
@@ -415,18 +415,18 @@ describe('Stripe Checkout integration', () => {
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         success_url: 'https://example.test/pay/success',
-        payment_method_types: ['card', 'blik']
+        allowed_payment_method_types: ['card', 'blik']
       }),
       { idempotencyKey: request.idempotencyKey }
     );
-    expect(create.mock.calls[0]?.[0].payment_method_types).toEqual([
+    expect(create.mock.calls[0]?.[0].allowed_payment_method_types).toEqual([
       'card',
       'blik'
     ]);
     expect(payments.attachProviderAttemptReference).toHaveBeenCalledTimes(1);
   });
 
-  it('omits payment_method_types when no method preference is configured', async () => {
+  it('omits allowed_payment_method_types when no method preference is configured', async () => {
     const create = vi.fn(async (params: Stripe.Checkout.SessionCreateParams) =>
       session({
         client_reference_id: params.client_reference_id,
@@ -441,7 +441,10 @@ describe('Stripe Checkout integration', () => {
     expect((await provider.value.initiateCollection(request)).ok).toBe(true);
     const params = create.mock.calls[0]?.[0];
     expect(
-      Object.prototype.hasOwnProperty.call(params ?? {}, 'payment_method_types')
+      Object.prototype.hasOwnProperty.call(
+        params ?? {},
+        'allowed_payment_method_types'
+      )
     ).toBe(false);
   });
 
@@ -491,7 +494,9 @@ describe('Stripe Checkout integration', () => {
       (await provider.value.initiateCollection({ ...request, currency: 'EUR' }))
         .ok
     ).toBe(true);
-    expect(create.mock.calls[0]?.[0].payment_method_types).toEqual(['card']);
+    expect(create.mock.calls[0]?.[0].allowed_payment_method_types).toEqual([
+      'card'
+    ]);
   });
 
   it('rejects BLIK-only non-PLN requests before payment or provider I/O', async () => {

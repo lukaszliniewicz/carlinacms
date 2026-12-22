@@ -103,12 +103,13 @@ beforeEach(() => {
 
 function eventPayload(
   eventId = 'evt_route_1',
-  sessionId = 'cs_test_route'
+  sessionId = 'cs_test_route',
+  apiVersion: string = STRIPE_API_VERSION
 ): string {
   return JSON.stringify({
     id: eventId,
     object: 'event',
-    api_version: STRIPE_API_VERSION,
+    api_version: apiVersion,
     type: 'checkout.session.completed',
     created: NOW_SECONDS(),
     livemode: false,
@@ -130,12 +131,13 @@ function webhook(
     signature?: string | null;
     contentType?: string | null;
     headers?: Record<string, string>;
+    path?: string;
   } = {}
 ) {
   const signature =
     options.signature === undefined ? sign(payload) : options.signature;
   return routeEvent(
-    postRequest('/api/stripe/webhook', {
+    postRequest(options.path ?? '/api/stripe/webhook', {
       body: payload,
       contentType:
         options.contentType === undefined
@@ -159,7 +161,9 @@ async function respond(request: ReturnType<typeof webhook>) {
 }
 
 const idempotencyKey = (eventId: string) =>
-  `stripe-event-${createHash('sha256').update(eventId, 'utf8').digest('hex')}`;
+  `stripe-event-${createHash('sha256')
+    .update(JSON.stringify([STRIPE_API_VERSION, eventId]), 'utf8')
+    .digest('hex')}`;
 const claimKey = (eventId: string) =>
   `${STRIPE_CHECKOUT_WEBHOOK_OPERATION_ID}|stripe:webhook|${idempotencyKey(eventId)}`;
 
@@ -374,6 +378,30 @@ describe('Stripe webhook route: guarded delivery', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
     expectGeneric(await response.json());
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  // While a site moves to a new API version, two endpoints deliver each event,
+  // and the copies can share an ID.
+  it('refuses the old API version without a claim and accepts the pinned copy of the same event', async () => {
+    const { handler } = registerHandler('settled');
+    const old = await respond(
+      webhook(eventPayload('evt_switch', undefined, '2026-08-26.dahlia'))
+    );
+    expect(old.status).toBe(400);
+    expect(storedClaims().size).toBe(0);
+    expect(handler).not.toHaveBeenCalled();
+
+    const pinned = await respond(
+      webhook(eventPayload('evt_switch'), {
+        path: `/api/stripe/webhook?version=${STRIPE_API_VERSION}`
+      })
+    );
+    expect(pinned.status).toBe(200);
+    expect(await pinned.json()).toEqual({ result: { code: 'settled' } });
+    expect(handler).toHaveBeenCalledOnce();
+    // The claim names the version, so one that an older release left for this
+    // event, bound to the other body, does not answer for this copy.
+    expect([...storedClaims().keys()]).toEqual([claimKey('evt_switch')]);
   });
 
   it('answers 503 and releases the claim when the handler throws a transient failure', async () => {
