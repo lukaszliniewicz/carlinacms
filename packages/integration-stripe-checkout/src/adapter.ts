@@ -1218,7 +1218,11 @@ export type StripeWebhookVerificationResult =
 export interface StripeVerifiedWebhookIdentity {
   readonly eventId: string;
   readonly eventType: StripeCheckoutEventType;
-  /** Domain-separated, bounded guard claim key; provider event IDs stay private. */
+  /**
+   * Domain-separated, bounded guard claim key; provider event IDs stay private.
+   * It covers the API version: during a version switch two endpoints can send
+   * one event ID with different bodies, and a claim fits one body only.
+   */
   readonly idempotencyKey: string;
   readonly secretVersion: 'current' | 'previous';
 }
@@ -1247,7 +1251,9 @@ export function stripeVerifiedWebhookIdentity(
   return Object.freeze({
     eventId: fields.id,
     eventType: fields.type,
-    idempotencyKey: `stripe-event-${createHash('sha256').update(fields.id, 'utf8').digest('hex')}`,
+    idempotencyKey: `stripe-event-${createHash('sha256')
+      .update(JSON.stringify([fields.apiVersion, fields.id]), 'utf8')
+      .digest('hex')}`,
     secretVersion: value.secretVersion
   });
 }

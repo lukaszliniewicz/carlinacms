@@ -767,20 +767,18 @@ separate endpoints, secrets and payment method settings.
 3. In the new release's environment, put the second endpoint's secret in
    `STRIPE_WEBHOOK_CURRENT_ENDPOINT_SECRET` and the first one's in
    `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET`.
-4. Just before the deployment, check that the first endpoint has no delivery
-   waiting for a retry. The new release refuses the old version, and an event
-   that 0.14 began and could not finish also blocks its copy from the second
-   endpoint. Resend such a delivery and wait for a 200 first.
-5. Deploy, make a test payment with each method, and check that the second
+4. Deploy, make a test payment with each method, and check that the second
    endpoint's deliveries are answered with 200. The first endpoint's are now
    answered with 400.
-6. Turn off the first endpoint once a return to 0.14 is no longer needed. Stripe
+5. Turn off the first endpoint once a return to 0.14 is no longer needed. Stripe
    does not deliver its refused events again after that. Remove
    `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET` with a later release.
 
 To return to 0.14, restore its environment, with the first endpoint's secret as
 the current one, while the first endpoint is still on. Stripe then delivers
-again the events that 0.15 refused.
+again the events that 0.15 refused. After more than three days it has given up
+on the older ones: if 0.15 did not handle such an event from the second endpoint
+either, resend it to the first one from the Dashboard.
 
 ## Migration review
 

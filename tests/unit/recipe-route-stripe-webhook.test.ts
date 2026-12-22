@@ -161,7 +161,9 @@ async function respond(request: ReturnType<typeof webhook>) {
 }
 
 const idempotencyKey = (eventId: string) =>
-  `stripe-event-${createHash('sha256').update(eventId, 'utf8').digest('hex')}`;
+  `stripe-event-${createHash('sha256')
+    .update(JSON.stringify([STRIPE_API_VERSION, eventId]), 'utf8')
+    .digest('hex')}`;
 const claimKey = (eventId: string) =>
   `${STRIPE_CHECKOUT_WEBHOOK_OPERATION_ID}|stripe:webhook|${idempotencyKey(eventId)}`;
 
@@ -397,6 +399,9 @@ describe('Stripe webhook route: guarded delivery', () => {
     expect(pinned.status).toBe(200);
     expect(await pinned.json()).toEqual({ result: { code: 'settled' } });
     expect(handler).toHaveBeenCalledOnce();
+    // The claim names the version, so one that an older release left for this
+    // event, bound to the other body, does not answer for this copy.
+    expect([...storedClaims().keys()]).toEqual([claimKey('evt_switch')]);
   });
 
   it('answers 503 and releases the claim when the handler throws a transient failure', async () => {
