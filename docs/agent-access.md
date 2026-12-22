@@ -74,6 +74,22 @@ password; revoke it on its own. Both write
 audit events (`api-key.revoke`, `oauth-consent.revoke`) with the surface that
 made the call.
 
+## Requests from outside the browser
+
+An agent sends no `Origin` header, and SvelteKit refuses a form request without
+one. The site handle therefore replaces SvelteKit's check (`carlinaCmsCsrf` in
+the SvelteKit options) and lets through the OAuth token and revocation requests
+and any request with an `Authorization: Bearer` credential and no cookies, an
+OAuth access token or an app password. Every other form request needs the site's own
+`Origin`, and so does a request without a content type.
+
+The exceptions cover only what a browser cannot be made to send, or what gains
+nothing from the browser that sends it. `Basic` credentials are not among them,
+because a browser repeats them on its own, nor is client registration, which
+links the client to the signed-in user. A request that carries its app password
+in the site's own header is checked like any other: send JSON, or use the
+`Authorization` header.
+
 ## Installation mounting
 
 The MCP tools need no installation wiring beyond the operation registry,

@@ -276,8 +276,8 @@ Add schemas exported by selected modules only. Point the application's own
 Create the runtime auth instance with `createCmsAuth(siteDefinition)` and
 register it with `configureCmsAuth`. The site hook mounts the engine's
 `createSiteHandle` with that auth instance and `building` from
-`$app/env`. The shared handle validates runtime configuration, sets
-request locals, answers database redirects and an installation interceptor,
+`$app/env`. The shared handle refuses form requests from other sites,
+validates runtime configuration, sets request locals, answers database redirects and an installation interceptor,
 reads the editor session only when an editor may be signed in, applies the
 temporary-password gate, routes through `svelteKitHandler`, invalidates the
 server cache after successful admin writes, and sets the privacy and security
@@ -286,6 +286,14 @@ supply its own `formActionSources`, `redirectLookup` and `intercept`, and add
 exact `https` origins to `img-src` and `connect-src` through
 `contentSecurityPolicy.imageSources` and `contentSecurityPolicy.connectSources`,
 for example a map's tile origin.
+
+The handle's cross-site check replaces SvelteKit's, which would refuse an
+agent's OAuth token request, so the SvelteKit options carry
+`csrf: carlinaCmsCsrf` from `@carlinacms/sveltekit/vite`. The two belong
+together: without the handle, that option leaves the site's forms open to
+submissions from any other site, and `carlinacms doctor` reports it. Origins
+that may submit forms go in the handle's `trustedOrigins`.
+See [requests from outside the browser](agent-access.md#requests-from-outside-the-browser).
 
 The small public routes of the CRM, Consent, Booking and Stripe Checkout
 recipes are calls to package factories: `createConsentPreferenceSubmit`,

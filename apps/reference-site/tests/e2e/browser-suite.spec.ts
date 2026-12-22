@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Dialog, type Page } from '@playwright/test';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -1625,6 +1626,168 @@ test.describe.serial('browser suite', () => {
           .getByLabel(/^Language\b/u)
           .first()
       ).toHaveValue('Langue');
+    });
+  });
+
+  // The unit and database tests call the auth handler directly, which is how
+  // SvelteKit's origin check came to refuse every OAuth token request unseen.
+  // This test is an agent: Node's fetch, no cookies and no Origin header.
+  test('agent access: an OAuth client signs in, uses its token and signs out', async ({
+    browser,
+    baseURL
+  }) => {
+    const site = new URL(baseURL!).origin;
+    const redirectUri = 'http://127.0.0.1:43117/callback';
+    const resource = `${site}/api/mcp`;
+    const verifier = randomBytes(32).toString('base64url');
+    const metadata = (await (
+      await fetch(`${site}/.well-known/oauth-authorization-server/api/auth`)
+    ).json()) as Record<string, string>;
+
+    const tokenRequest = async (fields: Record<string, string>) => {
+      const response = await fetch(metadata.token_endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ resource, ...fields })
+      });
+      const body = await response.text();
+      expect(response.status, body).toBe(200);
+      return JSON.parse(body) as {
+        access_token: string;
+        refresh_token: string;
+      };
+    };
+    const registration = await fetch(metadata.registration_endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Browser suite agent',
+        redirect_uris: [redirectUri],
+        grant_types: ['authorization_code', 'refresh_token'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'none'
+      })
+    });
+    expect(registration.ok).toBe(true);
+    const { client_id: clientId } = (await registration.json()) as {
+      client_id: string;
+    };
+
+    let code = '';
+    await withSignedInPage(browser, async (page) => {
+      await page.route(`${redirectUri}**`, (route) =>
+        route.fulfill({ contentType: 'text/plain', body: 'Signed in' })
+      );
+      const authorize = new URL(metadata.authorization_endpoint);
+      authorize.search = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        scope: 'content:read media:read offline_access',
+        state: 'browser-suite',
+        code_challenge: createHash('sha256')
+          .update(verifier)
+          .digest('base64url'),
+        code_challenge_method: 'S256',
+        resource
+      }).toString();
+      await page.goto(authorize.href);
+      // The request, not the page: the client and the consent screen both
+      // follow the redirect, so the first navigation is cancelled.
+      const callback = page.waitForRequest((request) =>
+        request.url().startsWith(redirectUri)
+      );
+      await page
+        .getByRole('button', {
+          name: 'Authorize selected permissions',
+          exact: true
+        })
+        .click();
+      code = new URL((await callback).url()).searchParams.get('code') ?? '';
+    });
+    expect(code).not.toBe('');
+
+    const signedIn = await tokenRequest({
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      code,
+      code_verifier: verifier,
+      redirect_uri: redirectUri
+    });
+    const { access_token: accessToken, refresh_token: refreshToken } =
+      await tokenRequest({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: signedIn.refresh_token
+      });
+
+    const authorization = `Bearer ${accessToken}`;
+    const media = await fetch(`${site}/api/v1/media`, {
+      headers: { authorization }
+    });
+    expect(media.status, await media.text()).toBe(200);
+
+    // A site may mount an upload endpoint for agents, which takes a multipart
+    // form. The router answers it here, because this site mounts none; without
+    // a token the same request is another site's form.
+    const sendForm = async (headers: Record<string, string>) => {
+      const body = new FormData();
+      body.set('file', new File(['x'], 'upload.txt'));
+      return (
+        await fetch(`${site}/api/v1/media`, { method: 'POST', headers, body })
+      ).status;
+    };
+    expect(await sendForm({ authorization })).toBe(405);
+    expect(await sendForm({})).toBe(403);
+
+    const revoked = await fetch(metadata.revocation_endpoint, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: clientId,
+        token: refreshToken,
+        token_type_hint: 'refresh_token'
+      })
+    });
+    expect(revoked.status, await revoked.text()).toBe(200);
+    const afterRevocation = await fetch(metadata.token_endpoint, {
+      method: 'POST',
+      body: new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: refreshToken,
+        resource
+      })
+    });
+    expect(afterRevocation.status).toBe(400);
+  });
+
+  test("another site's page cannot submit a form as the signed-in editor", async ({
+    browser,
+    baseURL
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.route('http://elsewhere.example/', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<form method="post" action="${baseURL}/admin/redirects?/create">
+            <input name="fromPath" value="/en/forged"><input name="toPath" value="/en">
+            <button>Submit</button></form>`
+        })
+      );
+      await page.goto('http://elsewhere.example/');
+      const answer = page.waitForResponse(
+        (response) => response.request().method() === 'POST'
+      );
+      await page.getByRole('button', { name: 'Submit', exact: true }).click();
+      const response = await answer;
+      expect(response.status()).toBe(403);
+      expect(await response.text()).toBe(
+        'Cross-site POST form submissions are forbidden'
+      );
+      const forged = await page.request.get(`${baseURL}/en/forged`, {
+        headers: { accept: 'text/html' },
+        maxRedirects: 0
+      });
+      expect(forged.status()).toBe(404);
     });
   });
 

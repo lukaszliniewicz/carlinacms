@@ -110,7 +110,7 @@ function blankTemplate(source, index) {
 }
 
 /** The source with comments blanked and strings kept, offsets kept. */
-function withoutComments(source) {
+export function withoutComments(source) {
   let result = '';
   let index = 0;
   while (index < source.length) {

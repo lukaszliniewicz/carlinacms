@@ -168,6 +168,7 @@ const kitTwoSvelteConfig = `import { existsSync, readFileSync } from 'node:fs';
 import adapterNode from '@sveltejs/adapter-node';
 import adapterStatic from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { carlinaCmsCsrf } from '@carlinacms/sveltekit/vite';
 
 // \`"carlinacms": { "tier": "static" }\` in package.json builds plain files for
 // a static host (docs/static-hosting.md); otherwise the site is a Node server.
@@ -201,6 +202,7 @@ export default {
           strict: false
         })
       : adapterNode({ out: 'build' }),
+    csrf: carlinaCmsCsrf,
     ...(staticTier
       ? {
           // Absolute asset addresses, so a page reached at /en/about/ still
@@ -476,6 +478,71 @@ async function withProductionServer(directory, environment, callback) {
   }
 }
 
+/**
+ * The site handle, not SvelteKit, checks cross-site requests: another site's
+ * form is refused, and an agent's token request and Bearer request, which
+ * carry no Origin, are answered by the endpoint itself.
+ */
+async function verifyCrossSiteCheck(origin) {
+  const refusal = /^Cross-site \w+ form submissions are forbidden$/u;
+  const form = 'application/x-www-form-urlencoded';
+  const request = async (pathname, method, headers, body) => {
+    const response = await fetch(`${origin}${pathname}`, {
+      method,
+      headers,
+      body,
+      redirect: 'manual'
+    });
+    return {
+      status: response.status,
+      refused: response.status === 403 && refusal.test(await response.text())
+    };
+  };
+  const elsewhere = 'https://elsewhere.example';
+  const answers = {
+    foreignForm: await request(
+      '/admin/login',
+      'POST',
+      { 'content-type': form, origin: elsewhere },
+      'email=a%40b.example'
+    ),
+    foreignRegistration: await request(
+      '/api/auth/oauth2/register',
+      'POST',
+      { 'content-type': form, origin: elsewhere },
+      'client_name=x'
+    ),
+    foreignBasic: await request('/api/v1/site', 'DELETE', {
+      origin: elsewhere,
+      authorization: 'Basic dXNlcjpwYXNz'
+    }),
+    bareDelete: await request('/api/v1/site', 'DELETE', {}),
+    tokenRequest: await request(
+      '/api/auth/oauth2/token',
+      'POST',
+      { 'content-type': form },
+      'grant_type=authorization_code&code=invalid&client_id=invalid'
+    ),
+    bearerDelete: await request('/api/v1/site', 'DELETE', {
+      authorization: 'Bearer invalid'
+    })
+  };
+  const mustRefuse = [
+    'foreignForm',
+    'foreignRegistration',
+    'foreignBasic',
+    'bareDelete'
+  ];
+  const wrong = Object.entries(answers).filter(
+    ([name, answer]) => answer.refused !== mustRefuse.includes(name)
+  );
+  if (wrong.length || answers.bearerDelete.status !== 405) {
+    throw new Error(
+      `The cross-site request check answered unexpectedly: ${JSON.stringify(answers)}.`
+    );
+  }
+}
+
 async function verifyProductionStart(directory) {
   await withProductionServer(directory, {}, async (origin) => {
     const acceptanceConfiguration = JSON.parse(
@@ -544,8 +611,8 @@ async function verifyProductionStart(directory) {
     const unknownEndpoint = await fetch(`${origin}/api/v1/not-an-endpoint`);
     const wrongMethod = await fetch(`${origin}/api/v1/site`, {
       method: 'DELETE',
-      // SvelteKit refuses an unsafe request without a matching Origin before
-      // the route answers, so the router's own 405 is what this checks.
+      // The site handle refuses an unsafe request without a matching Origin
+      // before the route answers, so the router's own 405 is what this checks.
       headers: { origin }
     });
     const unauthenticatedRest = await fetch(`${origin}/api/v1/site`);
@@ -561,6 +628,8 @@ async function verifyProductionStart(directory) {
         `The engine route mount answered unexpectedly: screen ${unknownScreen.status}, endpoint ${unknownEndpoint.status}, method ${wrongMethod.status} (${wrongMethod.headers.get('allow')}), REST ${unauthenticatedRest.status}.`
       );
     }
+
+    await verifyCrossSiteCheck(origin);
 
     const publicDataResponse = await fetch(`${origin}/en/__data.json`);
     const publicData = await publicDataResponse.text();

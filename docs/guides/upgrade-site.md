@@ -337,8 +337,10 @@ pnpm exec carlinacms upgrade --to <version>
 pnpm exec carlinacms upgrade --to <version> --apply
 ```
 
-On a site whose `@sveltejs/kit` is major 3 and that still has a
-`svelte.config.js`, `upgrade` moves the exported options into the
+The installed CLI does the work, and one older than 0.14 cannot move the
+configuration. From an older train, let the first `--apply` install the new
+packages and run the command again. On a site whose `@sveltejs/kit` is major 3
+and that still has a `svelte.config.js`, `upgrade` moves the exported options into the
 `sveltekit({...})` call of `vite.config.ts`, copies the imports they use, and
 removes `svelte.config.js`. It refuses to move a configuration it cannot read
 mechanically, such as one with a spread, a computed key or a value built by
@@ -365,7 +367,7 @@ prompt; commit between tasks when the repository allows it.
 | `paths` | Rewrites `resolve('/x')` to a route ID | A computed path is not a route ID: see `cmsPath` below |
 | `external-redirects` | Adds `{ external: true }` to `redirect()` calls with a literal external URL | It cannot see a URL built at runtime: review each redirect |
 | `shallow-routing`, `params`, `imports`, `app-state` | Move `pushState`/`replaceState`, parameter matchers, moved SvelteKit APIs and `$app/stores` | Nothing to do when the site uses none of them |
-| `lib-alias` | Adds the `#lib` imports map and rewrites `$lib` imports with file extensions | It skips dot directories, so rewrite `.well-known` routes by hand |
+| `lib-alias` | Adds the `#lib` imports map and rewrites `$lib` imports with file extensions | Run it after step 5's `profile sync`. It skips dot directories, so rewrite `.well-known` routes by hand, and it adds a bare `#lib` entry to remove when there is no `src/lib/index` |
 | `collect-migration-instructions` | Writes `MIGRATION_TASKS.md` | Work through it and delete it |
 
 The codemods reprint the code around what they change, so run the site's
@@ -394,6 +396,11 @@ which holds back a `#lib` mount until the map is there. Mounts that import
 SvelteKit 3 modules such as `$app/env/public` wait until the site runs
 SvelteKit 3.
 
+Add the map and `src/env.ts` (step 5), then run
+`carlinacms profile sync --apply`, and only then the `lib-alias` task. The task
+rewrites the engine's mounts too, and a mount it has changed counts as
+customised, so later releases no longer update it.
+
 ### 5. `$app/env/public` and `defineEnvVars`
 
 `$env/dynamic/public` is deprecated in SvelteKit 3. Declare each public
@@ -417,7 +424,8 @@ empty string passes. The schema above, which returns its input, makes
 `PUBLIC_SITE_URL` optional, since the engine falls back to `ORIGIN` and then to
 the request origin. A variable the site cannot run without needs a schema that
 rejects `undefined` and the empty string. `$app/environment` is `$app/env` in
-SvelteKit 3.
+SvelteKit 3. A test configuration that aliases `$env/dynamic/public` to a stub
+aliases `$app/env/public` instead.
 
 ### 6. Computed links: `cmsPath`
 
@@ -435,7 +443,8 @@ ID, so use `cmsPath()` from `@carlinacms/sveltekit/kit-compat`:
 
 Keep `resolve('/[locale]', { locale })` for a route ID whose parameters the
 site knows. At runtime both majors return a concrete path unchanged, with the
-configured base path.
+configured base path. A file in `static` takes `asset('logo.svg')` from
+`$app/paths`.
 
 ### 7. External redirects
 
@@ -463,7 +472,13 @@ parses every server chunk and fails when a static import does not resolve from
 the build, or when a bare package is not a production dependency. Declare the
 missing package in `dependencies`, or bundle it through `carlinaCms()`.
 
-### 9. `enhanceForm`
+### 9. `load` returns an object
+
+SvelteKit 3 refuses a `load` that returns `null`, which SvelteKit 2 accepted.
+Return `undefined` or an object, and check a value from a helper that may be
+`null` with `if (value)` rather than `!== undefined` before returning it.
+
+### 10. `enhanceForm`
 
 `enhanceForm()` from `@carlinacms/sveltekit/forms` is an attachment that applies
 each action result to the page the form was submitted from. SvelteKit 3
@@ -472,6 +487,53 @@ result, which drops the query string an editor panel or a language view is keyed
 by. SvelteKit 2 applies the result in place. A form that uses its own
 `use:enhance` callback keeps the navigation; use
 `{@attach enhanceForm(submit)}` or return `navigate: false` from `update`.
+
+## Cross-site requests and agent sign-in (0.14.1)
+
+SvelteKit refuses a form request whose `Origin` is not the site's own, before
+any hook runs. An OAuth client sends its token request as a form without an
+`Origin`, so on every release before 0.14.1 an agent could register and get the
+editor's consent but never receive a token. `createSiteHandle` now applies the
+check itself, with two exceptions that never depend on the browser's cookies:
+
+- `POST` to `/api/auth/oauth2/token` and `/api/auth/oauth2/revoke`;
+- a request with an `Authorization: Bearer` credential and no cookies, such as
+  an agent's media upload.
+
+SvelteKit's own check runs first, so switch it off in the SvelteKit options:
+
+```ts
+import { carlinaCmsCsrf } from '@carlinacms/sveltekit/vite';
+
+sveltekit({
+  // …
+  csrf: carlinaCmsCsrf
+});
+```
+
+On SvelteKit 2 it is `kit: { csrf: carlinaCmsCsrf }` in `svelte.config.js`.
+Use it only with `createSiteHandle` in `src/hooks.server.ts`, and put that
+handle first in a `sequence()`: a site with neither check accepts its forms
+from any other site. `carlinacms doctor` reports that as an error. It warns when
+it cannot tell that the site handle comes first, and while SvelteKit's check
+still blocks agents.
+
+Two differences to look for:
+
+- A site that lists `csrf.trustedOrigins` moves the list to the
+  `trustedOrigins` option of `createSiteHandle`.
+- The check also runs in development and covers a `POST`, `PUT`, `PATCH` or
+  `DELETE` without a content type, as SvelteKit 3 does and SvelteKit 2 does
+  not. A script that sends one without a Bearer credential adds the site's
+  `Origin` or a JSON content type.
+
+After deploying, a token request without an `Origin` should reach the auth
+handler and answer 400, not 403:
+
+```sh
+curl -i -d grant_type=authorization_code -d code=x -d client_id=x \
+  https://example.com/api/auth/oauth2/token
+```
 
 ## SEO origin and package links (0.14.0)
 

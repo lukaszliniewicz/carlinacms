@@ -7,6 +7,7 @@ import {
   inspectSiteModuleEngineSource,
   satisfiesSiteModuleEngineVersion
 } from './site-module-engine.mjs';
+import { withoutComments } from './svelte-config-migration.mjs';
 
 const CARLINA_SCOPE = '@carlinacms/';
 const SITE_MODULE_FILE = ['src', 'lib', 'site', 'module.ts'].join('/');
@@ -90,6 +91,103 @@ function addResult(report, status, code, message, detail) {
   });
   if (status === 'error') report.errors += 1;
   if (status === 'warning') report.warnings += 1;
+}
+
+/** The text of each file that exists, without its comments. */
+async function codeOf(projectDirectory, files) {
+  const sources = [];
+  for (const file of files) {
+    const target = path.join(projectDirectory, file);
+    if (!(await pathExists(target))) continue;
+    const source = await readFile(target, 'utf8');
+    try {
+      sources.push(withoutComments(source));
+    } catch {
+      sources.push(source);
+    }
+  }
+  return sources.join('\n');
+}
+
+/**
+ * Whether the hooks export `createSiteHandle(...)` as the handle, alone or
+ * first in `sequence()`. `unclear` when they use it in another way or take the
+ * handle from another module, where this source check cannot follow it.
+ */
+function siteHandlePosition(hooks) {
+  const names = [
+    ...hooks.matchAll(
+      /\bconst\s+(\w+)\s*(?::[^=]+)?=\s*createSiteHandle\s*\(/gu
+    )
+  ].map((match) => match[1]);
+  const first = [
+    'createSiteHandle\\s*\\(',
+    ...names.map((name) => `${name}\\b`)
+  ];
+  const exported = new RegExp(
+    `\\bexport\\s+const\\s+handle\\s*(?::[^=]+)?=\\s*(?:sequence\\s*\\(\\s*)?(?:${first.join('|')})`,
+    'u'
+  );
+  if (exported.test(hooks)) return 'first';
+  const reexported = /\bexport\s*(?:\*|\{[^}]*\bhandle\b[^}]*\})/u.test(hooks);
+  return reexported || /\bcreateSiteHandle\b/u.test(hooks)
+    ? 'unclear'
+    : 'absent';
+}
+
+/**
+ * SvelteKit's cross-site request check and the site handle's belong together.
+ * With both off, any other site can submit this site's forms as a signed-in
+ * visitor; with both on, no agent can finish an OAuth sign-in.
+ */
+async function inspectCrossSiteCheck(projectDirectory, report) {
+  const configuration = await codeOf(
+    projectDirectory,
+    ['vite.config', 'svelte.config'].flatMap((name) =>
+      ['ts', 'js', 'mts', 'mjs'].map((extension) => `${name}.${extension}`)
+    )
+  );
+  const hooks = await codeOf(projectDirectory, [
+    'src/hooks.server.ts',
+    'src/hooks.server.js',
+    'src/hooks.server/index.ts',
+    'src/hooks.server/index.js'
+  ]);
+  // Any mention counts, so an alias, a spread or a shorthand is not missed.
+  const switchedOff =
+    /\bcarlinaCmsCsrf\b/u.test(configuration) ||
+    /\btrustedOrigins\b[^;]*?(['"`])\*\1/u.test(configuration) ||
+    /\bcheckOrigin\s*:\s*false\b/u.test(configuration);
+  const handle = siteHandlePosition(hooks);
+  if (switchedOff && handle === 'absent') {
+    addResult(
+      report,
+      'error',
+      'cross-site-check',
+      "SvelteKit's cross-site request check is switched off and src/hooks.server does not call createSiteHandle, which would replace it, so any other site can submit this site's forms. Export the handle from createSiteHandle, or remove the csrf option."
+    );
+  } else if (switchedOff && handle === 'unclear') {
+    addResult(
+      report,
+      'warning',
+      'cross-site-check',
+      "SvelteKit's cross-site request check is switched off, and src/hooks.server does not show that createSiteHandle, which replaces it, sees every request first. Export it as the handle, or as the first one in sequence(): whatever answers before it accepts forms from any other site."
+    );
+  } else if (switchedOff) {
+    addResult(
+      report,
+      'ok',
+      'cross-site-check',
+      'The site handle applies the cross-site request check.'
+    );
+  } else if (handle !== 'absent') {
+    addResult(
+      report,
+      'warning',
+      'cross-site-check',
+      "SvelteKit's own cross-site request check is on, so it refuses OAuth token requests and no agent can finish signing in. Set csrf: carlinaCmsCsrf, from @carlinacms/sveltekit/vite, in the SvelteKit options."
+    );
+  }
 }
 
 async function sha256(target) {
@@ -1223,6 +1321,8 @@ export function createProjectInspector({ packageDirectory }) {
         'The supervised media worker entry point is configured.'
       );
     }
+
+    await inspectCrossSiteCheck(projectDirectory, report);
 
     report.ok = report.errors === 0;
     return { manifest, report, resolvedMigrations, adoption };

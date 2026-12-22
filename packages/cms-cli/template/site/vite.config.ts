@@ -5,7 +5,8 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { sveltekit } from '@sveltejs/kit/vite';
 import {
   carlinaCms,
-  carlinaCmsCodeSplitting
+  carlinaCmsCodeSplitting,
+  carlinaCmsCsrf
 } from '@carlinacms/sveltekit/vite';
 import { defineConfig } from 'vite';
 
@@ -44,6 +45,9 @@ export default defineConfig({
             strict: false
           })
         : adapterNode({ out: 'build' }),
+      // createSiteHandle in src/hooks.server.ts applies the cross-site request
+      // check instead, so agents can sign in. Keep the two together.
+      csrf: carlinaCmsCsrf,
       ...(staticTier
         ? {
             // Absolute asset addresses, so a page reached at /en/about/ still

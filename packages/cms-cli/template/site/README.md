@@ -65,7 +65,9 @@ them explicitly in `src/lib/site/registry.ts`. List a private module's server
 contribution in `src/lib/site/server/selected-contributions.ts` and its screen
 components in `src/lib/site/selected-admin-screens.ts`. Keep
 `src/hooks.server.ts` as the thin `createSiteHandle` mount; runtime request
-behaviour belongs to the engine package.
+behaviour belongs to the engine package. It also refuses forms sent from other
+sites, in place of SvelteKit's own check, which `csrf: carlinaCmsCsrf` in
+`vite.config.ts` switches off: never remove one without the other.
 
 A feature that exists only for this product—such as a calculator,
 recommendation wizard, configurator, or integration with the product's own

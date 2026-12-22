@@ -129,6 +129,8 @@ interface EventOptions {
   cookie?: string;
   edit?: string;
   locale?: string;
+  /** Default: the site's own origin, as a browser sends it. */
+  origin?: string;
   /** Shadow the query getters with the error SvelteKit throws while prerendering. */
   prerendering?: boolean;
 }
@@ -140,12 +142,14 @@ function createEvent({
   cookie,
   edit,
   locale,
+  origin = 'http://localhost:4173',
   prerendering = false
 }: EventOptions = {}) {
   const url = new URL(path, 'http://localhost:4173');
   if (edit) url.searchParams.set('edit', edit);
   const headers = new Headers({ accept });
   if (cookie) headers.set('cookie', cookie);
+  if (method !== 'GET' && method !== 'HEAD') headers.set('origin', origin);
   const request = new Request(url, { method, headers });
   if (prerendering) {
     for (const name of ['search', 'searchParams'] as const) {
@@ -277,6 +281,37 @@ describe('createSiteHandle', () => {
       code: 'ar',
       direction: 'rtl'
     });
+  });
+
+  it('refuses a cross-site form before anything reads or answers it', async () => {
+    fixture.state.editorSessionAllowed = true;
+    const intercept = vi.fn(() => new Response('intercepted'));
+    const { response } = await run(
+      {
+        path: '/admin/users',
+        method: 'POST',
+        cookie: 'session=1',
+        origin: 'https://elsewhere.example'
+      },
+      { intercept }
+    );
+    expect(response.status).toBe(403);
+    expect(intercept).not.toHaveBeenCalled();
+    expect(resolve).not.toHaveBeenCalled();
+    expect(fixture.state.sessionReads).toBe(0);
+    expect(fixture.state.invalidateCalls).toBe(0);
+  });
+
+  it('accepts forms from a trusted origin and refuses a malformed one', async () => {
+    const trustedOrigins = ['https://payments.example'];
+    const { response } = await run(
+      { path: '/return', method: 'POST', origin: trustedOrigins[0] },
+      { trustedOrigins }
+    );
+    expect(response.status).toBe(200);
+    expect(() =>
+      createSiteHandle({ auth, building: true, trustedOrigins: ['*'] })
+    ).toThrow(/trustedOrigins/u);
   });
 
   it('returns an intercept response before redirects and the editor session', async () => {
