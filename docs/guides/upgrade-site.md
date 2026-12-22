@@ -767,9 +767,13 @@ separate endpoints, secrets and payment method settings.
 3. In the new release's environment, put the second endpoint's secret in
    `STRIPE_WEBHOOK_CURRENT_ENDPOINT_SECRET` and the first one's in
    `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET`.
-4. Deploy, make a test payment with each method, and check that the second
-   endpoint's deliveries are answered with 200. The first endpoint's are now
-   answered with 400.
+4. Deploy at a quiet time. Checkout pages that are already open keep working,
+   but a guest whose page is being created at that moment may have to start
+   again when the payment hold ends. Then make a test payment with each method
+   and check that the second endpoint's deliveries are answered with 200. Two
+   kinds of delivery are answered with 400, and Stripe gives up on them in time:
+   everything from the first endpoint, and the second endpoint's copy of an event
+   that 0.14 had already handled.
 5. Turn off the first endpoint once a return to 0.14 is no longer needed. Stripe
    does not deliver its refused events again after that. Remove
    `STRIPE_WEBHOOK_PREVIOUS_ENDPOINT_SECRET` with a later release.
@@ -778,7 +782,8 @@ To return to 0.14, restore its environment, with the first endpoint's secret as
 the current one, while the first endpoint is still on. Stripe then delivers
 again the events that 0.15 refused. After more than three days it has given up
 on the older ones: if 0.15 did not handle such an event from the second endpoint
-either, resend it to the first one from the Dashboard.
+either, resend it to the first one. The Dashboard can resend an event for 15
+days and the Stripe CLI for 30.
 
 ## Migration review
 
