@@ -583,12 +583,28 @@ store the defaults it showed over the copied values. For the `site` row, enterin
 the two values in the News settings and saving does the same; saving there
 without entering them stores the defaults the admin shows for a missing News
 row, and the drop would then discard the legacy values. The preflight does not compare the
-legacy values with the News row. A site-history installation applies or adopts
-`@carlinacms/module-news:0003` before it generates its own drop, because its
-journal applies the drop without that preflight; it then runs
-`pnpm db:generate`, reviews the two `DROP COLUMN` statements, applies its own
-migration, and adds `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The
-reference site's generated migration is `0012_glossy_sprite.sql`.
+legacy values with the News row.
+
+A site-history installation applies its own drop, which skips that preflight,
+so it runs the same check itself. It applies or adopts
+`@carlinacms/module-news:0003` first; `0003` copies only the rows that exist
+when it runs, so it then lists the site rows that would lose a non-default
+value:
+
+```sql
+SELECT site.id, site.news_enabled, site.news_slug
+  FROM site_configuration AS site
+ WHERE NOT EXISTS (
+         SELECT 1 FROM news_configuration AS news WHERE news.id = site.id
+       )
+   AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
+```
+
+It copies each row the query returns with the statement above, runs the query
+again until it returns nothing, and only then runs `pnpm db:generate`, reviews
+the two `DROP COLUMN` statements, applies its own migration, and adds
+`@carlinacms/sveltekit:0010` to `adoptedMigrations`. The reference site's
+generated migration is `0012_glossy_sprite.sql`.
 
 The code that starts after the migration is 0.14 or later. 0.14 reads the News
 row and works with the columns present or absent, so switching the code first
@@ -608,6 +624,13 @@ defaults and copies `enabled` and `slug` from the News row. 0.13.0 declares
 the columns in its Drizzle schema and selects the whole `site_configuration`
 row in its admin configuration and locale services, so it fails against a
 database where they are gone.
+
+A site-history installation that adopted `0010` and rolls it back also removes
+`@carlinacms/sveltekit:0010` from `adoptedMigrations`. Otherwise the next plan
+adopts it again, and its postflight refuses the restored columns. Its own drop
+stays recorded in the site journal and does not run again, so when the site
+returns to 0.14, `carlinacms migrate` applies `0010` itself, preflight
+included.
 
 ## Migration review
 
