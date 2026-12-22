@@ -30,8 +30,10 @@ const formContentTypes = new Set([
 /**
  * OAuth endpoints that authenticate the client from the request itself and
  * never read the session cookie, so a cross-site request gains nothing from
- * the browser that sends it. Client registration is not among them: it links
- * the new client to the signed-in user.
+ * the browser that sends it. They stay open to a request with cookies, since
+ * an OAuth client may repeat one that a proxy in front of the site set. Client
+ * registration is not among them: it links the new client to the signed-in
+ * user.
  */
 const cookielessOAuthPaths = new Set([
   '/api/auth/oauth2/token',
