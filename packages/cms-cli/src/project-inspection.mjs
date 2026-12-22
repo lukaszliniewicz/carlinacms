@@ -9,7 +9,7 @@ import {
 } from './site-module-engine.mjs';
 import { collectSourceFiles, requiresKitThree } from './import-rewrites.mjs';
 import { withoutComments } from './svelte-config-migration.mjs';
-import { svelteKitMajor } from './sveltekit-major.mjs';
+import { installedSvelteKitMajor, svelteKitMajor } from './sveltekit-major.mjs';
 
 const CARLINA_SCOPE = '@carlinacms/';
 const SITE_MODULE_FILE = ['src', 'lib', 'site', 'module.ts'].join('/');
@@ -759,7 +759,9 @@ export function createProjectInspector({ packageDirectory }) {
       report.releaseTrainVersion &&
       requiresKitThree(report.releaseTrainVersion)
     ) {
-      const kitMajor = await svelteKitMajor(manifest, projectDirectory);
+      const kitMajor =
+        (await installedSvelteKitMajor(projectDirectory)) ??
+        (await svelteKitMajor(manifest, projectDirectory));
       if (kitMajor < 3) {
         addResult(
           report,

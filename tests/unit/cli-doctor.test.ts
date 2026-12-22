@@ -254,40 +254,53 @@ describe('carlinacms doctor and the migration journal', () => {
 
 describe('carlinacms doctor and the SvelteKit version', () => {
   it.each([
-    ['0.14.2', '^2.70.1', undefined],
-    ['0.15.0', '^2.70.1', 'error'],
-    ['0.15.0', '3.5.3', undefined]
-  ])('checks release %s with SvelteKit %s', async (release, kit, status) => {
-    const { root, target } = await minimalSite();
-    const engine = 'node_modules/@carlinacms/sveltekit/package.json';
-    try {
-      for (const [file, change] of [
-        [engine, { version: release }],
-        [
-          'package.json',
-          {
-            dependencies: { '@carlinacms/sveltekit': release },
-            devDependencies: { '@sveltejs/kit': kit }
-          }
-        ]
-      ] as const) {
-        const manifestPath = path.join(target, file);
-        const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-        await writeFile(
-          manifestPath,
-          `${JSON.stringify({ ...manifest, ...change })}\n`
+    ['0.14.2', '^2.70.1', undefined, undefined],
+    ['0.15.0', '^2.70.1', undefined, 'error'],
+    ['0.15.0', '3.5.3', undefined, undefined],
+    // An install that lags behind the manifest is what the site runs.
+    ['0.15.0', '^3', '2.70.1', 'error']
+  ])(
+    'checks release %s with SvelteKit %s, installed %s',
+    async (release, kit, installed, status) => {
+      const { root, target } = await minimalSite();
+      const engine = 'node_modules/@carlinacms/sveltekit/package.json';
+      try {
+        for (const [file, change] of [
+          [engine, { version: release }],
+          [
+            'package.json',
+            {
+              dependencies: { '@carlinacms/sveltekit': release },
+              devDependencies: { '@sveltejs/kit': kit }
+            }
+          ]
+        ] as const) {
+          const manifestPath = path.join(target, file);
+          const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+          await writeFile(
+            manifestPath,
+            `${JSON.stringify({ ...manifest, ...change })}\n`
+          );
+        }
+        if (installed) {
+          const directory = path.join(target, 'node_modules/@sveltejs/kit');
+          await mkdir(directory, { recursive: true });
+          await writeFile(
+            path.join(directory, 'package.json'),
+            `${JSON.stringify({ name: '@sveltejs/kit', version: installed })}\n`
+          );
+        }
+        const { report } = await doctorReport(target);
+        expect(report.releaseTrainVersion).toBe(release);
+        const check = report.checks.find(
+          (entry: { code: string }) => entry.code === 'sveltekit-version'
         );
+        expect(check?.status).toBe(status);
+      } finally {
+        await rm(root, { recursive: true, force: true });
       }
-      const { report } = await doctorReport(target);
-      expect(report.releaseTrainVersion).toBe(release);
-      const check = report.checks.find(
-        (entry: { code: string }) => entry.code === 'sveltekit-version'
-      );
-      expect(check?.status).toBe(status);
-    } finally {
-      await rm(root, { recursive: true, force: true });
     }
-  });
+  );
 });
 
 describe("carlinacms doctor and SvelteKit's cross-site request check", () => {

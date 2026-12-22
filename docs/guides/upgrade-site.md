@@ -432,12 +432,12 @@ aliases `$app/env/public` instead.
 
 SvelteKit 3 types a path with a leading slash as a route ID and asks for its
 parameters. A path built from content, a locale or a read model is not a route
-ID, so use `cmsPath()`, from `@carlinacms/sveltekit/kit-compat` in 0.14 and from
-`@carlinacms/sveltekit/paths` since 0.15:
+ID, so use `cmsPath()` from `@carlinacms/sveltekit/kit-compat`, which 0.15 moves
+to `@carlinacms/sveltekit/paths`:
 
 ```svelte
 <script lang="ts">
-  import { cmsPath } from '@carlinacms/sveltekit/paths';
+  import { cmsPath } from '@carlinacms/sveltekit/kit-compat';
 </script>
 
 <a href={cmsPath(page.href)}>{page.title}</a>
