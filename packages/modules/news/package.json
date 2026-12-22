@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-news",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "description": "Reusable multilingual news publishing module for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -40,9 +40,9 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.14.1",
-    "@carlinacms/core": "workspace:0.14.1",
-    "@carlinacms/sveltekit": "workspace:0.14.1",
+    "@carlinacms/agent": "workspace:0.14.2",
+    "@carlinacms/core": "workspace:0.14.2",
+    "@carlinacms/sveltekit": "workspace:0.14.2",
     "@lucide/svelte": "1.94.0",
     "@modelcontextprotocol/server": "2.6.0",
     "drizzle-orm": "0.45.4",
