@@ -585,21 +585,27 @@ without entering them stores the defaults the admin shows for a missing News
 row, and the drop would then discard the legacy values. The preflight does not compare the
 legacy values with the News row.
 
-A site-history installation applies its own drop, which skips that preflight,
-so it makes the same check itself. A site without the News module has nothing
-to check: it generates the drop in step 2 and applies it in step 4.
+`0003` belongs to the upgrade to 0.12 and overwrites every News row with the
+legacy columns, so it has to run before 0.13 does: 0.13 saves the News settings
+to the News row alone. If it is still pending on a site that has run 0.13, stop
+everything that writes to the site's database and copy the News rows back into
+the columns first, so that `0003` changes none of them:
 
-1. Bring the News migrations up to `@carlinacms/module-news:0003`, before
-   `@carlinacms/sveltekit:0010` is listed in `adoptedMigrations`. Pass
-   `--ids` to `carlinacms migrate plan` with `0003` and any News migration
-   before it that is still pending. Use `--direction apply` when `0003` has to
-   copy the values, and `--direction adopt` only when every site row already
-   has a matching News row: adoption runs the postflight and copies nothing.
+```sql
+UPDATE site_configuration AS site
+  JOIN news_configuration AS news ON news.id = site.id
+   SET site.news_enabled = news.enabled, site.news_slug = news.slug;
+```
+
+A site-history installation applies its own drop, which skips the `0010`
+preflight, so it makes the same check itself:
+
+1. With the News module, confirm that `carlinacms_migrations` records
+   `@carlinacms/module-news:0003`.
 2. Run `pnpm db:generate` and review the two `DROP COLUMN` statements.
-3. Stop or fence everything that writes to the site's database, scripts
-   included, and keep it so until the drop has run. `0003` copied only the
-   rows that existed when it ran, so list the rows that would lose a
-   non-default value:
+3. Stop everything that writes to the site's database, scripts included, and
+   keep it stopped until the drop has run. With the News module, list the rows
+   that would lose a non-default value:
 
    ```sql
    SELECT site.id, site.news_enabled, site.news_slug
@@ -610,7 +616,8 @@ to check: it generates the drop in step 2 and applies it in step 4.
       AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
    ```
 
-   Copy each row it returns with the statement above, until it returns none.
+   Copy each row it returns with the `INSERT` transaction above, until it
+   returns none.
 4. Apply the site's own migration and add `@carlinacms/sveltekit:0010` to
    `adoptedMigrations`.
 
