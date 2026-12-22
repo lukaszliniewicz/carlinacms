@@ -7,7 +7,7 @@ import {
   inspectSiteModuleEngineSource,
   satisfiesSiteModuleEngineVersion
 } from './site-module-engine.mjs';
-import { collectSourceFiles } from './import-rewrites.mjs';
+import { collectSourceFiles, requiresKitThree } from './import-rewrites.mjs';
 import { withoutComments } from './svelte-config-migration.mjs';
 import { svelteKitMajor } from './sveltekit-major.mjs';
 
@@ -636,16 +636,6 @@ export function createProjectInspector({ packageDirectory }) {
       );
     }
 
-    const kitMajor = await svelteKitMajor(manifest, projectDirectory);
-    if (kitMajor < 3) {
-      addResult(
-        report,
-        'error',
-        'sveltekit-version',
-        `The packages need SvelteKit 3 and the site uses SvelteKit ${kitMajor}.`
-      );
-    }
-
     const installedPackages = [];
     for (const dependency of dependencies) {
       const expected = declaredVersion(
@@ -763,6 +753,21 @@ export function createProjectInspector({ packageDirectory }) {
         'release-train',
         `All CarlinaCMS packages use release ${trainVersions[0]}.`
       );
+    }
+
+    if (
+      report.releaseTrainVersion &&
+      requiresKitThree(report.releaseTrainVersion)
+    ) {
+      const kitMajor = await svelteKitMajor(manifest, projectDirectory);
+      if (kitMajor < 3) {
+        addResult(
+          report,
+          'error',
+          'sveltekit-version',
+          `Release ${report.releaseTrainVersion} needs SvelteKit 3 and the site uses SvelteKit ${kitMajor}.`
+        );
+      }
     }
 
     if (report.releaseTrainVersion) {

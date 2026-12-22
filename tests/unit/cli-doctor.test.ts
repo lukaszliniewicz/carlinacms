@@ -254,16 +254,32 @@ describe('carlinacms doctor and the migration journal', () => {
 
 describe('carlinacms doctor and the SvelteKit version', () => {
   it.each([
-    ['^2.70.1', 'error'],
-    ['3.5.3', undefined]
-  ])('checks a site that declares %s', async (kit, status) => {
+    ['0.14.2', '^2.70.1', undefined],
+    ['0.15.0', '^2.70.1', 'error'],
+    ['0.15.0', '3.5.3', undefined]
+  ])('checks release %s with SvelteKit %s', async (release, kit, status) => {
     const { root, target } = await minimalSite();
+    const engine = 'node_modules/@carlinacms/sveltekit/package.json';
     try {
-      const file = path.join(target, 'package.json');
-      const manifest = JSON.parse(await readFile(file, 'utf8'));
-      manifest.devDependencies = { '@sveltejs/kit': kit };
-      await writeFile(file, `${JSON.stringify(manifest)}\n`);
+      for (const [file, change] of [
+        [engine, { version: release }],
+        [
+          'package.json',
+          {
+            dependencies: { '@carlinacms/sveltekit': release },
+            devDependencies: { '@sveltejs/kit': kit }
+          }
+        ]
+      ] as const) {
+        const manifestPath = path.join(target, file);
+        const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+        await writeFile(
+          manifestPath,
+          `${JSON.stringify({ ...manifest, ...change })}\n`
+        );
+      }
       const { report } = await doctorReport(target);
+      expect(report.releaseTrainVersion).toBe(release);
       const check = report.checks.find(
         (entry: { code: string }) => entry.code === 'sveltekit-version'
       );
