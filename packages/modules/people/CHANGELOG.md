@@ -1,5 +1,49 @@
 # @carlinacms/module-people
 
+## 0.14.0
+
+### Minor Changes
+
+- [#83](https://github.com/lukaszliniewicz/carlinacms/pull/83) [`1d71860`](https://github.com/lukaszliniewicz/carlinacms/commit/1d718604d4f5a146b2b41316a7790f771b33d3e3) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages' components no longer use syntax that Svelte 5.62 deprecates, so
+  a site on Svelte 5.62 or later compiles them without warnings: `class:`
+  directives became `class` objects and arrays, `{@const}` tags became
+  declaration tags with `$derived`, and actions became attachments. The CLI
+  template and its recipes follow, and new sites start on Svelte 5.63.0.
+  
+  `@carlinacms/sveltekit/forms` exports `enhanceForm`, SvelteKit's `enhance` as
+  an attachment: `<form method="POST" {@attach enhanceForm(submit)}>`, with the
+  same submit callback `use:enhance` takes. Every admin and module form uses it.
+  
+  Site work: the packages need Svelte 5.60.2 or later (the peer range was
+  `^5.56.5`). A site's own components keep compiling on any Svelte 5 version
+  from 5.60.2; the upgrade guide says how to move them off the deprecated
+  syntax before the site moves to Svelte 5.62 or later.
+  
+  Migration: None.
+
+- [#87](https://github.com/lukaszliniewicz/carlinacms/pull/87) [`40d268e`](https://github.com/lukaszliniewicz/carlinacms/commit/40d268ed8c278fb996ba7fc2a332f112984dacf2) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages support SvelteKit 2.70.1 and SvelteKit 3. Each peer dependency on
+  `@sveltejs/kit` reads `^2.70.1 || ^3`, so a site on either major installs
+  without a peer warning and runs the same package source. The reference site
+  builds and verifies on SvelteKit 3.5.3 with adapter-node 6.0.7, which exercises
+  the upper bound in this repository.
+  
+  Forms that use `enhanceForm` apply the action result to the page they were
+  submitted from, so a panel or language view stays open when the page address
+  carries the state it shows. SvelteKit 3 otherwise navigates to the action
+  result's own address after a save.
+  
+  Site work: None. A site moves to SvelteKit 3 when it chooses; the steps follow
+  in the upgrade guide.
+  
+  Migration: None.
+
+### Patch Changes
+
+- Updated dependencies [[`327e0cd`](https://github.com/lukaszliniewicz/carlinacms/commit/327e0cda9fe02202c91ac0dd69e8a5e08d18e9e3), [`8028465`](https://github.com/lukaszliniewicz/carlinacms/commit/8028465bb2af2d549d2edc861090f86f792288d7), [`9b6ed3d`](https://github.com/lukaszliniewicz/carlinacms/commit/9b6ed3d9b45922aa2bb093a79aa322799c860b31), [`3395673`](https://github.com/lukaszliniewicz/carlinacms/commit/33956732085f17535ee9949c66edf8099c5b0b12), [`1d71860`](https://github.com/lukaszliniewicz/carlinacms/commit/1d718604d4f5a146b2b41316a7790f771b33d3e3), [`40d268e`](https://github.com/lukaszliniewicz/carlinacms/commit/40d268ed8c278fb996ba7fc2a332f112984dacf2), [`2111069`](https://github.com/lukaszliniewicz/carlinacms/commit/211106956f451a936c07ddaad2ee49c814d45015)]:
+  - @carlinacms/sveltekit@0.14.0
+  - @carlinacms/core@0.14.0
+  - @carlinacms/agent@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes

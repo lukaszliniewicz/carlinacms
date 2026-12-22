@@ -1,5 +1,188 @@
 # @carlinacms/sveltekit
 
+## 0.14.0
+
+### Minor Changes
+
+- [#84](https://github.com/lukaszliniewicz/carlinacms/pull/84) [`327e0cd`](https://github.com/lukaszliniewicz/carlinacms/commit/327e0cda9fe02202c91ac0dd69e8a5e08d18e9e3) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - `site_configuration` holds only the core settings. News keeps its enabled
+  flag and address in its own `news_configuration` row, which
+  `@carlinacms/module-news:0002` created and `0003` filled from the legacy
+  columns. A site row added after `0003`, such as the seed's site row on a
+  fresh schema, has no News row and reads as the defaults until the News
+  settings are saved. Since 0.13.0 nothing writes the legacy columns.
+  
+  `@carlinacms/sveltekit:0010` drops `site_configuration.news_enabled` and
+  `site_configuration.news_slug`. Where `news_configuration` exists, its
+  preflight accepts a row without a News row when it still holds the defaults
+  (enabled, `news`), because a missing News row reads as those defaults. It
+  refuses only non-default values that never reached `news_configuration`, and
+  the message names `@carlinacms/module-news:0003` when that is pending and
+  otherwise says to copy the row's `news_enabled` and `news_slug` into
+  `news_configuration`, as the upgrade guide shows, then retry. It
+  does not compare the legacy values with the News row, which may be newer. Its
+  postflight requires both columns to be absent. Its rollback restores them with
+  their original types and defaults and copies `enabled` and `slug` back from
+  the News row.
+  
+  Admin site-configuration and language responses no longer carry
+  `legacyModuleEnabled` and `legacyModuleSlug`: `set_primary_locale` over MCP
+  returned the whole `site_configuration` row, so its success payload loses both
+  compatibility fields.
+  
+  Site work: raise the SvelteKit schema version from 10 to 11 in
+  `carlinacms.schema.json` and in `package.json`. An installation whose package
+  migrations run through `carlinacms migrate` applies `0010` with it, from a
+  restore-checked backup. A site-history installation applies or adopts
+  `@carlinacms/module-news:0003` before it generates the same two drops in its
+  own Drizzle journal, applies them, and adds
+  `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The code that starts
+  after the migration is 0.14 or later: 0.14 works with the columns present or
+  absent, so switching the code first is also safe, and 0.13 must never run
+  against the dropped columns. Returning to 0.13.0 code needs the migration
+  rolled back through the guarded CLI, or the backup taken before it, because
+  0.13.0 declares both columns and selects the whole `site_configuration` row.
+  
+  Migration: `@carlinacms/sveltekit:0010` drops
+  `site_configuration.news_enabled` and `site_configuration.news_slug`. Apply
+  `@carlinacms/module-news:0003` first on a site that has the News module and has
+  not recorded it. Its rollback restores both columns and their values from
+  `news_configuration`.
+
+- [#85](https://github.com/lukaszliniewicz/carlinacms/pull/85) [`8028465`](https://github.com/lukaszliniewicz/carlinacms/commit/8028465bb2af2d549d2edc861090f86f792288d7) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The package source now compiles under SvelteKit 2 and 3, so a site can move to
+  SvelteKit 3 without a package upgrade changing the packages' behaviour.
+  `@carlinacms/sveltekit/kit-compat` exports `cmsPath`, which resolves an internal
+  path as `resolve` does, and every package component uses it for its internal
+  links. `@carlinacms/sveltekit/server/kit-compat` exports `redirectExternal` for
+  redirects to another origin, used by the hosted checkout hand-off.
+  
+  The SEO helpers no longer import `$env/dynamic/public`. `absoluteUrl`,
+  `resolveSeo`, `structuredData` and `resolveSeoPresentation` require the site's
+  canonical origin, and `SeoHead` takes it as `siteUrl` or uses the request's
+  origin. Server code reads `PUBLIC_SITE_URL`, or the development origin when it
+  is unset, so robots and sitemap output keep today's URLs.
+  
+  Site work: robots, sitemap and `SeoHead` keep working on a server that has
+  `PUBLIC_SITE_URL` or `ORIGIN` in its process environment, where adapter-node
+  reads them in production; `SeoHead` otherwise uses the request origin. A
+  static-tier site,
+  or a build that keeps `PUBLIC_SITE_URL` only in a `.env` file, passes it to
+  `handleRobotsTxt` and `handleSitemapXml`, as the template does. A site whose
+  `PUBLIC_SITE_URL` differs from the address it answers on passes `siteUrl` to
+  `SeoHead`, so canonical URLs match the sitemap. A site that calls
+  `absoluteUrl`, `resolveSeo`, `structuredData` or `resolveSeoPresentation`
+  directly passes its origin, which its type check will point out. A Booking
+  `handoffTarget` must return a site path starting with a single `/`.
+  
+  Migration: None.
+
+- [#89](https://github.com/lukaszliniewicz/carlinacms/pull/89) [`3395673`](https://github.com/lukaszliniewicz/carlinacms/commit/33956732085f17535ee9949c66edf8099c5b0b12) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The interface messages gain the public chrome labels a site needs in every
+  language: `skipToContent`, `footerNavigation`, and `themeUseLight`,
+  `themeUseDark` and `themeUseSystem` for the theme toggle, with English and
+  German text. `themeToggleLabels(messages)` from
+  `@carlinacms/sveltekit/i18n/messages` gives `ThemeToggle` its labels, and the
+  engine's `SiteHeader` uses it. `ThemeToggle` titles its button with the label
+  when no titles are given, so a translated label no longer carries an English
+  suffix.
+  
+  `setContentRendererMessages(() => data.messages)` from
+  `@carlinacms/sveltekit/content/content-renderer-labels` gives every
+  `ContentRenderer` below it the media viewer, code block and diagram labels of
+  the page's language, so a body rendered through `EditableRichText` now
+  follows it too. A label passed to `ContentRenderer` replaces only its own
+  field; the others keep the page's language.
+  
+  Sites created from the CLI template label their header, skip link and theme
+  toggle from the page's messages, and their locale layout calls
+  `setContentRendererMessages`.
+  
+  A stored message catalogue that lacks a key the engine added later takes the
+  built-in text for that key instead of failing the page, as module messages
+  already did. A key with no text anywhere still refuses.
+  
+  Site work: pass `messages` to the site's header and footer and use these keys
+  for the landmarks, the skip link and the theme toggle; call
+  `setContentRendererMessages` in the locale layout; run `pnpm db:seed` so the
+  new labels appear among the language's messages in the admin. The upgrade
+  guide shows each step.
+  
+  Migration: None.
+
+- [#83](https://github.com/lukaszliniewicz/carlinacms/pull/83) [`1d71860`](https://github.com/lukaszliniewicz/carlinacms/commit/1d718604d4f5a146b2b41316a7790f771b33d3e3) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages' components no longer use syntax that Svelte 5.62 deprecates, so
+  a site on Svelte 5.62 or later compiles them without warnings: `class:`
+  directives became `class` objects and arrays, `{@const}` tags became
+  declaration tags with `$derived`, and actions became attachments. The CLI
+  template and its recipes follow, and new sites start on Svelte 5.63.0.
+  
+  `@carlinacms/sveltekit/forms` exports `enhanceForm`, SvelteKit's `enhance` as
+  an attachment: `<form method="POST" {@attach enhanceForm(submit)}>`, with the
+  same submit callback `use:enhance` takes. Every admin and module form uses it.
+  
+  Site work: the packages need Svelte 5.60.2 or later (the peer range was
+  `^5.56.5`). A site's own components keep compiling on any Svelte 5 version
+  from 5.60.2; the upgrade guide says how to move them off the deprecated
+  syntax before the site moves to Svelte 5.62 or later.
+  
+  Migration: None.
+
+- [#87](https://github.com/lukaszliniewicz/carlinacms/pull/87) [`40d268e`](https://github.com/lukaszliniewicz/carlinacms/commit/40d268ed8c278fb996ba7fc2a332f112984dacf2) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The packages support SvelteKit 2.70.1 and SvelteKit 3. Each peer dependency on
+  `@sveltejs/kit` reads `^2.70.1 || ^3`, so a site on either major installs
+  without a peer warning and runs the same package source. The reference site
+  builds and verifies on SvelteKit 3.5.3 with adapter-node 6.0.7, which exercises
+  the upper bound in this repository.
+  
+  Forms that use `enhanceForm` apply the action result to the page they were
+  submitted from, so a panel or language view stays open when the page address
+  carries the state it shows. SvelteKit 3 otherwise navigates to the action
+  result's own address after a save.
+  
+  Site work: None. A site moves to SvelteKit 3 when it chooses; the steps follow
+  in the upgrade guide.
+  
+  Migration: None.
+
+### Patch Changes
+
+- [#86](https://github.com/lukaszliniewicz/carlinacms/pull/86) [`9b6ed3d`](https://github.com/lukaszliniewicz/carlinacms/commit/9b6ed3d9b45922aa2bb093a79aa322799c860b31) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The rich-text editor installs one copy of `prosemirror-model`. Two copies
+  break ProseMirror's `instanceof` checks and node identity, and a bundle
+  carrying both contains the error "Called contentMatchAt on a node with invalid
+  content" twice. The editor's schema now comes from an engine module instead of
+  `prosemirror-schema-basic`, whose caret range could resolve to a different
+  version than the engine's, and `@carlinacms/sveltekit` declares
+  `prosemirror-model` with the caret range the other ProseMirror packages use, so
+  they converge on one version.
+  
+  Migration: None.
+
+- [#88](https://github.com/lukaszliniewicz/carlinacms/pull/88) [`2111069`](https://github.com/lukaszliniewicz/carlinacms/commit/211106956f451a936c07ddaad2ee49c814d45015) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The CLI template builds on SvelteKit 3.5.3 with adapter-node 6.0.7 and
+  adapter-static 4: its configuration lives in `vite.config.ts`, its imports use
+  `#lib`, `PUBLIC_SITE_URL` comes from `$app/env/public` declared with
+  `defineEnvVars`, and it declares `@opentelemetry/api`. Its recipes and presets
+  follow. A packed starter still builds on SvelteKit 2.70.1 in a verifier
+  variant, so both majors in the peer range are proven.
+  
+  `carlinacms upgrade` moves a SvelteKit 3 site's `svelte.config.js` options into
+  the `sveltekit({...})` call of `vite.config.ts` and removes the file. It
+  refuses a configuration it cannot move mechanically, and leaves a SvelteKit 2
+  site's configuration alone; it reads the major from a declared range only
+  when the range admits one major, and otherwise from the installed copy.
+  The profile mounts now import `#lib`, so `carlinacms profile sync` holds a
+  mount back until the site's `package.json` maps `#lib/*`, and checks that the
+  site modules it imports exist through either prefix. A mount that imports a
+  SvelteKit 3 module such as `$app/env/public` waits until the site runs
+  SvelteKit 3, and one that imports an environment variable waits until the
+  site's `src/env.ts` declares it. When `upgrade` both rewrites imports in `svelte.config.js` or
+  `vite.config.ts` and moves the configuration, the move keeps the rewrites.
+  
+  `createSiteHandle` reads the query string only outside prerendering, so a
+  static tier build with a database configured prerenders instead of failing on
+  `event.url.searchParams`.
+  
+  Site work: follow "SvelteKit 3 (0.14.0)" in `docs/guides/upgrade-site.md`.
+  
+  Migration: None.
+- Updated dependencies [[`3395673`](https://github.com/lukaszliniewicz/carlinacms/commit/33956732085f17535ee9949c66edf8099c5b0b12)]:
+  - @carlinacms/core@0.14.0
+
 ## 0.13.1
 
 ### Patch Changes

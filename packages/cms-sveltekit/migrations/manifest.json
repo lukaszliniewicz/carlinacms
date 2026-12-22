@@ -338,7 +338,7 @@
     },
     {
       "id": "@carlinacms/sveltekit:0010",
-      "introducedIn": "0.13.1",
+      "introducedIn": "0.14.0",
       "checksum": "ba419f9a70665b4d3506cb910cab5f856ccde7c27aa37936ac506bf129c2a905",
       "file": "migrations/0010-drop-legacy-news-columns.sql",
       "dependsOn": [
