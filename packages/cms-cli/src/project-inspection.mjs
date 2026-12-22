@@ -7,6 +7,7 @@ import {
   inspectSiteModuleEngineSource,
   satisfiesSiteModuleEngineVersion
 } from './site-module-engine.mjs';
+import { collectSourceFiles } from './import-rewrites.mjs';
 import { withoutComments } from './svelte-config-migration.mjs';
 
 const CARLINA_SCOPE = '@carlinacms/';
@@ -109,12 +110,27 @@ async function codeOf(projectDirectory, files) {
   return sources.join('\n');
 }
 
+/** Whether any source file of the site mentions `createSiteHandle`. */
+async function mentionsSiteHandle(projectDirectory) {
+  const source = path.join(projectDirectory, 'src');
+  if (!(await pathExists(source))) return false;
+  for (const file of await collectSourceFiles(source)) {
+    const relative = path.relative(projectDirectory, file);
+    if (
+      /\bcreateSiteHandle\b/u.test(await codeOf(projectDirectory, [relative]))
+    )
+      return true;
+  }
+  return false;
+}
+
 /**
  * Whether the hooks export `createSiteHandle(...)` as the handle, alone or
- * first in `sequence()`. `unclear` when they use it in another way or take the
- * handle from another module, where this source check cannot follow it.
+ * first in `sequence()`. `unclear` when the site uses it in another way, which
+ * this source check cannot follow, and `absent` only when no source file
+ * mentions it: that is an error, and an error stops migrations.
  */
-function siteHandlePosition(hooks) {
+async function siteHandlePosition(projectDirectory, hooks) {
   const names = [
     ...hooks.matchAll(
       /\bconst\s+(\w+)\s*(?::[^=]+)?=\s*createSiteHandle\s*\(/gu
@@ -129,10 +145,7 @@ function siteHandlePosition(hooks) {
     'u'
   );
   if (exported.test(hooks)) return 'first';
-  const reexported = /\bexport\s*(?:\*|\{[^}]*\bhandle\b[^}]*\})/u.test(hooks);
-  return reexported || /\bcreateSiteHandle\b/u.test(hooks)
-    ? 'unclear'
-    : 'absent';
+  return (await mentionsSiteHandle(projectDirectory)) ? 'unclear' : 'absent';
 }
 
 /**
@@ -153,18 +166,20 @@ async function inspectCrossSiteCheck(projectDirectory, report) {
     'src/hooks.server/index.ts',
     'src/hooks.server/index.js'
   ]);
-  // Any mention counts, so an alias, a spread or a shorthand is not missed.
+  // Any mention counts, so an alias, a spread, a shorthand or a list kept in a
+  // variable is not missed.
   const switchedOff =
     /\bcarlinaCmsCsrf\b/u.test(configuration) ||
-    /\btrustedOrigins\b[^;]*?(['"`])\*\1/u.test(configuration) ||
+    (/\btrustedOrigins\b/u.test(configuration) &&
+      /(['"`])\*\1/u.test(configuration)) ||
     /\bcheckOrigin\s*:\s*false\b/u.test(configuration);
-  const handle = siteHandlePosition(hooks);
+  const handle = await siteHandlePosition(projectDirectory, hooks);
   if (switchedOff && handle === 'absent') {
     addResult(
       report,
       'error',
       'cross-site-check',
-      "SvelteKit's cross-site request check is switched off and src/hooks.server does not call createSiteHandle, which would replace it, so any other site can submit this site's forms. Export the handle from createSiteHandle, or remove the csrf option."
+      "SvelteKit's cross-site request check is switched off and the site does not use createSiteHandle, which would replace it, so any other site can submit this site's forms. Export the handle from createSiteHandle, or remove the csrf option."
     );
   } else if (switchedOff && handle === 'unclear') {
     addResult(

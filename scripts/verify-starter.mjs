@@ -536,7 +536,12 @@ async function verifyCrossSiteCheck(origin) {
   const wrong = Object.entries(answers).filter(
     ([name, answer]) => answer.refused !== mustRefuse.includes(name)
   );
-  if (wrong.length || answers.bearerDelete.status !== 405) {
+  if (
+    wrong.length ||
+    // The OAuth provider's own answer to the invalid grant, not just any other.
+    answers.tokenRequest.status !== 400 ||
+    answers.bearerDelete.status !== 405
+  ) {
     throw new Error(
       `The cross-site request check answered unexpectedly: ${JSON.stringify(answers)}.`
     );

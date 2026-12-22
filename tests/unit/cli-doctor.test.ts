@@ -318,6 +318,13 @@ export const handle = createSiteHandle({ auth, building });
     expect(check).toMatchObject({ status: 'error' });
   });
 
+  it('sees a wildcard kept in a variable', async () => {
+    const { check } = await crossSiteCheck({
+      'vite.config.ts': `const origins = ['*'];\n${config('csrf: { trustedOrigins: origins }')}`
+    });
+    expect(check).toMatchObject({ status: 'error' });
+  });
+
   it.each([
     handle,
     'export const handle: Handle = createSiteHandle({ auth, building });\n',
@@ -334,13 +341,15 @@ export const handle = createSiteHandle({ auth, building });
   it.each([
     'export const handle = sequence(shop, createSiteHandle({ auth }));\n',
     'const site = createSiteHandle({ auth });\nexport const handle = (input) => shop(input) ?? site(input);\n',
-    "export { handle } from '#lib/site/server/handle.ts';\n"
+    "export { handle } from '#lib/site/handle.ts';\n",
+    "import { siteHandle } from '#lib/site/handle.ts';\nexport const handle = siteHandle();\n"
   ])(
     'warns when something may answer before the site handle',
     async (hooks) => {
       const { code, check } = await crossSiteCheck({
         'vite.config.ts': config('csrf: carlinaCmsCsrf'),
-        'src/hooks.server.ts': hooks
+        'src/hooks.server.ts': hooks,
+        'src/lib/site/handle.ts': handle
       });
       expect(check).toMatchObject({ status: 'warning' });
       expect(check.message).toContain('sequence()');

@@ -494,11 +494,11 @@ SvelteKit refuses a form request whose `Origin` is not the site's own, before
 any hook runs. An OAuth client sends its token request as a form without an
 `Origin`, so on every release before 0.14.1 an agent could register and get the
 editor's consent but never receive a token. `createSiteHandle` now applies the
-check itself, with two exceptions that never depend on the browser's cookies:
+check itself, with two exceptions for requests that carry no cookies:
 
 - `POST` to `/api/auth/oauth2/token` and `/api/auth/oauth2/revoke`;
-- a request with an `Authorization: Bearer` credential and no cookies, such as
-  an agent's media upload.
+- a request with an `Authorization: Bearer` credential, such as an agent's
+  media upload.
 
 SvelteKit's own check runs first, so switch it off in the SvelteKit options:
 

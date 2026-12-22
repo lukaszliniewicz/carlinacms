@@ -78,10 +78,10 @@ made the call.
 
 An agent sends no `Origin` header, and SvelteKit refuses a form request without
 one. The site handle therefore replaces SvelteKit's check (`carlinaCmsCsrf` in
-the SvelteKit options) and lets through the OAuth token and revocation requests
-and any request with an `Authorization: Bearer` credential and no cookies, an
-OAuth access token or an app password. Every other form request needs the site's own
-`Origin`, and so does a request without a content type.
+the SvelteKit options) and, when a request carries no cookies, lets through the
+OAuth token and revocation endpoints and any `Authorization: Bearer`
+credential, an OAuth access token or an app password. Every other form request
+needs the site's own `Origin`, and so does a request without a content type.
 
 The exceptions cover only what a browser cannot be made to send, or what gains
 nothing from the browser that sends it. `Basic` credentials are not among them,

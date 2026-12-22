@@ -133,8 +133,8 @@ describe('the cross-site request check', () => {
       const headers = { 'content-type': form };
       expect(refusal({ path, headers })).toBeUndefined();
       expect(
-        refusal({ path, headers: { ...headers, cookie: 'proxy=1' } })
-      ).toBeUndefined();
+        refusal({ path, headers: { ...headers, cookie: 'session=1' } })?.status
+      ).toBe(403);
       expect(refusal({ path, headers, method: 'DELETE' })?.status).toBe(403);
       expect(refusal({ path: `${path}/`, headers })?.status).toBe(403);
       expect(refusal({ path: `/en${path}`, headers })?.status).toBe(403);
