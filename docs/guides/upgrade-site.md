@@ -586,10 +586,11 @@ row, and the drop would then discard the legacy values. The preflight does not c
 legacy values with the News row.
 
 A site-history installation applies its own drop, which skips that preflight,
-so it runs the same check itself. It applies or adopts
-`@carlinacms/module-news:0003` first; `0003` copies only the rows that exist
-when it runs, so it then lists the site rows that would lose a non-default
-value:
+so one with the News module runs the same check itself. It applies or adopts
+`@carlinacms/module-news:0003` first, on its own if `0010` is also pending:
+`--ids @carlinacms/module-news:0003` limits `carlinacms migrate plan` to it.
+`0003` copies only the rows that exist when it runs, so the site then lists
+the rows that would lose a non-default value:
 
 ```sql
 SELECT site.id, site.news_enabled, site.news_slug
@@ -600,9 +601,10 @@ SELECT site.id, site.news_enabled, site.news_slug
    AND NOT (site.news_enabled = 1 AND site.news_slug = 'news');
 ```
 
-It copies each row the query returns with the statement above, runs the query
-again until it returns nothing, and only then runs `pnpm db:generate`, reviews
-the two `DROP COLUMN` statements, applies its own migration, and adds
+It copies each row the query returns with the statement above and runs the
+query again until it returns nothing. A site without the News module has
+nothing to check. Either then runs `pnpm db:generate`, reviews the two
+`DROP COLUMN` statements, applies its own migration, and adds
 `@carlinacms/sveltekit:0010` to `adoptedMigrations`. The reference site's
 generated migration is `0012_glossy_sprite.sql`.
 
