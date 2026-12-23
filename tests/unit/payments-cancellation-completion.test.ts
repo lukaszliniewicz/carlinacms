@@ -203,6 +203,19 @@ describe('Payments cancellation completion port', () => {
       });
     });
 
+    it('counts from now for a refund that is paid during the review', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', { state: 'processing' })
+      ]);
+      executeRefund.mockResolvedValue({ ok: true });
+      const before = Date.now();
+      const result = await review();
+      expect(result).toMatchObject({ ok: true, pending: false });
+      expect(
+        Date.parse((result.ok && result.paidAt) || '')
+      ).toBeGreaterThanOrEqual(before);
+    });
+
     it.each(['unavailable', 'conflict'] as const)(
       'keeps the known facts with a %s answer',
       async (code) => {

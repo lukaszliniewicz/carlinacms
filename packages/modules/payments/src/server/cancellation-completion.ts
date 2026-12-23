@@ -67,6 +67,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
         bindings: request.bindings,
         correlationId: request.correlationId
       };
+      let failed = false;
       try {
         const result =
           await collectionResolution.resolveCollection(stopRequest);
@@ -87,7 +88,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
         // decides the outcome only once every other refund has ended, and is
         // reported with any earlier answer.
         let pending = false;
-        let failed = prepared.ownRefunds.some(
+        failed = prepared.ownRefunds.some(
           ({ state }) => state === 'failed' || state === 'cancelled'
         );
         for (const refund of prepared.ownRefunds) {
@@ -121,7 +122,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
         if ('code' in finished) return fail(finished.code);
         return Object.freeze({ ok: true, proof: finished.proof });
       } catch {
-        return fail('unavailable');
+        return fail('unavailable', failed);
       }
     },
     async reviewRefunds(
