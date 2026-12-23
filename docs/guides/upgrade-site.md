@@ -835,6 +835,20 @@ shows the instructions: without either, the guest lands back on the payment
 page with nothing new to read. Scripts and tests that post to the route without
 a browser's `Sec-Fetch-Mode: navigate` get the same status codes as before.
 
+## One `prosemirror-model` (0.15.1)
+
+The rich-text editor needs exactly one copy of `prosemirror-model`. The site
+template pinned it to 1.25.13, and `prosemirror-transform` 1.13.1 needs 1.26, so
+a site created after that release, or one that updates its ProseMirror packages,
+installs both. In `package.json`, declare the range the packages use:
+
+```json
+"prosemirror-model": "^1.25.13"
+```
+
+Then run `pnpm install` and `pnpm dedupe`. `pnpm why prosemirror-model` must
+report a single version.
+
 ## Migration review
 
 For a release with package migrations:
