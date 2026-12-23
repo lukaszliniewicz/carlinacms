@@ -95,7 +95,7 @@ export function createPaymentProviderRouter(options: {
       if (!refund || refund.settlementId !== input.settlementId)
         return conflict();
       const adapter = adaptersByKey.get(refund.providerKey);
-      if (!adapter) return conflict();
+      if (!adapter) return Object.freeze({ ok: false, code: 'no-provider' });
       if (!adapter.refundExecution) {
         return Object.freeze({ ok: false, code: 'unavailable' });
       }

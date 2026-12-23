@@ -31,6 +31,12 @@ import {
   BOOKING_CANCELLATION_HANDLER_KEY
 } from '@carlinacms/module-booking/server/cancellation-delivery';
 import { createBookingCancellationService } from '@carlinacms/module-booking/server/cancellation-requests';
+import {
+  BOOKING_REFUND_FAILED_ACTION,
+  BOOKING_REFUND_NOTICE_HANDLER_KEY,
+  BOOKING_REFUND_REVIEW_HANDLER_KEY,
+  createBookingRefundReviewHandlerRegistry
+} from '@carlinacms/module-booking/server/cancellation-refund-review';
 import { createBookingPaymentSettlementConsumer } from '@carlinacms/module-booking/server/payment-domain';
 import type { createBookingPaymentRepository } from '@carlinacms/module-booking/server/payment-repository';
 import type { createBookingAdminService } from '@carlinacms/module-booking/server/service';
@@ -45,6 +51,7 @@ import { createPaymentsCancellationCompletionProvider } from '@carlinacms/module
 import { createPaymentsCollectionResolutionProvider } from '@carlinacms/module-payments/server/collection-resolution';
 import { createPaymentsCollectionStopProvider } from '@carlinacms/module-payments/server/collection-stop';
 import { createPaymentsRefundCompletionService } from '@carlinacms/module-payments/server/refund-completion';
+import { createPaymentsRefundFailureService } from '@carlinacms/module-payments/server/refund-failure';
 import { createPaymentsRefundDispatchService } from '@carlinacms/module-payments/server/refund-dispatch';
 import { createPaymentsRepository } from '@carlinacms/module-payments/server/repository';
 import { createPaymentsService } from '@carlinacms/module-payments/server/service';
@@ -52,9 +59,10 @@ import {
   auditEvents,
   durableOutboxJobs
 } from '@carlinacms/sveltekit/server/db/schema/core';
-import type {
-  DurableOutboxJob,
-  DurableWorkHandlerContext
+import {
+  DurableWorkDeferral,
+  type DurableOutboxJob,
+  type DurableWorkHandlerContext
 } from '@carlinacms/sveltekit/server/durable-work';
 
 type Fixture = {
@@ -413,6 +421,11 @@ export async function verifyBookingCancellationCompletion(options: {
     repository,
     systemActorId: actor.systemActorId
   });
+  const refundFailure = createPaymentsRefundFailureService({
+    repository,
+    systemActorId: actor.systemActorId
+  });
+  let bankAnswer: 'paid' | 'pending' | 'returned' = 'paid';
   let executionAvailable = false;
   let executionCalls = 0;
   const refundExecution: PaymentRefundExecutionContract = Object.freeze({
@@ -441,18 +454,38 @@ export async function verifyBookingCancellationCompletion(options: {
           ok: false,
           code: claim.code === 'unavailable' ? 'unavailable' : 'conflict'
         };
-      const completed = await completion.completeRefund({
+      if (bankAnswer === 'pending') return { ok: false, code: 'pending' };
+      const evidence = {
         refundId: refund.id,
         settlementId: refund.settlementId,
         providerKey: refund.providerKey,
         providerRefundReference: `cancellation-refund:${refund.id}`,
         amountMinor: refund.amountMinor,
         currency: refund.currency,
-        evidenceHash: digest(
-          `cancellation-refund:${refund.id}:${refund.settlementId}`
-        ),
-        requestId: `cancellation-refund-complete:${refund.id}`,
         correlationId: input.correlationId
+      };
+      const completionRequestId = `cancellation-refund-complete:${refund.id}`;
+      const completionEvidenceHash = digest(
+        `cancellation-refund:${refund.id}:${refund.settlementId}`
+      );
+      if (bankAnswer === 'returned') {
+        accepted(
+          await refundFailure.failRefund({
+            ...evidence,
+            outcome: 'failed',
+            evidenceHash: digest(`cancellation-refund-returned:${refund.id}`),
+            completionRequestId,
+            completionEvidenceHash,
+            requestId: `cancellation-refund-returned:${refund.id}`
+          }),
+          'ledger takes the returned refund back'
+        );
+        return { ok: false, code: 'failed' };
+      }
+      const completed = await completion.completeRefund({
+        ...evidence,
+        evidenceHash: completionEvidenceHash,
+        requestId: completionRequestId
       });
       return completed.ok
         ? { ok: true }
@@ -659,6 +692,48 @@ export async function verifyBookingCancellationCompletion(options: {
   await assertBookingStillConfirmed('refund unavailable');
 
   executionAvailable = true;
+  bankAnswer = 'pending';
+  assert.deepEqual(
+    await service.advanceCancellation(requested.id),
+    {
+      ok: false,
+      code: 'refund-pending',
+      requestedAt: requested.requestedAt
+    },
+    'a refund the bank has not finished is no outage'
+  );
+  await assertBookingStillConfirmed('refund pending');
+  const oneRefusedService = createBookingCancellationService({
+    database: bookingDatabase,
+    collectionStop: stop,
+    collectionResolution: resolution,
+    cancellationCompletion: {
+      ...financial,
+      completeCancellation: async () => ({
+        ok: false,
+        code: 'refund-pending',
+        refundFailed: true
+      })
+    },
+    refundReview: true
+  });
+  for (let round = 0; round < 2; round += 1)
+    assert.equal(
+      (await oneRefusedService.advanceCancellation(requested.id)).ok,
+      false
+    );
+  const earlyReview = eq(
+    durableOutboxJobs.deduplicationKey,
+    `booking:refund-review:${requested.id}`
+  );
+  assert.equal(
+    (await bookingDatabase.select().from(durableOutboxJobs).where(earlyReview))
+      .length,
+    1,
+    'a refused refund is reviewed while another is still under way'
+  );
+  await bookingDatabase.delete(durableOutboxJobs).where(earlyReview);
+  bankAnswer = 'paid';
   let lostAcknowledgement = false;
   const financialLostAck: PaymentCancellationCompletionContract = Object.freeze(
     {
@@ -761,7 +836,8 @@ export async function verifyBookingCancellationCompletion(options: {
       internalLocale: 'en',
       messageIdDomain: 'example.test',
       retentionDays: 30
-    }
+    },
+    refundReview: true
   });
   const corruptHash =
     guestEvidence.snapshotHash === 'f'.repeat(64)
@@ -1070,6 +1146,100 @@ export async function verifyBookingCancellationCompletion(options: {
     ).length,
     1
   );
+
+  // The bank returns the refund after the cancellation was completed.
+  const sent: { readonly subject: string; readonly text: string }[] = [];
+  const refundReview = createBookingRefundReviewHandlerRegistry({
+    database: bookingDatabase,
+    cancellationCompletion: financial,
+    communication: {
+      internalRecipient: 'reception@example.test',
+      internalLocale: 'en',
+      messageIdDomain: 'example.test',
+      retentionDays: 30
+    },
+    mailDelivery: {
+      async sendTransactional(request) {
+        sent.push(request);
+        return { acceptedAt: new Date() };
+      }
+    }
+  });
+  const queuedJobs = async (key: string) =>
+    bookingDatabase
+      .select()
+      .from(durableOutboxJobs)
+      .where(eq(durableOutboxJobs.deduplicationKey, key));
+  const runQueued = async (key: string, handlerKey: string) => {
+    const jobs = await queuedJobs(key);
+    assert.equal(jobs.length, 1, `${key}: one queued job`);
+    return refundReview[handlerKey]!({
+      job: {
+        ...jobs[0]!,
+        status: 'processing',
+        leaseOwner: 'completion-proof',
+        leaseToken: randomUUID(),
+        leaseExpiresAt: new Date(Date.now() + 60_000)
+      } as DurableOutboxJob,
+      renewLease: async () => undefined
+    });
+  };
+  const reviewKey = `booking:refund-review:${requested.id}`;
+  assert.ok(
+    (await runQueued(reviewKey, BOOKING_REFUND_REVIEW_HANDLER_KEY)) instanceof
+      DurableWorkDeferral,
+    'a paid refund stays watched'
+  );
+  const [paidRefund] = await refundRows();
+  assert.equal(paidRefund?.state, 'succeeded');
+  bankAnswer = 'returned';
+  for (let round = 0; round < 2; round += 1)
+    assert.equal(
+      await runQueued(reviewKey, BOOKING_REFUND_REVIEW_HANDLER_KEY),
+      undefined,
+      'the watch ends with the only refund returned'
+    );
+  assert.equal((await refundRows())[0]?.state, 'failed');
+  const [reversedObligation] = await paymentsDatabase
+    .select()
+    .from(paymentsObligations)
+    .where(eq(paymentsObligations.id, deposit.obligationId))
+    .limit(1);
+  assert.equal(
+    reversedObligation?.refundedMinor,
+    0,
+    'the ledger no longer counts the returned refund'
+  );
+  assert.equal(
+    (
+      await bookingDatabase
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.entityId, requested.id),
+            eq(auditEvents.action, BOOKING_REFUND_FAILED_ACTION)
+          )
+        )
+    ).length,
+    1,
+    'a returned refund is recorded once'
+  );
+  const returnedStatus = await readCancellationStatus(reservation.id);
+  assert.ok(
+    returnedStatus.ok &&
+      returnedStatus.value?.delivery === 'refund-failed' &&
+      returnedStatus.value.failedRefund?.amountMinor === deposit.amountMinor &&
+      returnedStatus.value.request.state === 'completed'
+  );
+  await runQueued(
+    `booking:refund-failure:${paidRefund.id}`,
+    BOOKING_REFUND_NOTICE_HANDLER_KEY
+  );
+  assert.equal(sent.length, 1, 'staff get one email');
+  assert.match(sent[0]!.subject, new RegExp(reservation.id, 'u'));
+  assert.match(sent[0]!.text, /the dates are released/u);
+  bankAnswer = 'paid';
 
   // A half-refund plan reserves only half the settled capacity. An unrelated
   // positive refund would otherwise fit, so this exercises the plan fence.

@@ -43,20 +43,59 @@ export type PaymentCancellationCompletionProof = CompletionProofFields &
   );
 
 export type PaymentCancellationCompletionErrorCode =
-  'invalid-input' | 'not-found' | 'conflict' | 'unavailable';
+  | 'invalid-input'
+  | 'not-found'
+  | 'conflict'
+  | 'unavailable'
+  /** A provider accepted a refund and has not finished it; ask again later. */
+  | 'refund-pending'
+  /** A provider ended a refund without paying it; asking again cannot help. */
+  | 'refund-failed';
 
 export type PaymentCancellationCompletionResult =
   | { readonly ok: true; readonly proof: PaymentCancellationCompletionProof }
   | {
       readonly ok: false;
       readonly code: PaymentCancellationCompletionErrorCode;
+      /** A refund has failed for good, whatever the others still wait for. */
+      readonly refundFailed?: boolean;
     };
+
+/** A refund that did not reach the guest; the provider holds the money again. */
+export interface PaymentCancellationFailedRefund {
+  readonly refundId: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+}
+
+/** What the providers now say about the refunds one cancellation created. */
+export type PaymentCancellationRefundReviewResult =
+  | {
+      readonly ok: true;
+      /** At least one refund has not ended yet. */
+      readonly pending: boolean;
+      /** When the latest paid refund was paid; null if none can be returned. */
+      readonly paidAt: string | null;
+      /** A provider gave no usable answer about at least one refund. */
+      readonly unanswered: boolean;
+      /** Includes refunds the provider had first reported as paid. */
+      readonly failedRefunds: readonly PaymentCancellationFailedRefund[];
+    }
+  | { readonly ok: false; readonly code: 'invalid-input' | 'unavailable' };
 
 /** Installation-owned authority for completing an exact payment cancellation. */
 export interface PaymentCancellationCompletionContract {
   completeCancellation(
     request: PaymentCancellationCompletionRequest
   ): Promise<PaymentCancellationCompletionResult>;
+  /**
+   * Ask the providers again about the refunds of a cancellation and record
+   * what changed. A bank can return a refund weeks after it was reported as
+   * paid. A provider without this method is not watched after completion.
+   */
+  reviewRefunds?(
+    request: PaymentCollectionStopRequest
+  ): Promise<PaymentCancellationRefundReviewResult>;
 }
 
 /** Trusted server-provider seam for executing one durable refund. */
@@ -68,7 +107,16 @@ export interface PaymentRefundExecutionRequest {
 
 export type PaymentRefundExecutionResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly code: 'conflict' | 'unavailable' };
+  | {
+      readonly ok: false;
+      /**
+       * 'pending' and 'failed' are the provider's own verified answers.
+       * 'no-provider' means that nothing composed here can make or check the
+       * refund, as with money returned by a manual bank transfer.
+       */
+      readonly code:
+        'conflict' | 'unavailable' | 'pending' | 'failed' | 'no-provider';
+    };
 
 export interface PaymentRefundExecutionContract {
   executeRefund(

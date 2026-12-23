@@ -219,14 +219,22 @@ export function stripeCheckoutContribution(
       const refundExecutionContract: PaymentRefundExecutionContract = {
         async executeRefund(input: PaymentRefundExecutionRequest) {
           const result = await stripeRefundExecution.executeRefund(input);
-          if (result.ok && result.outcome === 'succeeded') return { ok: true };
-          return {
-            ok: false,
-            code:
-              !result.ok && result.error.code === 'unavailable'
-                ? 'unavailable'
-                : 'conflict'
-          };
+          if (!result.ok)
+            return {
+              ok: false,
+              code:
+                result.error.code === 'unavailable' ? 'unavailable' : 'conflict'
+            };
+          switch (result.outcome) {
+            case 'succeeded':
+              return { ok: true };
+            case 'pending':
+            case 'suspended':
+              return { ok: false, code: 'pending' };
+            case 'failed':
+            case 'cancelled':
+              return { ok: false, code: 'failed' };
+          }
         }
       };
       const refundExecution = Object.freeze(refundExecutionContract);

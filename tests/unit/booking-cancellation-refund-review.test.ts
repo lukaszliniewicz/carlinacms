@@ -1,0 +1,373 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TransactionalMailDeliveryError } from '@carlinacms/core/mail-delivery';
+import type {
+  PaymentCancellationFailedRefund,
+  PaymentCancellationRefundReviewResult
+} from '@carlinacms/domain-contracts';
+import {
+  auditEvents,
+  durableOutboxJobs
+} from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  DurableWorkDeferral,
+  type DurableOutboxJob
+} from '@carlinacms/sveltekit/server/durable-work';
+import type { BookingDatabase } from '../../packages/modules/booking/src/server/database';
+import {
+  bookingCancellationRequests,
+  bookingReservations
+} from '../../packages/modules/booking/src/server/db-schema';
+import {
+  hash,
+  type RequestRow
+} from '../../packages/modules/booking/src/server/cancellation-request-model';
+import { bookingRefundFailureNotice } from '../../packages/modules/booking/src/server/cancellation-refund-notice.text';
+import {
+  BOOKING_REFUND_NOTICE_HANDLER_KEY,
+  BOOKING_REFUND_NOTICE_TOPIC,
+  BOOKING_REFUND_REVIEW_HANDLER_KEY,
+  BOOKING_REFUND_REVIEW_TOPIC,
+  createBookingRefundReviewHandlerRegistry
+} from '../../packages/modules/booking/src/server/cancellation-refund-review';
+
+const cancellationId = '11111111-1111-4111-8111-111111111111';
+const reservationId = '22222222-2222-4222-8222-222222222222';
+const refund: PaymentCancellationFailedRefund = {
+  refundId: '33333333-3333-4333-8333-333333333333',
+  amountMinor: 20_000,
+  currency: 'PLN'
+};
+const otherRefund: PaymentCancellationFailedRefund = {
+  ...refund,
+  refundId: '44444444-4444-4444-8444-444444444444'
+};
+const completedAt = new Date('2026-12-01T10:00:00.000Z');
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const communication = {
+  internalRecipient: 'reception@example.test',
+  internalLocale: 'en',
+  messageIdDomain: 'example.test',
+  retentionDays: 30
+} as const;
+
+function requestRow(): RequestRow {
+  const bindings = [
+    {
+      obligationId: '55555555-5555-4555-8555-555555555555',
+      ownerReference: 'booking-test',
+      amountMinor: 20_000,
+      currency: 'PLN'
+    }
+  ];
+  const fields = {
+    reservationId,
+    expectedVersion: 1,
+    requestId: '66666666-6666-4666-8666-666666666666',
+    correlationId: 'booking:test',
+    actorReference: 'admin',
+    bindingsHash: hash(bindings),
+    quoteSnapshotHash: 'a'.repeat(64),
+    scheduleSnapshotHash: 'b'.repeat(64)
+  };
+  return {
+    id: cancellationId,
+    reservationId,
+    scheduleId: '77777777-7777-4777-8777-777777777777',
+    reservationVersion: 1,
+    quoteSnapshotHash: fields.quoteSnapshotHash,
+    scheduleSnapshotHash: fields.scheduleSnapshotHash,
+    bindings,
+    bindingsHash: fields.bindingsHash,
+    requestId: fields.requestId,
+    requestHash: hash(fields),
+    actorReference: 'admin',
+    correlationId: 'booking:test',
+    state: 'collection-stopped',
+    lockVersion: 2,
+    requestedAt: completedAt,
+    updatedAt: completedAt,
+    collectionStoppedAt: completedAt,
+    completedAt: null,
+    financialProof: null,
+    financialProofHash: null,
+    resolution: null
+  };
+}
+
+/** Keeps audit rows and queued jobs, which is all the review writes. */
+function fakeDatabase(recorded: readonly string[] = []) {
+  const audits: Record<string, unknown>[] = recorded.map((refundId) => ({
+    payload: { refundId }
+  }));
+  const jobs: Record<string, unknown>[] = [];
+  const rows = (table: unknown): unknown[] => {
+    if (table === bookingCancellationRequests) return [requestRow()];
+    if (table === bookingReservations)
+      return [
+        { id: reservationId, arrival: '2027-03-01', departure: '2027-03-08' }
+      ];
+    if (table === auditEvents) return audits;
+    if (table === durableOutboxJobs) return jobs.slice(-1);
+    return [{ now: '2026-12-01 10:10:00.000000' }];
+  };
+  const query = (table: unknown) => {
+    const result = Object.assign(Promise.resolve(rows(table)), {
+      where: () => query(table),
+      limit: () => query(table),
+      for: () => query(table)
+    });
+    return result;
+  };
+  const database = {
+    select: () =>
+      Object.assign(query(undefined), {
+        from: (table: unknown) => query(table)
+      }),
+    insert: (table: unknown) => ({
+      values: (value: Record<string, unknown>) => {
+        (table === auditEvents ? audits : jobs).push(value);
+        return Object.assign(Promise.resolve(), {
+          onDuplicateKeyUpdate: async () => undefined
+        });
+      }
+    }),
+    execute: async () => [[{ now: '2026-12-01 10:10:00.000000' }]],
+    transaction: async (work: (tx: unknown) => Promise<unknown>) =>
+      work(database)
+  };
+  return { database: database as unknown as BookingDatabase, audits, jobs };
+}
+
+function job(topic: string, payload: object): DurableOutboxJob {
+  return {
+    owner: 'carlinacms.booking',
+    topic,
+    payload,
+    status: 'processing',
+    leaseExpiresAt: new Date(Date.now() + MINUTE)
+  } as unknown as DurableOutboxJob;
+}
+
+const reviewJob = () =>
+  job(BOOKING_REFUND_REVIEW_TOPIC, {
+    contractVersion: 'booking-cancellation-refund-review-v1',
+    cancellationId
+  });
+const noticeJob = () =>
+  job(BOOKING_REFUND_NOTICE_TOPIC, {
+    contractVersion: 'booking-cancellation-refund-failure-notice-v1',
+    cancellationId,
+    ...refund
+  });
+
+function answer(
+  overrides: Partial<
+    Extract<PaymentCancellationRefundReviewResult, { ok: true }>
+  > = {}
+): PaymentCancellationRefundReviewResult {
+  return {
+    ok: true,
+    pending: false,
+    paidAt: completedAt.toISOString(),
+    unanswered: false,
+    failedRefunds: [],
+    ...overrides
+  };
+}
+
+function setup(
+  options: {
+    result?: PaymentCancellationRefundReviewResult;
+    recorded?: readonly string[];
+    notify?: boolean;
+  } = {}
+) {
+  const store = fakeDatabase(options.recorded);
+  const reviewRefunds = vi.fn(async () => options.result ?? answer());
+  const sendTransactional = vi.fn(async () => ({ acceptedAt: new Date() }));
+  const registry = createBookingRefundReviewHandlerRegistry({
+    database: store.database,
+    cancellationCompletion: { reviewRefunds },
+    mailDelivery: { sendTransactional },
+    ...(options.notify === false ? {} : { communication })
+  });
+  const renewLease = async () => undefined;
+  return {
+    ...store,
+    reviewRefunds,
+    sendTransactional,
+    review: () =>
+      registry[BOOKING_REFUND_REVIEW_HANDLER_KEY]!({
+        job: reviewJob(),
+        renewLease
+      }),
+    notice: () =>
+      registry[BOOKING_REFUND_NOTICE_HANDLER_KEY]!({
+        job: noticeJob(),
+        renewLease
+      })
+  };
+}
+
+describe('Booking refund review', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(completedAt.getTime() + 10 * MINUTE));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [10 * MINUTE, 10 * MINUTE],
+    [3 * 60 * MINUTE, 3 * 60 * MINUTE],
+    [5 * DAY, DAY]
+  ])('asks again later, %i ms after the refund', async (age, delay) => {
+    vi.setSystemTime(new Date(completedAt.getTime() + age));
+    const { review, audits, jobs } = setup();
+    await expect(review()).resolves.toEqual(new DurableWorkDeferral(delay));
+    expect(audits).toEqual([]);
+    expect(jobs).toEqual([]);
+  });
+
+  it('stops when a bank can no longer return the refund', async () => {
+    vi.setSystemTime(new Date(completedAt.getTime() + 31 * DAY));
+    await expect(setup().review()).resolves.toBeUndefined();
+    await expect(
+      setup({ result: answer({ pending: true }) }).review()
+    ).resolves.toEqual(new DurableWorkDeferral(DAY));
+  });
+
+  it('counts the 31 days from the payment, however late it was', async () => {
+    vi.setSystemTime(new Date(completedAt.getTime() + 40 * DAY));
+    const paidAt = new Date(completedAt.getTime() + 33 * DAY).toISOString();
+    await expect(
+      setup({
+        result: answer({ paidAt, failedRefunds: [otherRefund] })
+      }).review()
+    ).resolves.toEqual(new DurableWorkDeferral(DAY));
+  });
+
+  it('has nothing to follow without a paid or unfinished refund', async () => {
+    await expect(
+      setup({ result: answer({ paidAt: null }) }).review()
+    ).resolves.toBeUndefined();
+  });
+
+  it('keeps watching through an outage and reports one at the end', async () => {
+    const result = answer({ unanswered: true });
+    await expect(setup({ result }).review()).resolves.toBeInstanceOf(
+      DurableWorkDeferral
+    );
+    vi.setSystemTime(new Date(completedAt.getTime() + 31 * DAY));
+    await expect(setup({ result }).review()).rejects.toMatchObject({
+      code: 'handler_failed'
+    });
+  });
+
+  it('retries when the refunds cannot be read', async () => {
+    await expect(
+      setup({ result: { ok: false, code: 'unavailable' } }).review()
+    ).rejects.toMatchObject({ code: 'handler_failed', retryable: true });
+  });
+
+  it('records a failed refund and queues one email for it', async () => {
+    const { review, audits, jobs } = setup({
+      result: answer({ paidAt: null, failedRefunds: [refund] })
+    });
+    await expect(review()).resolves.toBeUndefined();
+    expect(audits).toMatchObject([
+      {
+        action: 'booking.reservation.cancellation.refund-failed',
+        entityId: cancellationId,
+        payload: { reservationId, ...refund }
+      }
+    ]);
+    expect(jobs).toMatchObject([
+      {
+        topic: BOOKING_REFUND_NOTICE_TOPIC,
+        maxAttempts: 24,
+        deduplicationKey: `booking:refund-failure:${refund.refundId}`
+      }
+    ]);
+  });
+
+  it('records each refund once and keeps watching the others', async () => {
+    const { review, audits, jobs } = setup({
+      result: answer({ failedRefunds: [refund, otherRefund] }),
+      recorded: [refund.refundId]
+    });
+    await expect(review()).resolves.toBeInstanceOf(DurableWorkDeferral);
+    expect(audits).toHaveLength(2);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      deduplicationKey: `booking:refund-failure:${otherRefund.refundId}`
+    });
+  });
+
+  it('records the failure without an email when Booking mail is off', async () => {
+    const { review, audits, jobs } = setup({
+      result: answer({ failedRefunds: [refund] }),
+      notify: false
+    });
+    await review();
+    expect(audits).toHaveLength(1);
+    expect(jobs).toEqual([]);
+  });
+
+  it('emails staff with the amount and the state of the dates', async () => {
+    const { notice, sendTransactional } = setup();
+    await notice();
+    expect(sendTransactional).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        to: 'reception@example.test',
+        subject: `Refund did not reach the guest: ${reservationId}`,
+        text: expect.stringMatching(
+          /PLN\s200\.00[\s\S]*the dates remain reserved/u
+        ),
+        messageId: `<booking-refund-failure.${refund.refundId}@example.test>`
+      }),
+      undefined
+    );
+  });
+
+  it.each([
+    ['retryable', true],
+    ['uncertain', true],
+    ['permanent', false]
+  ] as const)(
+    'treats a %s mail failure as such',
+    async (outcome, retryable) => {
+      const { notice, sendTransactional } = setup();
+      sendTransactional.mockRejectedValue(
+        new TransactionalMailDeliveryError(outcome)
+      );
+      await expect(notice()).rejects.toMatchObject({
+        code: 'handler_failed',
+        retryable
+      });
+    }
+  );
+
+  it.each(['en', 'pl', 'de'] as const)('writes the %s email', (locale) => {
+    const input = {
+      reservationReference: reservationId,
+      arrival: '2027-03-01',
+      departure: '2027-03-08',
+      amountMinor: 20_000,
+      currency: 'PLN'
+    };
+    const released = bookingRefundFailureNotice(locale, {
+      ...input,
+      datesReleased: true
+    });
+    const reserved = bookingRefundFailureNotice(locale, {
+      ...input,
+      datesReleased: false
+    });
+    expect(released.subject).toContain(reservationId);
+    expect(released.text).toContain('200');
+    expect(released.text).not.toBe(reserved.text);
+  });
+});

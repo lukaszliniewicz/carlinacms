@@ -25,6 +25,7 @@ import {
 } from './communication-dispatch';
 
 export type {
+  BookingCancellationAdvanceResult,
   BookingCancellationRequestInput,
   BookingCancellationRequestSummary,
   BookingCancellationRequestResult
@@ -45,9 +46,11 @@ import {
   BOOKING_CANCELLATION_OWNER,
   BOOKING_CANCELLATION_TOPIC,
   BOOKING_CANCELLATION_CONTRACT,
+  type BookingCancellationAdvanceResult,
   type BookingCancellationRequestInput,
   type BookingCancellationRequestResult
 } from './cancellation-request-model';
+import { enqueueBookingRefundReview } from './cancellation-refund-review';
 import {
   cancellationFinancialRequest,
   finalizeBookingCancellation,
@@ -85,6 +88,12 @@ export function createBookingCancellationService(options: {
   /** Optional next stage. Configured workers finish only after terminal provider/ledger proof. */
   readonly collectionResolution?: PaymentCollectionResolutionContract;
   readonly cancellationCompletion?: PaymentCancellationCompletionContract;
+  /**
+   * Follow refunds after they were made, when the completion provider can
+   * review them. The worker needs the handlers of
+   * `createBookingRefundReviewHandlerRegistry` for the jobs this queues.
+   */
+  readonly refundReview?: boolean;
   /** Optional installation-owned notices created with completed cancellation. */
   readonly communication?: BookingCommunicationDispatchConfiguration;
 }) {
@@ -102,6 +111,9 @@ export function createBookingCancellationService(options: {
       'Booking cancellation requires a database and collection-stop provider.'
     );
   const { database, collectionStop } = options;
+  const refundReview =
+    options.refundReview === true &&
+    typeof options.cancellationCompletion?.reviewRefunds === 'function';
   const communication = normalizeBookingCommunicationDispatchConfiguration(
     options.communication
   );
@@ -270,7 +282,7 @@ export function createBookingCancellationService(options: {
     },
     async advanceCancellation(
       id: string
-    ): Promise<BookingCancellationRequestResult> {
+    ): Promise<BookingCancellationAdvanceResult> {
       if (!uuid.test(id)) return failure('invalid-input');
       try {
         const [observed] = await database
@@ -392,17 +404,40 @@ export function createBookingCancellationService(options: {
           await options.cancellationCompletion.completeCancellation(
             financialRequest
           );
-        if (!completion.ok)
+        if (!completion.ok) {
+          // The review records a failed refund and tells staff about it, also
+          // while another refund of the cancellation is still under way.
+          if (
+            refundReview &&
+            (completion.refundFailed || completion.code === 'refund-failed')
+          )
+            await database.transaction(async (tx) =>
+              enqueueBookingRefundReview(
+                tx,
+                observed,
+                await bookingDatabaseNow(tx),
+                0
+              )
+            );
+          if (completion.code === 'refund-pending')
+            return {
+              ok: false,
+              code: 'refund-pending',
+              requestedAt: observed.requestedAt.toISOString()
+            };
+          if (completion.code === 'refund-failed')
+            return { ok: false, code: 'refund-failed' };
           return failure(
             completion.code === 'unavailable' ? 'unavailable' : 'conflict'
           );
+        }
         return await finalizeBookingCancellation(
           database,
           observed,
           financialRequest,
           completion.proof,
           resolved,
-          communication
+          { communication, refundReview }
         );
       } catch {
         return failure('unavailable');

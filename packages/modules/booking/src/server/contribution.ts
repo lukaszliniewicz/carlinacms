@@ -48,6 +48,7 @@ import { createBookingCancellationHandlerRegistry } from './cancellation-deliver
 import { createBookingCancellationPreflight } from './cancellation-preflight';
 import type { BookingStaffCancellationBinding } from './cancellation-operations';
 import { createBookingCancellationService } from './cancellation-requests';
+import { createBookingRefundReviewHandlerRegistry } from './cancellation-refund-review';
 import { createBookingCancellationStatusReader } from './cancellation-status';
 import type { BookingCommunicationPresentationFactory } from './communication-presentation';
 import type { BookingCommunicationTemplateResolver } from './communication-presentation';
@@ -545,7 +546,8 @@ export function bookingContribution(
                 ),
                 cancellationCompletion: context.port(
                   paymentCancellationCompletionCapability
-                )
+                ),
+                refundReview: true
               }
             : {})
         });
@@ -570,6 +572,21 @@ export function bookingContribution(
             durableWorkHandlerCollection,
             createBookingCancellationHandlerRegistry(cancellation)
           ),
+          ...(hosted
+            ? [
+                entry(
+                  durableWorkHandlerCollection,
+                  createBookingRefundReviewHandlerRegistry({
+                    database,
+                    communication,
+                    mailDelivery,
+                    cancellationCompletion: context.port(
+                      paymentCancellationCompletionCapability
+                    )
+                  })
+                )
+              ]
+            : []),
           entry(
             durableWorkHandlerCollection,
             createBookingPaymentProvisioningHandlerRegistry(paymentRepository)

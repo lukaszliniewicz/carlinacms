@@ -29,7 +29,18 @@ export interface BookingAdminCancellation {
   readonly progress?: {
     readonly state: 'requested' | 'collection-stopped' | 'completed';
     readonly delivery:
-      'queued' | 'processing' | 'retrying' | 'attention' | 'completed';
+      | 'queued'
+      | 'processing'
+      | 'retrying'
+      | 'refund-pending'
+      | 'refund-failed'
+      | 'attention'
+      | 'completed';
+    /** The money that did not reach the guest, with `refund-failed`. */
+    readonly failedRefund?: {
+      readonly amountMinor: number;
+      readonly currency: string;
+    };
     readonly requestedAt: string;
     readonly completedAt: string | null;
   };

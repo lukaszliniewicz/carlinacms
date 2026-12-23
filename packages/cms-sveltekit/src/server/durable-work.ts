@@ -35,6 +35,7 @@ const DEFAULT_MAX_ATTEMPTS = 8;
 const DEFAULT_LEASE_MS = 60_000;
 const DEFAULT_BACKOFF_BASE_MS = 1_000;
 const DEFAULT_BACKOFF_CAP_MS = 5 * 60_000;
+const MAX_DEFERRAL_MS = 7 * 24 * 60 * 60_000;
 const DEFAULT_MAINTENANCE_BATCH_SIZE = 250;
 const DEFAULT_POLL_INTERVAL_MS = 1_000;
 const MAX_MAINTENANCE_BATCH_SIZE = 1_000;
@@ -699,9 +700,31 @@ export interface DurableWorkHandlerContext {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * A handler returns this when it did its part and the outcome depends on
+ * something outside, such as a bank that has not answered yet. The job goes
+ * back to the queue for `delayMs` and its attempts start again, because
+ * waiting is not a failure. Only the job's retention deadline ends the wait.
+ */
+export class DurableWorkDeferral {
+  readonly delayMs: number;
+
+  constructor(delayMs: number) {
+    if (
+      !Number.isSafeInteger(delayMs) ||
+      delayMs < 1 ||
+      delayMs > MAX_DEFERRAL_MS
+    )
+      throw new RangeError(
+        'A durable-work deferral must be between a millisecond and seven days.'
+      );
+    this.delayMs = delayMs;
+  }
+}
+
 export type DurableWorkHandler = (
   context: DurableWorkHandlerContext
-) => Promise<void>;
+) => Promise<void | DurableWorkDeferral>;
 export type DurableWorkHandlerRegistry = Readonly<
   Record<string, DurableWorkHandler>
 >;
@@ -1276,6 +1299,37 @@ export function createDurableWorkWorker(options: DurableWorkWorkerOptions) {
     });
   }
 
+  /** Queue a job again at its handler's request, without counting attempts. */
+  async function defer(job: DurableOutboxJob, deferral: DurableWorkDeferral) {
+    const at = now();
+    const leaseToken = requireLeaseToken(job);
+    const result = await (database as any)
+      .update(durableOutboxJobs)
+      .set({
+        status: 'queued',
+        attempts: 0,
+        availableAt: new Date(at.getTime() + deferral.delayMs),
+        leaseOwner: null,
+        leaseToken: null,
+        leaseExpiresAt: null,
+        lastErrorCode: null,
+        lastErrorDiagnostic: null,
+        updatedAt: at
+      })
+      .where(
+        and(
+          eq(durableOutboxJobs.id, job.id),
+          eq(durableOutboxJobs.status, 'processing'),
+          eq(durableOutboxJobs.leaseOwner, workerId),
+          eq(durableOutboxJobs.leaseToken, leaseToken),
+          gt(durableOutboxJobs.leaseExpiresAt, at),
+          gt(durableOutboxJobs.retentionExpiresAt, at),
+          isNull(durableOutboxJobs.payloadRedactedAt)
+        )
+      );
+    if (affectedRowCount(result) !== 1) throw new DurableWorkLeaseLostError();
+  }
+
   async function fail(job: DurableOutboxJob, error: unknown) {
     const at = now();
     const leaseToken = requireLeaseToken(job);
@@ -1375,8 +1429,13 @@ export function createDurableWorkWorker(options: DurableWorkWorkerOptions) {
     const signal = options.signal ?? new AbortController().signal;
     try {
       if (!handler) throw new DurableWorkHandlerError('handler_unavailable');
-      await handler({ job, renewLease: () => renewLease(job), signal });
-      await complete(job);
+      const outcome = await handler({
+        job,
+        renewLease: () => renewLease(job),
+        signal
+      });
+      if (outcome instanceof DurableWorkDeferral) await defer(job, outcome);
+      else await complete(job);
     } catch (cause) {
       // A handler's own final verdict stands even while stopping; anything
       // else that ends once the signal has aborted was interrupted, and goes
@@ -2033,6 +2092,38 @@ export function createInMemoryDurableWorkStore(
     return true;
   };
 
+  const defer = (
+    job: DurableOutboxJob,
+    workerId: string,
+    deferral: DurableWorkDeferral
+  ) => {
+    const current = jobs.get(job.id);
+    const at = trustedNow();
+    if (
+      !current ||
+      current.status !== 'processing' ||
+      current.leaseOwner !== workerId ||
+      current.leaseToken !== job.leaseToken ||
+      !current.leaseExpiresAt ||
+      current.leaseExpiresAt <= at ||
+      current.retentionExpiresAt <= at ||
+      current.payloadRedactedAt
+    )
+      throw new DurableWorkLeaseLostError();
+    jobs.set(job.id, {
+      ...current,
+      status: 'queued',
+      attempts: 0,
+      availableAt: new Date(at.getTime() + deferral.delayMs),
+      leaseOwner: null,
+      leaseToken: null,
+      leaseExpiresAt: null,
+      lastErrorCode: null,
+      lastErrorDiagnostic: null,
+      updatedAt: at
+    });
+  };
+
   const health = () => {
     const at = trustedNow();
     const all = [...jobs.values()];
@@ -2171,6 +2262,7 @@ export function createInMemoryDurableWorkStore(
     claim,
     renew,
     complete,
+    defer,
     fail,
     requeue,
     terminalizeAndRedact,

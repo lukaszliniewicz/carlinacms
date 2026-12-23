@@ -11,6 +11,7 @@ vi.mock('../../packages/cms-sveltekit/src/server/db', () => ({
 
 import {
   createDurableWorkWorker,
+  DurableWorkDeferral,
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,
   runDurableWorkLoop
@@ -246,6 +247,34 @@ describe('durable-work worker runner', () => {
     expect(received.signal).toBe(controller.signal);
     expect(fakeDatabase.transaction).toHaveBeenCalledTimes(1);
     expect(set).toHaveBeenCalledWith(handedBack(at));
+  });
+
+  it('queues a job again for later when its handler asks to wait', async () => {
+    const at = new Date('2026-12-17T12:00:00Z');
+    fakeDatabase.transaction.mockResolvedValueOnce(abandonedJob(at));
+    const set = vi.fn(() => ({
+      where: vi.fn(async () => [{ affectedRows: 1 }])
+    }));
+    fakeDatabase.update.mockReturnValue({ set });
+    const worker = createDurableWorkWorker({
+      handlers: {
+        'example:deliver': async () => new DurableWorkDeferral(90_000)
+      },
+      workerId: 'runner-test',
+      now: () => at
+    });
+
+    await expect(worker.workOnce()).resolves.toBe(true);
+    expect(fakeDatabase.transaction).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        status: 'queued',
+        attempts: 0,
+        availableAt: new Date(at.getTime() + 90_000),
+        leaseToken: null,
+        lastErrorCode: null
+      })
+    );
   });
 
   it('hands back a job whose lease ran out while stopping', async () => {

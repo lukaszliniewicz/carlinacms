@@ -37,6 +37,9 @@ export async function loadAdminBookingCancellation(
             progress: {
               state: result.value.request.state,
               delivery: result.value.delivery,
+              ...(result.value.failedRefund
+                ? { failedRefund: result.value.failedRefund }
+                : {}),
               requestedAt: result.value.request.requestedAt,
               completedAt: result.value.request.completedAt
             }

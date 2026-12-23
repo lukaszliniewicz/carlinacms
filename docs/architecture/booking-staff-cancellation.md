@@ -41,14 +41,16 @@ The estimate is deliberately not a guaranteed refund amount: a dispatched paymen
 can finish between review and collection resolution. The durable completion
 workflow calculates the final amount from the saved policy and verified ledger.
 Confirmation starts that workflow; the screen does not offer withdrawal or change
-its financial rules. Guest notifications are not automatically sent.
+its financial rules. With Booking communication configured, the guest and staff
+receive a notice when the cancellation completes.
 
 ## Progress and recovery
 
 One left-joined database statement reads the cancellation request and its exact
 outbox job, avoiding a mixed snapshot when the worker finishes concurrently.
-The screen distinguishes queued, processing, retrying, operator attention and
-completed cancellation. Only completed domain cancellation reports dates released;
+The screen distinguishes queued, processing, retrying, waiting for the refund,
+operator attention and completed cancellation. A second read finds a refund that
+did not reach the guest, which the screen reports before and after completion. Only completed domain cancellation reports dates released;
 a completed old stop-only job reports operator attention while its request is
 unfinished. Missing, expired, redacted or dead jobs also require attention.
 A refresh is read-only. The UI exposes no provider override or automatic replacement
