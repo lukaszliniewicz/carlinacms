@@ -61,10 +61,8 @@ export async function verifyStripeRefundExecution(options: {
 
   const pending = await fixture('pending');
   pending.setStatus('pending');
-  assert.equal(
-    (await pending.executor().executeRefund(pending.request)).ok,
-    false
-  );
+  const unfinished = await pending.executor().executeRefund(pending.request);
+  assert.ok(unfinished.ok && unfinished.outcome === 'pending');
   assert.equal((await pending.totals())?.refundedMinor, 0);
   pending.setStatus('succeeded');
   assert.equal(

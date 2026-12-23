@@ -98,6 +98,12 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationProcessing: 'Processing cancellation.',
     cancellationRetrying:
       'Processing will retry automatically. Dates remain reserved.',
+    cancellationRefundPending:
+      'Waiting for the bank to finish the refund, which can take a few hours. Dates remain reserved until then.',
+    cancellationRefundFailed:
+      'A refund of {amount} did not reach the guest and the money is back with the payment provider. Agree another way to pay the guest.',
+    cancellationRefundFailedReserved:
+      'Dates remain reserved; contact the site operator.',
     cancellationAttention:
       'This cancellation needs operator attention. Dates remain reserved; contact the site operator to inspect the job before retrying.',
     cancellationStatusError:
@@ -223,6 +229,12 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationProcessing: 'Trwa anulowanie rezerwacji.',
     cancellationRetrying:
       'Przetwarzanie zostanie automatycznie ponowione. Termin pozostaje zajęty.',
+    cancellationRefundPending:
+      'Oczekiwanie na realizację zwrotu przez bank, co może potrwać kilka godzin. Do tego czasu termin pozostaje zajęty.',
+    cancellationRefundFailed:
+      'Zwrot {amount} nie dotarł do gościa, a środki wróciły do operatora płatności. Uzgodnij z gościem inny sposób wypłaty.',
+    cancellationRefundFailedReserved:
+      'Termin pozostaje zajęty; skontaktuj się z operatorem witryny.',
     cancellationAttention:
       'Anulowanie wymaga interwencji operatora. Termin pozostaje zajęty; poproś operatora witryny o sprawdzenie zadania przed ponowną próbą.',
     cancellationStatusError:
@@ -353,6 +365,12 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationProcessing: 'Stornierung wird verarbeitet.',
     cancellationRetrying:
       'Die Verarbeitung wird automatisch wiederholt. Die Termine bleiben reserviert.',
+    cancellationRefundPending:
+      'Die Bank hat die Rückerstattung noch nicht abgeschlossen; das kann einige Stunden dauern. Bis dahin bleiben die Termine reserviert.',
+    cancellationRefundFailed:
+      'Eine Rückerstattung über {amount} ist nicht beim Gast angekommen; das Geld liegt wieder beim Zahlungsanbieter. Vereinbaren Sie mit dem Gast einen anderen Weg der Rückzahlung.',
+    cancellationRefundFailedReserved:
+      'Die Termine bleiben reserviert; wenden Sie sich an den Betreiber der Website.',
     cancellationAttention:
       'Diese Stornierung erfordert die Aufmerksamkeit des Betreibers. Die Termine bleiben reserviert; wenden Sie sich an den Betreiber der Website, um den Vorgang zu prüfen, bevor Sie es erneut versuchen.',
     cancellationStatusError:

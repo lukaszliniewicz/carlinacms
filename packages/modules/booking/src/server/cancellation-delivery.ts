@@ -1,4 +1,5 @@
 import {
+  DurableWorkDeferral,
   DurableWorkHandlerError,
   type DurableWorkHandlerRegistry,
   type DurableWorkHandler
@@ -10,6 +11,20 @@ import {
   type createBookingCancellationService
 } from './cancellation-requests';
 import { withLeaseHeartbeat } from '@carlinacms/sveltekit/server/lease-heartbeat';
+const FIRST_REFUND_WAIT_MS = 30_000;
+const LONGEST_REFUND_WAIT_MS = 60 * 60_000;
+
+/** Wait half as long again as the refund has taken so far, at most an hour. */
+function refundWait(requestedAt: string): DurableWorkDeferral {
+  const age = Date.now() - Date.parse(requestedAt);
+  return new DurableWorkDeferral(
+    Math.min(
+      Math.max(Math.round(age / 2), FIRST_REFUND_WAIT_MS),
+      LONGEST_REFUND_WAIT_MS
+    )
+  );
+}
+
 export const BOOKING_CANCELLATION_HANDLER_KEY = `${BOOKING_CANCELLATION_OWNER}:${BOOKING_CANCELLATION_TOPIC}`;
 export function createBookingCancellationHandlerRegistry(
   service: Pick<
@@ -45,6 +60,10 @@ export function createBookingCancellationHandlerRegistry(
     const result = await withLeaseHeartbeat(context, () =>
       service.advanceCancellation(id)
     );
+    if (!result.ok && result.code === 'refund-pending')
+      return refundWait(result.requestedAt);
+    if (!result.ok && result.code === 'refund-failed')
+      throw new DurableWorkHandlerError('handler_failed', { retryable: false });
     if (
       !result.ok ||
       !['collection-stopped', 'completed'].includes(result.value.state) ||

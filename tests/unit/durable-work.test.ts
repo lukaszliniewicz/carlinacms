@@ -3,6 +3,7 @@ import {
   canonicalJson,
   createInMemoryDurableWorkStore,
   DurableWorkCollisionError,
+  DurableWorkDeferral,
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,
   durableWorkFailure,
@@ -335,6 +336,41 @@ describe('durable inbox/outbox delivery invariants', () => {
     expect(store.getReceipt(received.receipt.id)).toMatchObject({
       status: 'rejected'
     });
+  });
+
+  it("waits at a handler's request without spending attempts, until retention ends", () => {
+    let now = new Date('2026-08-21T10:00:00.000Z');
+    const store = createInMemoryDurableWorkStore(() => now);
+    store.enqueue(fixture(now));
+    for (let round = 0; round < 5; round += 1) {
+      const claimed = store.claim('worker-a')!;
+      expect(claimed.attempts).toBe(1);
+      store.defer(claimed, 'worker-a', new DurableWorkDeferral(60_000));
+      expect(store.getJob(claimed.id)).toMatchObject({
+        status: 'queued',
+        attempts: 0,
+        leaseToken: null,
+        lastErrorCode: null
+      });
+      expect(store.claim('worker-a')).toBeNull();
+      now = new Date(now.getTime() + 60_000);
+    }
+    const stale = store.claim('worker-a')!;
+    now = new Date(now.getTime() + 10 * 60_000);
+    expect(() =>
+      store.defer(stale, 'worker-a', new DurableWorkDeferral(1))
+    ).toThrow(DurableWorkLeaseLostError);
+    now = new Date('2027-08-21T00:00:00.000Z');
+    expect(store.claim('worker-a')).toBeNull();
+    expect(store.getJob(stale.id)).toMatchObject({
+      status: 'dead',
+      lastErrorCode: 'retention_expired'
+    });
+  });
+
+  it('bounds how long a handler may ask to wait', () => {
+    for (const delay of [0, -1, 1.5, Number.NaN, 8 * 24 * 60 * 60_000])
+      expect(() => new DurableWorkDeferral(delay)).toThrow(RangeError);
   });
 
   it('backs off deterministically, dead-letters at the attempt limit, and resolves linked inboxes', () => {

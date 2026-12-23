@@ -40,17 +40,17 @@
     queued: 'cancellationQueued',
     processing: 'cancellationProcessing',
     retrying: 'cancellationRetrying',
+    'refund-pending': 'cancellationRefundPending',
     attention: 'cancellationAttention'
   } as const satisfies Record<string, ReservationsAdminTextKey>;
   function deliveryText(delivery: string) {
     const key = deliveryKeys[delivery as keyof typeof deliveryKeys];
     return key ? t(key) : delivery;
   }
-  const money = (amount: number) =>
-    format.number(amount / 100, {
-      style: 'currency',
-      currency: preview?.currency ?? data.price?.currency ?? 'EUR'
-    });
+  const money = (
+    amount: number,
+    currency = preview?.currency ?? data.price?.currency ?? 'EUR'
+  ) => format.number(amount / 100, { style: 'currency', currency });
   const instant = (date: string) =>
     format.date(date, {
       dateStyle: 'medium',
@@ -66,7 +66,17 @@
       <p role="alert">{t('cancellationStatusError')}</p>
     {:else if progress}
       <p class="status" role="status">{t(progressStateKeys[progress.state])}</p>
-      {#if progress.delivery !== 'completed'}<p>
+      {#if progress.failedRefund}<p>
+          {t('cancellationRefundFailed', {
+            amount: money(
+              progress.failedRefund.amountMinor,
+              progress.failedRefund.currency
+            )
+          })}
+          {#if progress.state !== 'completed'}
+            {t('cancellationRefundFailedReserved')}
+          {/if}
+        </p>{:else if progress.delivery !== 'completed'}<p>
           {deliveryText(progress.delivery)}
         </p>{/if}
       <p class="timestamp">

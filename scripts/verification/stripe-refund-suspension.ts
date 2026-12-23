@@ -52,10 +52,8 @@ export async function verifyStripeRefundSuspension(
   const initial = await fixture('suspend_initial');
   initial.setStatus('requires_action');
   const initialBefore = await initial.totals();
-  assert.equal(
-    (await initial.executor().executeRefund(initial.request)).ok,
-    false
-  );
+  const unfinished = await initial.executor().executeRefund(initial.request);
+  assert.ok(unfinished.ok && unfinished.outcome === 'pending');
   assert.deepEqual(await initial.totals(), initialBefore);
   assert.equal(
     (

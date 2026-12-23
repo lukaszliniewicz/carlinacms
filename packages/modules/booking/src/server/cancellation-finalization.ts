@@ -13,6 +13,7 @@ import { readBookingCancellationEvidenceInTransaction } from './repository-inter
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { loadBookingCancellationCommunicationGuest } from './repository-internals/cancellation-communication';
 import { retryBookingTransaction } from './repository';
+import { enqueueBookingRefundReview } from './cancellation-refund-review';
 import {
   persistBookingCommunicationDispatches,
   planBookingCancellationCommunicationDispatches,
@@ -223,8 +224,13 @@ export async function finalizeBookingCancellation(
   request: PaymentCancellationCompletionRequest,
   rawProof: unknown,
   resolved: PaymentCollectionResolutionProof,
-  communication?: NormalizedBookingCommunicationDispatchConfiguration
+  followUp: {
+    readonly communication?:
+      NormalizedBookingCommunicationDispatchConfiguration | undefined;
+    readonly refundReview: boolean;
+  }
 ): Promise<BookingCancellationRequestResult> {
+  const { communication, refundReview } = followUp;
   const proof = normalizePaymentCancellationCompletionProof(rawProof, request);
   if (!proof || proof.collectionResolvedAt !== resolved.resolvedAt)
     return failure('unavailable');
@@ -318,6 +324,8 @@ export async function finalizeBookingCancellation(
         });
         await persistBookingCommunicationDispatches(tx, plans, now);
       }
+      if (refundReview && proof.refundedMinor > 0)
+        await enqueueBookingRefundReview(tx, row, now);
       return result;
     })
   );

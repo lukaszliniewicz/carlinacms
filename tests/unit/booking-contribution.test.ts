@@ -36,6 +36,10 @@ import { publicProtocolAbuseProofCapability } from '@carlinacms/sveltekit/server
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 
 import { BOOKING_CANCELLATION_HANDLER_KEY } from '../../packages/modules/booking/src/server/cancellation-delivery';
+import {
+  BOOKING_REFUND_NOTICE_HANDLER_KEY,
+  BOOKING_REFUND_REVIEW_HANDLER_KEY
+} from '../../packages/modules/booking/src/server/cancellation-refund-review';
 import { BOOKING_COMMUNICATION_HANDLER_KEYS } from '../../packages/modules/booking/src/server/communication-delivery';
 import { readBookingConfiguration } from '../../packages/modules/booking/src/server/configuration';
 import type {
@@ -842,8 +846,19 @@ describe('Booking contribution bind', () => {
       'communication',
       'collectionStop',
       'collectionResolution',
-      'cancellationCompletion'
+      'cancellationCompletion',
+      'refundReview'
     ]);
+    expect(
+      hosted.composition
+        .collect(durableWorkHandlerCollection)
+        .flatMap((registry) => Object.keys(registry))
+    ).toEqual(
+      expect.arrayContaining([
+        BOOKING_REFUND_REVIEW_HANDLER_KEY,
+        BOOKING_REFUND_NOTICE_HANDLER_KEY
+      ])
+    );
 
     captured.cancellationOptions.length = 0;
     const stopped = composeBooking({ payments: true }, { payments: true });

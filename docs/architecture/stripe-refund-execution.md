@@ -57,7 +57,8 @@ money totals.
 Only a retrieved `succeeded` refund with the exact PaymentIntent, metadata,
 amount and currency reaches the existing Payments completion service. Its stable
 evidence hash and command identity permit replay after local write failure.
-Initial pending/action-required refunds remain retryable. If a refund has already
+Initial pending/action-required refunds report `outcome: pending`, and executing
+the same refund again only reconciles it. If a refund has already
 been credited, a verified nonterminal regression invokes the
 [suspension command](payments-refund-suspension.md) and reports `outcome: suspended`.
 It removes the prior credit, keeps capacity reserved and fences stale success.
@@ -70,10 +71,10 @@ consumers must inspect `outcome`, not treat `ok` alone as customer repayment.
 
 Stripe documents that a refund can appear succeeded and later fail. Therefore
 this completion records observed success, not a guarantee against later provider
-reversal. Terminal reversal accounting is now implemented; durable monitoring,
-guarded success restoration after suspension and actual
-test-mode provider rehearsal remain necessary before enabling the full Booking
-cancellation flow.
+reversal. Booking's cancellation worker
+[follows each refund](booking-cancellation-completion.md#following-refunds-after-completion)
+for 31 days and records a later reversal. Guarded success restoration after
+suspension remains unimplemented.
 [Stripe testing and refund behavior](https://docs.stripe.com/testing).
 
 ## Why retries do not dispatch again

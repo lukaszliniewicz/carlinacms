@@ -384,12 +384,13 @@ describe('Stripe refund execution', () => {
   });
 
   it.each(['pending', 'requires_action'])(
-    'does not complete a %s refund',
+    'reports a %s refund as pending without completing it',
     async (status) => {
       const h = fixture({ observed: remoteRefund({ status }) });
-      await expect(h.service.executeRefund(request)).resolves.toEqual(
-        refusal('unavailable')
-      );
+      await expect(h.service.executeRefund(request)).resolves.toMatchObject({
+        ok: true,
+        outcome: 'pending'
+      });
       expect(h.completeRefund).not.toHaveBeenCalled();
     }
   );

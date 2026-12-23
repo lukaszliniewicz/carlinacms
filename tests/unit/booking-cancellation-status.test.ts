@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BookingDatabase } from '../../packages/modules/booking/src/server/database';
 import { bookingCancellationRequests } from '../../packages/modules/booking/src/server/db-schema';
-import { durableOutboxJobs } from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  auditEvents,
+  durableOutboxJobs
+} from '@carlinacms/sveltekit/server/db/schema/core';
 import { normalizePaymentCancellationCompletionProof } from '@carlinacms/domain-contracts';
 import {
   hash,
@@ -60,12 +63,17 @@ function requestRow(overrides: Partial<RequestRow> = {}): RequestRow {
   };
 }
 
-function database(rows: RequestRow[], jobs: unknown[]) {
+function database(
+  rows: RequestRow[],
+  jobs: unknown[],
+  failedRefunds: unknown[] = []
+) {
   const selected: unknown[] = [];
   const db = {
     select: vi.fn(() => ({
       from: (table: unknown) => {
         selected.push(table);
+        if (table === auditEvents) return { where: async () => failedRefunds };
         return {
           leftJoin: (joined: unknown) => {
             selected.push(joined);
@@ -88,8 +96,7 @@ function database(rows: RequestRow[], jobs: unknown[]) {
   };
   return {
     database: db as unknown as BookingDatabase,
-    selected,
-    queryCount: db.select
+    selected
   };
 }
 
@@ -101,8 +108,12 @@ const job = (overrides: Record<string, unknown> = {}) => ({
   retentionExpiresAt: new Date('2099-01-01T00:00:00.000Z'),
   deadLetteredAt: null,
   completedAt: null,
+  availableAt: now,
+  updatedAt: now,
   ...overrides
 });
+
+const failure = { payload: { amountMinor: 80, currency: 'EUR' } };
 
 describe('Booking cancellation status projection', () => {
   it('rejects invalid IDs and duplicate or corrupt request rows', async () => {
@@ -158,10 +169,40 @@ describe('Booking cancellation status projection', () => {
       );
       expect(source.selected).toEqual([
         bookingCancellationRequests,
-        durableOutboxJobs
+        durableOutboxJobs,
+        auditEvents
       ]);
-      expect(source.queryCount).toHaveBeenCalledOnce();
     }
+  });
+
+  it('tells a wait for the bank from an unstarted, retried or requeued job', async () => {
+    const stopped = requestRow({
+      state: 'collection-stopped',
+      lockVersion: 2,
+      collectionStoppedAt: now
+    });
+    const later = new Date(now.getTime() + 30_000);
+    for (const [request, outbox, expected] of [
+      [stopped, job({ availableAt: later }), 'refund-pending'],
+      [stopped, job(), 'queued'],
+      [stopped, job({ availableAt: later, attempts: 1 }), 'retrying'],
+      [requestRow(), job({ availableAt: later }), 'queued']
+    ] as const) {
+      const result = await createBookingCancellationStatusReader(
+        database([request], [outbox])
+      )(reservationId);
+      expect(result.ok && result.value?.delivery).toBe(expected);
+    }
+  });
+
+  it('reports a refund that did not arrive ahead of the job state', async () => {
+    const result = await createBookingCancellationStatusReader(
+      database([requestRow()], [job({ status: 'dead' })], [failure, failure])
+    )(reservationId);
+    expect(result.ok && result.value).toMatchObject({
+      delivery: 'refund-failed',
+      failedRefund: { amountMinor: 160, currency: 'EUR' }
+    });
   });
 
   it('reports missing or duplicate jobs as attention and completed requests without a job', async () => {
@@ -217,9 +258,16 @@ describe('Booking cancellation status projection', () => {
     );
     expect(completedSource.selected).toEqual([
       bookingCancellationRequests,
-      durableOutboxJobs
+      durableOutboxJobs,
+      auditEvents
     ]);
-    expect(completedSource.queryCount).toHaveBeenCalledOnce();
+    const returned = await createBookingCancellationStatusReader(
+      database([completed], [], [failure])
+    )(reservationId);
+    expect(returned.ok && returned.value).toMatchObject({
+      request: { state: 'completed' },
+      delivery: 'refund-failed'
+    });
     expect(
       await createBookingCancellationStatusReader({
         database: database([{ ...completed, financialProofHash: 'bad' }], [])

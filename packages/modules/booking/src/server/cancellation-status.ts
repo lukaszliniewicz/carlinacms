@@ -1,7 +1,15 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { durableOutboxJobs } from '@carlinacms/sveltekit/server/db/schema/core';
+import {
+  auditEvents,
+  durableOutboxJobs
+} from '@carlinacms/sveltekit/server/db/schema/core';
+import type { PaymentCancellationFailedRefund } from '@carlinacms/domain-contracts';
 import type { BookingDatabase } from './database';
 import { bookingCancellationRequests } from './db-schema';
+import {
+  BOOKING_CANCELLATION_ENTITY,
+  BOOKING_REFUND_FAILED_ACTION
+} from './cancellation-refund-review';
 import {
   BOOKING_CANCELLATION_OWNER,
   BOOKING_CANCELLATION_TOPIC,
@@ -12,7 +20,15 @@ import {
 } from './cancellation-request-model';
 
 export type BookingCancellationDelivery =
-  'queued' | 'processing' | 'retrying' | 'attention' | 'completed';
+  | 'queued'
+  | 'processing'
+  | 'retrying'
+  /** The bank has not finished the refund. */
+  | 'refund-pending'
+  /** The refund did not reach the guest, before or after completion. */
+  | 'refund-failed'
+  | 'attention'
+  | 'completed';
 
 export type BookingCancellationStatusResult =
   | {
@@ -20,6 +36,11 @@ export type BookingCancellationStatusResult =
       readonly value: {
         readonly request: BookingCancellationRequestSummary;
         readonly delivery: BookingCancellationDelivery;
+        /** The money that did not reach the guest, with `refund-failed`. */
+        readonly failedRefund?: {
+          readonly amountMinor: number;
+          readonly currency: string;
+        };
       } | null;
     }
   | { readonly ok: false; readonly code: 'invalid-input' | 'unavailable' };
@@ -63,6 +84,35 @@ export function createBookingCancellationStatusReader(options: {
       const row = first.request;
       stopRequest(row);
       const request = summary(row);
+      const failures = await database
+        .select({ payload: auditEvents.payload })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.entityType, BOOKING_CANCELLATION_ENTITY),
+            eq(auditEvents.entityId, row.id),
+            eq(auditEvents.action, BOOKING_REFUND_FAILED_ACTION)
+          )
+        );
+      if (failures.length > 0) {
+        const refunds = failures.map(
+          ({ payload }) => payload as PaymentCancellationFailedRefund
+        );
+        return {
+          ok: true,
+          value: {
+            request,
+            delivery: 'refund-failed',
+            failedRefund: {
+              amountMinor: refunds.reduce(
+                (total, refund) => total + refund.amountMinor,
+                0
+              ),
+              currency: refunds[0]!.currency
+            }
+          }
+        };
+      }
       if (request.cancellationComplete)
         return { ok: true, value: { request, delivery: 'completed' } };
 
@@ -78,7 +128,14 @@ export function createBookingCancellationStatusReader(options: {
         job.deadLetteredAt === null &&
         job.completedAt === null
       ) {
-        if (job.status === 'queued' && job.attempts === 0) delivery = 'queued';
+        // Only a wait for the refund puts a started job back without attempts
+        // and with a later time.
+        if (job.status === 'queued' && job.attempts === 0)
+          delivery =
+            row.state === 'collection-stopped' &&
+            job.availableAt > job.updatedAt
+              ? 'refund-pending'
+              : 'queued';
         else if (job.status === 'queued' && job.attempts > 0)
           delivery = 'retrying';
         else if (job.status === 'processing') delivery = 'processing';

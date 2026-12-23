@@ -41,6 +41,45 @@ pending or suspended refunds never trigger an automatic replacement refund or
 release inventory. Existing completion audits commit to provider evidence hashes;
 the original provider evidence is not reconstructed from ledger totals alone.
 
+## Waiting for a slow refund
+
+A provider can accept a refund that the bank finishes later: hours for some
+payment methods, weeks when the provider balance is too low. The executor answers
+`pending` for such a refund, and completion answers `refund-pending`. The worker
+job then defers itself: it returns to the queue without spending an attempt, after
+half the time the cancellation has taken so far, at least 30 seconds and at most
+an hour. The reservation stays confirmed and its dates blocked meanwhile. Outages
+and conflicts keep the ordinary attempt limit.
+
+A refund the provider ends without paying answers `refund-failed`, once no other
+refund of the cancellation is unfinished. The job stops without retrying, because
+no replacement refund is created. The dates stay blocked and need an operator.
+Staff hear about the failed refund at once, even while another one is still
+under way: the review below is queued with the first failure.
+
+## Following refunds after completion
+
+A bank can return a refund up to 30 days after the provider reported it as paid.
+The transaction that completes a cancellation with refunds therefore queues a
+review job. It asks the provider again through `reviewRefunds` of
+`payments.cancellation-completion@2`: ten minutes after completion, then at
+doubling intervals up to a day, until 31 days after the last refund was paid. An
+outage postpones the review instead of ending it, and a provider that still does
+not answer at the end leaves a dead job for the operator. Refunds that no composed
+provider handles, such as manual bank transfers, are not reviewed. No webhook
+event or Dashboard setting is needed.
+
+A returned refund reverses the ledger credit through the existing
+[failure accounting](payments-refund-failure.md). Booking records it once in the
+audit log as `booking.reservation.cancellation.refund-failed` and queues one email
+to the internal recipient in the same transaction. The cancellation stays complete
+and the dates stay released. Paying the guest another way is up to the operator.
+
+A service composed without `refundReview: true` queues no review; one that sets it
+must register `createBookingRefundReviewHandlerRegistry` in its worker. The Booking
+contribution does both when hosted payment collection is composed. Cancellations
+completed before the upgrade are not reviewed.
+
 ## Atomic Booking transition
 
 Booking rechecks the original quote, complete closed schedule, immutable bindings,
@@ -60,7 +99,8 @@ reads and privacy exports retain the cancellation timestamp.
 
 The financial receipt records completion at a point in time. A later provider
 reversal or dispute remains financial follow-up; it cannot safely reclaim inventory
-that may already have been sold again. Completed Booking replay checks its stored
+that may already have been sold again. The review above watches for returned
+refunds; disputes are not watched. Completed Booking replay checks its stored
 completion evidence rather than restarting refunds.
 
 ## Adoption and limits

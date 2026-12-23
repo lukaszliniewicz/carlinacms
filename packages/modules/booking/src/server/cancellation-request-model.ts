@@ -100,6 +100,17 @@ export type BookingCancellationRequestResult =
       readonly ok: false;
       readonly code: 'invalid-input' | 'not-found' | 'conflict' | 'unavailable';
     };
+/** What one run of the cancellation worker achieved. */
+export type BookingCancellationAdvanceResult =
+  | BookingCancellationRequestResult
+  /** The provider accepted the refund and the bank has not finished it. */
+  | {
+      readonly ok: false;
+      readonly code: 'refund-pending';
+      readonly requestedAt: string;
+    }
+  /** The refund ended without reaching the guest. */
+  | { readonly ok: false; readonly code: 'refund-failed' };
 export const BOOKING_CANCELLATION_OWNER = 'carlinacms.booking';
 export const BOOKING_CANCELLATION_TOPIC =
   'reservation-cancellation-collection-stop';

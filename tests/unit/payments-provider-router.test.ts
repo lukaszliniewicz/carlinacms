@@ -188,7 +188,7 @@ describe('Payments provider router', () => {
     expect(executeRefund).not.toHaveBeenCalled();
   });
 
-  it('answers conflict when the refund provider has no adapter', async () => {
+  it('says so when the refund provider has no adapter', async () => {
     const router = createPaymentProviderRouter({
       database: refundDatabase([
         { settlementId: refund.settlementId, providerKey: 'bank-transfer' }
@@ -198,7 +198,7 @@ describe('Payments provider router', () => {
     await expect(router.refundExecution.executeRefund(refund)).resolves.toEqual(
       {
         ok: false,
-        code: 'conflict'
+        code: 'no-provider'
       }
     );
   });

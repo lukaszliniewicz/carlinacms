@@ -68,7 +68,8 @@ terminal failure may finish that hold without another subtraction. Recorded
 historical success alone must not authorize the future Booking cancellation
 coordinator.
 
-Durable monitoring/worker composition, explicit uncertain-dispatch resolution,
-guarded restoration after suspension and Booking cancellation coordination remain
-separate gates. Real Stripe test-mode rehearsal is still required. Local proofs
-use deterministic provider observations against a disposable Payments database.
+Booking's cancellation worker coordinates refunds and
+[follows them for 31 days](booking-cancellation-completion.md#following-refunds-after-completion).
+Explicit uncertain-dispatch resolution and guarded restoration after suspension
+remain separate gates. Local proofs use deterministic provider observations
+against a disposable Payments database.

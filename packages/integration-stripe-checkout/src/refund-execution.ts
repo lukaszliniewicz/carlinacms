@@ -35,7 +35,12 @@ export interface StripeRefundExecutionOptions {
 export type StripeRefundExecutionResult =
   | Readonly<{
       ok: true;
-      outcome: 'succeeded' | 'failed' | 'cancelled' | 'suspended';
+      /**
+       * Only `succeeded` means the customer was paid. `pending` is a refund
+       * Stripe accepted and has not finished; `suspended` one it had reported
+       * as paid and reopened.
+       */
+      outcome: 'succeeded' | 'pending' | 'failed' | 'cancelled' | 'suspended';
       refundId: string;
       providerRefundReference: string;
       replayed: boolean;
@@ -530,13 +535,16 @@ export function createStripeRefundExecutionService(
           return failure(
             suspended.code === 'unavailable' ? 'unavailable' : 'conflict'
           );
-        if (suspended.data.kind === 'unchanged') return failure('unavailable');
         return Object.freeze({
           ok: true,
-          outcome: 'suspended',
+          outcome:
+            suspended.data.kind === 'unchanged' ? 'pending' : 'suspended',
           refundId: tuple.refundId,
           providerRefundReference: id,
-          replayed: suspended.data.kind === 'replay'
+          replayed:
+            suspended.data.kind === 'unchanged'
+              ? claimed.data.kind === 'replay'
+              : suspended.data.kind === 'replay'
         });
       }
       if (status === 'failed' || status === 'cancelled') {

@@ -110,6 +110,147 @@ describe('Payments cancellation completion port', () => {
     expect(executeRefund).not.toHaveBeenCalled();
   });
 
+  describe('refund review', () => {
+    const stop = {
+      cancellationId: request.cancellationId,
+      bindings: request.bindings,
+      correlationId: request.correlationId
+    };
+    const settlementId = '33333333-3333-4333-8333-333333333333';
+    const paidAt = new Date('2026-12-01T10:00:00.000Z');
+    const refundRow = (
+      id: string,
+      overrides: Record<string, unknown> = {}
+    ) => ({
+      id,
+      settlementId,
+      requestId: `cancellation-refund:${request.cancellationId}:${settlementId}`,
+      amountMinor: 250,
+      currency: 'PLN',
+      state: 'succeeded',
+      updatedAt: paidAt,
+      ...overrides
+    });
+    function reviewing(rows: unknown[]) {
+      const executeRefund =
+        vi.fn<PaymentRefundExecutionContract['executeRefund']>();
+      const query = {
+        from: () => query,
+        innerJoin: () => query,
+        where: () => query,
+        limit: async () => rows
+      };
+      const provider = createPaymentsCancellationCompletionProvider({
+        database: {
+          transaction: vi.fn(),
+          select: () => query
+        } as unknown as PaymentsDatabase,
+        systemActorId: 'booking-cancellation-completion',
+        collectionResolution: { resolveCollection: vi.fn() },
+        refundExecution: { executeRefund }
+      });
+      return { review: () => provider.reviewRefunds!(stop), executeRefund };
+    }
+
+    it('asks the provider only about refunds this cancellation created', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1'),
+        refundRow('refund-2', { requestId: 'manual-refund' })
+      ]);
+      executeRefund.mockResolvedValue({ ok: true });
+      await expect(review()).resolves.toEqual({
+        ok: true,
+        pending: false,
+        paidAt: paidAt.toISOString(),
+        unanswered: false,
+        failedRefunds: []
+      });
+      expect(executeRefund).toHaveBeenCalledExactlyOnceWith({
+        refundId: 'refund-1',
+        settlementId,
+        correlationId: request.correlationId
+      });
+    });
+
+    it('reports refunds that failed now or earlier', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1'),
+        refundRow('refund-2', { state: 'failed' })
+      ]);
+      executeRefund.mockResolvedValue({ ok: false, code: 'failed' });
+      await expect(review()).resolves.toEqual({
+        ok: true,
+        pending: false,
+        paidAt: null,
+        unanswered: false,
+        failedRefunds: [
+          { refundId: 'refund-1', amountMinor: 250, currency: 'PLN' },
+          { refundId: 'refund-2', amountMinor: 250, currency: 'PLN' }
+        ]
+      });
+      expect(executeRefund).toHaveBeenCalledOnce();
+    });
+
+    it('counts the time from the refund that was paid last', async () => {
+      const later = new Date('2026-12-20T10:00:00.000Z');
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', { updatedAt: later }),
+        refundRow('refund-2')
+      ]);
+      executeRefund.mockResolvedValue({ ok: true });
+      await expect(review()).resolves.toMatchObject({
+        paidAt: later.toISOString()
+      });
+    });
+
+    it.each(['unavailable', 'conflict'] as const)(
+      'keeps the known facts with a %s answer',
+      async (code) => {
+        const { review, executeRefund } = reviewing([
+          refundRow('refund-1'),
+          refundRow('refund-2', { state: 'failed' })
+        ]);
+        executeRefund.mockResolvedValue({ ok: false, code });
+        await expect(review()).resolves.toMatchObject({
+          pending: false,
+          paidAt: paidAt.toISOString(),
+          unanswered: true,
+          failedRefunds: [{ refundId: 'refund-2' }]
+        });
+      }
+    );
+
+    it('waits for an unfinished refund, also one that was paid before', async () => {
+      for (const [state, code] of [
+        ['processing', 'pending'],
+        ['processing', 'unavailable'],
+        ['succeeded', 'pending']
+      ] as const) {
+        const { review, executeRefund } = reviewing([
+          refundRow('refund-1', { state })
+        ]);
+        executeRefund.mockResolvedValue({ ok: false, code });
+        await expect(review()).resolves.toMatchObject({
+          pending: true,
+          paidAt: null,
+          unanswered: code === 'unavailable'
+        });
+      }
+    });
+
+    it('leaves a refund that was paid by hand alone', async () => {
+      const { review, executeRefund } = reviewing([refundRow('refund-1')]);
+      executeRefund.mockResolvedValue({ ok: false, code: 'no-provider' });
+      await expect(review()).resolves.toEqual({
+        ok: true,
+        pending: false,
+        paidAt: null,
+        unanswered: false,
+        failedRefunds: []
+      });
+    });
+  });
+
   it('rejects malformed trusted configuration', () => {
     const database = { transaction: vi.fn() } as unknown as PaymentsDatabase;
     const collectionResolution = {

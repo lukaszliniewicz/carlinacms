@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  DurableWorkDeferral,
   DurableWorkHandlerError,
   DurableWorkLeaseLostError,
   type DurableOutboxJob
@@ -9,6 +10,7 @@ import {
   BOOKING_CANCELLATION_CONTRACT,
   BOOKING_CANCELLATION_OWNER,
   BOOKING_CANCELLATION_TOPIC,
+  type BookingCancellationAdvanceResult,
   type BookingCancellationRequestResult
 } from '../../packages/modules/booking/src/server/cancellation-requests';
 import {
@@ -75,7 +77,7 @@ function job(overrides: Partial<DurableOutboxJob> = {}): DurableOutboxJob {
 }
 
 function handlerFor(
-  advanceCancellation: (id: string) => Promise<BookingCancellationRequestResult>
+  advanceCancellation: (id: string) => Promise<BookingCancellationAdvanceResult>
 ) {
   const registry = createRegistry({ advanceCancellation });
   return registry[BOOKING_CANCELLATION_HANDLER_KEY]!;
@@ -194,6 +196,34 @@ describe('Booking cancellation durable delivery', () => {
     } satisfies Partial<DurableWorkHandlerError>);
     expect(renewLease).toHaveBeenCalledTimes(1);
     expect(advanceCancellation).toHaveBeenCalledExactlyOnceWith(cancellationId);
+  });
+
+  it.each([
+    [2_000, 30_000],
+    [10 * 60_000, 5 * 60_000],
+    [5 * 24 * 60 * 60_000, 60 * 60_000]
+  ])(
+    'waits for a refund that has taken %i ms without failing',
+    async (age, delay) => {
+      const handler = handlerFor(async () => ({
+        ok: false,
+        code: 'refund-pending',
+        requestedAt: new Date(now.getTime() - age).toISOString()
+      }));
+      await expect(
+        handler({ job: job(), renewLease: async () => undefined })
+      ).resolves.toEqual(new DurableWorkDeferral(delay));
+    }
+  );
+
+  it('does not retry a refund the provider ended', async () => {
+    const handler = handlerFor(async () => ({
+      ok: false,
+      code: 'refund-failed'
+    }));
+    await expect(
+      handler({ job: job(), renewLease: async () => undefined })
+    ).rejects.toMatchObject({ code: 'handler_failed', retryable: false });
   });
 
   it('fails closed when the advance result has not stopped collection', async () => {
