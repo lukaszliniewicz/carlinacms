@@ -1,5 +1,13 @@
 # @carlinacms/integration-altcha
 
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`bfacddd`](https://github.com/lukaszliniewicz/carlinacms/commit/bfacddd11df3279dd702eccfff8c2f149cd62e1f)]:
+  - @carlinacms/sveltekit@0.15.1
+  - @carlinacms/core@0.15.1
+
 ## 0.15.0
 
 ### Patch Changes

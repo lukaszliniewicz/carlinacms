@@ -48,10 +48,10 @@
   },
   "dependencies": {
     "@better-auth/oauth-provider": "1.7.31",
-    "@carlinacms/agent": "0.15.0",
-    "@carlinacms/core": "0.15.0",
-    "@carlinacms/media": "0.15.0",
-    "@carlinacms/sveltekit": "0.15.0",
+    "@carlinacms/agent": "0.15.1",
+    "@carlinacms/core": "0.15.1",
+    "@carlinacms/media": "0.15.1",
+    "@carlinacms/sveltekit": "0.15.1",
     "@opentelemetry/api": "1.9.1",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
@@ -61,7 +61,7 @@
     "svelte": "5.63.0"
   },
   "devDependencies": {
-    "@carlinacms/cli": "0.15.0",
+    "@carlinacms/cli": "0.15.1",
     "@eslint/js": "10.0.1",
     "@sveltejs/adapter-node": "6.0.7",
     "@sveltejs/adapter-static": "4.0.1",
