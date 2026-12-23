@@ -12,6 +12,8 @@ import {
   guardPublicProtocolRequest,
   invokeGuardedPublicProtocolOperation,
   parsePublicProtocolFormBody,
+  publicProtocolBrowserRetryKey,
+  publicProtocolRequestIsInProgress,
   retryPublicProtocolRequest
 } from '@carlinacms/sveltekit/server/operations/public-protocol';
 import {
@@ -107,8 +109,11 @@ type BookingPaymentPageSiteData<TPresentation> = {
   readonly notice: BookingPaymentPageNotice | null;
 };
 
-/** The only codes the payment start puts on the payment page's URL. */
-const START_NOTICES = ['retry', 'pending', 'refused'] as const;
+/**
+ * The only codes the payment start puts on the payment page's URL. `released`
+ * is a `retry` whose claim the start gave up for the same submission.
+ */
+const START_NOTICES = ['retry', 'released', 'pending', 'refused'] as const;
 type PaymentStartNotice = (typeof START_NOTICES)[number];
 
 function startNoticeFrom(url: URL): PaymentStartNotice | undefined {
@@ -151,6 +156,21 @@ function startUnavailable(request: Request, locale: string): Response {
     'retry',
     new Response(null, { status: 503 })
   );
+}
+
+/** The claim key the payment form posts, kept for the form's next render. */
+function setPaymentClaim(
+  cookies: RequestEvent['cookies'],
+  runtime: BookingPublicReservationRuntime,
+  key: string
+): void {
+  cookies.set(PAYMENT_CLAIM_COOKIE, key, {
+    path: '/',
+    secure: runtime.configuration.publicResume.cookie.secure,
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: runtime.configuration.publicResume.ttlSeconds
+  });
 }
 
 function noStore(response: Response): Response {
@@ -450,15 +470,15 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
           options
         );
       }
-      // A replayed refusal stays one. A 409 is a submission still being
-      // processed, and anything else a fresh form may pass.
+      // A replayed refusal stays one, and so does a changed submission under
+      // a used key. Anything else a fresh form may pass.
       return startFailure(
         event.request,
         locale,
-        guarded.replayed
-          ? 'refused'
-          : guarded.response.status === 409
-            ? 'pending'
+        publicProtocolRequestIsInProgress(guarded)
+          ? 'pending'
+          : guarded.replayed || guarded.response.status === 409
+            ? 'refused'
             : 'retry',
         guarded.response
       );
@@ -478,16 +498,24 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       );
     };
     /** Releases the claim, so the same submission may run again. */
-    const release = async (): Promise<Response> =>
-      startFailure(
+    const release = async (): Promise<Response> => {
+      // Read before the release consumes the request.
+      const key = publicProtocolBrowserRetryKey(prepared);
+      const response = startFailure(
         event.request,
         locale,
-        'retry',
+        'released',
         await retryPublicProtocolRequest(
           prepared,
           createPublicProtocolTransientFailure()
         )
       );
+      // The page that follows the redirect posts the released claim's key
+      // again, whatever another tab has put in the cookie since.
+      if (response.status === 303 && key)
+        setPaymentClaim(event.cookies, runtime!, key);
+      return response;
+    };
 
     const form = await parsePublicProtocolFormBody(guarded);
     if (!form.ok)
@@ -667,7 +695,8 @@ export function createBookingPaymentPage<
       throw error(404, 'Not found.');
     let runtime: BookingPublicReservationRuntime;
     const startNotice = startNoticeFrom(event.url);
-    const notice = startNotice ?? null;
+    const notice: BookingPaymentPageNotice | null =
+      startNotice === 'released' ? 'retry' : (startNotice ?? null);
     try {
       if (!(await getSiteLocale(locale))) throw error(404, 'Not found.');
       const services = bookingPublicServices(
@@ -829,24 +858,38 @@ export function createBookingPaymentPage<
           throw error(503, 'Payment is temporarily unavailable.');
         return await ended();
       }
+      // An earlier submission is still being processed. A form now would post
+      // a new key beside it, so the guest is asked to look again instead.
+      if (notice === 'pending') {
+        return await view(
+          event,
+          runtime,
+          locale,
+          'prepared',
+          {
+            locale,
+            action: null,
+            csrfToken: null,
+            idempotencyKey: null,
+            transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+            paymentPresentation: options.presentation(locale, 'ready'),
+            notice
+          },
+          options,
+          review
+        );
+      }
       const csrfCookie =
         runtime.configuration.publicCsrfProtector.cookieOptions();
       const csrfToken = runtime.configuration.publicCsrfProtector.issue();
       cookies.set(csrfCookie.name, csrfToken, csrfCookie);
-      // An earlier submission still being processed keeps its claim key, so
-      // the next one reaches it instead of starting beside it.
-      const claimed = cookies.get(PAYMENT_CLAIM_COOKIE);
+      const claimed =
+        startNotice === 'released'
+          ? cookies.get(PAYMENT_CLAIM_COOKIE)
+          : undefined;
       const idempotencyKey =
-        notice === 'pending' && claimed && IDEMPOTENCY_KEY.test(claimed)
-          ? claimed
-          : randomUUID();
-      cookies.set(PAYMENT_CLAIM_COOKIE, idempotencyKey, {
-        path: '/',
-        secure: runtime.configuration.publicResume.cookie.secure,
-        httpOnly: true,
-        sameSite: 'lax',
-        maxAge: runtime.configuration.publicResume.ttlSeconds
-      });
+        claimed && IDEMPOTENCY_KEY.test(claimed) ? claimed : randomUUID();
+      setPaymentClaim(cookies, runtime, idempotencyKey);
       return await view(
         event,
         runtime,

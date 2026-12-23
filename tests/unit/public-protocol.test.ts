@@ -16,6 +16,7 @@ import {
   parsePublicProtocolJsonBody,
   publicProtocolBrowserRetryKey,
   publicProtocolReplayCorrelationId,
+  publicProtocolRequestIsInProgress,
   PUBLIC_PROTOCOL_MAX_BODY_BYTES,
   retryPublicProtocolRequest,
   type PublicProtocolAbuseProofResult,
@@ -660,6 +661,10 @@ describe('public protocol guard', () => {
     ] as const) {
       const state = protocolPorts(claim);
       result = await guardPublicProtocolRequest(guardInput(), state.ports);
+      // Both conflict and in-progress answer 409; only one is in progress.
+      expect(publicProtocolRequestIsInProgress(result)).toBe(
+        claim.kind === 'in-progress'
+      );
       expect(state.claims[0]).toMatchObject({ key: 'booking-1234' });
       expect(result.ok).toBe(false);
       if (!result.ok && claim.kind === 'replay') {

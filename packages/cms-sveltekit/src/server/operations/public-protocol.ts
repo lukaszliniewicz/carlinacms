@@ -793,6 +793,8 @@ const replayedPublicProtocolCorrelations = new WeakMap<
   ReplayedPublicProtocolRequest,
   string
 >();
+const inProgressPublicProtocolRejections =
+  new WeakSet<RejectedPublicProtocolRequest>();
 const completedRequests = new WeakSet<PreparedPublicProtocolRequest>();
 /**
  * Prevent normal operation invocation/completion from racing a durable claim
@@ -848,6 +850,20 @@ async function audit(
   facts: PublicProtocolAuditEvent['facts'] = {}
 ) {
   await ports.audit.write({ protocolId, correlationId, outcome, facts });
+}
+
+/**
+ * Whether a rejection is for a claim another request still holds. A changed
+ * submission under the same key answers 409 too and is not one of these.
+ */
+export function publicProtocolRequestIsInProgress(result: unknown): boolean {
+  return (
+    !!result &&
+    typeof result === 'object' &&
+    inProgressPublicProtocolRejections.has(
+      result as RejectedPublicProtocolRequest
+    )
+  );
 }
 
 /**
@@ -1040,7 +1056,9 @@ async function guardPublicProtocolRequestUnsafe(
       return reject(409, 'idempotency-conflict');
     }
     if (claim.kind === 'in-progress') {
-      return reject(409, 'idempotency-in-progress');
+      const rejected = await reject(409, 'idempotency-in-progress');
+      inProgressPublicProtocolRejections.add(rejected);
+      return rejected;
     }
     if (!claim.claimToken || claim.claimToken.length > 200) {
       throw new Error('The idempotency store returned an invalid claim token.');

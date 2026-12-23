@@ -453,7 +453,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       );
       expect(compactCode(factories.payment)).toContain(
         compactCode(
-          "notice === 'pending' && claimed && IDEMPOTENCY_KEY.test(claimed) ? claimed : randomUUID()"
+          'claimed && IDEMPOTENCY_KEY.test(claimed) ? claimed : randomUUID()'
         )
       );
       expect(compactCode(factories.payment)).toContain(

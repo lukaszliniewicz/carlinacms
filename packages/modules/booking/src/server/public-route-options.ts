@@ -279,7 +279,8 @@ export interface BookingPaymentStartOptions extends Omit<
  * charged the guest.
  *
  * - `retry`: a temporary failure, or a form that had gone stale.
- * - `pending`: an earlier submission is still being processed.
+ * - `pending`: an earlier submission is still being processed. The page has a
+ *   form only if the payment already exists.
  * - `refused`: the start would not take this submission.
  * - `ended`: nothing is left to pay for in this session. The page has no form.
  */

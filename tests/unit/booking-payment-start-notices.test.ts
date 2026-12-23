@@ -88,7 +88,8 @@ interface Submission {
 /** A submission as a browser makes it when a guest presses the button. */
 async function submit(
   options: Submission = {},
-  route: ReturnType<typeof startRoute> = startRoute()
+  route: ReturnType<typeof startRoute> = startRoute(),
+  written: { name: string; value: string }[] = []
 ): Promise<Response> {
   const locale = options.locale ?? 'en';
   const request = postRequest(`/${locale}/booking/payment/start`, {
@@ -103,9 +104,9 @@ async function submit(
     ...(options.origin ? { origin: options.origin } : {}),
     ...(options.fetchSite ? { secFetchSite: options.fetchSite } : {})
   });
-  const result = await outcome(() =>
-    route(routeEvent(request, { locale }).event as never)
-  );
+  const prepared = routeEvent(request, { locale });
+  const result = await outcome(() => route(prepared.event as never));
+  written.push(...prepared.written);
   if (result.kind === 'response') return result.response;
   if (result.kind === 'redirect')
     return new Response(null, {
@@ -177,7 +178,7 @@ function expectBack(response: Response, location: string) {
 
 type Branch = readonly [
   string,
-  'retry' | 'pending' | 'refused',
+  'retry' | 'released' | 'pending' | 'refused',
   () => Promise<Response>
 ];
 
@@ -285,7 +286,7 @@ const branches: readonly Branch[] = [
   ],
   [
     'a site parser throws',
-    'retry',
+    'released',
     () => {
       awaitCarrier();
       return submit(
@@ -313,7 +314,7 @@ const branches: readonly Branch[] = [
   ],
   [
     'the site collection choice throws',
-    'retry',
+    'released',
     () => {
       awaitCarrier();
       return submit(
@@ -336,7 +337,7 @@ const branches: readonly Branch[] = [
   ],
   [
     'the operation fails for now',
-    'retry',
+    'released',
     () => {
       awaitCarrier();
       useHandler(async () => {
@@ -419,6 +420,47 @@ describe('payment start refusing a browser form post', () => {
     );
     await submit();
     expectBack(await submit(), `${PAGE}?notice=pending`);
+  });
+
+  it('refuses a changed submission under a used key', async () => {
+    awaitCarrier();
+    useHandler(async () => ({ ok: false }));
+    const route = startRoute({
+      extraFields: [extraField(async (value) => value)]
+    });
+    await submit({ body: withMethod() }, route);
+    const changed = bookingFormBody({
+      csrfToken: csrf,
+      fields: [['payment_method', 'card']]
+    });
+    expectBack(
+      await submit({ body: changed }, route),
+      `${PAGE}?notice=refused`
+    );
+  });
+
+  it('hands a released claim key back to the form', async () => {
+    awaitCarrier();
+    useHandler(async () => {
+      throw BOOKING_TRANSIENT;
+    });
+    const key = '5f0c1a52-6a0e-4f7e-9a53-0a9f7f1f2b11';
+    const written: { name: string; value: string }[] = [];
+    await submit(
+      { body: bookingFormBody({ csrfToken: csrf, idempotencyKey: key }) },
+      startRoute(),
+      written
+    );
+    expect(written).toEqual([
+      expect.objectContaining({ name: CLAIM_COOKIE, value: key })
+    ]);
+  });
+
+  it('writes no claim cookie when nothing was released', async () => {
+    reachCollection('rejected');
+    const written: { name: string; value: string }[] = [];
+    await submit({}, startRoute(), written);
+    expect(written.map((cookie) => cookie.name)).not.toContain(CLAIM_COOKIE);
   });
 
   it('keeps refusing a replayed refusal', async () => {
@@ -577,6 +619,37 @@ describe('payment page notice', () => {
     expect(data).toMatchObject({ notice: 'refused', bank: true });
   });
 
+  it('reads a released claim as a retry and keeps its key', async () => {
+    preparedResume();
+    const { data, written } = await loadPage('?notice=released');
+    expect(data).toMatchObject({ notice: 'retry', idempotencyKey: CLAIM_KEY });
+    expect(written.at(-1)).toMatchObject({
+      name: CLAIM_COOKIE,
+      value: CLAIM_KEY
+    });
+  });
+
+  it('mints a key for a released notice without a usable claim', async () => {
+    preparedResume();
+    const { data } = await loadPage('?notice=released', {
+      [names.resume]: resume.token,
+      [CLAIM_COOKIE]: 'not-a-uuid'
+    });
+    expect(data?.idempotencyKey).not.toBe('not-a-uuid');
+  });
+
+  it('offers no form while a submission is pending before a payment', async () => {
+    preparedResume();
+    const { data, written } = await loadPage('?notice=pending');
+    expect(data).toMatchObject({
+      notice: 'pending',
+      action: null,
+      csrfToken: null,
+      idempotencyKey: null
+    });
+    expect(written).toEqual([]);
+  });
+
   it('passes the notice on before a payment exists', async () => {
     preparedResume();
     const { data } = await loadPage('?notice=retry');
@@ -585,25 +658,6 @@ describe('payment page notice', () => {
       action: '/en/booking/payment/start'
     });
     expect(data?.idempotencyKey).not.toBe(CLAIM_KEY);
-  });
-
-  it('keeps the claim key of a submission still being processed', async () => {
-    preparedResume();
-    const { data, written } = await loadPage('?notice=pending');
-    expect(data).toMatchObject({ idempotencyKey: CLAIM_KEY });
-    expect(written.at(-1)).toMatchObject({
-      name: CLAIM_COOKIE,
-      value: CLAIM_KEY
-    });
-  });
-
-  it('mints a key for a pending notice without a usable claim', async () => {
-    preparedResume();
-    const { data } = await loadPage('?notice=pending', {
-      [names.resume]: resume.token,
-      [CLAIM_COOKIE]: 'not-a-uuid'
-    });
-    expect(data?.idempotencyKey).not.toBe('not-a-uuid');
   });
 
   it.each([

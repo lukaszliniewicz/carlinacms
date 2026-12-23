@@ -814,12 +814,14 @@ empty response. The page's load data carries `data.notice`:
 | `ended`       | Nothing is left to pay for in this session    | No form              |
 | `null`        | No notice, or the payment's status says it all |                     |
 
-The first three have no form while the payment is still `processing`. For
-`ended`, `data.paymentPresentation` is the `needs-assistance` copy.
+The first three have no form while the payment is still `processing`, and
+`pending` has none either before the payment exists: offer a link back to the
+page instead. For `ended`, `data.paymentPresentation` is the `needs-assistance`
+copy.
 
-A page that does not read `data.notice` still shows the form again, without
-saying why. To add the notice to your own page, copy from the Stripe Checkout
-recipe into `src/lib/site/booking-payment-presentation.ts` the
+A page that does not read `data.notice` shows the form again wherever there is
+one, without saying why. To add the notice to your own page, copy from the
+Stripe Checkout recipe into `src/lib/site/booking-payment-presentation.ts` the
 `BookingPaymentNoticeCode` type, the `englishNotices` and `polishNotices`
 catalogues and the `bookingPaymentNotice` function, and copy the parts that use
 them into `src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are
@@ -827,10 +829,11 @@ held only where the page offers the form, and say no more about money than that
 the attempt did not charge the guest: an earlier visit to the hosted page may
 have been paid and not yet recorded.
 
-A site that sends its own `handoffTarget` for a handoff is unchanged. One that
-has a `bank-transfer` handoff without it now reaches the payment page. Scripts
-and tests that post to the route without a browser's `Sec-Fetch-Mode: navigate`
-get the same status codes as before.
+A site that sends its own `handoffTarget` for a handoff is unchanged. A site
+that collects by bank transfer needs that option, or a `siteCollectionView` that
+shows the instructions: without either, the guest lands back on the payment
+page with nothing new to read. Scripts and tests that post to the route without
+a browser's `Sec-Fetch-Mode: navigate` get the same status codes as before.
 
 ## Migration review
 
