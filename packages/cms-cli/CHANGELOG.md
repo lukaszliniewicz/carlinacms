@@ -1,5 +1,30 @@
 # @carlinacms/cli
 
+## 0.15.1
+
+### Patch Changes
+
+- [#101](https://github.com/lukaszliniewicz/carlinacms/pull/101) [`bfacddd`](https://github.com/lukaszliniewicz/carlinacms/commit/bfacddd11df3279dd702eccfff8c2f149cd62e1f) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Booking payment start no longer leaves a guest on a blank page, or on raw
+  JSON, when it refuses or cannot start a payment. A browser's own form post is
+  answered with a 303 to `/[locale]/booking/payment` and a `notice` code, and
+  the payment page passes it to the site as `data.notice`: `retry`, `pending`,
+  `refused` or `ended`. Every other request keeps its status code, and claims,
+  idempotency and payment attempts are unchanged. The Stripe Checkout recipe's
+  payment page shows the notice in English and Polish.
+  `publicProtocolRequestIsInProgress` tells a claim still held by another
+  request from a changed submission, which the guard also answers with 409.
+  
+  Migration: None. A site with its own payment page renders `data.notice`, as the
+  upgrade guide describes.
+
+- [#102](https://github.com/lukaszliniewicz/carlinacms/pull/102) [`f12c1ca`](https://github.com/lukaszliniewicz/carlinacms/commit/f12c1ca8bd7bd9a04e22a19cff1241e51271b2cc) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A new site installs one copy of `prosemirror-model` again. The template pinned
+  it to 1.25.13 exactly, while the current `prosemirror-transform` needs 1.26, so
+  a site got both and the rich-text editor had two sets of node classes. The
+  template now declares the same range as `@carlinacms/sveltekit`.
+  
+  Migration: In a site's `package.json`, change `prosemirror-model` to `^1.25.13`,
+  then run `pnpm install` and `pnpm dedupe`, as the upgrade guide describes.
+
 ## 0.15.0
 
 ### Minor Changes

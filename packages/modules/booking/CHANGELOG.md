@@ -1,5 +1,37 @@
 # @carlinacms/module-booking
 
+## 0.15.1
+
+### Patch Changes
+
+- [#103](https://github.com/lukaszliniewicz/carlinacms/pull/103) [`254f7ef`](https://github.com/lukaszliniewicz/carlinacms/commit/254f7ef67a57d573c317cede9db16c21c6514daf) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A guest can no longer be locked out of a payment for up to 24 hours by a brief
+  database failure. When the check for an earlier commit fails, the Booking
+  payment start and the payment details step release their claim, so the same
+  submission may run again. When a payment step was committed but its claim could
+  not be completed, submitting the form again leads to the payment instead of
+  answering that the submission is still being processed. The booking forms no
+  longer offer the key of a claim that could not be released.
+  
+  Migration: None.
+
+- [#101](https://github.com/lukaszliniewicz/carlinacms/pull/101) [`bfacddd`](https://github.com/lukaszliniewicz/carlinacms/commit/bfacddd11df3279dd702eccfff8c2f149cd62e1f) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Booking payment start no longer leaves a guest on a blank page, or on raw
+  JSON, when it refuses or cannot start a payment. A browser's own form post is
+  answered with a 303 to `/[locale]/booking/payment` and a `notice` code, and
+  the payment page passes it to the site as `data.notice`: `retry`, `pending`,
+  `refused` or `ended`. Every other request keeps its status code, and claims,
+  idempotency and payment attempts are unchanged. The Stripe Checkout recipe's
+  payment page shows the notice in English and Polish.
+  `publicProtocolRequestIsInProgress` tells a claim still held by another
+  request from a changed submission, which the guard also answers with 409.
+  
+  Migration: None. A site with its own payment page renders `data.notice`, as the
+  upgrade guide describes.
+- Updated dependencies [[`bfacddd`](https://github.com/lukaszliniewicz/carlinacms/commit/bfacddd11df3279dd702eccfff8c2f149cd62e1f)]:
+  - @carlinacms/sveltekit@0.15.1
+  - @carlinacms/agent@0.15.1
+  - @carlinacms/core@0.15.1
+  - @carlinacms/domain-contracts@0.15.1
+
 ## 0.15.0
 
 ### Minor Changes
