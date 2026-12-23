@@ -822,10 +822,10 @@ saying why. To add the notice to your own page, copy from the Stripe Checkout
 recipe into `src/lib/site/booking-payment-presentation.ts` the
 `BookingPaymentNoticeCode` type, the `englishNotices` and `polishNotices`
 catalogues and the `bookingPaymentNotice` function, and copy the parts that use
-them into `src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are held only
-where the page offers the form, and say no more about money than that the
-attempt did not charge the guest: an earlier visit to the hosted page may have
-been paid and not yet recorded.
+them into `src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are
+held only where the page offers the form, and say no more about money than that
+the attempt did not charge the guest: an earlier visit to the hosted page may
+have been paid and not yet recorded.
 
 A site that sends its own `handoffTarget` for a handoff is unchanged. One that
 has a `bank-transfer` handoff without it now reaches the payment page. Scripts
