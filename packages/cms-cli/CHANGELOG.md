@@ -1,5 +1,9 @@
 # @carlinacms/cli
 
+## 0.15.2
+
+No changes in this release.
+
 ## 0.15.1
 
 ### Patch Changes

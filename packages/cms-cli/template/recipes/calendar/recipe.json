@@ -1,16 +1,16 @@
 {
   "formatVersion": 1,
   "id": "calendar",
-  "platformVersion": "0.15.1",
+  "platformVersion": "0.15.2",
   "summary": "Availability channels: managed Google Calendar and iCalendar feeds.",
   "rank": 60,
   "requires": [
     "stripe-checkout"
   ],
   "dependencies": {
-    "@carlinacms/module-calendar": "0.15.1",
-    "@carlinacms/integration-google-calendar": "0.15.1",
-    "@carlinacms/integration-icalendar": "0.15.1"
+    "@carlinacms/module-calendar": "0.15.2",
+    "@carlinacms/integration-google-calendar": "0.15.2",
+    "@carlinacms/integration-icalendar": "0.15.2"
   },
   "schemaOwners": {
     "@carlinacms/module-calendar": {
