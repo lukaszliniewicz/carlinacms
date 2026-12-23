@@ -50,7 +50,16 @@
   const money = (
     amount: number,
     currency = preview?.currency ?? data.price?.currency ?? 'EUR'
-  ) => format.number(amount / 100, { style: 'currency', currency });
+  ) => {
+    const { maximumFractionDigits: digits = 2 } = new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency
+    }).resolvedOptions();
+    return format.number(amount / 10 ** digits, {
+      style: 'currency',
+      currency
+    });
+  };
   const instant = (date: string) =>
     format.date(date, {
       dateStyle: 'medium',

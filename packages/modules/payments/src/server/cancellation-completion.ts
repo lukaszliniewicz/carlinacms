@@ -168,11 +168,13 @@ export function createPaymentsCancellationCompletionProvider(options: {
           const execution =
             refund.state === 'failed' || refund.state === 'cancelled'
               ? ({ ok: false, code: 'failed' } as const)
-              : await refundExecution?.executeRefund({
-                  refundId: refund.id,
-                  settlementId: refund.settlementId,
-                  correlationId: request.correlationId
-                });
+              : await refundExecution
+                  ?.executeRefund({
+                    refundId: refund.id,
+                    settlementId: refund.settlementId,
+                    correlationId: request.correlationId
+                  })
+                  .catch(() => undefined);
           if (execution && !execution.ok) {
             if (execution.code === 'failed') {
               failedRefunds.push({

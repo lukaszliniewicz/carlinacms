@@ -233,6 +233,25 @@ describe('Payments cancellation completion port', () => {
       }
     );
 
+    it('keeps a failure it found when the next provider call throws', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1'),
+        refundRow('refund-2')
+      ]);
+      executeRefund
+        .mockResolvedValueOnce({ ok: false, code: 'failed' })
+        .mockRejectedValueOnce(new Error('private database detail'));
+      await expect(review()).resolves.toEqual({
+        ok: true,
+        pending: false,
+        paidAt: paidAt.toISOString(),
+        unanswered: true,
+        failedRefunds: [
+          { refundId: 'refund-1', amountMinor: 250, currency: 'PLN' }
+        ]
+      });
+    });
+
     it('waits for an unfinished refund, also one that was paid before', async () => {
       for (const [state, code] of [
         ['processing', 'pending'],

@@ -407,7 +407,10 @@ export function createBookingCancellationService(options: {
         if (!completion.ok) {
           // The review records a failed refund and tells staff about it, also
           // while another refund of the cancellation is still under way.
-          if (completion.refundFailed && refundReview)
+          if (
+            refundReview &&
+            (completion.refundFailed || completion.code === 'refund-failed')
+          )
             await database.transaction(async (tx) =>
               enqueueBookingRefundReview(
                 tx,

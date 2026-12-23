@@ -287,6 +287,8 @@ export function createBookingRefundReviewHandlerRegistry(
           context.signal ? { signal: context.signal } : undefined
         );
       } catch (error) {
+        // An unreachable mail server also counts as an uncertain send. Staff
+        // reading this twice is better than nobody reading it.
         throw new DurableWorkHandlerError('handler_failed', {
           retryable: !(
             error instanceof TransactionalMailDeliveryError &&

@@ -72,7 +72,8 @@ event or Dashboard setting is needed.
 A returned refund reverses the ledger credit through the existing
 [failure accounting](payments-refund-failure.md). Booking records it once in the
 audit log as `booking.reservation.cancellation.refund-failed` and queues one email
-to the internal recipient in the same transaction. The cancellation stays complete
+to the internal recipient in the same transaction. A send without a clear answer is
+repeated, so staff can receive that email twice. The cancellation stays complete
 and the dates stay released. Paying the guest another way is up to the operator.
 
 A service composed without `refundReview: true` queues no review; one that sets it
