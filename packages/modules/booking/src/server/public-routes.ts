@@ -281,6 +281,7 @@ export {
 export { createBookingPublicPage } from './public-booking-page';
 export type {
   BookingPaymentPageBranch,
+  BookingPaymentPageNotice,
   BookingPaymentPageOptions,
   BookingPaymentStartOptions,
   BookingPublicActionName,

@@ -37,6 +37,7 @@ export {
   parsePublicProtocolJsonBody,
   publicProtocolBrowserRetryKey,
   publicProtocolReplayCorrelationId,
+  publicProtocolRequestIsInProgress,
   retryPublicProtocolRequest,
   isPublicProtocolTransientFailure,
   PUBLIC_PROTOCOL_MAX_BODY_BYTES,

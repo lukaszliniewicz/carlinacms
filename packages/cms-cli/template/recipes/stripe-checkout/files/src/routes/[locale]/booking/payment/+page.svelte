@@ -1,17 +1,39 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import AltchaWidget from '@carlinacms/integration-altcha/components/AltchaWidget.svelte';
+  import { bookingPaymentNotice } from '#lib/site/booking-payment-presentation.ts';
   import type { PageData } from './$types';
   const { data }: { data: PageData } = $props();
+  const notice = $derived(
+    data.notice
+      ? bookingPaymentNotice(data.locale, data.notice, Boolean(data.action))
+      : null
+  );
+  const title = $derived(notice?.title ?? data.paymentPresentation.title);
 </script>
 
 <svelte:head>
-  <title>{data.paymentPresentation.title}</title>
+  <title>{title}</title>
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
 <main id="main-content" class="payment-interstitial">
-  <h1>{data.paymentPresentation.title}</h1>
-  <p>{data.paymentPresentation.body}</p>
+  <h1>{title}</h1>
+  {#if !notice?.title}
+    <p>{data.paymentPresentation.body}</p>
+  {/if}
+  {#if notice}
+    <p class="payment-notice" role="alert">{notice.body}</p>
+    {#if data.notice === 'ended'}
+      <a href={resolve('/[locale]/booking', { locale: data.locale })}>
+        {data.locale === 'pl' ? 'Wróć do rezerwacji' : 'Back to booking'}
+      </a>
+    {:else if !data.action}
+      <a href={resolve('/[locale]/booking/payment', { locale: data.locale })}>
+        {data.locale === 'pl' ? 'Sprawdź ponownie' : 'Check again'}
+      </a>
+    {/if}
+  {/if}
   {#if data.action && data.csrfToken && data.idempotencyKey}
     <form method="POST" action={data.action}>
       <input
@@ -65,6 +87,21 @@
   }
   form {
     margin-top: 2rem;
+  }
+  .payment-notice {
+    margin-top: 1.5rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid currentColor;
+    border-radius: 0.2rem;
+    line-height: 1.5;
+  }
+  a {
+    color: var(--cms-color-link, currentColor);
+    font-weight: 700;
+  }
+  a:focus-visible {
+    outline: 3px solid var(--cms-color-focus, #1677ff);
+    outline-offset: 3px;
   }
   .payment-form-trap {
     position: absolute;

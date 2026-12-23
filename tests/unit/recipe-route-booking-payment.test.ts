@@ -96,9 +96,15 @@ const page = await importProfileModule<PaymentPageRoute>(
 const start = await importProfileModule<PaymentStartRoute>(
   'src/routes/[locale]/booking/payment/start/+server.ts'
 );
-const { bookingPaymentPresentation } = await importProfileModule<{
-  bookingPaymentPresentation: Presentation;
-}>('src/lib/site/booking-payment-presentation.ts');
+const { bookingPaymentPresentation, bookingPaymentNotice } =
+  await importProfileModule<{
+    bookingPaymentPresentation: Presentation;
+    bookingPaymentNotice: (
+      locale: string,
+      notice: string,
+      payable: boolean
+    ) => { title: string | null; body: string };
+  }>('src/lib/site/booking-payment-presentation.ts');
 
 let state: RecipeRouteState;
 
@@ -509,6 +515,29 @@ describe('payment page load', () => {
         message: 'Payment is temporarily unavailable.'
       });
     });
+  });
+});
+
+describe('payment notice copy', () => {
+  it.each(['retry', 'pending', 'refused', 'ended'])(
+    'has %s copy in both shipped languages',
+    (notice) => {
+      const english = bookingPaymentNotice('en', notice, false);
+      const polish = bookingPaymentNotice('pl', notice, false);
+      expect(english.body).toContain('did not charge you');
+      expect(polish.body).not.toBe(english.body);
+      expect(english.title === null).toBe(notice !== 'ended');
+      expect(bookingPaymentNotice('de', notice, false)).toEqual(english);
+    }
+  );
+
+  it('says the dates are held only where the form is offered', () => {
+    expect(bookingPaymentNotice('en', 'retry', true).body).toContain(
+      'Your dates stay held'
+    );
+    expect(bookingPaymentNotice('en', 'retry', false).body).not.toContain(
+      'held'
+    );
   });
 });
 

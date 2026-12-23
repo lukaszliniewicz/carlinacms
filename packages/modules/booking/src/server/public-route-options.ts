@@ -253,7 +253,9 @@ export interface BookingPaymentStartOptions extends Omit<
   /**
    * The site path to answer with a 303 for a handoff other than a hosted
    * redirect, such as a bank transfer. `undefined` keeps the default answer:
-   * 503 for `retry`, 400 for anything else.
+   * a browser's form post goes back to the payment page, with
+   * `?notice=retry` or `?notice=refused` except for a bank transfer, and any
+   * other request gets 503 for `retry` or 400 for anything else.
    */
   readonly handoffTarget?: (context: {
     readonly handoff: Exclude<
@@ -270,6 +272,20 @@ export interface BookingPaymentStartOptions extends Omit<
    */
   readonly beforeHostedRedirect?: (event: RequestEvent) => void | Promise<void>;
 }
+
+/**
+ * Why the guest is back on the payment page after `payment/start` did not send
+ * them to a payment, in the page data's `notice`. No attempt behind a notice
+ * charged the guest.
+ *
+ * - `retry`: a temporary failure, or a form that had gone stale.
+ * - `pending`: an earlier submission is still being processed. The page has a
+ *   form only if the payment already exists.
+ * - `refused`: the start would not take this submission.
+ * - `ended`: nothing is left to pay for in this session. The page has no form.
+ */
+export type BookingPaymentPageNotice =
+  'retry' | 'pending' | 'refused' | 'ended';
 
 /** The payment page's branches a `decorate` hook is called with. */
 export type BookingPaymentPageBranch =

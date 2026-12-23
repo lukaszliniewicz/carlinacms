@@ -12,6 +12,8 @@ import {
   guardPublicProtocolRequest,
   invokeGuardedPublicProtocolOperation,
   parsePublicProtocolFormBody,
+  publicProtocolBrowserRetryKey,
+  publicProtocolRequestIsInProgress,
   retryPublicProtocolRequest
 } from '@carlinacms/sveltekit/server/operations/public-protocol';
 import {
@@ -51,6 +53,7 @@ import {
   parseBookingPublicExtraFields,
   splitBookingPublicExtraFields,
   type BookingPaymentPageBranch,
+  type BookingPaymentPageNotice,
   type BookingPaymentPageOptions,
   type BookingPaymentStartOptions,
   type BookingPublicExtraFieldValues,
@@ -103,7 +106,72 @@ type BookingPaymentPageSiteData<TPresentation> = {
   readonly idempotencyKey: null;
   readonly transportFields: typeof BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS;
   readonly paymentPresentation: TPresentation;
+  readonly notice: BookingPaymentPageNotice | null;
 };
+
+/**
+ * The only codes the payment start puts on the payment page's URL. `released`
+ * is a `retry` whose claim the start gave up for the same submission.
+ */
+const START_NOTICES = ['retry', 'released', 'pending', 'refused'] as const;
+type PaymentStartNotice = (typeof START_NOTICES)[number];
+
+function startNoticeFrom(url: URL): PaymentStartNotice | undefined {
+  const value = url.searchParams.get('notice');
+  return START_NOTICES.find((notice) => notice === value);
+}
+
+/**
+ * The answer to a start that did not send the guest to a payment. A browser
+ * shows an empty body as a blank page and the guard's JSON as raw text, so the
+ * guest's own form post goes back to the payment page with a notice code.
+ * Every other request keeps the response and its status.
+ */
+function startFailure(
+  request: Request,
+  locale: string,
+  notice: PaymentStartNotice | undefined,
+  response: Response
+): Response {
+  if (
+    request.headers.get('sec-fetch-mode') !== 'navigate' ||
+    request.headers.get('sec-fetch-site') !== 'same-origin'
+  )
+    return noStore(response);
+  const query = notice ? `?notice=${notice}` : '';
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: `/${encodeURIComponent(locale)}/booking/payment${query}`,
+      'cache-control': 'no-store'
+    }
+  });
+}
+
+/** A dependency of the start could not be reached; nothing was decided. */
+function startUnavailable(request: Request, locale: string): Response {
+  return startFailure(
+    request,
+    locale,
+    'retry',
+    new Response(null, { status: 503 })
+  );
+}
+
+/** The claim key the payment form posts, kept for the form's next render. */
+function setPaymentClaim(
+  cookies: RequestEvent['cookies'],
+  runtime: BookingPublicReservationRuntime,
+  key: string
+): void {
+  cookies.set(PAYMENT_CLAIM_COOKIE, key, {
+    path: '/',
+    secure: runtime.configuration.publicResume.cookie.secure,
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: runtime.configuration.publicResume.ttlSeconds
+  });
+}
 
 function noStore(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -236,10 +304,18 @@ async function redirectToCollection(
       }
       redirect(303, target);
     }
-    return new Response(null, {
-      status: handoff.kind === 'retry' ? 503 : 400,
-      headers: { 'cache-control': 'no-store' }
-    });
+    // A bank transfer is collected without a hosted page: the payment page
+    // shows it, so its guest goes there without a notice.
+    return startFailure(
+      event.request,
+      locale,
+      handoff.kind === 'retry'
+        ? 'retry'
+        : handoff.kind === 'rejected'
+          ? 'refused'
+          : undefined,
+      new Response(null, { status: handoff.kind === 'retry' ? 503 : 400 })
+    );
   }
   try {
     await options.beforeHostedRedirect?.(event);
@@ -276,10 +352,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     try {
       installed = Boolean(await getSiteLocale(locale));
     } catch {
-      return new Response(null, {
-        status: 503,
-        headers: { 'cache-control': 'no-store' }
-      });
+      return startUnavailable(event.request, locale);
     }
     if (!installed) {
       return new Response(null, {
@@ -310,10 +383,12 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       runtime = resolved;
       current = await currentCarrier(event.request, locale, runtime, options);
       if (!current)
-        return new Response(null, {
-          status: 400,
-          headers: { 'cache-control': 'no-store' }
-        });
+        return startFailure(
+          event.request,
+          locale,
+          'refused',
+          new Response(null, { status: 400 })
+        );
       const csrfCookie =
         runtime.configuration.publicCsrfProtector.cookieOptions();
       const paymentRepository = bookingPaymentRepository(
@@ -377,10 +452,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
         }
       );
     } catch {
-      return new Response(null, {
-        status: 503,
-        headers: { 'cache-control': 'no-store' }
-      });
+      return startUnavailable(event.request, locale);
     }
 
     if (!guarded.ok) {
@@ -398,21 +470,62 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
           options
         );
       }
-      return noStore(guarded.response);
+      // A replayed refusal stays one, and so does a changed submission under
+      // a used key. Anything else a fresh form may pass.
+      return startFailure(
+        event.request,
+        locale,
+        publicProtocolRequestIsInProgress(guarded)
+          ? 'pending'
+          : guarded.replayed || guarded.response.status === 409
+            ? 'refused'
+            : 'retry',
+        guarded.response
+      );
     }
+    const prepared = guarded;
+
+    /** Ends the claim for good: the same submission replays this refusal. */
+    const refuse = async (): Promise<Response> => {
+      const response = await completePublicProtocolRequest(prepared, {
+        ok: false
+      });
+      return startFailure(
+        event.request,
+        locale,
+        response.status === 503 ? 'retry' : 'refused',
+        response
+      );
+    };
+    /** Releases the claim, so the same submission may run again. */
+    const release = async (): Promise<Response> => {
+      // Read before the release consumes the request.
+      const key = publicProtocolBrowserRetryKey(prepared);
+      const response = startFailure(
+        event.request,
+        locale,
+        'released',
+        await retryPublicProtocolRequest(
+          prepared,
+          createPublicProtocolTransientFailure()
+        )
+      );
+      // The page that follows the redirect posts the released claim's key
+      // again, whatever another tab has put in the cookie since.
+      if (response.status === 303 && key)
+        setPaymentClaim(event.cookies, runtime!, key);
+      return response;
+    };
 
     const form = await parsePublicProtocolFormBody(guarded);
-    if (!form.ok) return noStore(form.response);
+    if (!form.ok)
+      return startFailure(event.request, locale, 'retry', form.response);
     // Only the form's shape is checked before recovery; the site's parsers run
     // once it is known that no earlier attempt committed, so a lookup that
     // answers differently now cannot refuse a committed payment step.
     const fields = options.extraFields ?? [];
     const split = splitBookingPublicExtraFields(form.value, fields);
-    if (!split || split.entries.length !== 0 || !current) {
-      return noStore(
-        await completePublicProtocolRequest(guarded, { ok: false })
-      );
-    }
+    if (!split || split.entries.length !== 0 || !current) return refuse();
 
     // A prior process can commit Booking's payment transition before it writes
     // the guard response. Recover only the proof bound to this exact original
@@ -432,10 +545,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
         correlationId: guarded.correlationId
       });
     } catch {
-      return new Response(null, {
-        status: 503,
-        headers: { 'cache-control': 'no-store' }
-      });
+      return startUnavailable(event.request, locale);
     }
     if (recovered) {
       const completed = await completePublicProtocolRequest(guarded, {
@@ -445,7 +555,8 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
           current.carrier
         )
       });
-      if (!safeSuccess(completed)) return noStore(completed);
+      if (!safeSuccess(completed))
+        return startFailure(event.request, locale, 'retry', completed);
       event.cookies.set(
         runtime!.configuration.publicResume.cookie.name,
         current.rawToken,
@@ -470,18 +581,9 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     } catch {
       // A site's parser threw: a temporary failure of the site lookup, so the
       // same submission may retry under the released claim.
-      return noStore(
-        await retryPublicProtocolRequest(
-          guarded,
-          createPublicProtocolTransientFailure()
-        )
-      );
+      return release();
     }
-    if (!values) {
-      return noStore(
-        await completePublicProtocolRequest(guarded, { ok: false })
-      );
-    }
+    if (!values) return refuse();
 
     const hosted = runtime!.payment.collectionSelection;
     let collection: BookingPaymentCollectionSelection | null | undefined;
@@ -498,17 +600,9 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
         : hosted;
     } catch {
       // The site's choice threw: a temporary failure, retry the submission.
-      return noStore(
-        await retryPublicProtocolRequest(
-          guarded,
-          createPublicProtocolTransientFailure()
-        )
-      );
+      return release();
     }
-    if (!collection)
-      return noStore(
-        await completePublicProtocolRequest(guarded, { ok: false })
-      );
+    if (!collection) return refuse();
 
     let result: BookingPublicReservationPaymentResult;
     try {
@@ -524,17 +618,9 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     } catch (cause) {
       // Only the installation binding's nominal branded cause can release a
       // durable claim. Provider text and arbitrary exceptions remain terminal.
-      if (isBookingPublicPaymentTransientFailure(cause)) {
-        return noStore(
-          await retryPublicProtocolRequest(
-            guarded,
-            createPublicProtocolTransientFailure()
-          )
-        );
-      }
-      return noStore(
-        await completePublicProtocolRequest(guarded, { ok: false })
-      );
+      return isBookingPublicPaymentTransientFailure(cause)
+        ? release()
+        : refuse();
     }
     if (
       !result ||
@@ -543,9 +629,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       result.data.durableHandoffProof.kind !==
         BOOKING_PUBLIC_RESERVATION_PAYMENT_HANDOFF_PROOF_KIND
     ) {
-      return noStore(
-        await completePublicProtocolRequest(guarded, { ok: false })
-      );
+      return refuse();
     }
 
     const completed = await completePublicProtocolRequest(guarded, {
@@ -553,7 +637,8 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       response: { status: 200, body: { result: { code: 'payment_ready' } } },
       durableHandoffProof: result.data.durableHandoffProof
     });
-    if (!safeSuccess(completed)) return noStore(completed);
+    if (!safeSuccess(completed))
+      return startFailure(event.request, locale, 'retry', completed);
 
     const advanced = advanceCarrier(current.carrier);
     event.cookies.set(
@@ -589,7 +674,8 @@ export interface BookingPaymentPageFactoryOptions<
 /**
  * `GET /[locale]/booking/payment`: a fresh SSR boundary prevents an old
  * details submission from becoming a payment command. Only standard
- * CSRF/idempotency transport reaches the payment start.
+ * CSRF/idempotency transport reaches the payment start. `notice` says why the
+ * start sent the guest back; see `BookingPaymentPageNotice`.
  */
 export function createBookingPaymentPage<
   TPresentation,
@@ -608,6 +694,9 @@ export function createBookingPaymentPage<
     if (typeof locale !== 'string' || !LOCALE.test(locale))
       throw error(404, 'Not found.');
     let runtime: BookingPublicReservationRuntime;
+    const startNotice = startNoticeFrom(event.url);
+    const notice: BookingPaymentPageNotice | null =
+      startNotice === 'released' ? 'retry' : (startNotice ?? null);
     try {
       if (!(await getSiteLocale(locale))) throw error(404, 'Not found.');
       const services = bookingPublicServices(
@@ -616,8 +705,32 @@ export function createBookingPaymentPage<
       );
       runtime = bookingPublicReservationRuntime(services);
       const abuse = bookingAbuseProtection(services);
+      // With nothing left to resolve the page is a 404, except for a guest the
+      // start has just sent back: they are told the step is over.
+      const ended = async () => {
+        if (!startNotice) throw error(404, 'Not found.');
+        return view(
+          event,
+          runtime,
+          locale,
+          'needs-assistance',
+          {
+            locale,
+            action: null,
+            csrfToken: null,
+            idempotencyKey: null,
+            transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+            paymentPresentation: options.presentation(
+              locale,
+              'needs-assistance'
+            ),
+            notice: 'ended' as BookingPaymentPageNotice | null
+          },
+          options
+        );
+      };
       const resume = protectedResumeToken(request, runtime);
-      if (!resume) throw error(404, 'Not found.');
+      if (!resume) return await ended();
       const paymentRepository = bookingPaymentRepository(services);
       const payment = await paymentRepository.resolvePublicPaymentResumeToken(
         resume.token,
@@ -640,7 +753,8 @@ export function createBookingPaymentPage<
             csrfToken: null,
             idempotencyKey: null,
             transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
-            paymentPresentation: options.presentation(locale, status)
+            paymentPresentation: options.presentation(locale, status),
+            notice
           };
           return Object.freeze(
             mergeBookingPublicData(siteData, siteView)
@@ -670,7 +784,10 @@ export function createBookingPaymentPage<
               paymentPresentation: options.presentation(
                 locale,
                 status === 'awaiting-payment' ? 'needs-assistance' : status
-              )
+              ),
+              // While the obligation is still being bound the start answers
+              // `retry`; every other status here speaks for itself.
+              notice: status === 'processing' ? notice : null
             },
             options
           );
@@ -698,7 +815,8 @@ export function createBookingPaymentPage<
             paymentPresentation: options.presentation(
               locale,
               'awaiting-payment'
-            )
+            ),
+            notice
           },
           options
         );
@@ -734,20 +852,44 @@ export function createBookingPaymentPage<
         typeof preparation !== 'object' ||
         (preparation as { state?: unknown }).state !== 'prepared' ||
         !isBookingPublicReservationResumeCarrier(carrier)
-      )
-        throw error(404, 'Not found.');
+      ) {
+        // A lookup that failed for now says nothing about the step being over.
+        if (startNotice && !resolved.ok && resolved.status === 503)
+          throw error(503, 'Payment is temporarily unavailable.');
+        return await ended();
+      }
+      // An earlier submission is still being processed. A form now would post
+      // a new key beside it, so the guest is asked to look again instead.
+      if (notice === 'pending') {
+        return await view(
+          event,
+          runtime,
+          locale,
+          'prepared',
+          {
+            locale,
+            action: null,
+            csrfToken: null,
+            idempotencyKey: null,
+            transportFields: BOOKING_PUBLIC_RESERVATION_BROWSER_FORM_FIELDS,
+            paymentPresentation: options.presentation(locale, 'ready'),
+            notice
+          },
+          options,
+          review
+        );
+      }
       const csrfCookie =
         runtime.configuration.publicCsrfProtector.cookieOptions();
       const csrfToken = runtime.configuration.publicCsrfProtector.issue();
       cookies.set(csrfCookie.name, csrfToken, csrfCookie);
-      const idempotencyKey = randomUUID();
-      cookies.set(PAYMENT_CLAIM_COOKIE, idempotencyKey, {
-        path: '/',
-        secure: runtime.configuration.publicResume.cookie.secure,
-        httpOnly: true,
-        sameSite: 'lax',
-        maxAge: runtime.configuration.publicResume.ttlSeconds
-      });
+      const claimed =
+        startNotice === 'released'
+          ? cookies.get(PAYMENT_CLAIM_COOKIE)
+          : undefined;
+      const idempotencyKey =
+        claimed && IDEMPOTENCY_KEY.test(claimed) ? claimed : randomUUID();
+      setPaymentClaim(cookies, runtime, idempotencyKey);
       return await view(
         event,
         runtime,
@@ -764,7 +906,8 @@ export function createBookingPaymentPage<
             BOOKING_PUBLIC_RESERVATION_PAYMENT_OPERATION_ID
           ),
           abuseFallbackHref: abuse.fallbackHref(locale),
-          paymentPresentation: options.presentation(locale, 'ready')
+          paymentPresentation: options.presentation(locale, 'ready'),
+          notice
         },
         options,
         review

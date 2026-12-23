@@ -439,8 +439,12 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
         'redirect(303, handoff.url, { external: true })'
       );
       expect(factories.payment).not.toMatch(
-        /searchParams|amountMinor|currency|providerAttempt|checkoutSession/i
+        /amountMinor|currency|providerAttempt|checkoutSession/i
       );
+      // The only thing read from a URL is the closed notice code.
+      expect(factories.payment.match(/searchParams[^;]*/g)).toEqual([
+        "searchParams.get('notice')"
+      ]);
       expect(compactCode(factories.payment)).toContain(
         compactCode("'cache-control': 'no-store'")
       );
@@ -448,7 +452,9 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
         compactCode("'x-robots-tag': 'noindex, nofollow'")
       );
       expect(compactCode(factories.payment)).toContain(
-        compactCode('const idempotencyKey = randomUUID()')
+        compactCode(
+          'claimed && IDEMPOTENCY_KEY.test(claimed) ? claimed : randomUUID()'
+        )
       );
       expect(compactCode(factories.payment)).toContain(
         compactCode("PAYMENT_CLAIM_COOKIE = 'carlinacms_booking_payment_claim'")
