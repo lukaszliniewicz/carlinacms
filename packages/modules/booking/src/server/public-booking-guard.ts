@@ -229,6 +229,14 @@ export function durableProof(
     : undefined;
 }
 
+/**
+ * A lookup that could not answer says nothing about the guest's flow, so it
+ * must cost them neither the resume cookie nor their claim.
+ */
+export function bookingLookupUnavailable(result: unknown): boolean {
+  return !plainObject(result) || result.status === 503;
+}
+
 export type ReplayResumeCookie =
   | { readonly kind: 'match'; readonly token: string }
   | { readonly kind: 'rejected' }
@@ -259,7 +267,7 @@ export async function replayResumeCookie(
         match = candidate.token;
         continue;
       }
-      if (!plainObject(resolved) || resolved.status === 503)
+      if (bookingLookupUnavailable(resolved))
         return Object.freeze({ kind: 'unavailable' });
     }
   } catch {

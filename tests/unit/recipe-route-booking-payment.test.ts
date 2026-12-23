@@ -19,6 +19,7 @@ import {
   bookingOk,
   carrier,
   resetRecipeRouteState,
+  UNAVAILABLE,
   review,
   type RecipeRouteState
 } from '../support/recipe-routes/state';
@@ -488,6 +489,20 @@ describe('payment page load', () => {
       }
     });
 
+    it('answers 503, not 404, when the resume lookup is unavailable', async () => {
+      const { header } = resumeCookie();
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        UNAVAILABLE
+      );
+      const { result, written } = await load('en', header);
+      expect(result).toEqual({
+        kind: 'error',
+        status: 503,
+        message: 'Payment is temporarily unavailable.'
+      });
+      expect(written).toEqual([]);
+    });
+
     it.each([
       [
         'the payment repository throws',
@@ -714,6 +729,14 @@ describe('payment start action', () => {
       expect(
         state.resume.resolvePublicReservationResume
       ).toHaveBeenCalledOnce();
+      expect(guardPortOptions).toEqual([]);
+    });
+
+    it('answers 503, not a refusal, when the resume lookup is unavailable', async () => {
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        UNAVAILABLE
+      );
+      expectNoStore(await response(), 503);
       expect(guardPortOptions).toEqual([]);
     });
 

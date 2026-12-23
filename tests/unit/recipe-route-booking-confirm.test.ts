@@ -488,6 +488,26 @@ describe('Booking confirm action', () => {
       expect(operation).not.toHaveBeenCalled();
     });
 
+    it('keeps the cookie and releases the claim while the flow is unavailable, so the same submission runs again', async () => {
+      const operation = handler();
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        UNAVAILABLE
+      );
+      const first = await send({ resume: 'valid' });
+      expect(expectFailure(first.result, 503)).toMatchObject({
+        formError: 'temporary',
+        retryIdempotencyKey: KEY
+      });
+      expect(first.written).toEqual([]);
+      expect(claimStatuses()).toEqual(['retryable']);
+      expect(operation).not.toHaveBeenCalled();
+
+      resolveResume();
+      const second = await send({ resume: 'valid' });
+      expect(second.result).toEqual(redirectedTo(SUBMITTED));
+      expect(operation).toHaveBeenCalledTimes(1);
+    });
+
     it('clears the cookie and answers 400 when the resolution has no carrier', async () => {
       state.resume.resolvePublicReservationResume.mockResolvedValue(
         bookingOk({ review: review('confirm'), preparation: {} })
