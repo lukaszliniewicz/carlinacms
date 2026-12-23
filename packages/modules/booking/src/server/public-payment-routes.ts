@@ -460,8 +460,9 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       const inProgress = publicProtocolRequestIsInProgress(guarded);
       // A claim stays in progress when its request stopped after Booking had
       // committed the payment step but before the response was stored. Nothing
-      // is left to decide then, and collecting again reaches the same attempt,
-      // as a replay does.
+      // is left to decide then. Collecting again reaches the same attempt, also
+      // beside a request that is still running: Booking gives every collection
+      // of one payment the same idempotency key.
       if (
         current &&
         ((guarded.replayed && safeSuccess(guarded.response)) ||
