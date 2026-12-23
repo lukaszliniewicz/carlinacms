@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/integration-google-calendar",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "Server-only Google Calendar OAuth, availability synchronization, publication, and notification adapter for CarlinaCMS Calendar.",
   "type": "module",
   "sideEffects": false,
@@ -41,9 +41,9 @@
     }
   },
   "dependencies": {
-    "@carlinacms/core": "workspace:0.15.1",
-    "@carlinacms/module-calendar": "workspace:0.15.1",
-    "@carlinacms/sveltekit": "workspace:0.15.1",
+    "@carlinacms/core": "workspace:0.15.2",
+    "@carlinacms/module-calendar": "workspace:0.15.2",
+    "@carlinacms/sveltekit": "workspace:0.15.2",
     "google-auth-library": "11.4.1"
   }
 }
