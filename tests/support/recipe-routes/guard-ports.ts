@@ -48,6 +48,7 @@ const limits = new Map<
 >();
 let sequence = 0;
 let failCreation: Error | undefined;
+let failWrites = false;
 
 /** Every options object a route passed to the guard-port factory. */
 export const guardPortOptions: CreateDatabaseBackedPublicProtocolGuardPortsOptions[] =
@@ -65,6 +66,7 @@ export function resetGuardPorts(): void {
   limiterChecks.length = 0;
   sequence = 0;
   failCreation = undefined;
+  failWrites = false;
 }
 
 /**
@@ -89,6 +91,14 @@ export function failGuardPortCreation(
   cause = new Error('guard ports unavailable')
 ): void {
   failCreation = cause;
+}
+
+/**
+ * Make every later write to an open claim throw, as a database that went away
+ * after the claim would. Undo it with `false`.
+ */
+export function failClaimWrites(fail = true): void {
+  failWrites = fail;
 }
 
 /** Stored claims, for assertions: key is protocolId|partition|key. */
@@ -185,6 +195,7 @@ export function createInMemoryGuardPorts(
         readonly claimToken: string;
         readonly response: PublicProtocolStoredResponse;
       }) => {
+        if (failWrites) throw new Error('guard ports unavailable');
         const claim = byToken(input.claimToken);
         if (!claim || claim.status !== 'claimed')
           throw new Error('The idempotency claim is not open.');
@@ -192,6 +203,7 @@ export function createInMemoryGuardPorts(
         claim.response = input.response;
       },
       releaseForRetry: async (input: { readonly claimToken: string }) => {
+        if (failWrites) throw new Error('guard ports unavailable');
         const claim = byToken(input.claimToken);
         if (!claim || claim.status !== 'claimed')
           throw new Error('The idempotency claim is not open.');

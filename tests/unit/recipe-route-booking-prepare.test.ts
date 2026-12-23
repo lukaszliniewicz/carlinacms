@@ -5,6 +5,7 @@ import {
   BOOKING_PUBLIC_RESERVATION_PREPARE_PAYMENT_DETAILS_OPERATION_ID
 } from '@carlinacms/module-booking/public';
 import {
+  failClaimWrites,
   failGuardPortCreation,
   guardPortOptions,
   rateLimit,
@@ -318,22 +319,52 @@ describe('Booking prepare-payment-details action', () => {
       expect(stored.response?.status).toBe(200);
     });
 
-    it('answers 503 and logs the guard stage when the recovery check throws', async () => {
+    it('logs the guard stage and releases the claim when the recovery check throws', async () => {
       resolveResume();
       const operation = handler();
-      state.paymentRepository.verifyPublicPaymentDetailsHandoff.mockRejectedValue(
-        new Error('database down')
-      );
+      state.paymentRepository.verifyPublicPaymentDetailsHandoff
+        .mockRejectedValueOnce(new Error('database down'))
+        .mockResolvedValue(true);
       const { result } = await send({ resume: 'valid' });
 
       expect(expectFailure(result, 503)).toEqual({
         success: false,
-        formError: 'temporary'
+        formError: 'temporary',
+        values: expect.objectContaining({ given_name: 'Ada' }),
+        termsAcknowledged: true,
+        retryIdempotencyKey: KEY
       });
       expect(consoleError).toHaveBeenCalledWith(
         '[carlinacms.booking.public] unavailable at guard'
       );
+      expect(claimStatuses()).toEqual(['retryable']);
+
+      // The same submission recovers the earlier commit under the same claim.
+      const second = await send({ resume: 'valid' });
+      expect(second.result).toMatchObject({
+        kind: 'redirect',
+        location: '/en/booking/payment'
+      });
       expect(operation).not.toHaveBeenCalled();
+      expect(claimStatuses()).toEqual(['completed']);
+    });
+
+    it('does not offer the key of a claim that could not be released', async () => {
+      resolveResume();
+      handler();
+      state.paymentRepository.verifyPublicPaymentDetailsHandoff.mockRejectedValue(
+        new Error('database down')
+      );
+      failClaimWrites();
+      const { result } = await send({ resume: 'valid' });
+
+      expect(expectFailure(result, 503)).toEqual({
+        success: false,
+        formError: 'temporary',
+        values: expect.objectContaining({ given_name: 'Ada' }),
+        termsAcknowledged: true
+      });
+      expect(claimStatuses()).toEqual(['claimed']);
     });
 
     it('answers 503 when the recovered completion cannot be proven durable', async () => {

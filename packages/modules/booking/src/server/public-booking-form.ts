@@ -251,16 +251,20 @@ export async function publicProtocolActionFailure(
     if (retryAfter && setHeaders) setHeaders({ 'retry-after': retryAfter });
     return genericActionFailure(429, presentation);
   }
+  // Only a released claim answers 503 with a retry time. The key of one that
+  // could not be released is still held, so the form must not post it again.
+  const released =
+    response.status === 503 && response.headers.has('retry-after');
   return genericActionFailure(
     response.status === 503 ? 503 : 400,
     presentation,
-    response.status === 503 ? retryIdempotencyKey : undefined
+    released ? retryIdempotencyKey : undefined
   );
 }
 
 /**
  * The same answer for the route's own headers: a 422's disclosed fields, a
- * bounded 429, and a 400 or 503 that keeps the retry key.
+ * bounded 429, a 400, and a 503 that keeps the key of a released claim.
  */
 export function bookingPublicProtocolFailure(
   policy: BookingPublicFormPolicy,
