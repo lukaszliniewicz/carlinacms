@@ -800,6 +800,37 @@ any data that `siteCollectionView` or `decorate` returns for them. The
 `presentation` option in the `+page.server.ts` files keeps its name. A page
 that applies the layout's theme can now read it from `data.presentation`.
 
+## Booking payment start notices (0.15.1)
+
+When the payment start refuses or cannot start a payment, a guest's form post
+now comes back to `/[locale]/booking/payment` with `?notice=…` in place of an
+empty response. The page's load data carries `data.notice`:
+
+| `data.notice` | What happened                                 | What the page offers |
+| ------------- | --------------------------------------------- | -------------------- |
+| `retry`       | A temporary failure, or a form gone stale     | The form, usually    |
+| `pending`     | An earlier submission is still being handled  | The form, usually    |
+| `refused`     | The start would not take this submission      | The form, usually    |
+| `ended`       | Nothing is left to pay for in this session    | No form              |
+| `null`        | No notice, or the payment's status says it all |                     |
+
+The first three have no form while the payment is still `processing`. For
+`ended`, `data.paymentPresentation` is the `needs-assistance` copy.
+
+A page that does not read `data.notice` still shows the form again, without
+saying why. To add the notice to your own page, copy `bookingPaymentNotice` from
+the Stripe Checkout recipe into `src/lib/site/booking-payment-presentation.ts`,
+and the parts that use it into
+`src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are held only
+where the page offers the form, and say no more about money than that the
+attempt did not charge the guest: an earlier visit to the hosted page may have
+been paid and not yet recorded.
+
+A site that sends its own `handoffTarget` for a handoff is unchanged. One that
+has a `bank-transfer` handoff without it now reaches the payment page. Scripts
+and tests that post to the route without a browser's `Sec-Fetch-Mode: navigate`
+get the same status codes as before.
+
 ## Migration review
 
 For a release with package migrations:

@@ -311,6 +311,12 @@ the payment start `extraFields`, `collectionFor`, `handoffTarget` and
 `presentation`, and the form-action policy extra `formActionPaths`. A site that
 needs more writes its own handler and does not call the factory.
 
+When the payment start cannot send a guest to a payment, a browser's form post
+goes back to the payment page with a notice code, and the page passes it on as
+`data.notice`; the
+[upgrade guide](guides/upgrade-site.md#booking-payment-start-notices-0151) lists
+the codes. Other requests get a status code.
+
 The guest booking page, `/[locale]/booking`, is `createBookingPublicPage`
 (`@carlinacms/module-booking/server/public-routes`). It takes the site's
 composition and Booking contribution, the database and operation registry
