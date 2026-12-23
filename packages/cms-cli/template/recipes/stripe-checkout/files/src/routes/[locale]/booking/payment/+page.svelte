@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import AltchaWidget from '@carlinacms/integration-altcha/components/AltchaWidget.svelte';
   import { bookingPaymentNotice } from '#lib/site/booking-payment-presentation.ts';
   import type { PageData } from './$types';
@@ -24,11 +25,11 @@
   {#if notice}
     <p class="payment-notice" role="alert">{notice.body}</p>
     {#if data.notice === 'ended'}
-      <a href={`/${data.locale}/booking`}>
+      <a href={resolve('/[locale]/booking', { locale: data.locale })}>
         {data.locale === 'pl' ? 'Wróć do rezerwacji' : 'Back to booking'}
       </a>
     {:else if !data.action}
-      <a href={`/${data.locale}/booking/payment`}>
+      <a href={resolve('/[locale]/booking/payment', { locale: data.locale })}>
         {data.locale === 'pl' ? 'Sprawdź ponownie' : 'Check again'}
       </a>
     {/if}

@@ -621,6 +621,17 @@ describe('payment page notice', () => {
     expect(written).toEqual([]);
   });
 
+  it('does not call the step ended when the lookup fails for now', async () => {
+    state.resume.resolvePublicReservationResume.mockResolvedValue({
+      ok: false,
+      status: 503,
+      code: 'unavailable',
+      message: 'Unavailable.'
+    });
+    const { result } = await loadPage('?notice=retry');
+    expect(result).toMatchObject({ kind: 'error', status: 503 });
+  });
+
   it.each(['', '?notice=unknown'])(
     'stays a 404 without a known notice (%s)',
     async (query) => {

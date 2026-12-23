@@ -823,8 +823,12 @@ export function createBookingPaymentPage<
         typeof preparation !== 'object' ||
         (preparation as { state?: unknown }).state !== 'prepared' ||
         !isBookingPublicReservationResumeCarrier(carrier)
-      )
+      ) {
+        // A lookup that failed for now says nothing about the step being over.
+        if (startNotice && !resolved.ok && resolved.status === 503)
+          throw error(503, 'Payment is temporarily unavailable.');
         return await ended();
+      }
       const csrfCookie =
         runtime.configuration.publicCsrfProtector.cookieOptions();
       const csrfToken = runtime.configuration.publicCsrfProtector.issue();
