@@ -35,6 +35,7 @@ import {
   type BookingPublicReservationRuntime
 } from './contribution';
 import type { BookingPaymentCollectionSelection } from './payment-collection';
+import { bookingLookupUnavailable } from './public-booking-guard';
 import type { BookingPublicReservationPaymentResult } from './public-operation';
 import { isBookingPublicPaymentTransientFailure } from './public-payment-coordinator';
 import { projectBookingPublicReservationResumeReview } from './public-reservation-coordinator';
@@ -259,6 +260,9 @@ async function currentCarrier(
     resume.token,
     locale
   );
+  // Thrown to the start's own handling of a dependency it could not reach.
+  if (bookingLookupUnavailable(resolved))
+    throw new Error('The Booking resume lookup is unavailable.');
   const carrier =
     resolved.ok && typeof resolved.data === 'object' && resolved.data !== null
       ? carrierFrom(
@@ -871,7 +875,7 @@ export function createBookingPaymentPage<
         !isBookingPublicReservationResumeCarrier(carrier)
       ) {
         // A lookup that failed for now says nothing about the step being over.
-        if (startNotice && !resolved.ok && resolved.status === 503)
+        if (bookingLookupUnavailable(resolved))
           throw error(503, 'Payment is temporarily unavailable.');
         return await ended();
       }

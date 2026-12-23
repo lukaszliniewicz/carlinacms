@@ -53,6 +53,7 @@ import {
   type BookingPublicPresentation
 } from './public-booking-form';
 import {
+  bookingLookupUnavailable,
   bookingPath,
   clearResumeCookie,
   configuredBookingActionLocale,
@@ -277,10 +278,11 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
           event.setHeaders({ 'cache-control': 'no-store' });
           redirect(303, bookingPath(locale));
         }
+        // The browser may hold the flow this offer created: keep it while
+        // the lookup cannot say.
+        if (reissued.kind === 'unavailable') return genericActionFailure(503);
         clearResumeCookie(event.cookies, runtime);
-        return genericActionFailure(
-          reissued.kind === 'unavailable' ? 503 : 400
-        );
+        return genericActionFailure(400);
       }
       return failure(guarded.response);
     }
@@ -309,6 +311,10 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
         previousToken,
         locale
       );
+      // Going on without the previous carrier would leave its hold beside the
+      // new one, so the submission waits until the flow can be read.
+      if (bookingLookupUnavailable(previous))
+        return retryAfterLookupFailure(guarded, failure, presentation);
       if (successfulBookingResult(previous) && plainObject(previous.data)) {
         previousCarrier = resumeCarrier(previous.data.carrier);
       } else {
@@ -622,6 +628,8 @@ export function bookingPreparePaymentDetailsAction(
       token,
       locale
     );
+    if (bookingLookupUnavailable(active))
+      return retryAfterLookupFailure(guarded, failure, presentation);
     const carrier =
       successfulBookingResult(active) && plainObject(active.data)
         ? resumeCarrier(active.data.carrier)
@@ -858,14 +866,8 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
       }
       return failure(completed, presentation);
     }
-    if (!plainObject(recovered) || recovered.status === 503) {
-      const retryIdempotencyKey = publicProtocolBrowserRetryKey(guarded);
-      const retried = await retryPublicProtocolRequest(
-        guarded,
-        createPublicProtocolTransientFailure()
-      );
-      return failure(retried, presentation, retryIdempotencyKey);
-    }
+    if (bookingLookupUnavailable(recovered))
+      return retryAfterLookupFailure(guarded, failure, presentation);
 
     let values: BookingPublicExtraFieldValues | undefined;
     try {
@@ -884,6 +886,8 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
       token,
       locale
     );
+    if (bookingLookupUnavailable(active))
+      return retryAfterLookupFailure(guarded, failure, presentation);
     const carrier =
       successfulBookingResult(active) && plainObject(active.data)
         ? resumeCarrier(active.data.carrier)

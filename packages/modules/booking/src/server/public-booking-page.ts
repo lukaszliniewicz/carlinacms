@@ -31,6 +31,7 @@ import {
 } from './public-booking-actions';
 import { plainObject } from './public-booking-form';
 import {
+  bookingLookupUnavailable,
   clearResumeCookie,
   paymentPath,
   publishedBookingLegalDocuments,
@@ -142,6 +143,8 @@ export function createBookingPublicPage<
           token,
           locale
         );
+        if (bookingLookupUnavailable(resolved))
+          throw error(503, 'Booking is temporarily unavailable.');
         const projected =
           successfulBookingResult(resolved) && plainObject(resolved.data)
             ? projectBookingPublicReservationResumeReview(resolved.data.review)

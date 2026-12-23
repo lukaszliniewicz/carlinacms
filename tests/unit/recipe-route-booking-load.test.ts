@@ -478,7 +478,6 @@ describe('Booking page load', () => {
 
     it.each([
       ['resolves NOT_FOUND', NOT_FOUND],
-      ['is unavailable', UNAVAILABLE],
       [
         'carries a review that fails projection',
         bookingOk({ review: { nextAction: 'confirm' } })
@@ -504,6 +503,22 @@ describe('Booking page load', () => {
         });
       }
     );
+
+    it('answers 503 and keeps the resume cookie when the token is unavailable', async () => {
+      const resume = bookingResumeToken('load-correlation');
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        UNAVAILABLE
+      );
+      const { result, written } = await run('en', {
+        cookie: resumeCookie(resume.token)
+      });
+      expect(result).toEqual({
+        kind: 'error',
+        status: 503,
+        message: 'Booking is temporarily unavailable.'
+      });
+      expect(written.map((cookie) => cookie.name)).not.toContain(names.resume);
+    });
 
     it('answers 503 when resolving the resume token throws', async () => {
       const resume = bookingResumeToken('load-correlation');

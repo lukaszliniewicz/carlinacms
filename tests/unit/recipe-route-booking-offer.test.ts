@@ -347,26 +347,43 @@ describe('Booking offer action', () => {
       expect(written[0]!.options.maxAge).toBe(0);
     });
 
-    it.each([
-      ['NOT_FOUND', NOT_FOUND],
-      ['unavailable', UNAVAILABLE]
-    ])(
-      'clears the resume cookie when the token resolves %s and passes no previous carrier',
-      async (_name, resolved) => {
-        const resume = bookingResumeToken('previous-correlation');
-        state.resume.resolvePublicReservationResume.mockResolvedValue(resolved);
-        const { result, written } = await submit({
-          resumeCookie: resume.token
-        });
-        expect(result.kind).toBe('redirect');
-        expect(written[0]).toEqual({
-          name: names.resume,
-          value: '',
-          options: { ...config.publicResume.cookie, maxAge: 0 }
-        });
-        expect(handler.mock.calls[0]![0]).not.toHaveProperty('previousCarrier');
-      }
-    );
+    it('clears the resume cookie when the token resolves NOT_FOUND and passes no previous carrier', async () => {
+      const resume = bookingResumeToken('previous-correlation');
+      state.resume.resolvePublicReservationResume.mockResolvedValue(NOT_FOUND);
+      const { result, written } = await submit({ resumeCookie: resume.token });
+      expect(result.kind).toBe('redirect');
+      expect(written[0]).toEqual({
+        name: names.resume,
+        value: '',
+        options: { ...config.publicResume.cookie, maxAge: 0 }
+      });
+      expect(handler.mock.calls[0]![0]).not.toHaveProperty('previousCarrier');
+    });
+
+    it('holds nothing more while the previous flow is unavailable, and lets the same submission run again', async () => {
+      const resume = bookingResumeToken('previous-correlation');
+      state.resume.resolvePublicReservationResume.mockResolvedValueOnce(
+        UNAVAILABLE
+      );
+      const first = await submit({ resumeCookie: resume.token });
+      expect(failure(first.result, 503)).toMatchObject({
+        ...temporary,
+        retryIdempotencyKey: KEY
+      });
+      expect(first.written).toEqual([]);
+      expect(handler).not.toHaveBeenCalled();
+      expect(claimStatuses()).toEqual(['retryable']);
+
+      const previous = carrier();
+      state.resume.resolvePublicReservationResume.mockResolvedValue(
+        bookingOk({ carrier: previous })
+      );
+      const second = await submit({ resumeCookie: resume.token });
+      expect(second.result.kind).toBe('redirect');
+      expect(handler.mock.calls[0]![0]).toMatchObject({
+        previousCarrier: previous
+      });
+    });
 
     it('keeps the cookie but passes no carrier when the result holds no carrier', async () => {
       const resume = bookingResumeToken('previous-correlation');
@@ -929,25 +946,18 @@ describe('Booking offer action', () => {
       expect(handler).not.toHaveBeenCalled();
     });
 
-    it('clears the resume cookie and answers 503 when a candidate answers 503', async () => {
+    it('keeps the resume cookie and answers 503 when a candidate answers 503', async () => {
       const { second } = await replay(() => UNAVAILABLE);
       expect(failure(second.result, 503)).toEqual(temporary);
-      expect(second.written).toHaveLength(1);
-      expect(second.written[0]).toMatchObject({
-        name: names.resume,
-        value: ''
-      });
+      expect(second.written).toEqual([]);
     });
 
-    it('clears the resume cookie and answers 503 when resolving a candidate throws', async () => {
+    it('keeps the resume cookie and answers 503 when resolving a candidate throws', async () => {
       const { second } = await replay(() => {
         throw new Error('resolver failed');
       });
       expect(failure(second.result, 503)).toEqual(temporary);
-      expect(second.written[0]).toMatchObject({
-        name: names.resume,
-        value: ''
-      });
+      expect(second.written).toEqual([]);
     });
 
     it('clears the resume cookie and answers 400 when two candidates both resolve', async () => {
