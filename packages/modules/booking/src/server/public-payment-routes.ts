@@ -224,18 +224,19 @@ function protectedResumeToken(
   return token ? Object.freeze({ rawToken: cookie.value, token }) : undefined;
 }
 
+type CurrentPaymentCarrier = Readonly<{
+  carrier: BookingPublicReservationResumeCarrier;
+  rawToken: string;
+  /** Booking has committed this guest's payment step and can collect it. */
+  awaitingPayment: boolean;
+}>;
+
 async function currentCarrier(
   request: Request,
   locale: string,
   runtime: BookingPublicReservationRuntime,
   site: Pick<BookingPaymentStartOptions, 'composition' | 'contribution'>
-): Promise<
-  | Readonly<{
-      carrier: BookingPublicReservationResumeCarrier;
-      rawToken: string;
-    }>
-  | undefined
-> {
+): Promise<CurrentPaymentCarrier | undefined> {
   const resume = protectedResumeToken(request, runtime);
   if (!resume) return undefined;
   // A replay arrives after the flow has left offer-review. Booking alone can
@@ -251,7 +252,8 @@ async function currentCarrier(
   if (payment?.carrier)
     return Object.freeze({
       carrier: payment.carrier,
-      rawToken: resume.rawToken
+      rawToken: resume.rawToken,
+      awaitingPayment: payment.status.state === 'awaiting-payment'
     });
   const resolved = await runtime.resume.resolvePublicReservationResume(
     resume.token,
@@ -264,7 +266,11 @@ async function currentCarrier(
         )
       : undefined;
   return carrier
-    ? Object.freeze({ carrier, rawToken: resume.rawToken })
+    ? Object.freeze({
+        carrier,
+        rawToken: resume.rawToken,
+        awaitingPayment: false
+      })
     : undefined;
 }
 
@@ -362,12 +368,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     }
 
     let runtime: BookingPublicPaymentRuntime;
-    let current:
-      | Readonly<{
-          carrier: BookingPublicReservationResumeCarrier;
-          rawToken: string;
-        }>
-      | undefined;
+    let current: CurrentPaymentCarrier | undefined;
     let guarded: Awaited<ReturnType<typeof guardPublicProtocolRequest>>;
     try {
       const resolved = bookingPublicReservationRuntime(
@@ -456,7 +457,16 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     }
 
     if (!guarded.ok) {
-      if (guarded.replayed && safeSuccess(guarded.response) && current) {
+      const inProgress = publicProtocolRequestIsInProgress(guarded);
+      // A claim stays in progress when its request stopped after Booking had
+      // committed the payment step but before the response was stored. Nothing
+      // is left to decide then, and collecting again reaches the same attempt,
+      // as a replay does.
+      if (
+        current &&
+        ((guarded.replayed && safeSuccess(guarded.response)) ||
+          (inProgress && current.awaitingPayment))
+      ) {
         event.cookies.set(
           runtime!.configuration.publicResume.cookie.name,
           current.rawToken,
@@ -475,7 +485,7 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
       return startFailure(
         event.request,
         locale,
-        publicProtocolRequestIsInProgress(guarded)
+        inProgress
           ? 'pending'
           : guarded.replayed || guarded.response.status === 409
             ? 'refused'
@@ -501,14 +511,17 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
     const release = async (): Promise<Response> => {
       // Read before the release consumes the request.
       const key = publicProtocolBrowserRetryKey(prepared);
+      const released = await retryPublicProtocolRequest(
+        prepared,
+        createPublicProtocolTransientFailure()
+      );
+      // Only a claim that was given up answers with a retry time. The key of
+      // one that could not be is still held, so the form needs a new one.
       const response = startFailure(
         event.request,
         locale,
-        'released',
-        await retryPublicProtocolRequest(
-          prepared,
-          createPublicProtocolTransientFailure()
-        )
+        released.headers.has('retry-after') ? 'released' : 'retry',
+        released
       );
       // The page that follows the redirect posts the released claim's key
       // again, whatever another tab has put in the cookie since.
@@ -545,7 +558,9 @@ export function createBookingPaymentStart(options: BookingPaymentStartOptions) {
         correlationId: guarded.correlationId
       });
     } catch {
-      return startUnavailable(event.request, locale);
+      // Nothing ran under this claim. A released one keeps its correlation, so
+      // the same submission still recovers an earlier commit.
+      return release();
     }
     if (recovered) {
       const completed = await completePublicProtocolRequest(guarded, {

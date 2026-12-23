@@ -171,12 +171,13 @@ async function acceptedFields(
 }
 
 /**
- * A site callback that threw is a temporary failure of its lookup, not a
- * refusal: release the claim through the protocol's retry path and keep the
- * browser's key, as the actions do for a transient operation failure. A
- * callback that returns `undefined` refuses and is handled by the caller.
+ * A site callback or a recovery check that threw is a temporary failure of its
+ * lookup, not a refusal: release the claim through the protocol's retry path
+ * and keep the browser's key, as the actions do for a transient operation
+ * failure. A callback that returns `undefined` refuses and is handled by the
+ * caller.
  */
-async function retryAfterCallbackFailure(
+async function retryAfterLookupFailure(
   guarded: Extract<
     Awaited<ReturnType<typeof publicBookingGuard>>,
     { readonly ok: true }
@@ -291,7 +292,7 @@ export function bookingOfferAction(options: BookingPublicPageOptions) {
     try {
       accepted = await acceptedFields(options, 'offer', form.value, context);
     } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
+      return retryAfterLookupFailure(guarded, failure, presentation);
     }
     if (accepted === undefined || !routeLocaleMatches(accepted[1], locale)) {
       return failure(
@@ -495,7 +496,7 @@ export function bookingSubmitAction(options: BookingPublicPageOptions) {
     try {
       accepted = await acceptedFields(options, 'submit', form.value, context);
     } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
+      return retryAfterLookupFailure(guarded, failure, presentation);
     }
     if (accepted === undefined || !routeLocaleMatches(accepted[1], locale)) {
       return failure(
@@ -650,7 +651,8 @@ export function bookingPreparePaymentDetailsAction(
         correlationId: guarded.correlationId
       });
     } catch {
-      return reportPublicActionUnavailable('guard');
+      reportPublicActionUnavailable('guard');
+      return retryAfterLookupFailure(guarded, failure, presentation);
     }
     if (recovered) {
       const completed = await completePublicProtocolRequest(guarded, {
@@ -686,7 +688,7 @@ export function bookingPreparePaymentDetailsAction(
     try {
       values = await parseBookingPublicExtraFields(split, fields, context);
     } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
+      return retryAfterLookupFailure(guarded, failure, presentation);
     }
     if (values === undefined) {
       return failure(
@@ -869,7 +871,7 @@ export function bookingConfirmAction(options: BookingPublicPageOptions) {
     try {
       values = await parseBookingPublicExtraFields(split, fields, context);
     } catch {
-      return retryAfterCallbackFailure(guarded, failure, presentation);
+      return retryAfterLookupFailure(guarded, failure, presentation);
     }
     if (values === undefined) {
       return failure(

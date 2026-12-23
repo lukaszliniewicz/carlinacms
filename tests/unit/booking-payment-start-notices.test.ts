@@ -8,6 +8,7 @@ import {
 import * as site from '../support/recipe-routes/site';
 import {
   claimStatuses,
+  failClaimWrites,
   failGuardPortCreation,
   rateLimit,
   resetGuardPorts
@@ -275,7 +276,7 @@ const branches: readonly Branch[] = [
   ],
   [
     'the recovery check throws',
-    'retry',
+    'released',
     () => {
       awaitCarrier();
       state.paymentRepository.verifyPublicPaymentResumeHandoff.mockRejectedValue(
@@ -412,14 +413,68 @@ describe('payment start refusing a browser form post', () => {
     );
   });
 
-  it('says a submission still being processed is pending', async () => {
+  it.each([
+    ['before a payment exists', () => preparedResume()],
+    ['while the obligation is being bound', () => paymentIn('processing')]
+  ])(
+    'says a submission still being processed is pending %s',
+    async (_label, arrange) => {
+      arrange();
+      let finish = () => {};
+      const handler = useHandler(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ ok: false });
+          })
+      );
+      const first = submit();
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+      expectBack(await submit(), `${PAGE}?notice=pending`);
+      expect(state.coordinator.collect).not.toHaveBeenCalled();
+      finish();
+      await first;
+    }
+  );
+
+  it('recovers an earlier commit when the check fails once', async () => {
+    awaitCarrier();
+    const handler = useHandler();
+    state.paymentRepository.verifyPublicPaymentResumeHandoff
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue(true);
+    expectBack(await submit(), `${PAGE}?notice=released`);
+    expect(claimStatuses()).toEqual(['retryable']);
+    expectBack(await submit(), CHECKOUT_URL);
+    expect(handler).not.toHaveBeenCalled();
+    expect(claimStatuses()).toEqual(['completed']);
+    const [failed, recovered] =
+      state.paymentRepository.verifyPublicPaymentResumeHandoff.mock.calls;
+    expect(recovered).toEqual(failed);
+  });
+
+  it('reaches a committed payment whose claim could not be completed', async () => {
+    preparedResume();
+    const handler = useHandler();
+    proveHandoffAfterHandler();
+    failClaimWrites();
+    expectBack(await submit(), `${PAGE}?notice=retry`);
+    failClaimWrites(false);
+    paymentIn('awaiting-payment');
+    expect(claimStatuses()).toEqual(['claimed']);
+    expectBack(await submit(), CHECKOUT_URL);
+    expect(handler).toHaveBeenCalledOnce();
+    expect(state.coordinator.collect).toHaveBeenCalledOnce();
+  });
+
+  it('asks for a new key when the claim could not be released', async () => {
     awaitCarrier();
     useHandler();
-    state.paymentRepository.verifyPublicPaymentResumeHandoff.mockRejectedValueOnce(
+    state.paymentRepository.verifyPublicPaymentResumeHandoff.mockRejectedValue(
       new Error('down')
     );
-    await submit();
-    expectBack(await submit(), `${PAGE}?notice=pending`);
+    failClaimWrites();
+    expectBack(await submit(), `${PAGE}?notice=retry`);
+    expect(claimStatuses()).toEqual(['claimed']);
   });
 
   it('refuses a changed submission under a used key', async () => {
