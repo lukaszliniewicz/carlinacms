@@ -5,6 +5,7 @@ import {
   BOOKING_PUBLIC_RESERVATION_PREPARE_PAYMENT_DETAILS_OPERATION_ID
 } from '@carlinacms/module-booking/public';
 import {
+  failClaimWrites,
   failGuardPortCreation,
   guardPortOptions,
   rateLimit,
@@ -346,6 +347,24 @@ describe('Booking prepare-payment-details action', () => {
       });
       expect(operation).not.toHaveBeenCalled();
       expect(claimStatuses()).toEqual(['completed']);
+    });
+
+    it('does not offer the key of a claim that could not be released', async () => {
+      resolveResume();
+      handler();
+      state.paymentRepository.verifyPublicPaymentDetailsHandoff.mockRejectedValue(
+        new Error('database down')
+      );
+      failClaimWrites();
+      const { result } = await send({ resume: 'valid' });
+
+      expect(expectFailure(result, 503)).toEqual({
+        success: false,
+        formError: 'temporary',
+        values: expect.objectContaining({ given_name: 'Ada' }),
+        termsAcknowledged: true
+      });
+      expect(claimStatuses()).toEqual(['claimed']);
     });
 
     it('answers 503 when the recovered completion cannot be proven durable', async () => {
