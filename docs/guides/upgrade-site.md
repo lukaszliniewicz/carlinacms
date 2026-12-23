@@ -818,10 +818,11 @@ The first three have no form while the payment is still `processing`. For
 `ended`, `data.paymentPresentation` is the `needs-assistance` copy.
 
 A page that does not read `data.notice` still shows the form again, without
-saying why. To add the notice to your own page, copy `bookingPaymentNotice` from
-the Stripe Checkout recipe into `src/lib/site/booking-payment-presentation.ts`,
-and the parts that use it into
-`src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are held only
+saying why. To add the notice to your own page, copy from the Stripe Checkout
+recipe into `src/lib/site/booking-payment-presentation.ts` the
+`BookingPaymentNoticeCode` type, the `englishNotices` and `polishNotices`
+catalogues and the `bookingPaymentNotice` function, and copy the parts that use
+them into `src/routes/[locale]/booking/payment/+page.svelte`. Say the dates are held only
 where the page offers the form, and say no more about money than that the
 attempt did not charge the guest: an earlier visit to the hosted page may have
 been paid and not yet recorded.
