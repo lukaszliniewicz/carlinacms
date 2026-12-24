@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   colorContrastRatio,
   createBaseThemeDefinition,
-  resolveTheme
+  defaultThemePayload,
+  resolveTheme,
+  validateThemePayload
 } from '@carlinacms/core/theme';
 import {
   colorHue,
@@ -71,6 +73,20 @@ describe('one-hue palette', () => {
     expect(values).toEqual({
       'color.primary': createHuePalette(145)['color.primary']
     });
+  });
+
+  it('gives a theme with one colour mode values it accepts', () => {
+    const definition = createBaseThemeDefinition({
+      siteId: 'example',
+      colorModes: ['light']
+    });
+    const payload = defaultThemePayload(definition);
+    expect(
+      validateThemePayload(definition, {
+        ...payload,
+        values: { ...payload.values, ...huePaletteValues(definition, 20) }
+      }).issues
+    ).toEqual([]);
   });
 
   it('finds the hue a palette was made from', () => {

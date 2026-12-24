@@ -1,12 +1,16 @@
 <script lang="ts">
   import { Undo2 } from '@lucide/svelte';
-  import { untrack } from 'svelte';
   import {
     DEFAULT_THEME_HUE,
+    themeColorModes,
     type ThemeDefinition,
     type ThemeTokenValues
   } from '@carlinacms/core/theme';
-  import { colorHue, huePaletteValues } from '@carlinacms/core/theme-palette';
+  import {
+    colorHue,
+    createHuePalette,
+    huePaletteValues
+  } from '@carlinacms/core/theme-palette';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import { useInterfaceText } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import { themeText } from './theme.text';
@@ -24,7 +28,7 @@
     onchange: (colors: Record<string, ThemeTokenValues>) => void;
   } = $props();
 
-  /** Each name covers the hues below its number; red also covers the last ones. */
+  /** Each name covers the hues below its number; pink is at both ends. */
   const hueNames: ReadonlyArray<[number, InterfaceTextKey<typeof themeText>]> =
     [
       [8, 'huePink'],
@@ -38,21 +42,27 @@
       [360, 'huePink']
     ];
 
-  /** Where the main colour is on the slider now. */
-  function currentHue() {
-    const primary = values['color.primary'];
-    const found = colorHue(String(primary?.light ?? primary?.dark));
-    return Math.round(found ?? DEFAULT_THEME_HUE) % 360;
-  }
+  const mode = $derived(themeColorModes(definition)[0]);
+  let chosen = $state<number>();
 
-  let hue = $state(untrack(currentHue));
+  // The slider follows the main colour, also when it is changed by hand. A hue
+  // chosen here is kept as it is: its hex colour is a rounded one.
+  const hue = $derived.by(() => {
+    const primary = String(values['color.primary']?.[mode]);
+    if (
+      chosen !== undefined &&
+      primary === createHuePalette(chosen)['color.primary'][mode]
+    )
+      return chosen;
+    return Math.round(colorHue(primary) ?? DEFAULT_THEME_HUE) % 360;
+  });
   let previous = $state.raw<Record<string, ThemeTokenValues>>();
   let slider: HTMLInputElement;
 
   const name = $derived(t(hueNames.find(([end]) => hue < end)![1]));
 
   function choose(next: number) {
-    hue = next;
+    chosen = next;
     const colors = huePaletteValues(definition, next);
     previous ??= Object.fromEntries(
       Object.keys(colors).map((id) => [id, $state.snapshot(values[id])])
@@ -63,7 +73,6 @@
   function restore() {
     if (previous) onchange(previous);
     previous = undefined;
-    hue = currentHue();
     slider.focus();
   }
 </script>

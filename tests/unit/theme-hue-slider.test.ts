@@ -98,6 +98,19 @@ describe('one hue for all colours', () => {
     expect(document.activeElement).toBe(slider);
   });
 
+  it('follows a main colour that is changed by hand', () => {
+    const { move, slider } = open();
+    move(300);
+    const primary = document.querySelector<HTMLInputElement>(
+      '[id="theme-color.primary-light"]'
+    )!;
+    primary.value = createHuePalette(25)['color.primary'].light;
+    primary.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    expect(slider!.getAttribute('aria-valuetext')).toMatch(/^Red, 2\d$/);
+    expect(Math.abs(Number(slider!.value) - 25)).toBeLessThanOrEqual(1);
+  });
+
   it('is left out where the main colour is locked', () => {
     expect(open(['color.background']).slider).toBeNull();
   });
