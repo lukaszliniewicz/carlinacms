@@ -33,10 +33,10 @@
     "media:manifest": "tsx scripts/media-manifest.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.15.2",
-    "@carlinacms/core": "workspace:0.15.2",
-    "@carlinacms/media": "workspace:0.15.2",
-    "@carlinacms/sveltekit": "workspace:0.15.2",
+    "@carlinacms/agent": "workspace:0.16.0",
+    "@carlinacms/core": "workspace:0.16.0",
+    "@carlinacms/media": "workspace:0.16.0",
+    "@carlinacms/sveltekit": "workspace:0.16.0",
     "@opentelemetry/api": "1.9.1",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
@@ -44,7 +44,7 @@
     "svelte": "5.63.0"
   },
   "devDependencies": {
-    "@carlinacms/cli": "workspace:0.15.2",
+    "@carlinacms/cli": "workspace:0.16.0",
     "@sveltejs/adapter-node": "6.0.7",
     "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",

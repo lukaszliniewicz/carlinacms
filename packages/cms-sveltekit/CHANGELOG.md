@@ -1,5 +1,97 @@
 # @carlinacms/sveltekit
 
+## 0.16.0
+
+### Minor Changes
+
+- [#112](https://github.com/lukaszliniewicz/carlinacms/pull/112) [`4fa3876`](https://github.com/lukaszliniewicz/carlinacms/commit/4fa387619c5a2d25178b24426dfb084a8798b712) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Theme screen sets a whole palette with one slider. It starts at the hue of
+  the site's main colour, changes the editable base colours in light and dark, and
+  puts the old ones back on request. Success, warning and danger colours stay as
+  they are. The preview now shows the accent colour too.
+  
+  `@carlinacms/core/theme-palette` adds `huePaletteValues`, the palette for a
+  theme's editable colours, and `colorHue`, the hue of a colour.
+  
+  In the administration, sliders no longer sit in a text field's box, colour
+  swatches keep their size, and the language menu matches the buttons beside it.
+  The starter's skip link uses the site's font on every page.
+  
+  Migration: None. A theme with a fixed brand palette can lock `color.primary`,
+  which leaves the slider out.
+
+- [#111](https://github.com/lukaszliniewicz/carlinacms/pull/111) [`8120349`](https://github.com/lukaszliniewicz/carlinacms/commit/8120349fbf5e4d36f1e1bf0c7c417f27d06b808c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The administration and the frontend editor look the same in every site: black on
+  white or white on black, in the system font, with no small capital labels above
+  headings, no pill-shaped labels and no coloured edges. The pages screen is a
+  table with a column per language, a search field and statuses in words, and
+  translations into every language can be started from it.
+  
+  The bar of the frontend editor is one slim row of icons that say what they do
+  on hover and keyboard focus, with Publish in words. The controls on the page and
+  the format buttons follow. On a touch screen the words are written out.
+  Buttons are outlined; one action on each screen is filled.
+  
+  A site's own CSS no longer restyles the frontend editor. `FrontendEditorAssets`
+  protects the controls, and a custom panel gets the same protection from a
+  `data-cms-ui` attribute on its root element. Controls can still be moved with
+  ordinary rules on their classes.
+  
+  `resolveAdminThemePresentation` no longer derives colours from the site's theme
+  or returns `contrastFallbacks`; `ADMIN_THEME_ALIAS_IDS` and
+  `adminThemeAliasCss` are gone, and `adminColors` holds the palette.
+  `EditorDialog`, the page editor's `moduleNotice` and the contact notice have no
+  `eyebrow` any more. The classes `status-pill`, `translation-pill`, `review-dot`
+  and `language-chip` give way to the `StatusLabel` component and `plain-label`.
+  
+  Migration: A site that recolours the administration sets the `--cms-admin-*`
+  variables in its own admin stylesheet. `--cms-admin-accent` is now a pale grey
+  in the light mode, for fills behind dark text: a site's own admin page that used
+  it for text, borders or outlines takes `--cms-admin-primary`, `--cms-admin-link`
+  or `--cms-admin-focus` instead. Rules a site wrote to restyle the
+  frontend editor's controls no longer apply; delete them, or set the
+  `--cms-admin-*` and `--cms-editor-*` variables instead.
+
+### Patch Changes
+
+- [#110](https://github.com/lukaszliniewicz/carlinacms/pull/110) [`d8a7b57`](https://github.com/lukaszliniewicz/carlinacms/commit/d8a7b5779cdd1452650b076f0f4a7978edacf682) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The text toolbar of the frontend editor is placed by its own width, so it stays
+  closer to text selected near the edge of the window.
+
+- [#113](https://github.com/lukaszliniewicz/carlinacms/pull/113) [`f362cf8`](https://github.com/lukaszliniewicz/carlinacms/commit/f362cf86f36d97807523f61fbbece3bcb5f5cf43) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A page whose heading, introduction and picture open for editing in place keeps
+  the site's own layout meanwhile. The editor's defaults for `.page-hero` and
+  `.page-content` weigh nothing now, and it no longer adds a frame, a background, a
+  shadow or space around the sections. The menu that picks a translation language
+  is as wide as its words.
+  
+  Migration: None. A site that repeated its layout under `.inline-edit-mode` to
+  beat the old defaults can delete those rules.
+
+- [#111](https://github.com/lukaszliniewicz/carlinacms/pull/111) [`8120349`](https://github.com/lukaszliniewicz/carlinacms/commit/8120349fbf5e4d36f1e1bf0c7c417f27d06b808c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Editing on the page no longer draws the block under the pointer again on every
+  frame, which kept the processor busy and could swallow a click. The classes
+  `is-active` and `is-drop-target` now stay on a block for as long as they apply.
+  
+  The toolbar of a block hangs below the block where it would cover the words
+  being edited.
+
+- [#109](https://github.com/lukaszliniewicz/carlinacms/pull/109) [`4a77a9f`](https://github.com/lukaszliniewicz/carlinacms/commit/4a77a9f359624a3d6f34189fd13ca47a56318a1d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Dark themes stay legible where styles used fixed colours. The News list, its
+  byline and its administration screen take their colours from the site's theme
+  and the admin theme instead of fixed light ones, and keep `--cms-accent` and
+  `--font-heading` where a site defines them. Links in the administration that
+  had the browser's default blue use the admin link colour, and the theme
+  screen's example button stays readable when a theme declares a primary colour
+  without the text colour that goes on it.
+  
+  A new starter site declares its muted text, border and danger colours, so its
+  footer, borders and contact form can be read in the dark theme, and no longer
+  ships styles for sign-in and consent screens it does not have.
+  
+  `admin-profile.css` and `editor-profile.css` import one file per part of the
+  interface. Their paths and rules are unchanged.
+  
+  Migration: None. Existing sites keep their own `app.css`; a site on the
+  News module whose theme declares a surface colour sees it behind the News list
+  in place of a fixed pale grey.
+- Updated dependencies [[`4fa3876`](https://github.com/lukaszliniewicz/carlinacms/commit/4fa387619c5a2d25178b24426dfb084a8798b712), [`d8a7b57`](https://github.com/lukaszliniewicz/carlinacms/commit/d8a7b5779cdd1452650b076f0f4a7978edacf682)]:
+  - @carlinacms/core@0.16.0
+
 ## 0.15.2
 
 ### Patch Changes

@@ -1,12 +1,14 @@
 {
   "formatVersion": 1,
   "id": "booking",
-  "platformVersion": "0.15.2",
+  "platformVersion": "0.16.0",
   "summary": "Booking resources, availability and reservations.",
   "rank": 30,
-  "requires": ["crm"],
+  "requires": [
+    "crm"
+  ],
   "dependencies": {
-    "@carlinacms/module-booking": "0.15.2"
+    "@carlinacms/module-booking": "0.16.0"
   },
   "schemaOwners": {
     "@carlinacms/module-booking": {
@@ -62,7 +64,9 @@
       "from": "@carlinacms/module-booking/admin-screens"
     }
   ],
-  "schemaExports": ["@carlinacms/module-booking/server/db-schema"],
+  "schemaExports": [
+    "@carlinacms/module-booking/server/db-schema"
+  ],
   "contributions": [
     {
       "id": "data-subject-retention",
@@ -80,14 +84,16 @@
   "with": {
     "consent": {
       "dependencies": {
-        "@carlinacms/integration-altcha": "0.15.2"
+        "@carlinacms/integration-altcha": "0.16.0"
       },
       "schemaOwners": {
         "@carlinacms/integration-altcha": {
           "schemaVersion": 1,
           "mode": "site-history",
           "sourceJournal": "drizzle/meta/_journal.json",
-          "adoptedMigrations": ["@carlinacms/integration-altcha:0001"]
+          "adoptedMigrations": [
+            "@carlinacms/integration-altcha:0001"
+          ]
         }
       },
       "env": {
@@ -118,7 +124,9 @@
           "order": 10
         }
       ],
-      "schemaExports": ["@carlinacms/integration-altcha/db-schema"],
+      "schemaExports": [
+        "@carlinacms/integration-altcha/db-schema"
+      ],
       "contributions": [
         {
           "id": "altcha",

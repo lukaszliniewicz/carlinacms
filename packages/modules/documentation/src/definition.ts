@@ -98,7 +98,7 @@ export const documentationCmsModule = {
   id: 'documentation',
   label: 'Documentation',
   version: '1.0.0',
-  engineVersion: '^0.15.2',
+  engineVersion: '^0.16.0',
   dependencies: [{ id: 'core', version: '^1.0.0' }],
   contentTypes: [
     {
