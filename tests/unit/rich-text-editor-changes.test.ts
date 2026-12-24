@@ -54,4 +54,41 @@ describe('rich text editor change reports', () => {
     expect(onchange.mock.lastCall?.[0]).toContain('Second paragraph, edited');
     await unmount(editor);
   });
+
+  it('marks the block under the pointer without drawing it again', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const editor = flushSync(() =>
+      mount(RichTextEditor, {
+        target: host,
+        props: {
+          value: '<p>First paragraph</p><p>Second paragraph</p>',
+          variant: 'inline'
+        }
+      })
+    );
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      flushSync();
+    };
+    const blocks = () => [
+      ...host.querySelectorAll<HTMLElement>('.editor-content-block')
+    ];
+    const marked = () =>
+      blocks().map((block) => block.classList.contains('is-active'));
+    await settle();
+    const before = blocks();
+
+    before[1].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await settle();
+    expect(marked()).toEqual([false, true]);
+    before[0].dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await settle();
+    expect(marked()).toEqual([true, false]);
+
+    // Drawn again, a block would be a new element.
+    expect(blocks()[0]).toBe(before[0]);
+    expect(blocks()[1]).toBe(before[1]);
+    await unmount(editor);
+  });
 });

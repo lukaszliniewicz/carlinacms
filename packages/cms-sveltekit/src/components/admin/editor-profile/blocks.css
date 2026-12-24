@@ -231,8 +231,8 @@
   border-radius: var(--cms-editor-radius-small);
 }
 
-.full-editor-surface .editor-content-block.is-active {
-  outline: 1px solid var(--cms-admin-ink);
+.editor-content-block.is-drop-target {
+  outline: 2px solid var(--cms-admin-ink);
   outline-offset: 0.3rem;
 }
 
@@ -257,8 +257,7 @@
 }
 
 .full-editor-surface .block-drag-handle:hover,
-.full-editor-surface .block-drag-handle:focus-visible,
-.full-editor-surface .block-drag-handle.is-active {
+.full-editor-surface .block-drag-handle:focus-visible {
   border-color: var(--cms-admin-line);
   color: var(--cms-admin-link);
   background: var(--cms-admin-subtle);

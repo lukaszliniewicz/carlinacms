@@ -1098,6 +1098,25 @@
     return node.type.name;
   };
 
+  /**
+   * The blocks marked by a class. ProseMirror owns their elements and undoes
+   * a class written on one by drawing the block again, so the marks are part
+   * of its decorations.
+   */
+  let activeBlockMark: number | null = null;
+  let dropBlockMark: number | null = null;
+  const markBlocks = ({
+    active = activeBlockMark,
+    drop = dropBlockMark
+  }: {
+    active?: number | null;
+    drop?: number | null;
+  }) => {
+    if (active === activeBlockMark && drop === dropBlockMark) return;
+    activeBlockMark = active;
+    dropBlockMark = drop;
+    if (view && !destroyed) view.setProps({});
+  };
   const blockHandles = new Plugin({
     props: {
       decorations(state) {
@@ -1109,7 +1128,14 @@
             : undefined;
           decorations.push(
             Decoration.node(position, position + node.nodeSize, {
-              class: `editor-content-block${translationState ? ` translation-block-${translationState}` : ''}`,
+              class: [
+                'editor-content-block',
+                translationState && `translation-block-${translationState}`,
+                index === activeBlockMark && 'is-active',
+                index === dropBlockMark && 'is-drop-target'
+              ]
+                .filter(Boolean)
+                .join(' '),
               'data-editor-block': node.type.name,
               'data-block-label': label,
               'data-block-index': String(index),
@@ -1360,16 +1386,7 @@
     const blockRect = block.getBoundingClientRect();
     blockToolbarTop = blockRect.top - surfaceRect.top;
     blockToolbarRight = Math.max(0, surfaceRect.right - blockRect.right);
-    mount
-      .querySelectorAll<HTMLElement>(
-        '.editor-content-block, .block-drag-handle'
-      )
-      .forEach((element) => {
-        element.classList.toggle(
-          'is-active',
-          element.dataset.blockIndex === String(index)
-        );
-      });
+    markBlocks({ active: index });
   };
   const showBlockToolbar = (index: number) => {
     const current = topLevelBlockAt(index);
@@ -1521,17 +1538,7 @@
   const moveCurrentBlock = (direction: -1 | 1) =>
     moveBlock(currentTopLevelBlock()?.index ?? -1, direction);
   const clearBlockDropTarget = () => {
-    mount
-      ?.querySelectorAll(
-        '.editor-content-block.is-drop-target, .editor-content-block.is-palette-drop-before, .editor-content-block.is-palette-drop-after'
-      )
-      .forEach((element) =>
-        element.classList.remove(
-          'is-drop-target',
-          'is-palette-drop-before',
-          'is-palette-drop-after'
-        )
-      );
+    markBlocks({ drop: null });
     editorSurface?.classList.remove('is-palette-empty-drop');
     paletteGuide = null;
   };
@@ -1635,8 +1642,7 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    clearBlockDropTarget();
-    block.classList.add('is-drop-target');
+    markBlocks({ drop: Number(block.dataset.blockIndex) });
   };
   const handleInlineDrop = (event: DragEvent) => {
     if (readonly) {
