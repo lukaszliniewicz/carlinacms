@@ -402,14 +402,14 @@ importers:
         specifier: workspace:0.15.2
         version: link:../../packages/cms-sveltekit
       '@opentelemetry/api':
-        specifier: 1.9.1
-        version: 1.9.1
+        specifier: 1.10.0
+        version: 1.10.0
       better-auth:
         specifier: 1.7.31
-        version: 1.7.31(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))(mysql2@3.27.0(@types/node@26.6.12))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))
+        version: 1.7.31(@opentelemetry/api@1.10.0)(@sveltejs/kit@3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))(mysql2@3.27.0(@types/node@26.6.12))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))
       drizzle-orm:
         specifier: 0.45.4
-        version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
+        version: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -422,10 +422,10 @@ importers:
         version: link:../../packages/cms-cli
       '@sveltejs/adapter-node':
         specifier: 6.0.7
-        version: 6.0.7(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        version: 6.0.7(@sveltejs/kit@3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@sveltejs/kit':
         specifier: 3.5.3
-        version: 3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        version: 3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@sveltejs/vite-plugin-svelte':
         specifier: 7.3.3
         version: 7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
@@ -452,7 +452,7 @@ importers:
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/cms-agent:
     dependencies:
@@ -525,8 +525,8 @@ importers:
         specifier: 1.7.31
         version: 1.7.31(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))(mysql2@3.27.0(@types/node@26.6.12))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))
       dompurify:
-        specifier: 3.5.1
-        version: 3.5.1
+        specifier: 3.5.2
+        version: 3.5.2
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
@@ -597,8 +597,8 @@ importers:
         specifier: workspace:0.15.2
         version: link:../cms-sveltekit
       altcha:
-        specifier: 3.9.0
-        version: 3.9.0
+        specifier: 3.9.1
+        version: 3.9.1
       altcha-lib:
         specifier: 2.10.0
         version: 2.10.0(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))
@@ -1774,6 +1774,10 @@ packages:
     resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
 
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
+
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
     engines: {node: '>=8.0.0'}
@@ -2468,8 +2472,8 @@ packages:
       hono:
         optional: true
 
-  altcha@3.9.0:
-    resolution: {integrity: sha512-j/EvSmQeMIdpi3PQEjtZ0mwyJ6ambk4BtITCLwHJ6vgdBFFIQ9Z7Y6O0ga2yk7kOeseoz8E6TEgCrrb7Bu2pUA==}
+  altcha@3.9.1:
+    resolution: {integrity: sha512-OyAJ3FXt4kOfzclyLBPL7hch4U/0+CdabKmYbuWjPKme3NF5Kwv7gI0lENOAee/TtB2uX/a8BRVUcxxSNjpyOA==}
 
   ansi-styles@4.3.0:
     resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
@@ -2880,8 +2884,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.5.1:
-    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   domutils@4.0.2:
     resolution: {integrity: sha512-qI4JLRKnSzqFqr7hAlS5xQDusBCjKSEG4t4+7aNrIQMHBcsC2TGEhuyABJdYkgSewL57PNLYEiibY2iPKhKpaA==}
@@ -4324,6 +4328,19 @@ snapshots:
       axe-core: 4.14.1
       playwright-core: 1.66.1
 
+  '@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0)':
+    dependencies:
+      '@better-auth/utils': 0.5.3
+      '@better-fetch/fetch': 1.3.3
+      '@standard-schema/spec': 1.1.0
+      better-call: 1.4.6(zod@4.6.7)
+      jose: 6.2.3
+      kysely: 0.29.3
+      nanostores: 1.4.0
+      zod: 4.6.7
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+
   '@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0)':
     dependencies:
       '@better-auth/utils': 0.5.3
@@ -4336,6 +4353,13 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
+
+  '@better-auth/drizzle-adapter@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))':
+    dependencies:
+      '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0)
+      '@better-auth/utils': 0.5.3
+    optionalDependencies:
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
 
   '@better-auth/drizzle-adapter@1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))':
     dependencies:
@@ -4985,6 +5009,8 @@ snapshots:
 
   '@noble/hashes@2.5.0': {}
 
+  '@opentelemetry/api@1.10.0': {}
+
   '@opentelemetry/api@1.9.1': {}
 
   '@oxc-parser/binding-android-arm-eabi@0.162.0':
@@ -5175,16 +5201,34 @@ snapshots:
     dependencies:
       acorn: 8.19.0
 
-  '@sveltejs/adapter-node@6.0.7(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+  '@sveltejs/adapter-node@6.0.7(@sveltejs/kit@3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       '@sveltejs/adapter-server': 0.2.0(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
-      '@sveltejs/kit': 3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      '@sveltejs/kit': 3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
     transitivePeerDependencies:
       - vite
 
   '@sveltejs/adapter-server@0.2.0(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
+  '@sveltejs/kit@3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      '@rolldown/pluginutils': 1.0.1
+      '@standard-schema/spec': 1.1.0
+      '@sveltejs/vite-plugin-svelte': 7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      cookie: 2.0.2
+      devalue: 6.0.4
+      esm-env: 1.2.2
+      magic-string: 1.5.1
+      mrmime: 2.0.1
+      sirv: 3.0.2
+      svelte: 5.63.0(@typescript-eslint/types@8.76.0)
+      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      typescript: 6.0.3
 
   '@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))':
     dependencies:
@@ -5524,7 +5568,7 @@ snapshots:
     optionalDependencies:
       '@sveltejs/kit': 3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
-  altcha@3.9.0:
+  altcha@3.9.1:
     dependencies:
       hash-wasm: 4.13.0
 
@@ -5555,6 +5599,35 @@ snapshots:
       is-alphabetical: 2.0.1
       is-alphanumerical: 2.0.1
       is-decimal: 2.0.1
+
+  better-auth@1.7.31(@opentelemetry/api@1.10.0)(@sveltejs/kit@3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))(mysql2@3.27.0(@types/node@26.6.12))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))):
+    dependencies:
+      '@better-auth/core': 1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.10.0)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0)
+      '@better-auth/drizzle-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))
+      '@better-auth/kysely-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)(kysely@0.29.3)
+      '@better-auth/memory-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)
+      '@better-auth/mongo-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)
+      '@better-auth/prisma-adapter': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)
+      '@better-auth/telemetry': 1.7.31(@better-auth/core@1.7.31(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.2.3)(kysely@0.29.3)(nanostores@1.4.0))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)
+      '@better-auth/utils': 0.5.3
+      '@better-fetch/fetch': 1.3.3
+      '@noble/ciphers': 2.2.0
+      '@noble/hashes': 2.5.0
+      better-call: 1.4.6(zod@4.6.7)
+      defu: 6.1.7
+      jose: 6.2.3
+      kysely: 0.29.3
+      nanostores: 1.4.0
+      zod: 4.6.7
+    optionalDependencies:
+      '@sveltejs/kit': 3.5.3(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      drizzle-kit: 0.31.11
+      drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12))
+      mysql2: 3.27.0(@types/node@26.6.12)
+      svelte: 5.63.0(@typescript-eslint/types@8.76.0)
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - '@opentelemetry/api'
 
   better-auth@1.7.31(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.5.3(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)))(mysql2@3.27.0(@types/node@26.6.12))(svelte@5.63.0(@typescript-eslint/types@8.76.0))(vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))):
     dependencies:
@@ -5921,7 +5994,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.5.1:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -5939,6 +6012,12 @@ snapshots:
       '@esbuild-kit/esm-loader': 2.6.5
       esbuild: 0.25.12
       tsx: 4.23.16
+
+  drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)):
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      kysely: 0.29.3
+      mysql2: 3.27.0(@types/node@26.6.12)
 
   drizzle-orm@0.45.4(@opentelemetry/api@1.9.1)(kysely@0.29.3)(mysql2@3.27.0(@types/node@26.6.12)):
     optionalDependencies:
@@ -6611,7 +6690,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.21
-      dompurify: 3.5.1
+      dompurify: 3.5.2
       elkjs: 0.12.2
       es-toolkit: 1.50.0
       katex: 0.18.11
@@ -7230,6 +7309,29 @@ snapshots:
   vitefu@1.1.4(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)):
     optionalDependencies:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)):
+    dependencies:
+      '@types/chai': 5.2.3
+      '@vitest/mocker': 5.1.2(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      chai: 6.3.0
+      es-module-lexer: 2.3.2
+      expect-type: 1.4.0
+      magic-string: 1.5.1
+      obug: 3.0.0
+      picomatch: 4.0.7
+      std-env: 4.3.0
+      tinybench: 6.2.5
+      tinyexec: 1.5.1
+      tinyglobby: 0.2.17
+      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      why-is-node-running: 3.2.1
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      '@types/node': 26.6.12
+      jsdom: 31.3.0(@noble/hashes@2.5.0)
+    transitivePeerDependencies:
+      - msw
 
   vitest@5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.3.0(@noble/hashes@2.5.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
