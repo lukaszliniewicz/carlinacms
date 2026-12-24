@@ -56,6 +56,21 @@ describe('frontend editor presentation contract', () => {
     expect(css).toContain('@media (max-width: 420px)');
   });
 
+  it('gives no weight to the layout of the page that is edited', () => {
+    const profile =
+      'packages/cms-sveltekit/src/components/admin/editor-profile/';
+    const page =
+      /\.(?:page-hero|page-content|regular-main|inline-body-region)/u;
+    // FrontendEditorAssets protects these rules from the site's own.
+    expect(stylesheet(`${profile}controls.css`)).not.toMatch(page);
+    const selectors = [
+      ...stylesheet(`${profile}content.css`).matchAll(/([^{};]+)\{/gu)
+    ].map(([, selector]) => selector.replace(/\/\*[^]*?\*\//gu, '').trim());
+    for (const selector of selectors.filter((text) => page.test(text))) {
+      expect(selector).toMatch(/^:where\(.*\)$/su);
+    }
+  });
+
   it('documents the implementation UX and verification boundary', () => {
     const guidance = source('docs/frontend-editing-experience.md');
     const implementationGuide = source('docs/implementation-authoring.md');

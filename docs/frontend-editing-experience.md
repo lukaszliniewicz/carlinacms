@@ -150,7 +150,9 @@ What a site can still change:
 A site's own editing panel gets the same clean start when its root element
 carries `data-cms-ui`: the site's element rules stop applying inside it, its
 text takes the editor's font and colour, and the panel's own classes style the
-rest. The site's content inside a panel, in `.rendered-content` or a
+rest. Write those in the panel component's `<style>`. In a separate stylesheet,
+begin their selectors with `[data-cms-ui]`, as in `[data-cms-ui].tile-panel`: the
+clean start weighs as much as one class and may load last. The site's content inside a panel, in `.rendered-content` or a
 ProseMirror surface, keeps the site's styles.
 
 A control that shows only an icon says what it does on hover and on keyboard
