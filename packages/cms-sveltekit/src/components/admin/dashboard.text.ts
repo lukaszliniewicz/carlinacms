@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const dashboardText = defineInterfaceText({
   en: {
     pageTitle: 'Dashboard | {site} editor',
-    eyebrow: 'Content workspace',
     heading: 'Dashboard',
     introduction:
       'Draft, review and publish pages in every language from one place.',
@@ -56,7 +55,6 @@ export const dashboardText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Pulpit | Edytor witryny {site}',
-    eyebrow: 'Obszar roboczy treści',
     heading: 'Pulpit',
     introduction:
       'Twórz wersje robocze, sprawdzaj i publikuj strony w każdym języku w jednym miejscu.',
@@ -116,7 +114,6 @@ export const dashboardText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Übersicht | Editor für {site}',
-    eyebrow: 'Arbeitsbereich für Inhalte',
     heading: 'Übersicht',
     introduction:
       'Erstellen Sie Entwürfe, prüfen Sie Seiten und veröffentlichen Sie sie in jeder Sprache an einem Ort.',

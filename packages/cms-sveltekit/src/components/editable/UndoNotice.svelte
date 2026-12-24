@@ -91,6 +91,7 @@
     <div
       bind:this={element}
       class="cms-undo-notice"
+      data-cms-ui
       role="group"
       aria-label={notice.undo ? common('undo') : t('notice')}
       onpointerenter={hold}

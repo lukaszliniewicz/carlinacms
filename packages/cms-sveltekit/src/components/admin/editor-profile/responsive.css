@@ -1,13 +1,6 @@
 /* Narrow viewports and forced colours, over everything above. */
 
 @media (max-width: 760px) {
-  body:has(.inline-editor-toolbar) {
-    padding-bottom: var(
-      --cms-editor-toolbar-mobile-clearance,
-      calc(var(--cms-editor-toolbar-space, 17rem) + 1rem)
-    );
-  }
-
   .frontend-target-selector {
     width: calc(100% - 2rem);
     align-items: stretch;
@@ -43,25 +36,46 @@
 
   .editor-heading,
   .translation-workspace-heading,
-  .translation-body-heading,
-  .inline-editor-toolbar {
+  .translation-body-heading {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .inline-editor-toolbar:has(.inline-editor-notice) {
-    grid-template-columns: minmax(0, 1fr);
+  .editor-heading > :first-child {
+    flex: none;
+  }
+
+  .editor-heading > .editor-actions {
+    justify-content: flex-start;
   }
 
   .inline-editor-toolbar {
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    right: 0.5rem;
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    left: 0.5rem;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+  }
+
+  .inline-editor-toolbar:has(.inline-editor-notice) {
     max-height: min(60dvh, 30rem);
     overflow-y: auto;
   }
 
+  .inline-editor-state {
+    min-width: 0;
+    padding-inline-start: 0.4rem;
+  }
+
   .inline-editor-actions {
     width: 100%;
-    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+
+  .inline-editor-tools {
+    flex: 1 1 auto;
   }
 
   .block-editor-toolbar {
@@ -221,5 +235,55 @@
   .media-crop-trigger,
   .focal-marker {
     forced-color-adjust: none;
+  }
+}
+
+/*
+ * A touch screen, where the controls have words, or a very narrow window:
+ * saving and publishing beside the status, the rest in a row below.
+ */
+@media (max-width: 30rem), (hover: none) {
+  .inline-editor-toolbar {
+    column-gap: 0.5rem;
+  }
+
+  .inline-editor-actions {
+    display: contents;
+  }
+
+  .inline-editor-state {
+    flex: 1 1 6rem;
+  }
+
+  /* Long labels take a second row, so none leaves the bar. */
+  .inline-editor-finish {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .inline-editor-tools {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}
+
+@media (hover: none) and (max-width: 760px) {
+  .inline-editor-state strong {
+    font-size: 0.9375rem;
+  }
+
+  /* The words alone, which leaves room for the status. */
+  .inline-editor-finish > button svg {
+    display: none;
+  }
+
+  .inline-editor-finish > button {
+    padding-inline: 0.4rem;
+  }
+
+  .inline-editor-toolbar .inline-publish {
+    margin-inline: 0.2rem;
+    padding-inline: 0.65rem;
   }
 }

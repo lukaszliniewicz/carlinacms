@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from './StatusLabel.svelte';
   import {
     useInterfaceFormat,
     useInterfaceText,
@@ -112,7 +113,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('automation')}</p>
     <h1>{t('heading')}</h1>
     <p>
       {t('introduction')}
@@ -156,13 +156,13 @@
 >
   <div class="section-title">
     <div>
-      <p class="eyebrow">{t('recommended')}</p>
       <h2 id="connect-heading">{t('connectHeading')}</h2>
       <p>
+        <strong>{t('recommended')}.</strong>
         {t('connectHelp')}
       </p>
     </div>
-    <span class="status-pill">{t('browserSignIn')}</span>
+    <span class="plain-label">{t('browserSignIn')}</span>
   </div>
   <div class="connection-endpoint">
     <span>{t('connectionAddress')}</span>
@@ -197,7 +197,7 @@
     <pre><code>{client.config}</code></pre>
     <div class="config-actions">
       <button
-        class="button-primary"
+        class="button-secondary"
         type="button"
         onclick={() => copy(client.config, selectedClient)}
       >
@@ -231,9 +231,11 @@
 <section class="editor-panel api-key-create" aria-labelledby="service-heading">
   <div class="section-title">
     <div>
-      <p class="eyebrow">{t('advanced')}</p>
       <h2 id="service-heading">{t('createAppPassword')}</h2>
-      <p>{t('createAppPasswordHelp')}</p>
+      <p>
+        <strong>{t('advanced')}.</strong>
+        {t('createAppPasswordHelp')}
+      </p>
     </div>
   </div>
   <form method="POST" action="?/create">
@@ -375,7 +377,7 @@
           </p>
         </div>
         {#if key.revokedAt}
-          <span class="status-pill">{t('revoked')}</span>
+          <StatusLabel kind="attention">{t('revoked')}</StatusLabel>
         {:else}
           <form method="POST" action="?/revoke">
             <input type="hidden" name="id" value={key.id} />

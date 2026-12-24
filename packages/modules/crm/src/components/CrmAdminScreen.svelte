@@ -425,7 +425,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('privateWorkspace')}</p>
     <h1>{t('heading')}</h1>
     <p>
       {t('introduction')}
@@ -492,7 +491,6 @@
   <aside class="crm-directory" aria-label={t('directoryLabel')}>
     <header class="crm-directory-heading">
       <div>
-        <p class="eyebrow">{t('directoryEyebrow')}</p>
         <h2>{t('partiesHeading')}</h2>
       </div>
       <span>{t('partiesShown', { count: data.page?.items?.length ?? 0 })}</span>
@@ -557,7 +555,6 @@
     {#if data.selected}
       <section aria-labelledby="crm-edit-heading">
         <header>
-          <p class="eyebrow">{t('selectedPartyEyebrow')}</p>
           <h2 id="crm-edit-heading">{data.selected.displayName}</h2>
           <p>
             {t('selectedSummary', {
@@ -614,7 +611,6 @@
       {#if data.selected.state === 'active'}
         <section class="crm-timeline" aria-labelledby="crm-timeline-heading">
           <header>
-            <p class="eyebrow">{t('privateTimelineEyebrow')}</p>
             <h2 id="crm-timeline-heading">{t('timelineHeading')}</h2>
             <p>
               {t('timelineIntroduction')}
@@ -682,7 +678,7 @@
                 rows="5"></textarea>
             </label>
             <div class="editor-actions">
-              <button class="button-primary" type="submit">
+              <button class="button-secondary" type="submit">
                 {t('addNote')}
               </button><span>{noteDirty ? t('unsavedNote') : ''}</span>
             </div>
@@ -700,7 +696,6 @@
             aria-labelledby="crm-associations-heading"
           >
             <header>
-              <p class="eyebrow">{t('privateAssociationsEyebrow')}</p>
               <h2 id="crm-associations-heading">{t('associationsHeading')}</h2>
               <p>
                 {t('associationsIntroduction')}
@@ -815,7 +810,7 @@
                       </p>{/each}
                   </fieldset>
                   <div class="editor-actions">
-                    <button class="button-primary" type="submit">
+                    <button class="button-secondary" type="submit">
                       {t('saveTags')}
                     </button><span>
                       {tagRecoveryRequiresReview
@@ -922,7 +917,7 @@
                     </button>
                   </fieldset>
                   <div class="editor-actions">
-                    <button class="button-primary" type="submit">
+                    <button class="button-secondary" type="submit">
                       {t('saveRelationships')}
                     </button><span>
                       {relationshipRecoveryRequiresReview
@@ -954,7 +949,6 @@
         {/if}
         <section class="crm-merge" aria-labelledby="crm-merge-heading">
           <header>
-            <p class="eyebrow">{t('irreversibleAdministrationEyebrow')}</p>
             <h2 id="crm-merge-heading">{t('mergeHeading')}</h2>
             <p>
               {t(
@@ -1163,7 +1157,6 @@
     {:else}
       <section aria-labelledby="crm-new-heading">
         <header>
-          <p class="eyebrow">{t('manualPartyEyebrow')}</p>
           <h2 id="crm-new-heading">{t('newRecordHeading')}</h2>
           <p>
             {t('newRecordIntroduction')}
@@ -1487,10 +1480,8 @@
 
   .crm-directory-heading > span {
     color: var(--crm-muted);
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   .crm-filters {
@@ -1518,7 +1509,7 @@
     align-items: center;
     gap: 0.8rem;
     padding: 0.85rem 0.8rem;
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.7);
+    border-radius: var(--cms-admin-radius-small);
     color: inherit;
     text-decoration: none;
   }
@@ -1548,12 +1539,10 @@
   .crm-state {
     padding: 0.23rem 0.42rem;
     border: 1px solid var(--crm-line);
-    border-radius: 999px;
+    border-radius: var(--cms-admin-radius-small);
     color: var(--crm-muted);
-    font-size: 0.63rem;
-    font-weight: 780;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   .crm-state[data-state='active'] {
@@ -1602,7 +1591,7 @@
     margin: 0;
     padding: 1rem;
     border: 1px solid var(--crm-line);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.85);
+    border-radius: var(--cms-admin-radius-small);
     background: color-mix(in srgb, var(--crm-panel) 78%, var(--crm-canvas) 22%);
   }
 
@@ -1611,7 +1600,7 @@
     color: var(--crm-ink);
     font-family: var(--cms-admin-heading-font, inherit);
     font-size: 1.05rem;
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .crm-party-fields label {
@@ -1625,7 +1614,7 @@
     margin-bottom: 0.85rem;
     padding: 1rem;
     border: 1px solid var(--crm-line);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.7);
+    border-radius: var(--cms-admin-radius-small);
     background: var(--crm-panel);
   }
 
@@ -1634,9 +1623,8 @@
     min-width: 0;
     gap: 0.4rem;
     color: var(--crm-muted);
-    font-size: 0.76rem;
-    font-weight: 760;
-    letter-spacing: 0.025em;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   input:not([type='checkbox'], [type='radio']),
@@ -1647,7 +1635,7 @@
     min-height: 2.8rem;
     padding: 0.68rem 0.75rem;
     border: 1px solid var(--crm-line);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.62);
+    border-radius: var(--cms-admin-radius-small);
     color: var(--crm-ink);
     background: var(--crm-canvas);
     font: inherit;
@@ -1727,12 +1715,12 @@
     min-height: 2.1rem;
     padding: 0.35rem 0.58rem;
     border: 1px solid var(--crm-line);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.55);
+    border-radius: var(--cms-admin-radius-small);
     color: var(--crm-muted);
     background: transparent;
     font: inherit;
-    font-size: 0.72rem;
-    font-weight: 720;
+    font-size: 0.8125rem;
+    font-weight: 600;
     cursor: pointer;
   }
 
@@ -1759,8 +1747,8 @@
   .crm-merged-party {
     margin: 1rem 0;
     padding: 0.9rem 1rem;
-    border-inline-start: 4px solid var(--cms-admin-warning, #926200);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.7);
+    border: 1px solid var(--cms-admin-warning);
+    border-radius: var(--cms-admin-radius-small);
     background: var(--cms-admin-warning-surface, var(--crm-subtle));
   }
 
@@ -1784,7 +1772,7 @@
   .crm-incoming {
     padding: 1rem;
     border: 1px solid var(--crm-line);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.7);
+    border-radius: var(--cms-admin-radius-small);
     background: var(--crm-subtle);
   }
 
@@ -1840,25 +1828,25 @@
 
   .crm-merge-counts dt {
     color: var(--crm-muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
 
   .crm-merge-counts dd {
     margin: 0;
     font-size: 1.2rem;
-    font-weight: 780;
+    font-weight: 600;
   }
 
   .button-danger {
     min-height: 2.65rem;
     padding: 0.6rem 0.9rem;
     border: 1px solid var(--cms-admin-danger, #a32638);
-    border-radius: calc(var(--cms-admin-radius, 0.75rem) * 0.7);
+    border-radius: var(--cms-admin-radius-small);
     color: var(--cms-admin-danger, #a32638);
     background: var(--cms-admin-danger-surface, var(--crm-panel));
     font: inherit;
     font-size: 0.82rem;
-    font-weight: 750;
+    font-weight: 600;
     cursor: pointer;
   }
 

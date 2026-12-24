@@ -95,7 +95,6 @@ export function createContactApplicationRuntime(
         // notice themselves.
         editorNotice: {
           code: contactEditorNoticeCode,
-          eyebrow: 'Shared contact information',
           heading: 'The contact card and form text are edited separately',
           description:
             'Keep the page body for supporting copy. Address, telephone, email and form labels use Contact settings.',

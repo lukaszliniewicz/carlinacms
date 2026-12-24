@@ -112,7 +112,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('agentAccess')}</p>
     <h1>{t('authorizeClient', { client: data.client.name })}</h1>
     <p>{t('consentIntroduction')}</p>
   </div>

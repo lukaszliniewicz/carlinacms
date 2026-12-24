@@ -5,10 +5,16 @@ export const pagesText = defineInterfaceText({
   en: {
     pageTitle: 'Pages | {site} editor',
     editorTitle: 'Edit: {title} | {site} editor',
-    eyebrow: 'Content',
     heading: 'Pages and translations',
     introduction:
-      'Create drafts in the original language, then compare them with a translation in one selected language.',
+      'Create drafts in the original language, then translate them.',
+    addPage: 'Add page',
+    find: 'Find',
+    lastChange: 'Last change',
+    liveWithChanges: 'Unpublished changes',
+    createTranslationDraft: 'Create draft',
+    nothingFound: 'No page matches.',
+    unfinishedCount: '{count} with something unfinished',
     addPageTitle: 'Add a page in {language}',
     addPageHelp:
       'It begins as a draft. Menus are separate, so unpublished pages do not get published menu links.',
@@ -25,20 +31,23 @@ export const pagesText = defineInterfaceText({
       one: '{count} page',
       other: '{count} pages'
     },
-    compareWith: 'Compare with: {language}',
     editOnPage: 'Edit on page',
     noOriginal: 'This page has no original.',
-    translationNotCreatedHelp:
-      'Create a translation draft from the original. It stays unpublished until you publish it.',
     createTranslationInLanguage: 'Create translation: {language}'
   },
   pl: {
     pageTitle: 'Strony | Edytor witryny {site}',
     editorTitle: 'Edytuj: {title} | Edytor witryny {site}',
-    eyebrow: 'Treść',
     heading: 'Strony i tłumaczenia',
     introduction:
-      'Twórz wersje robocze w języku oryginału, a następnie porównuj je z tłumaczeniem w jednym wybranym języku.',
+      'Twórz wersje robocze w języku oryginału, a następnie je tłumacz.',
+    addPage: 'Dodaj stronę',
+    find: 'Znajdź',
+    lastChange: 'Ostatnia zmiana',
+    liveWithChanges: 'Nieopublikowane zmiany',
+    createTranslationDraft: 'Utwórz wersję roboczą',
+    nothingFound: 'Brak pasujących stron.',
+    unfinishedCount: '{count} do dokończenia',
     addPageTitle: 'Dodaj stronę w języku: {language}',
     addPageHelp:
       'Zaczyna jako wersja robocza. Menu są osobne, więc nieopublikowane strony nie otrzymują opublikowanych linków w menu.',
@@ -57,20 +66,23 @@ export const pagesText = defineInterfaceText({
       many: '{count} stron',
       other: '{count} strony'
     },
-    compareWith: 'Porównaj: {language}',
     editOnPage: 'Edytuj na stronie',
     noOriginal: 'Ta strona nie ma oryginału.',
-    translationNotCreatedHelp:
-      'Utwórz wersję roboczą tłumaczenia na podstawie oryginału. Pozostaje nieopublikowana do czasu publikacji.',
     createTranslationInLanguage: 'Utwórz tłumaczenie: {language}'
   },
   de: {
     pageTitle: 'Seiten | Editor für {site}',
     editorTitle: 'Bearbeiten: {title} | Editor für {site}',
-    eyebrow: 'Inhalt',
     heading: 'Seiten und Übersetzungen',
     introduction:
-      'Erstellen Sie Entwürfe in der Sprache des Originals und vergleichen Sie sie dann mit einer Übersetzung in einer ausgewählten Sprache.',
+      'Erstellen Sie Entwürfe in der Sprache des Originals und übersetzen Sie sie dann.',
+    addPage: 'Seite hinzufügen',
+    find: 'Suchen',
+    lastChange: 'Letzte Änderung',
+    liveWithChanges: 'Unveröffentlichte Änderungen',
+    createTranslationDraft: 'Entwurf erstellen',
+    nothingFound: 'Keine Seite gefunden.',
+    unfinishedCount: '{count} mit etwas Unfertigem',
     addPageTitle: 'Fügen Sie eine Seite hinzu: {language}',
     addPageHelp:
       'Sie beginnt als Entwurf. Menüs sind getrennt, sodass unveröffentlichte Seiten keine veröffentlichten Menülinks erhalten.',
@@ -87,11 +99,8 @@ export const pagesText = defineInterfaceText({
       one: '{count} Seite',
       other: '{count} Seiten'
     },
-    compareWith: 'Vergleichen: {language}',
     editOnPage: 'Auf der Seite bearbeiten',
     noOriginal: 'Für diese Seite ist kein Original vorhanden.',
-    translationNotCreatedHelp:
-      'Erstellen Sie einen Übersetzungsentwurf aus dem Original. Er bleibt unveröffentlicht, bis Sie ihn veröffentlichen.',
     createTranslationInLanguage: 'Übersetzung erstellen: {language}'
   }
 });

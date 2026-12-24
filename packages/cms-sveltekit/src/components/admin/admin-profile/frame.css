@@ -49,6 +49,21 @@ body {
   color: var(--cms-admin-link);
 }
 
+/* Form controls nobody else styles, with the same lack of weight. */
+:where(.admin-main, .auth-page) :where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(.admin-main, .auth-page)
+  :where(select, textarea, input:not([type='checkbox'], [type='radio'])) {
+  min-height: 42px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--cms-admin-muted);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+}
+
 .admin-frame :focus-visible,
 .auth-page :focus-visible {
   outline: 3px solid var(--cms-admin-focus);
@@ -80,11 +95,26 @@ body {
 .admin-brand {
   color: var(--cms-admin-ink);
   font-family: var(--cms-admin-heading-font);
-  font-weight: 760;
+  font-weight: 600;
   text-decoration: none;
 }
 
+.admin-brand,
+.admin-brand-group {
+  min-width: 0;
+}
+
+.admin-brand span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.2;
+}
+
 .admin-brand img {
+  flex: none;
   width: 3rem;
   height: 3rem;
   object-fit: contain;
@@ -92,7 +122,7 @@ body {
 
 .admin-user {
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .icon-button,
@@ -132,8 +162,8 @@ body {
   scrollbar-color: transparent transparent;
   scrollbar-width: thin;
   padding: 1rem 0.8rem;
-  color: var(--cms-admin-primary-contrast);
-  background: var(--cms-admin-primary);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-subtle);
   transition:
     width 180ms ease,
     padding 180ms ease;
@@ -156,11 +186,10 @@ body {
   gap: 0.8rem;
   padding: 0.65rem 0.8rem;
   border: 0;
-  border-radius: calc(var(--cms-admin-radius) * 0.7);
+  border-radius: var(--cms-admin-radius-small);
   color: inherit;
   background: transparent;
   font: inherit;
-  font-weight: 660;
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -176,7 +205,7 @@ body {
 }
 
 .admin-sidebar a[aria-current='page'] {
-  box-shadow: inset 3px 0 0 var(--cms-admin-primary-contrast);
+  font-weight: 600;
 }
 
 .admin-sidebar svg {
@@ -190,10 +219,8 @@ body {
   margin-top: 1rem;
 }
 
-.admin-site-link {
-  border: 1px solid var(--cms-admin-primary-contrast) !important;
-  border: 1px solid
-    color-mix(in srgb, var(--cms-admin-primary-contrast) 42%, transparent) !important;
+.admin-sidebar .admin-site-link {
+  border: 1px solid var(--cms-admin-line);
 }
 
 .admin-sidebar.collapsed {
@@ -280,7 +307,6 @@ html[data-cms-admin-sidebar='collapsed'] .admin-main {
   object-fit: contain;
 }
 
-.auth-card-heading .eyebrow,
 .auth-card-heading h1,
 .auth-card-heading p,
 .auth-card-content p {
@@ -289,12 +315,11 @@ html[data-cms-admin-sidebar='collapsed'] .admin-main {
 
 .auth-card-heading h1 {
   font-family: var(--cms-admin-heading-font);
-  font-size: clamp(2.25rem, 6vw, 3.5rem);
-  letter-spacing: -0.045em;
-  line-height: 0.98;
+  font-size: 2rem;
+  line-height: 1.15;
 }
 
-.auth-card-heading > p:not(.eyebrow),
+.auth-card-heading > p:not(.auth-site),
 .auth-card-content > p {
   max-width: 34rem;
   color: var(--cms-admin-muted);
@@ -317,7 +342,7 @@ html[data-cms-admin-sidebar='collapsed'] .admin-main {
 .auth-link {
   justify-self: start;
   color: var(--cms-admin-link);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -327,30 +352,19 @@ html[data-cms-admin-sidebar='collapsed'] .admin-main {
 
   .admin-sidebar::-webkit-scrollbar-thumb {
     border: 0.18rem solid transparent;
-    border-radius: 999px;
+    border-radius: var(--cms-admin-radius-small);
     background: transparent;
     background-clip: padding-box;
   }
 
   .admin-sidebar:hover,
   .admin-sidebar:focus-within {
-    scrollbar-color: var(--cms-admin-primary-contrast) transparent;
-    scrollbar-color: color-mix(
-        in srgb,
-        var(--cms-admin-primary-contrast) 58%,
-        transparent
-      )
-      transparent;
+    scrollbar-color: var(--cms-admin-muted) transparent;
   }
 
   .admin-sidebar:hover::-webkit-scrollbar-thumb,
   .admin-sidebar:focus-within::-webkit-scrollbar-thumb {
-    background: var(--cms-admin-primary-contrast);
-    background: color-mix(
-      in srgb,
-      var(--cms-admin-primary-contrast) 58%,
-      transparent
-    );
+    background: var(--cms-admin-muted);
     background-clip: padding-box;
   }
 }

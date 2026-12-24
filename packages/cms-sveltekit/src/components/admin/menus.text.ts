@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const menusText = defineInterfaceText({
   en: {
     pageTitle: 'Menus | {site} editor',
-    structure: 'Structure',
     title: 'Menus',
     introduction:
       'Pages and menu placement are separate. Add a published page or a custom link, translate its label and destination, and then set its order.',
@@ -30,7 +29,6 @@ export const menusText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Menu | Edytor witryny {site}',
-    structure: 'Struktura',
     title: 'Menu',
     introduction:
       'Strony i umieszczanie w menu są osobne. Dodaj opublikowaną stronę lub własny link, przetłumacz tekst linku i cel, a następnie ustaw kolejność.',
@@ -56,7 +54,6 @@ export const menusText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Menüs | Editor für {site}',
-    structure: 'Struktur',
     title: 'Menüs',
     introduction:
       'Seiten und die Platzierung im Menü sind getrennt. Fügen Sie eine veröffentlichte Seite oder einen eigenen Link hinzu, übersetzen Sie seinen Linktext und sein Ziel und legen Sie dann seine Reihenfolge fest.',

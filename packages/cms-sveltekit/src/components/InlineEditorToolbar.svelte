@@ -22,7 +22,6 @@
     ExternalLink,
     Eye,
     History,
-    Languages,
     PencilLine,
     Plus,
     RotateCw,
@@ -102,6 +101,7 @@
     /** Opens the page's published versions. */
     onhistory?: () => void;
   } = $props();
+  const alternateLocale = $derived(alternateHref?.split('/')[1] ?? '');
   const saveBlocked = $derived(
     actionsDisabled ?? (status === 'saving' || status === 'conflict')
   );
@@ -136,6 +136,7 @@
 
 <aside
   class="inline-editor-toolbar"
+  data-cms-ui
   lang={format.language}
   aria-label={t('controlsLabel')}
   {@attach publishSpace}
@@ -179,94 +180,111 @@
         onclick={onretry}
       >
         <RotateCw aria-hidden="true" />{tc('retry')}
-      </button>{:else if onhistory && !previewing}<button
-        class="inline-editor-history"
-        type="button"
-        aria-haspopup="dialog"
-        onclick={onhistory}
-      >
-        <History aria-hidden="true" />{t('history')}
       </button>{/if}
   </div>
   <div class="inline-editor-actions">
-    {#if !previewing}
-      {#if alternateHref}<a
-          href={cmsPath(`${alternateHref}?edit=1` as `/${string}`)}
-          data-sveltekit-reload
-        >
-          <Languages aria-hidden="true" />{format.languageName(
-            alternateHref.split('/')[1] ?? '',
-            'standalone'
-          )}
-        </a>{/if}
-      {#if translationHref}<a
-          class={{ 'translation-view-active': translationMode }}
-          href={cmsPath(
-            (translationMode
-              ? `${exitHref}?edit=1#main-content`
-              : translationHref) as `/${string}`
-          )}
-          data-sveltekit-reload
-        >
-          <Columns2 aria-hidden="true" />{translationMode
-            ? t('pageEditing')
-            : t('translateReview')}
-        </a>{/if}
-      {#if onadd}<button
-          class="inline-add-element"
+    <div class="inline-editor-tools">
+      {#if !previewing}
+        {#if alternateHref}<a
+            href={cmsPath(`${alternateHref}?edit=1` as `/${string}`)}
+            data-sveltekit-reload
+          >
+            <span aria-hidden="true">{alternateLocale.toUpperCase()}</span><span
+              class="cms-tip"
+            >
+              {format.languageName(alternateLocale, 'standalone')}
+            </span>
+          </a>{/if}
+        {#if translationHref}<a
+            class={{ 'translation-view-active': translationMode }}
+            href={cmsPath(
+              (translationMode
+                ? `${exitHref}?edit=1#main-content`
+                : translationHref) as `/${string}`
+            )}
+            data-sveltekit-reload
+          >
+            <Columns2 aria-hidden="true" /><span class="cms-tip">
+              {translationMode ? t('pageEditing') : t('translateReview')}
+            </span>
+          </a>{/if}
+        {#if onadd}<button
+            class="inline-add-element"
+            type="button"
+            aria-expanded={paletteOpen}
+            onclick={onadd}
+          >
+            <Plus aria-hidden="true" /><span class="cms-tip">
+              {t('addBlock')}
+            </span>
+          </button>{/if}
+        {@render extra?.()}
+      {/if}
+      <!-- One button in both states, so focus stays on it. -->
+      {#if onpreview}<button
+          class="inline-preview-toggle"
           type="button"
-          aria-expanded={paletteOpen}
-          onclick={onadd}
+          onclick={onpreview}
         >
-          <Plus aria-hidden="true" />{t('addBlock')}
+          {#if previewing}<PencilLine aria-hidden="true" />{t(
+              'backToEditing'
+            )}{:else}<Eye aria-hidden="true" /><span class="cms-tip">
+              {t('preview')}
+            </span>{/if}
         </button>{/if}
-      {@render extra?.()}
-    {/if}
-    <!-- One button in both states, so focus stays on it. -->
-    {#if onpreview}<button
-        class="inline-preview-toggle"
-        type="button"
-        onclick={onpreview}
-      >
-        {#if previewing}<PencilLine aria-hidden="true" />{t(
-            'backToEditing'
-          )}{:else}<Eye aria-hidden="true" />{t('preview')}{/if}
-      </button>{/if}
-    {#if !previewing}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom editor destinations may be external; internal destinations use cmsPath(). -->
+      {#if !previewing}
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- Custom editor destinations may be external; internal destinations use cmsPath(). -->
+        <a
+          href={fullEditorHref.startsWith('/') &&
+          !fullEditorHref.startsWith('//')
+            ? cmsPath(fullEditorHref as `/${string}`)
+            : fullEditorHref}
+          data-sveltekit-reload
+        >
+          <ExternalLink aria-hidden="true" /><span class="cms-tip">
+            {t('fullEditor')}
+          </span>
+        </a>
+        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {#if onhistory}<button
+            class="inline-editor-history"
+            type="button"
+            aria-haspopup="dialog"
+            onclick={onhistory}
+          >
+            <History aria-hidden="true" /><span class="cms-tip">
+              {t('history')}
+            </span>
+          </button>{/if}
+      {/if}
+    </div>
+    <div class="inline-editor-finish">
+      {#if !previewing}
+        <button type="button" onclick={onsave} disabled={saveBlocked}>
+          <Save aria-hidden="true" /><span class="cms-tip">
+            {pairEditing ? t('saveBothDrafts') : t('saveDraft')}
+          </span>
+        </button>
+      {/if}
+      {#if canPublish ?? isAdmin}<button
+          class="inline-publish"
+          type="button"
+          onclick={onpublish}
+          disabled={saveBlocked}
+        >
+          <Send aria-hidden="true" />{pairEditing
+            ? t('publishBoth')
+            : t('publish')}
+        </button>{/if}
       <a
-        href={fullEditorHref.startsWith('/') && !fullEditorHref.startsWith('//')
-          ? cmsPath(fullEditorHref as `/${string}`)
-          : fullEditorHref}
+        class="inline-editor-exit"
+        href={cmsPath(`${exitHref}?edit=0` as `/${string}`)}
         data-sveltekit-reload
       >
-        <ExternalLink aria-hidden="true" />{t('fullEditor')}
+        <X aria-hidden="true" /><span class="cms-tip">
+          {t('exitEditing')}
+        </span>
       </a>
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <button type="button" onclick={onsave} disabled={saveBlocked}>
-        <Save aria-hidden="true" />{pairEditing
-          ? t('saveBothDrafts')
-          : t('saveDraft')}
-      </button>
-    {/if}
-    {#if canPublish ?? isAdmin}<button
-        class="inline-publish"
-        type="button"
-        onclick={onpublish}
-        disabled={saveBlocked}
-      >
-        <Send aria-hidden="true" />{pairEditing
-          ? t('publishBoth')
-          : t('publish')}
-      </button>{/if}
-    <a
-      class="inline-editor-exit"
-      href={cmsPath(`${exitHref}?edit=0` as `/${string}`)}
-      data-sveltekit-reload
-    >
-      <X aria-hidden="true" /><span class="visually-hidden">
-        {t('exitEditing')}
-      </span>
-    </a>
+    </div>
   </div>
 </aside>

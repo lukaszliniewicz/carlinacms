@@ -77,12 +77,12 @@ describe('people and agent access in Polish', () => {
     expect(target.textContent).toContain(
       'Administracja – publikowanie, konta, wersje i usuwanie'
     );
-    const pills = [...target.querySelectorAll('.status-pill')].map((pill) =>
-      pill.textContent?.trim()
+    const roles = [...target.querySelectorAll('.status-label')].map((role) =>
+      role.textContent?.trim()
     );
-    expect(pills).toContain('Redakcja');
-    expect(pills).toContain('Administracja');
-    expect(pills).toContain('Redakcja naczelna');
+    expect(roles).toContain('Redakcja');
+    expect(roles).toContain('Administracja');
+    expect(roles).toContain('Redakcja naczelna');
     // A publisher's row keeps its role, so saving it does not demote them.
     const publisherRole = target.querySelector<HTMLSelectElement>(
       'select[aria-label="Rola tego konta: Cezary Lis"]'
@@ -93,8 +93,8 @@ describe('people and agent access in Polish', () => {
         ...target.querySelectorAll<HTMLOptionElement>('#invite-role option')
       ].map((option) => option.value)
     ).toEqual(['editor', 'publisher', 'admin']);
-    expect(pills).not.toContain('editor');
-    expect(pills).not.toContain('admin');
+    expect(roles).not.toContain('editor');
+    expect(roles).not.toContain('admin');
     expect(target.textContent).toContain('Konfiguracja pocztą e-mail');
     expect(target.textContent).toContain('Istniejące konto');
     expect(target.textContent).toContain('Włączone');

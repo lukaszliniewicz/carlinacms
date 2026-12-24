@@ -87,7 +87,6 @@
     <div class="contact-settings-card">
       <header>
         <div>
-          <span class="eyebrow">{t('formEditorEyebrow')}</span>
           <h2 id="form-settings-heading">{t('messageForm')}</h2>
           <p>{t('formEditorDescription')}</p>
         </div>

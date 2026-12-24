@@ -126,7 +126,6 @@
 <main class="calendar-admin" aria-labelledby="calendar-admin-title">
   <header class="page-heading">
     <div class="heading-copy">
-      <p class="eyebrow">{t('eyebrow')}</p>
       <h1 id="calendar-admin-title">{t('title')}</h1>
       <p class="intro">{t('intro')}</p>
     </div>
@@ -479,14 +478,11 @@
   .heading-copy {
     max-width: 48rem;
   }
-  .eyebrow,
   .section-kicker {
     margin: 0 0 0.8rem;
     color: var(--cms-admin-primary);
-    font-size: 0.7rem;
-    font-weight: 760;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   h1,
   h2,
@@ -500,7 +496,6 @@
     font-family: var(--cms-admin-heading-font);
     font-size: clamp(2.7rem, 6vw, 5.2rem);
     font-weight: 570;
-    letter-spacing: -0.055em;
     line-height: 0.94;
   }
   .intro {
@@ -543,7 +538,7 @@
   .notice {
     margin-bottom: 1.5rem;
     padding: 1rem 1.2rem;
-    border-left: 0.22rem solid var(--cms-admin-danger);
+    border: 1px solid var(--cms-admin-danger);
     background: var(--cms-admin-danger-surface);
   }
   .workspace {
@@ -565,9 +560,7 @@
   }
   .rail-heading h2 {
     margin: 0;
-    font-size: 0.78rem;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
   }
   .rail-heading span {
     color: var(--cms-admin-muted);
@@ -619,13 +612,13 @@
   .connection-name small {
     overflow: hidden;
     color: var(--cms-admin-muted);
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .rail-state {
     color: var(--cms-admin-muted);
-    font-size: 0.68rem;
+    font-size: 0.8125rem;
   }
   .connection-detail {
     min-width: 0;
@@ -644,7 +637,6 @@
     font-family: var(--cms-admin-heading-font);
     font-size: clamp(2rem, 3.4vw, 3.3rem);
     font-weight: 580;
-    letter-spacing: -0.04em;
     line-height: 1;
   }
   .connection-heading p {
@@ -654,10 +646,8 @@
   .connection-meta {
     margin-bottom: 0.65rem !important;
     color: var(--cms-admin-primary) !important;
-    font-size: 0.72rem;
-    font-weight: 720;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   .sync-badge {
     display: inline-flex;
@@ -665,8 +655,8 @@
     align-items: center;
     padding: 0.58rem 0.72rem;
     border: var(--cms-admin-border-width) solid var(--cms-admin-line);
-    border-radius: 999px;
-    font-size: 0.75rem;
+    border-radius: var(--cms-admin-radius-small);
+    font-size: 0.8125rem;
     font-weight: 680;
     white-space: nowrap;
   }
@@ -706,9 +696,7 @@
   .health-strip dt {
     margin-bottom: 0.45rem;
     color: var(--cms-admin-muted);
-    font-size: 0.69rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
   }
   .health-strip dd {
     margin: 0;
@@ -756,7 +744,6 @@
     font-family: var(--cms-admin-heading-font);
     font-size: clamp(1.5rem, 2.6vw, 2.3rem);
     font-weight: 560;
-    letter-spacing: -0.03em;
   }
   .section-kicker {
     margin-bottom: 0.4rem;
@@ -774,10 +761,8 @@
     padding: 0.7rem 0.8rem 0.7rem 0;
     border-bottom: var(--cms-admin-border-width) solid var(--cms-admin-line);
     color: var(--cms-admin-muted);
-    font-size: 0.66rem;
-    letter-spacing: 0.07em;
+    font-size: 0.8125rem;
     text-align: left;
-    text-transform: uppercase;
   }
   td {
     padding: 0.95rem 0.8rem 0.95rem 0;
@@ -822,8 +807,7 @@
   }
   .publication-index {
     color: var(--cms-admin-primary);
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
+    font-size: 0.8125rem;
   }
   .empty {
     margin: 1.25rem 0 0;
@@ -859,7 +843,7 @@
     display: grid;
     gap: 0.45rem;
     color: var(--cms-admin-muted);
-    font-size: 0.74rem;
+    font-size: 0.8125rem;
     font-weight: 650;
   }
   input,

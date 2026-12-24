@@ -1,6 +1,8 @@
 /*
- * In-place editing. These controls sit inside the site's own layout, so they
- * set their own type and spacing and never restyle the site's elements.
+ * In-place editing: how the controls look inside the site's own layout. They
+ * never restyle the site's elements. Outlines around the site's text take the
+ * text's own colour, which shows on any background. Where the controls sit is
+ * in edit-placement.css, which a site may override.
  */
 
 /* Inline blocks keep the editable area, and what it catches, within the
@@ -14,22 +16,18 @@
 .cms-edit-text-value {
   display: inline-block;
   max-inline-size: 100%;
-  border-radius: 0.12em;
-  outline: 1px dashed color-mix(in srgb, var(--cms-admin-link) 30%, transparent);
+  outline: 1px dashed color-mix(in srgb, currentColor 40%, transparent);
   outline-offset: 0.14em;
   cursor: text;
-  transition:
-    outline-color 120ms ease,
-    background-color 120ms ease;
+  transition: outline-color 120ms ease;
 }
 
 .cms-edit-text-value:hover {
-  outline-color: color-mix(in srgb, var(--cms-admin-link) 70%, transparent);
+  outline-color: currentColor;
 }
 
 .cms-edit-text-value:focus {
-  outline: 2px solid var(--cms-admin-focus);
-  background: color-mix(in srgb, var(--cms-admin-focus) 7%, transparent);
+  outline: 2px solid currentColor;
 }
 
 /* At rest the text wraps as the site renders it; while typing, line breaks
@@ -62,12 +60,12 @@
   inset-block-start: calc(100% + 0.35rem);
   inset-inline-end: 0;
   padding: 0.15rem 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--cms-admin-radius-small);
   color: var(--cms-admin-muted);
   background: var(--cms-admin-panel);
   box-shadow: 0 0.2rem 0.6rem
     color-mix(in srgb, var(--cms-admin-ink) 16%, transparent);
-  font: 650 0.72rem / 1.2 var(--cms-admin-font);
+  font: 600 0.8125rem / 1.2 var(--cms-admin-font);
   letter-spacing: normal;
   text-transform: none;
   white-space: nowrap;
@@ -92,7 +90,7 @@
   border-radius: var(--cms-admin-radius-small);
   color: var(--cms-admin-danger);
   background: var(--cms-admin-danger-surface);
-  font: 650 0.85rem / 1.35 var(--cms-admin-font);
+  font: 600 0.85rem / 1.35 var(--cms-admin-font);
   font-style: normal;
   letter-spacing: normal;
   text-align: start;
@@ -101,22 +99,19 @@
 }
 
 .cms-edit-chip {
-  position: absolute;
-  z-index: 6;
-  inset-block-start: 0.6rem;
-  inset-inline-end: 0.6rem;
   display: inline-flex;
   min-block-size: 2.25rem;
+  min-inline-size: 2.25rem;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  color: var(--cms-admin-primary-contrast);
-  background: var(--cms-admin-primary);
-  box-shadow: 0 0.25rem 0.8rem
-    color-mix(in srgb, var(--cms-admin-ink) 22%, transparent);
-  font: 700 0.78rem / 1 var(--cms-admin-font);
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--cms-admin-ink);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  box-shadow: 0 0 0 2px var(--cms-admin-panel);
+  font: 500 0.875rem / 1 var(--cms-admin-font);
   letter-spacing: normal;
   text-decoration: none;
   text-transform: none;
@@ -143,39 +138,14 @@
 }
 
 .cms-edit-media :is(img, picture, video):hover {
-  outline: 2px dashed var(--cms-admin-link);
-  outline-offset: -2px;
+  outline: 2px solid var(--cms-admin-ink);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px var(--cms-admin-panel);
   cursor: pointer;
 }
 
-/* Placed by the site inside the positioned element that frames the image. */
-.cms-edit-media-controls {
-  position: absolute;
-  z-index: 6;
-  inset-block-start: 0.6rem;
-  inset-inline-end: 0.6rem;
-  display: grid;
-  justify-items: end;
-  gap: 0.4rem;
-  max-inline-size: calc(100% - 1.2rem);
-}
-
-.cms-edit-media-controls > .cms-edit-chip,
-.cms-edit-link-controls > .cms-edit-chip {
-  position: static;
-}
-
-.cms-edit-link-controls {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-inline-start: 0.6rem;
-  vertical-align: middle;
-}
-
 .cms-edit-link :is(a):hover {
-  outline: 2px dashed var(--cms-admin-link);
+  outline: 2px dashed currentColor;
   outline-offset: 0.2em;
 }
 
@@ -187,16 +157,14 @@
 .cms-edit-media-empty {
   display: inline-flex;
   align-items: center;
-  justify-self: start;
-  align-self: end;
   gap: 0.5rem;
   min-block-size: 2.5rem;
   padding: 0.5rem 0.9rem;
-  border: 2px dashed color-mix(in srgb, var(--cms-admin-link) 60%, transparent);
-  border-radius: 999px;
-  color: var(--cms-admin-link);
-  background: color-mix(in srgb, var(--cms-admin-panel) 80%, transparent);
-  font: 700 0.85rem / 1.2 var(--cms-admin-font);
+  border: 1px solid var(--cms-admin-ink);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: 500 0.875rem / 1.2 var(--cms-admin-font);
   letter-spacing: normal;
   text-transform: none;
   cursor: pointer;
@@ -207,52 +175,31 @@
   block-size: 1.1rem;
 }
 
-.cms-edit-visible > .cms-edit-chip {
-  position: static;
-}
-
 .cms-edit-rich {
   position: relative;
 }
 
 /* Rich text keeps the site's flow and the same quiet outline as text. */
 .cms-edit-rich .inline-prosemirror-shell .ProseMirror {
-  border-radius: 0.12em;
-  outline: 1px dashed color-mix(in srgb, var(--cms-admin-link) 30%, transparent);
+  outline: 1px dashed color-mix(in srgb, currentColor 40%, transparent);
   outline-offset: 0.35em;
   transition: outline-color 120ms ease;
 }
 
 .cms-edit-rich .inline-prosemirror-shell .ProseMirror:hover {
-  outline-color: color-mix(in srgb, var(--cms-admin-link) 70%, transparent);
+  outline-color: currentColor;
 }
 
 .cms-edit-rich .inline-prosemirror-shell .ProseMirror:focus {
-  outline: 2px solid var(--cms-admin-focus);
+  outline: 2px solid currentColor;
 }
 
 .cms-edit-item-controls {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-end: 0.5rem;
   /* The editor's colours, whatever the site's background. */
   color: var(--cms-admin-ink);
   font: 600 0.8rem / 1.2 var(--cms-admin-font);
   letter-spacing: normal;
   text-transform: none;
-}
-
-.cms-edit-collection-add {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px dashed color-mix(in srgb, var(--cms-admin-link) 45%, transparent);
-  border-radius: var(--cms-admin-radius-small);
-  color: var(--cms-admin-ink);
-  background: var(--cms-admin-panel);
-  font: 650 0.85rem / 1.3 var(--cms-admin-font);
 }
 
 /* Buttons too, set on the buttons themselves: the site's background may be
@@ -269,12 +216,6 @@
   color: var(--cms-admin-ink);
 }
 
-.cms-edit-collection-add:not(:has(button)) {
-  border: 0;
-  padding: 0;
-  background: none;
-}
-
 .cms-edit-visible {
   position: relative;
   display: grid;
@@ -283,7 +224,7 @@
 
 .cms-edit-visible > .cms-edit-chip input {
   margin: 0;
-  accent-color: var(--cms-admin-primary-contrast);
+  accent-color: var(--cms-admin-primary);
 }
 
 .cms-edit-hidden > .cms-edit-chip {
@@ -294,13 +235,6 @@
 .cms-edit-hidden > .cms-edit-visible-content {
   opacity: 0.45;
   filter: grayscale(0.6);
-}
-
-.cms-edit-more {
-  display: inline-flex;
-  min-height: 42px;
-  align-items: center;
-  gap: 0.4rem;
 }
 
 .cms-edit-panel {
@@ -340,7 +274,7 @@
 
 .cms-edit-panel-header h2 {
   margin: 0;
-  font: 760 1.15rem / 1.2 var(--cms-admin-heading-font);
+  font: 600 1.15rem / 1.2 var(--cms-admin-heading-font);
 }
 
 .cms-edit-panel-header p {
@@ -354,8 +288,8 @@
   min-inline-size: 40px;
   min-block-size: 40px;
   place-items: center;
-  border: 1px solid var(--cms-admin-line);
-  border-radius: 999px;
+  border: 1px solid transparent;
+  border-radius: var(--cms-admin-radius-small);
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -370,7 +304,7 @@
 
 .cms-edit-panel-section h3 {
   margin: 0;
-  font: 720 0.95rem / 1.3 var(--cms-admin-heading-font);
+  font: 600 0.95rem / 1.3 var(--cms-admin-heading-font);
 }
 
 .cms-edit-panel :where(.field) {
@@ -380,7 +314,7 @@
 
 .cms-edit-panel :where(.field label, .cms-edit-panel-label) {
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .cms-edit-panel
@@ -417,7 +351,7 @@
 
 .cms-edit-panel-collection legend {
   padding-inline: 0.3rem;
-  font-weight: 720;
+  font-weight: 600;
 }
 
 .cms-edit-panel-item {
@@ -483,43 +417,47 @@
 
 /* A preview shows the draft as visitors will see it. The editors stay
    mounted, so their state survives; only their chrome goes. */
-:root.cms-previewing
-  :is(
-    .cms-edit-controls,
-    .cms-edit-chip,
-    .cms-edit-item-controls,
-    .cms-edit-collection-add,
-    .cms-edit-media-empty,
-    .cms-edit-issues,
-    .cms-edit-counter,
-    .cms-edit-hidden,
-    .inline-field-issues,
-    .inline-block-toolbar,
-    .inline-text-toolbar
-  ) {
+:is(
+  .cms-previewing
+    :is(
+      .cms-edit-controls,
+      .cms-edit-chip,
+      .cms-edit-item-controls,
+      .cms-edit-collection-add,
+      .cms-edit-media-empty,
+      .cms-edit-issues,
+      .cms-edit-counter,
+      .cms-edit-hidden,
+      .inline-field-issues,
+      .inline-block-toolbar,
+      .inline-text-toolbar
+    )
+) {
   display: none;
 }
 
-:root.cms-previewing :is(.cms-edit-visible, .cms-edit-visible-content) {
+:is(.cms-previewing :is(.cms-edit-visible, .cms-edit-visible-content)) {
   display: contents;
 }
 
-:root.cms-previewing
-  :is(
-    .cms-edit-text-value,
-    .cms-edit-rich .inline-prosemirror-shell .ProseMirror,
-    .cms-edit-media :is(img, picture, video),
-    .cms-edit-link a
-  ) {
+:is(
+  .cms-previewing
+    :is(
+      .cms-edit-text-value,
+      .cms-edit-rich .inline-prosemirror-shell .ProseMirror,
+      .cms-edit-media :is(img, picture, video),
+      .cms-edit-link a
+    )
+) {
   outline: none;
   cursor: auto;
 }
 
-:root.cms-previewing .cms-edit-text-value[data-empty]::before {
+:is(.cms-previewing .cms-edit-text-value[data-empty])::before {
   content: none;
 }
 
-:root.cms-previewing .cms-edit-rich .ProseMirror[data-empty]::before {
+:is(.cms-previewing .cms-edit-rich .ProseMirror[data-empty])::before {
   content: none;
 }
 
@@ -559,13 +497,13 @@
   color: var(--cms-admin-link);
   background: transparent;
   font: inherit;
-  font-weight: 720;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .cms-undo-notice button:hover,
 .cms-undo-notice button:focus-visible {
-  border-color: var(--cms-admin-link);
+  border-color: var(--cms-admin-ink);
 }
 
 .cms-undo-notice button:focus-visible {
@@ -588,12 +526,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .cms-undo-notice {
     animation: cms-undo-in 160ms ease-out;
-  }
-}
-
-@keyframes cms-undo-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 0.5rem);
   }
 }

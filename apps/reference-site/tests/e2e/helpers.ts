@@ -91,4 +91,5 @@ export async function gotoPages(page: Page): Promise<void> {
   await expect(
     page.getByRole('heading', { name: 'Pages and translations', exact: true })
   ).toBeVisible();
+  await page.getByText('Add page', { exact: true }).click();
 }

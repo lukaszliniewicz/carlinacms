@@ -10,7 +10,7 @@
 .inline-edit-region:hover,
 .inline-edit-region:focus-within,
 .inline-edit-active {
-  border-color: var(--cms-admin-link);
+  border-color: var(--cms-admin-ink);
 }
 
 .inline-edit-trigger {
@@ -24,12 +24,12 @@
   gap: 0.35rem;
   padding: 0.5rem 0.65rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--cms-admin-radius-small);
   color: var(--cms-admin-primary-contrast);
   background: var(--cms-admin-primary);
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 720;
+  font-size: 0.8125rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -37,7 +37,7 @@
 .inline-introduction-input {
   width: 100%;
   padding: 0.6rem;
-  border: 1px solid var(--cms-admin-link);
+  border: 1px solid var(--cms-admin-ink);
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   font: inherit;
@@ -45,7 +45,7 @@
 
 .inline-heading-input {
   font-size: inherit;
-  font-weight: 760;
+  font-weight: 600;
 }
 
 .inline-editor-toolbar {
@@ -54,11 +54,16 @@
   right: 1rem;
   bottom: 1rem;
   left: 1rem;
-  width: min(70rem, calc(100% - 2rem));
+  display: flex;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
   margin-inline: auto;
-  padding: 0.75rem;
+  padding: 0.35rem 0.35rem 0.35rem 0.9rem;
   border: 1px solid var(--cms-admin-line);
-  border-radius: 0.8rem;
+  border-radius: var(--cms-admin-radius-small);
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   box-shadow: var(--cms-admin-shadow);
@@ -69,28 +74,41 @@
   display: inline-flex;
   min-height: 42px;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.55rem 0.8rem;
-  border: 1px solid var(--cms-admin-link);
-  border-radius: 0.45rem;
-  color: var(--cms-admin-link);
-  background: var(--cms-admin-panel);
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--cms-admin-edge);
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: transparent;
   font: inherit;
-  font-weight: 720;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
 }
 
+/* The controls themselves have no edge until they are pointed at. */
+.inline-editor-tools > :is(button, a),
+.inline-editor-finish > :is(button, a) {
+  min-width: 42px;
+  border-color: transparent;
+}
+
+.inline-editor-toolbar svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+
 /* A notice takes a row above the controls, which keep their own layout. */
 .inline-editor-toolbar:has(.inline-editor-notice) {
-  display: grid;
-  grid-template-columns: fit-content(14rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.6rem 1rem;
+  width: min(60rem, calc(100% - 2rem));
+  padding-block-start: 0.75rem;
 }
 
 .inline-editor-notice {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
+  padding-inline-end: 0.55rem;
 }
 
 .inline-editor-toolbar .inline-editor-notice .draft-conflict {
@@ -127,67 +145,107 @@
   border-radius: var(--cms-admin-radius-small);
   background: var(--cms-admin-panel);
   color: var(--cms-admin-danger);
-  font: 650 0.85rem / 1.35 var(--cms-admin-font);
+  font: 600 0.85rem / 1.35 var(--cms-admin-font);
 }
 
 .inline-field-issues p {
   margin: 0;
 }
 
-.inline-editor-state {
-  display: grid;
-  gap: 0.2rem;
-}
-
+.inline-editor-state,
 .inline-editor-state span,
-.inline-editor-actions {
+.inline-editor-actions,
+.inline-editor-tools,
+.inline-editor-finish {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+}
+
+/* Wide enough for the usual statuses, so the controls stay put. */
+.inline-editor-state {
+  min-width: 17rem;
+  flex: 1 1 auto;
+  gap: 0.1rem 0.75rem;
+  flex-wrap: wrap;
+}
+
+.inline-editor-state strong {
+  font-weight: 600;
 }
 
 .inline-editor-state span {
+  gap: 0.35rem;
   color: var(--cms-admin-muted);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
 }
 
 .inline-editor-actions {
+  min-width: 0;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 0.25rem 0.75rem;
 }
 
-.inline-editor-toolbar .inline-editor-retry,
-.inline-editor-toolbar .inline-editor-history {
-  justify-self: start;
-  min-height: 0;
-  padding: 0.2rem 0.5rem;
-  font-size: 0.78rem;
+.inline-editor-tools,
+.inline-editor-finish {
+  gap: 0.15rem;
+}
+
+.inline-editor-tools {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.inline-editor-finish {
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .inline-editor-toolbar button:hover,
-.inline-editor-toolbar button:focus-visible,
 .inline-editor-toolbar a:hover,
-.inline-editor-toolbar a:focus-visible,
+.inline-editor-toolbar [aria-expanded='true'],
 .inline-editor-toolbar .translation-view-active {
-  border-color: var(--cms-admin-accent);
-  color: var(--cms-admin-accent-contrast);
-  background: var(--cms-admin-accent);
+  background: var(--cms-admin-selected);
 }
 
 .inline-editor-toolbar .inline-publish {
-  border-color: var(--cms-admin-primary);
+  margin-inline: 0.35rem;
+  padding-inline: 0.9rem;
   color: var(--cms-admin-primary-contrast);
   background: var(--cms-admin-primary);
 }
 
-.inline-editor-toolbar .inline-publish:hover,
-.inline-editor-toolbar .inline-publish:focus-visible {
-  border-color: var(--cms-admin-accent);
-  color: var(--cms-admin-accent-contrast);
-  background: var(--cms-admin-accent);
+.inline-editor-toolbar .inline-publish:hover {
+  background: color-mix(
+    in srgb,
+    var(--cms-admin-primary) 82%,
+    var(--cms-admin-panel)
+  );
 }
 
 .inline-editor-toolbar button:disabled {
   cursor: not-allowed;
-  opacity: 0.58;
+  opacity: 0.5;
+}
+
+/* One row that swipes, so the words fit without covering the page. */
+@media (hover: none) {
+  .inline-editor-tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inline-editor-tools > :is(button, a) {
+    flex: none;
+  }
+
+  /* The row clips what stands outside it. */
+  .inline-editor-tools > :is(button, a):focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The language's name says more than its code. */
+  .inline-editor-tools span[aria-hidden='true'] {
+    display: none;
+  }
 }

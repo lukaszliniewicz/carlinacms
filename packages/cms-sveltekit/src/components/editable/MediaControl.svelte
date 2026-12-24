@@ -198,6 +198,7 @@
   {#if field}
     <span
       class="cms-edit-controls cms-edit-media-controls"
+      data-cms-ui
       data-editor-field={field.anchor}
       lang={format.language}
       {@attach fromAction(placedHere, () => counted)}
@@ -209,9 +210,11 @@
         aria-describedby={issues.length ? issueId : undefined}
         onclick={() => (open = true)}
       >
-        <ImageIcon aria-hidden="true" />{t('change', {
-          label: field.label
-        })}
+        <ImageIcon aria-hidden="true" /><span class="cms-tip">
+          {t('change', {
+            label: field.label
+          })}
+        </span>
       </button>
       <FieldIssues id={issueId} {issues} />
     </span>
@@ -231,6 +234,7 @@
     {:else}
       <button
         class="cms-edit-media-empty"
+        data-cms-ui
         type="button"
         aria-haspopup="dialog"
         data-editor-field={field.anchor}

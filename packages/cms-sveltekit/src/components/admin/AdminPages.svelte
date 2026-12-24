@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import StatusLabel from './StatusLabel.svelte';
   import { cmsPath } from '../../paths';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
@@ -29,7 +30,6 @@
     data: Record<string, any>;
     form?: any;
   } = $props();
-  let dirty = $state(false);
   type CreatableKind = {
     kind: string;
     label?: string;
@@ -63,7 +63,7 @@
   const publicationLabel = (page: any) =>
     page.isLive
       ? page.hasUnpublishedChanges
-        ? pageEditor('liveWithDraftChanges')
+        ? t('liveWithChanges')
         : pageEditor('live')
       : pageEditor('notPublished');
   const confirmUnpublish = (event: SubmitEvent, page: any) => {
@@ -94,18 +94,41 @@
           ?.nativeName ?? name)
       : name;
   };
-  const switchTarget = (event: Event) => {
-    const target = (event.currentTarget as HTMLSelectElement).value;
-    if (dirty && !window.confirm(editorChrome('switchLanguageDiscard'))) {
-      (event.currentTarget as HTMLSelectElement).value =
-        data.targetLocale ?? '';
-      return;
-    }
-    const url = new URL(window.location.href);
-    if (target) url.searchParams.set('target', target);
-    else url.searchParams.delete('target');
-    window.location.href = url.toString();
-  };
+  const unfinished = (group: any) =>
+    data.locales.some(({ code }: any) => {
+      const version = group.pages[code];
+      return (
+        !version ||
+        !version.isLive ||
+        version.hasUnpublishedChanges ||
+        needsAttention(version)
+      );
+    });
+  const needsAttention = (version: any) =>
+    ['in_progress', 'needs_review', 'outdated'].includes(
+      version.translationStatus
+    );
+  const lastChange = (group: any) =>
+    Object.values<any>(group.pages)
+      .map((version) => version.updatedAt)
+      .filter(Boolean)
+      .sort()
+      .at(-1);
+  const editorPath = (version: any, query = '') =>
+    cmsPath(
+      `/admin/edit/${version.locale}/${version.slug || '_home'}${query}` as `/${string}`
+    );
+
+  let search = $state('');
+  const shownGroups = $derived(
+    data.groups.filter((group: any) =>
+      Object.values<any>(group.pages).some((version) =>
+        `${version.h1} /${version.locale}/${version.slug}`
+          .toLocaleLowerCase()
+          .includes(search.trim().toLocaleLowerCase())
+      )
+    )
+  );
 </script>
 
 <svelte:head>
@@ -114,7 +137,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('introduction')}</p>
   </div>
@@ -130,278 +152,313 @@
       code: form.code,
       params: form.params
     })}
+    {#if form.unpublished && data.isAdmin}
+      <a href={cmsPath('/admin/navigation')}>
+        {pageEditor('reviewNavigation')}
+      </a>
+    {/if}
   </div>
 {/if}
 
-<section
-  class="editor-panel bilingual-page-create"
-  oninput={() => (dirty = true)}
->
-  <div class="section-title">
-    <div>
-      <h2>{t('addPageTitle', { language: localeName(data.primaryLocale) })}</h2>
-      <p>{t('addPageHelp')}</p>
-    </div>
-  </div>
-  <form method="POST" action="?/create" class="source-page-create">
-    <div class="field">
-      <label for="new-title">{translation('pageHeading')}</label>
-      <input id="new-title" name="h1" value={form?.values?.h1 ?? ''} required />
-    </div>
-    <div class="field">
-      <label for="new-slug">
-        {t('addressAfter', { code: data.primaryLocale })}
-      </label>
-      <input
-        id="new-slug"
-        name="slug"
-        value={form?.values?.slug ?? ''}
-        pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-        placeholder={t('newPagePlaceholder')}
-        required
-      />
-    </div>
-    {#if creatableKinds.length > 1}
+<details class="page-create" open={Boolean(form?.values)}>
+  <summary class="button-primary">{t('addPage')}</summary>
+  <section class="editor-panel">
+    <h2>{t('addPageTitle', { language: localeName(data.primaryLocale) })}</h2>
+    <p>{t('addPageHelp')}</p>
+    <form method="POST" action="?/create" class="source-page-create">
       <div class="field">
-        <label for="new-kind">{t('pageKind')}</label>
-        <select
-          id="new-kind"
-          name="kind"
-          bind:value={chosenKind}
-          aria-describedby={chosenKindDescription ? 'new-kind-help' : undefined}
-        >
-          {#each creatableKinds as item (item.kind)}
-            <option value={item.kind}>
-              {item.kind === 'standard' ? t('standardPageKind') : item.label}
-            </option>
-          {/each}
-        </select>
-        {#if chosenKindDescription}
-          <p class="field-help" id="new-kind-help">{chosenKindDescription}</p>
-        {/if}
+        <label for="new-title">{translation('pageHeading')}</label>
+        <input
+          id="new-title"
+          name="h1"
+          value={form?.values?.h1 ?? ''}
+          required
+        />
       </div>
-    {/if}
-    <div class="field source-introduction">
-      <label for="new-introduction">{translation('introduction')}</label>
-      <textarea id="new-introduction" name="introduction" rows="3" required
-        >{form?.values?.introduction ?? ''}</textarea
-      >
-    </div>
-    <button class="button-primary" type="submit">
-      {t('createOriginalDraft')}
-    </button>
-  </form>
-</section>
-
-<section class="admin-section">
-  <div class="section-title">
-    <div>
-      <h2>{t('pagesHeading')}</h2>
-      <span>{t('pageCount', { count: data.groups.length })}</span>
-    </div>
-    {#if data.targetLocales.length === 1}
-      <span class="language-chip">
-        {pageEditor('translationSide', {
-          language: localeName(data.targetLocales[0].code)
-        })}
-      </span>
-    {:else if data.targetLocales.length > 1}
-      <label class="target-locale-selector">
-        {editorChrome('translationLanguage')}
-        <select value={data.targetLocale} onchange={switchTarget}>
-          {#each data.targetLocales as target (target.code)}
-            <option value={target.code}>
-              {localeName(target.code, 'standalone')} ({target.code})
-            </option>
-          {/each}
-        </select>
-      </label>
-    {/if}
-  </div>
-  <div class="bilingual-page-list" oninput={() => (dirty = true)}>
-    {#each data.groups as group (group.id)}
-      {const source = $derived(group.pages[data.primaryLocale])}
-      {const target = $derived(
-        data.targetLocale ? group.pages[data.targetLocale] : undefined
-      )}
-      <article>
-        <div class="bilingual-page-pair">
-          <section>
-            <span class="language-chip">
-              {pageEditor('originalSide', {
-                language: localeName(data.primaryLocale)
-              })}
-            </span>
-            {#if source}
-              <h3>{source.h1}</h3>
-              <p>
-                <span
-                  class={`status-pill status-${source.isLive ? 'published' : 'draft'}`}
-                >
-                  {publicationLabel(source)}
-                </span>
-                /{source.locale}/{source.slug}
-              </p>
-              <div class="paired-actions">
-                <a
-                  href={cmsPath(
-                    `${localizedPath(source)}?edit=1` as `/${string}`
-                  )}
-                >
-                  {t('editOnPage')}
-                </a>
-                <a
-                  href={cmsPath(
-                    `/admin/edit/${source.locale}/${source.slug || '_home'}` as `/${string}`
-                  )}
-                >
-                  {editorChrome('fullEditor')}
-                </a>
-                {#if target}
-                  <a
-                    href={cmsPath(
-                      `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1&target=${target.locale}` as `/${string}`
-                    )}
-                  >
-                    {t('compareWith', { language: localeName(target.locale) })}
-                  </a>
-                {/if}
-              </div>
-              {#if (data.canPublish ?? data.isAdmin) && source.isLive}
-                <form
-                  method="POST"
-                  action="?/unpublish"
-                  class="unpublish-page-form"
-                  onsubmit={(event) => confirmUnpublish(event, source)}
-                >
-                  <input type="hidden" name="pageId" value={source.id} />
-                  <input
-                    type="hidden"
-                    name="lockVersion"
-                    value={source.lockVersion}
-                  />
-                  <button class="button-danger" type="submit">
-                    {pageEditor('unpublishToDraft')}
-                  </button>
-                  {#if data.isAdmin}<a
-                      class="button-secondary"
-                      href={cmsPath('/admin/navigation')}
-                    >
-                      {pageEditor('reviewNavigation')}
-                    </a>{/if}
-                </form>
-              {/if}
-            {:else}
-              <p class="error-summary">{t('noOriginal')}</p>
-            {/if}
-          </section>
-          {#if data.targetLocale}
-            <section>
-              <span class="language-chip">
-                {pageEditor('translationSide', {
-                  language: localeName(data.targetLocale)
-                })}
-              </span>
-              {#if target}
-                <h3>{target.h1}</h3>
-                <p>
-                  <span
-                    class={`status-pill status-${target.isLive ? 'published' : 'draft'}`}
-                  >
-                    {publicationLabel(target)}
-                  </span>
-                  <span
-                    class={`translation-pill translation-${target.translationStatus}`}
-                  >
-                    {translationStatusText[target.translationStatus]
-                      ? pageEditor(
-                          translationStatusText[target.translationStatus]
-                        )
-                      : target.translationStatus.replaceAll('_', ' ')}
-                  </span>
-                  /{target.locale}/{target.slug}
-                </p>
-                <div class="paired-actions">
-                  <a
-                    href={cmsPath(
-                      `${localizedPath(target)}?edit=1&target=${target.locale}` as `/${string}`
-                    )}
-                  >
-                    {t('editOnPage')}
-                  </a>
-                  <a
-                    href={cmsPath(
-                      `/admin/edit/${target.locale}/${target.slug || '_home'}?translation=1&target=${target.locale}` as `/${string}`
-                    )}
-                  >
-                    {pageEditor('translateReview')}
-                  </a>
-                </div>
-                {#if (data.canPublish ?? data.isAdmin) && target.isLive}
-                  <form
-                    method="POST"
-                    action="?/unpublish"
-                    class="unpublish-page-form"
-                    onsubmit={(event) => confirmUnpublish(event, target)}
-                  >
-                    <input type="hidden" name="pageId" value={target.id} />
-                    <input
-                      type="hidden"
-                      name="lockVersion"
-                      value={target.lockVersion}
-                    />
-                    <button class="button-danger" type="submit">
-                      {pageEditor('unpublishToDraft')}
-                    </button>
-                    {#if data.isAdmin}<a
-                        class="button-secondary"
-                        href={cmsPath('/admin/navigation')}
-                      >
-                        {pageEditor('reviewNavigation')}
-                      </a>{/if}
-                  </form>
-                {/if}
-              {:else if source}
-                <h3>{pageEditor('translationMissing')}</h3>
-                <p>{t('translationNotCreatedHelp')}</p>
-                <form
-                  method="POST"
-                  action="?/createTranslation"
-                  class="translation-create-form"
-                >
-                  <input type="hidden" name="sourcePageId" value={source.id} />
-                  <input
-                    type="hidden"
-                    name="targetLocale"
-                    value={data.targetLocale}
-                  />
-                  {#if source.kind === 'home'}
-                    <input type="hidden" name="targetSlug" value="" />
-                  {:else}
-                    <label
-                      for={`translation-slug-${group.id}-${data.targetLocale}`}
-                    >
-                      {t('addressAfter', { code: data.targetLocale })}
-                    </label>
-                    <input
-                      id={`translation-slug-${group.id}-${data.targetLocale}`}
-                      name="targetSlug"
-                      pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-                      placeholder={t('translatedPagePlaceholder')}
-                      required
-                    />
-                  {/if}
-                  <button class="button-secondary" type="submit">
-                    {t('createTranslationInLanguage', {
-                      language: localeName(data.targetLocale)
-                    })}
-                  </button>
-                </form>
-              {/if}
-            </section>
+      <div class="field">
+        <label for="new-slug">
+          {t('addressAfter', { code: data.primaryLocale })}
+        </label>
+        <input
+          id="new-slug"
+          name="slug"
+          value={form?.values?.slug ?? ''}
+          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+          placeholder={t('newPagePlaceholder')}
+          required
+        />
+      </div>
+      {#if creatableKinds.length > 1}
+        <div class="field">
+          <label for="new-kind">{t('pageKind')}</label>
+          <select
+            id="new-kind"
+            name="kind"
+            bind:value={chosenKind}
+            aria-describedby={chosenKindDescription
+              ? 'new-kind-help'
+              : undefined}
+          >
+            {#each creatableKinds as item (item.kind)}
+              <option value={item.kind}>
+                {item.kind === 'standard' ? t('standardPageKind') : item.label}
+              </option>
+            {/each}
+          </select>
+          {#if chosenKindDescription}
+            <p class="field-help" id="new-kind-help">{chosenKindDescription}</p>
           {/if}
         </div>
-      </article>
-    {/each}
+      {/if}
+      <div class="field source-introduction">
+        <label for="new-introduction">{translation('introduction')}</label>
+        <textarea id="new-introduction" name="introduction" rows="3" required
+          >{form?.values?.introduction ?? ''}</textarea
+        >
+      </div>
+      <button class="button-primary" type="submit">
+        {t('createOriginalDraft')}
+      </button>
+    </form>
+  </section>
+</details>
+
+<div class="pages-find">
+  <label>
+    {t('find')}
+    <input type="search" bind:value={search} />
+  </label>
+  <span class="plain-label">
+    {t('pageCount', { count: data.groups.length })},
+    {t('unfinishedCount', { count: data.groups.filter(unfinished).length })}
+  </span>
+</div>
+
+{#snippet version(item: any, original: boolean)}
+  <StatusLabel
+    kind={item.isLive
+      ? item.hasUnpublishedChanges
+        ? 'changed'
+        : 'published'
+      : 'draft'}
+  >
+    {publicationLabel(item)}
+  </StatusLabel>
+  {#if !original && needsAttention(item)}
+    <StatusLabel kind="attention">
+      {pageEditor(translationStatusText[item.translationStatus])}
+    </StatusLabel>
+  {/if}
+  <div class="cell-actions">
+    <a
+      href={cmsPath(
+        `${localizedPath(item)}?edit=1${original ? '' : `&target=${item.locale}`}` as `/${string}`
+      )}
+    >
+      {t('editOnPage')}
+    </a>
+    {#if original}
+      <a href={editorPath(item)}>{editorChrome('fullEditor')}</a>
+    {:else}
+      <a href={editorPath(item, `?translation=1&target=${item.locale}`)}>
+        {pageEditor('translateReview')}
+      </a>
+    {/if}
+    {#if (data.canPublish ?? data.isAdmin) && item.isLive}
+      <form
+        method="POST"
+        action="?/unpublish"
+        onsubmit={(event) => confirmUnpublish(event, item)}
+      >
+        <input type="hidden" name="pageId" value={item.id} />
+        <input type="hidden" name="lockVersion" value={item.lockVersion} />
+        <button type="submit">{pageEditor('unpublishToDraft')}</button>
+      </form>
+    {/if}
   </div>
-</section>
+{/snippet}
+
+{#snippet missing(group: any, source: any, locale: string)}
+  {const createLabel = $derived(
+    t('createTranslationInLanguage', { language: localeName(locale) })
+  )}
+  {const slugId = $derived(`translation-slug-${group.id}-${locale}`)}
+  <StatusLabel>{pageEditor('translationMissing')}</StatusLabel>
+  {#snippet fields()}
+    <input type="hidden" name="sourcePageId" value={source.id} />
+    <input type="hidden" name="targetLocale" value={locale} />
+  {/snippet}
+  {#if source.kind === 'home'}
+    <form method="POST" action="?/createTranslation" class="cell-actions">
+      {@render fields()}
+      <input type="hidden" name="targetSlug" value="" />
+      <button type="submit">{createLabel}</button>
+    </form>
+  {:else}
+    <details class="cell-create">
+      <summary>{createLabel}</summary>
+      <form method="POST" action="?/createTranslation">
+        {@render fields()}
+        <label for={slugId}>{t('addressAfter', { code: locale })}</label>
+        <input
+          id={slugId}
+          name="targetSlug"
+          pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+          placeholder={t('translatedPagePlaceholder')}
+          required
+        />
+        <button class="button-secondary" type="submit">
+          {t('createTranslationDraft')}
+        </button>
+      </form>
+    </details>
+  {/if}
+{/snippet}
+
+<div class="admin-table-wrap">
+  <table class="admin-table pages-table">
+    <thead>
+      <tr>
+        <th scope="col">{t('pagesHeading')}</th>
+        <th scope="col">
+          {pageEditor('originalSide', {
+            language: localeName(data.primaryLocale)
+          })}
+        </th>
+        {#each data.targetLocales as target (target.code)}
+          <th scope="col">
+            {pageEditor('translationSide', {
+              language: localeName(target.code)
+            })}
+          </th>
+        {/each}
+        <th scope="col">{t('lastChange')}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each shownGroups as group (group.id)}
+        {const source = $derived(group.pages[data.primaryLocale])}
+        {const named = $derived(source ?? Object.values<any>(group.pages)[0])}
+        {const changed = $derived(lastChange(group))}
+        <tr>
+          <th scope="row">
+            <a href={editorPath(named)}>{named.h1}</a>
+            <span class="plain-label">/{named.locale}/{named.slug}</span>
+          </th>
+          <td>
+            {#if source}
+              {@render version(source, true)}
+            {:else}
+              <StatusLabel kind="attention">{t('noOriginal')}</StatusLabel>
+            {/if}
+          </td>
+          {#each data.targetLocales as target (target.code)}
+            {const translated = $derived(group.pages[target.code])}
+            <td>
+              {#if translated}
+                {@render version(translated, false)}
+              {:else if source}
+                {@render missing(group, source, target.code)}
+              {/if}
+            </td>
+          {/each}
+          <td class="plain-label">
+            {changed ? format.date(changed, { dateStyle: 'medium' }) : ''}
+          </td>
+        </tr>
+      {:else}
+        <tr>
+          <td colspan={data.targetLocales.length + 3}>{t('nothingFound')}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .page-create {
+    margin-block-end: 1.5rem;
+  }
+  .page-create > summary {
+    width: fit-content;
+    list-style: none;
+  }
+  .page-create > summary::-webkit-details-marker {
+    display: none;
+  }
+  .page-create[open] > summary {
+    border-color: var(--cms-admin-edge);
+    color: var(--cms-admin-ink);
+    background: transparent;
+  }
+  .page-create > section {
+    max-width: 44rem;
+    margin-block-start: 1rem;
+  }
+  .page-create h2 {
+    font-size: 1.25rem;
+  }
+  .pages-find {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.75rem;
+    margin-block-end: 0.75rem;
+  }
+  .pages-find label {
+    display: flex;
+    flex: 0 1 22rem;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .pages-find input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--cms-admin-muted);
+    border-radius: var(--cms-admin-radius-small);
+    color: var(--cms-admin-ink);
+    background: var(--cms-admin-panel);
+    font: inherit;
+  }
+  .pages-table {
+    min-width: 46rem;
+  }
+  .pages-table th,
+  .pages-table td {
+    vertical-align: top;
+  }
+  tbody th > *,
+  td > :global(.status-label) {
+    display: flex;
+  }
+  tbody th a {
+    color: var(--cms-admin-ink);
+  }
+  .cell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 1rem;
+    margin-block-start: 0.35rem;
+  }
+  .cell-actions button,
+  .cell-create > summary {
+    padding: 0;
+    border: 0;
+    color: var(--cms-admin-link);
+    background: none;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .cell-create > summary {
+    margin-block-start: 0.35rem;
+  }
+  .cell-create form {
+    display: grid;
+    max-width: 18rem;
+    gap: 0.5rem;
+    margin-block-start: 0.6rem;
+  }
+</style>

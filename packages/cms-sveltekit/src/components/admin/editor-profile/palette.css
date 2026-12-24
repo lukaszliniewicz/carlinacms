@@ -46,10 +46,10 @@
   min-width: 2.5rem;
   min-height: 2.5rem;
   place-items: center;
-  border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  border: 1px solid transparent;
+  border-radius: var(--cms-editor-radius-small);
   color: var(--cms-admin-ink);
-  background: var(--cms-admin-panel);
+  background: transparent;
   font: inherit;
 }
 
@@ -63,14 +63,12 @@
 .element-palette-scopes button {
   width: auto;
   padding-inline: 0.7rem;
-  font-size: 0.76rem;
-  font-weight: 740;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .element-palette-scopes button.active {
-  border-color: var(--cms-admin-primary);
-  color: var(--cms-admin-primary-contrast);
-  background: var(--cms-admin-primary);
+  background: var(--cms-admin-selected);
 }
 
 .element-palette-help {
@@ -79,7 +77,7 @@
   gap: 0.4rem;
   padding: 0.75rem 1rem;
   color: var(--cms-admin-muted);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .element-palette-help svg {
@@ -101,28 +99,26 @@
 
 .element-palette-category h3 {
   color: var(--cms-admin-muted);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
 }
 
 .element-palette-grid {
   display: grid;
-  gap: 0.4rem;
+  margin-inline: -0.5rem;
 }
 
 .element-palette-grid > button {
   display: grid;
   min-width: 0;
-  min-height: 4rem;
+  min-height: 3.25rem;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.65rem;
+  padding: 0.4rem 0.5rem;
   grid-template-columns: 1.25rem 1.25rem minmax(0, 1fr) 1.25rem;
-  border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  border: 0;
+  border-radius: var(--cms-editor-radius-small);
   color: var(--cms-admin-ink);
-  background: var(--cms-admin-panel);
+  background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -130,7 +126,6 @@
 
 .element-palette-grid > button:hover,
 .element-palette-grid > button:focus-visible {
-  border-color: var(--cms-admin-link);
   background: var(--cms-admin-selected);
 }
 

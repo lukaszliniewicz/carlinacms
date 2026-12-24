@@ -495,12 +495,12 @@
     margin: 0;
   }
   .structured-translation-collection small {
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
     opacity: 0.68;
   }
   .structured-translation-collection {
     background: color-mix(in srgb, currentColor 4%, transparent);
-    border-radius: 0.65rem;
+    border-radius: var(--cms-admin-radius-small);
     display: grid;
     gap: 0.65rem;
     padding: 0.75rem;

@@ -78,7 +78,6 @@ export const mediaPickerText = defineInterfaceText({
     chooseMediaDescription:
       'Select an item from the library, upload a new image, or search Openverse.',
     closeMediaChooser: 'Close media chooser',
-    mediaDetails: 'Media details',
     editAsset: 'Edit: {filename}',
     visualDescription:
       'Set the point that stays in view once, then review representative crops and image descriptions for each language together.',
@@ -191,7 +190,6 @@ export const mediaPickerText = defineInterfaceText({
     chooseMediaDescription:
       'Wybierz element z biblioteki, prześlij nowy obraz lub szukaj w Openverse.',
     closeMediaChooser: 'Zamknij wybór mediów',
-    mediaDetails: 'Szczegóły mediów',
     editAsset: 'Edytuj: {filename}',
     visualDescription:
       'Ustaw raz punkt, który pozostaje w polu widzenia, a następnie sprawdź razem przykładowe przycięcia i opisy obrazu dla każdego języka.',
@@ -302,7 +300,6 @@ export const mediaPickerText = defineInterfaceText({
     chooseMediaDescription:
       'Wählen Sie einen Eintrag aus der Mediathek, laden Sie ein neues Bild hoch oder suchen Sie bei Openverse.',
     closeMediaChooser: 'Medienauswahl schließen',
-    mediaDetails: 'Mediendetails',
     editAsset: 'Bearbeiten: {filename}',
     visualDescription:
       'Legen Sie den Punkt, der im Bild bleibt, einmal fest und prüfen Sie dann repräsentative Zuschnitte und Bildbeschreibungen für jede Sprache gemeinsam.',

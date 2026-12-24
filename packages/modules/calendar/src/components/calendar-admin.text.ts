@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const calendarAdminText = defineInterfaceText({
   en: {
     title: 'Calendar connections',
-    eyebrow: 'Availability operations',
     intro:
       'One place to see what blocks bookings, what is published elsewhere, and whether every channel is current.',
     connections: 'Connections',
@@ -59,7 +58,6 @@ export const calendarAdminText = defineInterfaceText({
     deliverySuppressed: 'Suppressed',
     deliveryError: 'Delivery failed',
     setupBack: '← Calendar connections',
-    setupEyebrow: 'Provider setup',
     setupTitle: 'Add a calendar channel',
     setupIntro:
       'Choose a channel already declared in the deployment configuration. CarlinaCMS verifies the exact provider destination before it adds a connection; credentials never appear on this page.',
@@ -75,7 +73,6 @@ export const calendarAdminText = defineInterfaceText({
   },
   pl: {
     title: 'Połączenia kalendarzy',
-    eyebrow: 'Zarządzanie dostępnością',
     intro:
       'Jedno miejsce do sprawdzania, co blokuje rezerwacje, co jest publikowane w innych miejscach i czy każdy kanał jest aktualny.',
     connections: 'Połączenia',
@@ -129,7 +126,6 @@ export const calendarAdminText = defineInterfaceText({
     deliverySuppressed: 'Wstrzymano',
     deliveryError: 'Błąd przekazania',
     setupBack: '← Połączenia kalendarzy',
-    setupEyebrow: 'Konfiguracja dostawcy',
     setupTitle: 'Dodaj kanał kalendarza',
     setupIntro:
       'Wybierz kanał już zadeklarowany w konfiguracji wdrożenia. CarlinaCMS sprawdza dokładny cel u dostawcy, zanim zapisze połączenie; dane dostępowe nigdy nie trafiają na tę stronę.',
@@ -145,7 +141,6 @@ export const calendarAdminText = defineInterfaceText({
   },
   de: {
     title: 'Kalenderverbindungen',
-    eyebrow: 'Verwaltung der Verfügbarkeit',
     intro:
       'Ein Ort, an dem Sie sehen, was Buchungen blockiert, was anderswo veröffentlicht wird und ob jeder Kanal aktuell ist.',
     connections: 'Verbindungen',
@@ -200,7 +195,6 @@ export const calendarAdminText = defineInterfaceText({
     deliverySuppressed: 'Unterdrückt',
     deliveryError: 'Übergabe fehlgeschlagen',
     setupBack: '← Kalenderverbindungen',
-    setupEyebrow: 'Einrichtung beim Anbieter',
     setupTitle: 'Kalenderkanal hinzufügen',
     setupIntro:
       'Wählen Sie einen Kanal, der bereits in der Bereitstellungskonfiguration deklariert ist. CarlinaCMS überprüft das genaue Ziel beim Anbieter, bevor eine Verbindung hinzugefügt wird; Zugangsdaten erscheinen niemals auf dieser Seite.',

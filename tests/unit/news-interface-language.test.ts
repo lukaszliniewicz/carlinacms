@@ -81,7 +81,6 @@ describe('the News screens in the interface language', () => {
     const text = normalized(target.textContent);
 
     expect(document.title).toBe('Aktualności | Example editor');
-    expect(target.querySelector('.eyebrow')?.textContent?.trim()).toBe('Treść');
     expect(target.querySelector('h1')?.textContent?.trim()).toBe(
       'Aktualności i artykuły'
     );

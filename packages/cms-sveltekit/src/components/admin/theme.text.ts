@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const themeText = defineInterfaceText({
   en: {
     pageTitle: 'Theme | {site} editor',
-    eyebrow: 'Colours, fonts and shapes',
     heading: 'Theme',
     introduction:
       'Change only the colours, fonts and shape sizes that this theme offers.',
@@ -34,7 +33,6 @@ export const themeText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Motyw | Edytor witryny {site}',
-    eyebrow: 'Kolory, czcionki i kształty',
     heading: 'Motyw',
     introduction:
       'Zmień tylko kolory, czcionki i rozmiary kształtów oferowane przez ten motyw.',
@@ -64,7 +62,6 @@ export const themeText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Design | Editor für {site}',
-    eyebrow: 'Farben, Schriften und Formen',
     heading: 'Design',
     introduction:
       'Ändern Sie nur die Farben, Schriften und Formengrößen, die dieses Design anbietet.',

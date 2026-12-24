@@ -76,11 +76,10 @@ describe('the people screens in Polish', () => {
 
     expect(document.title).toBe('Zespół | Edytor CMS');
     expect(target.querySelector('h1')?.textContent).toBe('Tłumaczenia zespołu');
-    expect(target.textContent).toContain('Osoby');
     expect(target.textContent).toContain(
       'Edytuj oryginał i jedno wybrane tłumaczenie obok siebie.'
     );
-    expect(target.querySelector('.language-chip')?.textContent).toBe('Polski');
+    expect(target.querySelector('.plain-label')?.textContent).toBe('Polski');
     // Names and content stay as given; controls and statuses are translated.
     expect(target.textContent).toContain('Ada Example');
     expect(target.textContent).toContain(

@@ -19,14 +19,13 @@ export interface ContactSettings {
  * Stable code for the contact settings notice. The server sends this code
  * (see `resolvePageData` in the contact runtime) and the editor chrome
  * turns it into a catalogue message; older callers that pass the English
- * eyebrow, heading, description and label fields directly still work.
+ * heading, description and label fields directly still work.
  */
 export const contactEditorNoticeCode = 'contact.settingsNotice' as const;
 
 export interface ContactEditorNotice {
   readonly code?: string;
   readonly href: string;
-  readonly eyebrow?: string;
   readonly heading?: string;
   readonly description?: string;
   readonly label?: string;

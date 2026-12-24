@@ -334,7 +334,6 @@
     font-family: var(--cms-admin-heading-font);
     font-size: clamp(2rem, 4vw, 3rem);
     font-weight: 550;
-    letter-spacing: -0.035em;
   }
   .page-heading p {
     color: var(--cms-admin-muted);
@@ -346,7 +345,7 @@
     display: grid;
     gap: 0.5rem;
     min-width: min(100%, 22rem);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
   }
   .lookup > div {
     display: flex;
@@ -383,7 +382,7 @@
     padding: 1rem;
     margin-bottom: 1.5rem;
     border: 1px solid var(--cms-admin-line);
-    border-left: 4px solid var(--cms-admin-danger);
+    border: 1px solid var(--cms-admin-danger);
     background: var(--cms-admin-panel);
   }
   .workspace {
@@ -407,7 +406,7 @@
     font-weight: 650;
   }
   .list-heading p {
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     color: var(--cms-admin-muted);
     margin-top: 0.5rem;
   }
@@ -441,7 +440,7 @@
   }
   .reservation-list a.selected {
     background: var(--cms-admin-bg);
-    border-left-color: var(--cms-admin-primary);
+    border-color: var(--cms-admin-primary);
   }
   .stay {
     font-size: 0.88rem;
@@ -450,7 +449,7 @@
   }
   .reference {
     font-family: monospace;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--cms-admin-muted);
     overflow-wrap: anywhere;
   }
@@ -460,7 +459,7 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 1.5rem;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
   }
   .empty {
     padding: 1.5rem;
@@ -472,7 +471,7 @@
     min-width: 0;
   }
   .list-state {
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
     color: var(--cms-admin-muted);
   }
   .stay-action {
@@ -507,9 +506,9 @@
   .badge {
     display: inline-block;
     border: 1px solid var(--cms-admin-line);
-    border-radius: 2rem;
+    border-radius: var(--cms-admin-radius-small);
     padding: 0.35rem 0.7rem;
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
     color: var(--cms-admin-success);
   }
   .detail-heading h2 {
@@ -533,7 +532,7 @@
   }
   dt {
     color: var(--cms-admin-muted);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
   }
   dd {
     margin: 0.5rem 0 0;
@@ -544,7 +543,7 @@
   }
   .timezone {
     color: var(--cms-admin-muted);
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
   }
   .guests {
     display: flex;
@@ -582,13 +581,13 @@
   }
   .total dt,
   .total dd {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--cms-admin-ink);
     font-size: 1rem;
   }
   .price p,
   .scope-note {
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     color: var(--cms-admin-muted);
     line-height: 1.6;
     margin-top: 1rem;

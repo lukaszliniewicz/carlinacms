@@ -105,7 +105,6 @@ describe('the media library in the interface language', () => {
     expect(target.querySelector('h1')?.textContent?.trim()).toBe(
       'Biblioteka mediów'
     );
-    expect(target.querySelector('.eyebrow')?.textContent?.trim()).toBe('Pliki');
     expect(text).toContain(
       'Prześlij obrazy, wideo lub dokumenty, a następnie edytuj opisy w oryginale i w tłumaczeniu oraz ustaw punkt, który pozostaje w polu widzenia.'
     );

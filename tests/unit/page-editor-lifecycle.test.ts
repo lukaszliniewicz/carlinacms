@@ -142,7 +142,6 @@ describe('page editor autosave lifetime', () => {
             editorProfile: profile,
             isAdmin: false,
             moduleNotice: {
-              eyebrow: 'Custom module',
               heading: 'Tools',
               description: 'Open module tools.',
               href,

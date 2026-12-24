@@ -347,7 +347,7 @@
 
   .media-choice-field label {
     font-size: 0.82rem;
-    font-weight: 720;
+    font-weight: 600;
   }
 
   textarea {
@@ -412,6 +412,6 @@
 
   .media-choice-help {
     color: var(--cms-admin-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
   }
 </style>

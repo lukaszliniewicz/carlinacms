@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from './StatusLabel.svelte';
   import { cmsPath } from '../../paths';
   import { ArrowDown, ArrowUp, Plus } from '@lucide/svelte';
   import {
@@ -41,11 +42,13 @@
           code)
       : name;
   };
-  const statusOf = (record: any) =>
+  const statusOf = (
+    record: any
+  ): { tone: 'published' | 'changed' | 'draft'; text: string } =>
     record.live
       ? record.status === 'published'
         ? { tone: 'published', text: t('live') }
-        : { tone: 'published', text: t('liveWithChanges') }
+        : { tone: 'changed', text: t('liveWithChanges') }
       : { tone: 'draft', text: t('draft') };
   const switchLocale = (event: Event) => {
     const url = new URL(window.location.href);
@@ -139,17 +142,13 @@
               {record.title}
             </a>
             <span class="collection-record-meta">
-              <span class={`status-pill status-${status.tone}`}>
-                {status.text}
-              </span>
+              <StatusLabel kind={status.tone}>{status.text}</StatusLabel>
               {#if record.translationStatus === 'outdated'}
-                <span class="translation-pill translation-outdated">
-                  {t('outdated')}
-                </span>
+                <StatusLabel kind="attention">{t('outdated')}</StatusLabel>
               {:else if record.needsReview}
-                <span class="translation-pill translation-needs_review">
+                <StatusLabel kind="attention">
                   {t('reviewTranslation')}
-                </span>
+                </StatusLabel>
               {/if}
               {#if record.slug}<code>{record.slug}</code>{/if}
               {#each record.tags as tag (tag)}<span class="collection-tag">
@@ -263,7 +262,7 @@
   }
   .collection-tag {
     border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-    border-radius: 999px;
+    border-radius: var(--cms-admin-radius-small);
     padding: 0 0.5rem;
   }
   .collection-languages {
@@ -271,12 +270,11 @@
     gap: 0.25rem;
   }
   .collection-languages abbr {
-    border-radius: 0.3rem;
-    font-size: 0.75rem;
+    border-radius: var(--cms-admin-radius-small);
+    font-size: 0.8125rem;
     opacity: 0.35;
     padding: 0.1rem 0.3rem;
     text-decoration: none;
-    text-transform: uppercase;
   }
   .collection-languages abbr.present {
     background: color-mix(in srgb, currentColor 10%, transparent);

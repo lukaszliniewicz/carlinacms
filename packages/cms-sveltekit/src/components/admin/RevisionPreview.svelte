@@ -282,7 +282,7 @@
   .revision-preview-summary {
     margin: 0;
     padding: 0.6rem 0.8rem;
-    border-left: 4px solid var(--cms-admin-link);
+    border: 1px solid var(--cms-admin-line);
     border-radius: var(--cms-admin-radius-small);
     background: var(--cms-admin-subtle);
   }
@@ -294,16 +294,14 @@
 
   .revision-preview-page h3 {
     margin: 0;
-    font: 750 1.6rem / 1.2 var(--cms-admin-heading-font, inherit);
+    font: 600 1.6rem / 1.2 var(--cms-admin-heading-font, inherit);
   }
 
   .revision-preview-eyebrow {
     margin: 0;
     color: var(--cms-admin-muted);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
   .revision-preview-introduction {
@@ -402,10 +400,10 @@
     display: inline-block;
     margin-inline-start: 0.5rem;
     padding: 0.05rem 0.45rem;
-    border-radius: 999px;
+    border-radius: var(--cms-admin-radius-small);
     color: var(--cms-admin-primary-contrast);
     background: var(--cms-admin-primary);
-    font: 700 0.7rem / 1.4 var(--cms-admin-font);
+    font: 600 0.8125rem / 1.4 var(--cms-admin-font);
     letter-spacing: normal;
     text-transform: none;
     vertical-align: middle;

@@ -165,7 +165,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('filesEyebrow')}</p>
     <h1>{picker('mediaLibrary')}</h1>
     <p>
       {t('introduction')}
@@ -191,7 +190,6 @@
 >
   <header>
     <div>
-      <p class="eyebrow">{t('addMediaEyebrow')}</p>
       <h2 id="media-add-heading">{t('addFilesHeading')}</h2>
       <p>
         {t('addIntro')}
@@ -424,7 +422,6 @@
         <div class="media-openverse-title">
           <span><Search aria-hidden="true" /></span>
           <div>
-            <p class="eyebrow">{t('openImageSearchEyebrow')}</p>
             <h2 id="openverse-dialog-heading">{picker('searchOpenverse')}</h2>
             <p>{t('openverseImportHelp')}</p>
           </div>

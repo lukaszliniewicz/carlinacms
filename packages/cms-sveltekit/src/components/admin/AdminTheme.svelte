@@ -170,7 +170,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('introduction')}</p>
   </div>
@@ -266,7 +265,7 @@
                   </div>
                 {/each}
                 {#if !token.editable}
-                  <span class="status-pill">{t('setByTheme')}</span>
+                  <span class="plain-label">{t('setByTheme')}</span>
                 {/if}
               </fieldset>
             {/each}

@@ -85,6 +85,7 @@
   {#if field}
     <span
       class="cms-edit-controls cms-edit-link-controls"
+      data-cms-ui
       data-editor-field={field.anchor}
       lang={format.language}
       {@attach fromAction(placedHere, () => counted)}
@@ -96,9 +97,11 @@
         aria-describedby={issues.length ? issueId : undefined}
         onclick={() => (open = true)}
       >
-        <Link2 aria-hidden="true" />{current
-          ? t('edit', { label: field.label })
-          : t('add', { label: field.label })}
+        <Link2 aria-hidden="true" /><span class="cms-tip">
+          {current
+            ? t('edit', { label: field.label })
+            : t('add', { label: field.label })}
+        </span>
       </button>
       <FieldIssues id={issueId} {issues} />
     </span>

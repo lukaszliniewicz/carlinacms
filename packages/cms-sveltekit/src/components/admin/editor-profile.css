@@ -1,15 +1,10 @@
 /*
- * The editor stylesheet, one file per part of the editor. The order of the
- * imports is the cascade: the responsive rules come last.
+ * The editor stylesheet, for pages of the administration. A site's own page
+ * mounts FrontendEditorAssets instead, which protects these rules from the
+ * site's.
  */
 @import './profile-tokens.css';
-@import '../editable/edit-controls.css';
-@import './editor-profile/layout.css';
-@import './editor-profile/blocks.css';
-@import './editor-profile/palette.css';
-@import './editor-profile/translation.css';
-@import './editor-profile/inline.css';
-@import './editor-profile/dialogs.css';
-@import './editor-profile/media.css';
-@import './editor-profile/insertions.css';
-@import './editor-profile/responsive.css';
+@import './editor-profile/page.css';
+@import '../editable/edit-placement.css';
+@import './editor-profile/content.css';
+@import './editor-profile/controls.css';

@@ -5,38 +5,50 @@
 .app-password-reveal {
   margin: 1rem 0;
   padding: 1rem;
-  border-left: 5px solid var(--cms-admin-accent);
+  border: 1px solid var(--cms-admin-line);
   border-radius: var(--cms-admin-radius);
   background: var(--cms-admin-warning-surface);
 }
 
 .error-summary {
-  border-left-color: var(--cms-admin-danger);
+  border-color: var(--cms-admin-danger);
   background: var(--cms-admin-danger-surface);
 }
 
-.dashboard-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+.dashboard-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  margin: 0;
 }
 
-.dashboard-stats article {
-  display: grid;
-  gap: 0.25rem;
-  padding: 1.25rem;
-  border-top: 5px solid var(--cms-admin-primary);
-  border-radius: var(--cms-admin-radius);
-  background: var(--cms-admin-panel);
-}
-
-.dashboard-stats strong {
-  font-size: 1.7rem;
-}
-
-.dashboard-stats span {
+.dashboard-facts dt {
   color: var(--cms-admin-muted);
-  font-size: 0.78rem;
+}
+
+.dashboard-facts dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.admin-list.dashboard-pages li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem minmax(0, 17rem);
+}
+
+.dashboard-pages :is(h3, p) {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dashboard-pages p {
+  color: var(--cms-admin-muted);
+}
+
+.dashboard-page-status {
+  display: grid;
+  gap: 0.2rem;
 }
 
 .system-healthy {
@@ -48,32 +60,7 @@
   color: var(--cms-admin-danger);
 }
 
-.admin-page-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem;
-}
-
-.admin-page-grid article {
-  display: flex;
-  min-height: 13rem;
-  flex-direction: column;
-  padding: 1.2rem;
-  border-top: 5px solid var(--cms-admin-primary);
-  border-radius: var(--cms-admin-radius);
-  background: var(--cms-admin-panel);
-}
-
-.admin-page-grid h3 {
-  margin: 1rem 0 0.3rem;
-}
-
-.admin-page-grid p {
-  color: var(--cms-admin-muted);
-  font-size: 0.78rem;
-}
-
-.admin-page-grid .paired-actions {
+.paired-actions {
   align-items: flex-start;
   margin-top: auto;
 }
@@ -85,72 +72,8 @@
 
 .paired-actions a {
   color: var(--cms-admin-link);
-  /* The semantic colour alone misses AA on the tinted panels it sits on;
-     drawn toward the ink, which the theme guards for contrast, it keeps
-     its hue and clears AA on panel and subtle alike. */
-  color: color-mix(in srgb, var(--cms-admin-link) 65%, var(--cms-admin-ink));
-  font-weight: 720;
 }
 
-.unpublish-page-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.75rem;
-}
-
-.status-pill,
-.review-dot,
-.language-chip,
-.translation-pill {
-  display: inline-flex;
-  padding: 0.25rem 0.5rem;
-  border-radius: 999px;
-  color: var(--cms-admin-link);
-  /* Small pill text on a tinted surface: the bare semantic colour misses
-     AA there. Mixing it toward the guarded ink keeps the hue and clears
-     AA on the tint in both colour modes. */
-  color: color-mix(in srgb, var(--cms-admin-link) 65%, var(--cms-admin-ink));
-  background: var(--cms-admin-selected);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.review-dot,
-.translation-needs_review,
-.translation-outdated {
-  color: var(--cms-admin-warning);
-  color: color-mix(in srgb, var(--cms-admin-warning) 65%, var(--cms-admin-ink));
-  background: var(--cms-admin-warning-surface);
-}
-
-.translation-current,
-.status-published {
-  color: var(--cms-admin-success);
-  color: color-mix(in srgb, var(--cms-admin-success) 65%, var(--cms-admin-ink));
-  background: var(--cms-admin-success-surface);
-}
-
-.source-page-create {
-  display: grid;
-  grid-template-columns: 1fr 1fr minmax(18rem, 2fr) auto;
-  align-items: end;
-  gap: 1rem;
-}
-
-.source-page-create .field {
-  margin: 0;
-}
-
-.bilingual-page-list {
-  display: grid;
-  gap: 1rem;
-}
-
-.bilingual-page-list > article,
 .navigation-translation-group {
   overflow: hidden;
   border: 1px solid var(--cms-admin-line);
@@ -158,19 +81,16 @@
   background: var(--cms-admin-panel);
 }
 
-.bilingual-page-pair,
 .navigation-translation-group {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.bilingual-page-pair > section,
 .navigation-language {
   min-width: 0;
   padding: 1.2rem;
 }
 
-.bilingual-page-pair > section + section,
 .navigation-language + .navigation-language {
   border-left: 1px solid var(--cms-admin-line);
   background: var(--cms-admin-subtle);
@@ -204,6 +124,10 @@
 
 .navigation-item-form .field {
   margin: 0;
+}
+
+.navigation-item-form input {
+  width: 100%;
 }
 
 .navigation-save,

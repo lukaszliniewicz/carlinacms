@@ -54,7 +54,6 @@ export const accountText = defineInterfaceText({
     codeCheckFailed:
       'The code could not be checked. Please check your connection and try again.',
     securityTitle: 'Account security | {site} editor',
-    account: 'Account',
     security: 'Security',
     securityIntroduction:
       'Two-factor authentication is optional and recommended for additional account security.',
@@ -72,7 +71,6 @@ export const accountText = defineInterfaceText({
     twoFactorNowEnabled: 'Two-factor authentication is enabled.',
     authorizeClient: 'Authorize: {client}',
     authorizeClientTitle: 'Authorize: {client} | {site}',
-    agentAccess: 'Agent access',
     consentIntroduction:
       'Choose exactly what this client may do on your behalf.',
     requestedPermissions: 'Requested permissions',
@@ -184,7 +182,6 @@ export const accountText = defineInterfaceText({
     codeCheckFailed:
       'Nie można sprawdzić kodu. Sprawdź połączenie i spróbuj ponownie.',
     securityTitle: 'Bezpieczeństwo konta | Edytor witryny {site}',
-    account: 'Konto',
     security: 'Bezpieczeństwo',
     securityIntroduction:
       'Uwierzytelnianie dwuskładnikowe jest opcjonalne i zalecane dla dodatkowego bezpieczeństwa konta.',
@@ -203,7 +200,6 @@ export const accountText = defineInterfaceText({
     twoFactorNowEnabled: 'Uwierzytelnianie dwuskładnikowe zostało włączone.',
     authorizeClient: 'Autoryzuj: {client}',
     authorizeClientTitle: 'Autoryzuj: {client} | {site}',
-    agentAccess: 'Dostęp dla agentów',
     consentIntroduction:
       'Wybierz dokładnie, co ten klient może robić w Twoim imieniu.',
     requestedPermissions: 'Żądane uprawnienia',
@@ -325,7 +321,6 @@ export const accountText = defineInterfaceText({
     codeCheckFailed:
       'Der Code konnte nicht überprüft werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
     securityTitle: 'Kontosicherheit | Editor für {site}',
-    account: 'Konto',
     security: 'Sicherheit',
     securityIntroduction:
       'Die Zwei-Faktor-Authentifizierung ist optional und wird für zusätzliche Kontosicherheit empfohlen.',
@@ -345,7 +340,6 @@ export const accountText = defineInterfaceText({
     twoFactorNowEnabled: 'Die Zwei-Faktor-Authentifizierung wurde aktiviert.',
     authorizeClient: 'Autorisieren: {client}',
     authorizeClientTitle: 'Autorisieren: {client} | {site}',
-    agentAccess: 'Zugang für Agenten',
     consentIntroduction:
       'Wählen Sie genau aus, was dieser Client in Ihrem Namen tun darf.',
     requestedPermissions: 'Angeforderte Berechtigungen',

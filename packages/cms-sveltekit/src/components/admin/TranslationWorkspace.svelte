@@ -954,6 +954,7 @@
 </script>
 
 <section
+  data-cms-ui
   id="translation-workspace"
   class={['translation-workspace', { 'translation-edit-both': editBoth }]}
   aria-labelledby="translation-workspace-title"
@@ -962,7 +963,6 @@
 >
   <header class="translation-workspace-heading">
     <div>
-      <p class="eyebrow">{t('eyebrow')}</p>
       <h2 id="translation-workspace-title">
         {t('title', {
           original: localeName(source.locale),
@@ -974,11 +974,7 @@
       </p>
     </div>
     <div class="translation-workspace-options">
-      <button
-        class={editBoth ? 'button-primary' : 'button-secondary'}
-        type="button"
-        onclick={toggleEditBoth}
-      >
+      <button class="button-secondary" type="button" onclick={toggleEditBoth}>
         <Pencil aria-hidden="true" />{editBoth
           ? t('editingBothPages')
           : t('editBothPages')}
@@ -1274,7 +1270,7 @@
             <div class="translation-body-heading">
               <p>{t('addElementInstruction')}</p>
               <button
-                class="translation-palette-inline-trigger button-primary"
+                class="translation-palette-inline-trigger button-secondary"
                 type="button"
                 aria-expanded={paletteOpen}
                 onclick={() => (paletteOpen = !paletteOpen)}
@@ -1582,7 +1578,7 @@
                         {:else}<div class="translation-missing-target">
                             <p>{t('missingTranslationText')}</p>
                             <button
-                              class="button-primary"
+                              class="button-secondary"
                               type="button"
                               onclick={() => createTarget(sourceBlock)}
                             >

@@ -39,7 +39,6 @@
   </a>
 
   <header>
-    <p class="eyebrow">{t('setupEyebrow')}</p>
     <h1 id="channel-setup-title">{t('setupTitle')}</h1>
     <p class="intro">
       {t('setupIntro')}
@@ -109,7 +108,7 @@
     display: inline-block;
     margin-bottom: clamp(2.5rem, 6vw, 5rem);
     color: var(--cms-admin-muted);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     font-weight: 680;
     text-decoration: none;
   }
@@ -119,14 +118,6 @@
   header {
     max-width: 53rem;
     padding-bottom: clamp(2.5rem, 5vw, 4.5rem);
-  }
-  .eyebrow {
-    margin: 0 0 0.8rem;
-    color: var(--cms-admin-primary);
-    font-size: 0.7rem;
-    font-weight: 760;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
   }
   h1,
   h2,
@@ -139,7 +130,6 @@
     font-family: var(--cms-admin-heading-font);
     font-size: clamp(2.7rem, 7vw, 5.4rem);
     font-weight: 570;
-    letter-spacing: -0.055em;
     line-height: 0.94;
   }
   .intro {
@@ -152,7 +142,7 @@
   .notice {
     margin: 0 0 2rem;
     padding: 1rem 1.2rem;
-    border-left: 0.22rem solid var(--cms-admin-danger);
+    border: 1px solid var(--cms-admin-danger);
     background: var(--cms-admin-danger-surface);
   }
   section {
@@ -167,9 +157,7 @@
   }
   .section-heading h2 {
     margin: 0;
-    font-size: 0.76rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
   }
   .section-heading span {
     color: var(--cms-admin-muted);
@@ -190,9 +178,8 @@
   }
   .number {
     color: var(--cms-admin-primary);
-    font-size: 0.7rem;
-    font-weight: 740;
-    letter-spacing: 0.08em;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   .channel-copy {
     display: grid;
@@ -207,7 +194,7 @@
   }
   .channel-copy span {
     color: var(--cms-admin-muted);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
   }
   button {
     padding: 0.72rem 1rem;
@@ -216,8 +203,8 @@
     background: var(--cms-admin-primary);
     color: var(--cms-admin-primary-contrast);
     font: inherit;
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 600;
     cursor: pointer;
   }
   button:hover {
@@ -230,8 +217,8 @@
   }
   .installed {
     color: var(--cms-admin-success);
-    font-size: 0.78rem;
-    font-weight: 720;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   .empty {
     display: grid;

@@ -79,7 +79,6 @@
 
 <header class="admin-page-heading" lang={format.language}>
   <div>
-    <p class="eyebrow">{t('publishingHistory')}</p>
     <h1>{t('historyOfHeading', { heading: data.page.h1 })}</h1>
     <p>{t('introduction')}</p>
   </div>

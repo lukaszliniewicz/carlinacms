@@ -287,17 +287,17 @@ test.describe.serial('browser suite', () => {
 
     await test.step('create the German translation', async () => {
       await gotoPages(page);
-      const pair = page.getByRole('article').filter({
-        has: page.getByRole('heading', { name: HEADING, exact: true })
+      const row = page.getByRole('row').filter({
+        has: page.getByRole('link', { name: HEADING, exact: true })
       });
-      await pair
+      await row
+        .getByText('Create translation: German', { exact: true })
+        .click();
+      await row
         .getByLabel('Address after /de/', { exact: true })
         .fill(TRANSLATION_SLUG);
-      await pair
-        .getByRole('button', {
-          name: 'Create translation: German',
-          exact: true
-        })
+      await row
+        .getByRole('button', { name: 'Create draft', exact: true })
         .click();
       // Creation redirects into the admin translation workspace.
       await expect(page).toHaveURL(
@@ -1009,6 +1009,63 @@ test.describe.serial('browser suite', () => {
     } finally {
       await context.close();
     }
+  });
+
+  test("a site's own rules leave the editor's controls alone", async ({
+    browser
+  }) => {
+    await withSignedInPage(browser, async (page) => {
+      await page.goto('/en?edit=1');
+      await page
+        .getByRole('button', { name: 'Add block', exact: true })
+        .first()
+        .click();
+      await expect(page.locator('.element-palette')).toBeVisible();
+      const appearance = () =>
+        page.locator('[data-cms-ui]').evaluateAll((roots) =>
+          roots
+            .flatMap((root) => [
+              root,
+              ...root.querySelectorAll('button, a, input, h2, h3, p, svg')
+            ])
+            .filter((element) => element.getClientRects().length > 0)
+            .map((element) => {
+              const style = getComputedStyle(element);
+              return [
+                element.className.toString(),
+                style.fontFamily,
+                style.fontSize,
+                style.textTransform,
+                style.letterSpacing,
+                style.color,
+                style.backgroundColor,
+                style.padding,
+                style.margin,
+                style.borderWidth,
+                ...(element.tagName === 'svg'
+                  ? [style.width, style.height]
+                  : [])
+              ].join(' | ');
+            })
+        );
+      const before = await appearance();
+      expect(before.length).toBeGreaterThan(30);
+      await page.addStyleTag({
+        content: `
+          button, .hero button, .page-main button, .hero a {
+            padding: 1rem 2rem; border: 3px solid; background: #e2e2e2;
+            color: #b00020; font: 1.4rem Georgia; text-transform: uppercase;
+            letter-spacing: 0.1em }
+          h2, h3, p, .page-main p { font: 2rem Georgia; margin: 2rem 0 }
+          input { border: 0; padding: 0; font: 2rem Georgia }
+          svg, .hero svg { width: 3rem; height: 3rem }`
+      });
+      await expect(page.locator('.hero .hero-note')).toHaveCSS(
+        'font-family',
+        'Georgia'
+      );
+      expect(await appearance()).toEqual(before);
+    });
   });
 
   test('empty body shows a placeholder until text is typed', async ({

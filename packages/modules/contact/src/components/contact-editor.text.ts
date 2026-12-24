@@ -9,7 +9,6 @@ export const contactEditorText = defineInterfaceText({
   en: {
     messageForm: 'Message form',
     editContactFormText: 'Edit contact form text',
-    formEditorEyebrow: 'Separate content block',
     formEditorDescription:
       'Edit the form heading, instructions and field labels independently from the contact highlight.',
     closeFormEditor: 'Close form editor',
@@ -26,7 +25,6 @@ export const contactEditorText = defineInterfaceText({
     couldNotSaveFormText: 'Could not save form text.',
     directContact: 'Direct contact',
     editDirectContactDetails: 'Edit direct contact details',
-    directContactEyebrow: 'Reusable highlight',
     directContactDescription:
       'Edit the address and contact routes shown in the grey highlight.',
     closeDirectContactEditor: 'Close direct contact editor',
@@ -40,7 +38,6 @@ export const contactEditorText = defineInterfaceText({
     emailFieldLabel: 'Email',
     saveDirectContact: 'Save direct contact',
     couldNotSaveDirectContact: 'Could not save direct contact details.',
-    editorNoticeEyebrow: 'Shared contact information',
     editorNoticeHeading: 'The contact card and form text are edited separately',
     editorNoticeDescription:
       'Keep the page body for supporting copy. Address, telephone, email and form labels use Contact settings.',
@@ -49,7 +46,6 @@ export const contactEditorText = defineInterfaceText({
   pl: {
     messageForm: 'Formularz wiadomości',
     editContactFormText: 'Edytuj tekst formularza kontaktowego',
-    formEditorEyebrow: 'Osobny blok treści',
     formEditorDescription:
       'Edytuj nagłówek formularza, instrukcje i etykiety pól niezależnie od wyróżnienia kontaktowego.',
     closeFormEditor: 'Zamknij edytor formularza',
@@ -66,7 +62,6 @@ export const contactEditorText = defineInterfaceText({
     couldNotSaveFormText: 'Nie można zapisać tekstu formularza.',
     directContact: 'Kontakt bezpośredni',
     editDirectContactDetails: 'Edytuj dane kontaktu bezpośredniego',
-    directContactEyebrow: 'Wyróżnienie do wielokrotnego użytku',
     directContactDescription:
       'Edytuj adres i dane kontaktowe pokazane w szarym wyróżnieniu.',
     closeDirectContactEditor: 'Zamknij edytor kontaktu bezpośredniego',
@@ -81,7 +76,6 @@ export const contactEditorText = defineInterfaceText({
     saveDirectContact: 'Zapisz kontakt bezpośredni',
     couldNotSaveDirectContact:
       'Nie można zapisać danych kontaktu bezpośredniego.',
-    editorNoticeEyebrow: 'Wspólne informacje kontaktowe',
     editorNoticeHeading:
       'Karta kontaktu i tekst formularza są edytowane osobno',
     editorNoticeDescription:
@@ -91,7 +85,6 @@ export const contactEditorText = defineInterfaceText({
   de: {
     messageForm: 'Nachrichtenformular',
     editContactFormText: 'Text des Kontaktformulars bearbeiten',
-    formEditorEyebrow: 'Separater Inhaltsblock',
     formEditorDescription:
       'Bearbeiten Sie die Formularüberschrift, die Hinweise und die Feldbezeichnungen unabhängig von der Kontakt-Hervorhebung.',
     closeFormEditor: 'Formular-Editor schließen',
@@ -109,7 +102,6 @@ export const contactEditorText = defineInterfaceText({
     couldNotSaveFormText: 'Der Formulartext konnte nicht gespeichert werden.',
     directContact: 'Direkter Kontakt',
     editDirectContactDetails: 'Direkte Kontaktdaten bearbeiten',
-    directContactEyebrow: 'Wiederverwendbare Hervorhebung',
     directContactDescription:
       'Bearbeiten Sie Adresse und Kontaktwege in der grauen Hervorhebung.',
     closeDirectContactEditor: 'Editor für direkten Kontakt schließen',
@@ -124,7 +116,6 @@ export const contactEditorText = defineInterfaceText({
     saveDirectContact: 'Direkten Kontakt speichern',
     couldNotSaveDirectContact:
       'Die direkten Kontaktdaten konnten nicht gespeichert werden.',
-    editorNoticeEyebrow: 'Gemeinsame Kontaktinformationen',
     editorNoticeHeading:
       'Die Kontaktkarte und der Formulartext werden getrennt bearbeitet',
     editorNoticeDescription:

@@ -99,6 +99,7 @@
 <aside
   bind:this={panel}
   class="cms-edit-panel"
+  data-cms-ui
   lang={format.language}
   aria-labelledby={`${uid}-title`}
   tabindex="-1"

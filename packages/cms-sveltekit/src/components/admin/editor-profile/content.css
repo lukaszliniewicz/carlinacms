@@ -1,0 +1,25 @@
+/*
+ * Defaults for the content being edited. They have ordinary weight, so the
+ * site's own rules for its content win and the page looks as published.
+ */
+
+.ProseMirror :where(h2, h3, p, blockquote, ul, ol, figure) {
+  max-width: 100%;
+}
+
+.ProseMirror :where(img, video, iframe) {
+  max-width: 100%;
+  height: auto;
+}
+
+.ProseMirror table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.ProseMirror :where(td, th) {
+  min-width: 5rem;
+  padding: 0.55rem;
+  border: 1px solid var(--cms-admin-line);
+}

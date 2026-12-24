@@ -5,7 +5,6 @@ export const newsAdminText = defineInterfaceText({
   en: {
     pageTitle: 'News | {editorName}',
     pageTitleFallback: 'News | CMS editor',
-    eyebrow: 'Content',
     heading: 'News and articles',
     pageIntroduction:
       'Create one original article, translate it side by side, then publish each language immediately or on a schedule.',
@@ -71,7 +70,6 @@ export const newsAdminText = defineInterfaceText({
   pl: {
     pageTitle: 'Aktualności | {editorName}',
     pageTitleFallback: 'Aktualności | Edytor CMS',
-    eyebrow: 'Treść',
     heading: 'Aktualności i artykuły',
     pageIntroduction:
       'Utwórz jeden artykuł w oryginale, przetłumacz go obok siebie, a następnie opublikuj każdy język od razu lub według harmonogramu.',
@@ -140,7 +138,6 @@ export const newsAdminText = defineInterfaceText({
   de: {
     pageTitle: 'Aktuelles | {editorName}',
     pageTitleFallback: 'Aktuelles | CMS-Editor',
-    eyebrow: 'Inhalt',
     heading: 'Aktuelles und Artikel',
     pageIntroduction:
       'Erstellen Sie einen Artikel im Original, übersetzen Sie ihn nebeneinander und veröffentlichen Sie jede Sprache dann sofort oder zu einem Termin.',

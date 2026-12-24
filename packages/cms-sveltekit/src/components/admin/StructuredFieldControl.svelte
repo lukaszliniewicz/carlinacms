@@ -72,7 +72,7 @@
 <style>
   .structured-readonly-richtext {
     border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-    border-radius: 0.5rem;
+    border-radius: var(--cms-admin-radius-small);
     padding: 0.75rem;
   }
 </style>

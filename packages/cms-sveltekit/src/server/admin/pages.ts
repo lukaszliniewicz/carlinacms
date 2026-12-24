@@ -96,7 +96,7 @@ export function pageOperationInvoker(
     invokePageOperation(id, input, context, registry)) as InvokePageOperation;
 }
 
-export async function loadAdminPages(event: { locals: App.Locals; url: URL }) {
+export async function loadAdminPages(event: { locals: App.Locals }) {
   const access = requireEditor(event.locals);
   const [localizedPages, locales, configuration] = await Promise.all([
     getAllPages(undefined, true),
@@ -106,10 +106,6 @@ export async function loadAdminPages(event: { locals: App.Locals; url: URL }) {
   const targetLocales = locales.filter(
     (locale) => locale.code !== configuration.primaryLocale
   );
-  const requestedTarget = event.url.searchParams.get('target');
-  const targetLocale =
-    targetLocales.find((locale) => locale.code === requestedTarget)?.code ??
-    targetLocales[0]?.code;
   const site = getConfiguredSiteDefinition();
   const moduleContentTypes = new Set(
     getConfiguredCmsRegistry()
@@ -151,7 +147,6 @@ export async function loadAdminPages(event: { locals: App.Locals; url: URL }) {
     locales,
     primaryLocale: configuration.primaryLocale,
     targetLocales,
-    targetLocale,
     creatablePageKinds: creatablePageKinds(getConfiguredCmsRegistry()),
     isAdmin: access.isAdmin,
     canPublish: access.canPublish

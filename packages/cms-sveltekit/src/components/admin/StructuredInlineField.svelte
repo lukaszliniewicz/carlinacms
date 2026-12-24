@@ -121,10 +121,8 @@
     gap: 0.35rem;
   }
   .structured-inline-label {
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-size: 0.8125rem;
+    font-weight: 600;
     opacity: 0.72;
-    text-transform: uppercase;
   }
 </style>

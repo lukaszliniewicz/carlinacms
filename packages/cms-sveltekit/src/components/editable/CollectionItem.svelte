@@ -59,6 +59,7 @@
 {#snippet controls()}
   <span
     class="cms-edit-item-controls"
+    data-cms-ui
     lang={format.language}
     bind:this={anchor}
   >

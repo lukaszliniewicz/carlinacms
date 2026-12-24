@@ -241,7 +241,12 @@
 />
 
 {#if open}
-  <aside class="element-palette" lang={format.language} aria-label={heading}>
+  <aside
+    class="element-palette"
+    data-cms-ui
+    lang={format.language}
+    aria-label={heading}
+  >
     <header>
       <h2>{heading}</h2>
       <button type="button" onclick={onclose}>

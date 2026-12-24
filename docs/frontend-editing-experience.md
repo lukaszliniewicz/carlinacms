@@ -133,24 +133,51 @@ and timed captions without leaving the page. Mermaid settings similarly keep
 the editable definition, localized title, description, caption, and live
 validation preview in one modal task.
 
-Import the shared `editor-profile.css`. Its selectors are part of the editor
-presentation contract and style the actual toolbar, ProseMirror surface,
-block handles, element palette, task dialogs, and media grid. An implementation
-may adjust the documented `--cms-editor-*` variables and semantic
-`--cms-admin-*` aliases. It must not:
+Mount `FrontendEditorAssets` in the edit view. It styles the toolbar, the
+ProseMirror surface, block handles, the element palette, dialogs and the media
+grid, and protects those styles from the site's own: a rule such as
+`.hero button` or `h2` leaves the controls inside the hero alone. The controls
+are black and white in every site, light or dark, so an editor can tell them
+from the page.
+
+What a site can still change:
+
+- where in-place controls sit, with ordinary rules on their classes, such as
+  `.gallery-slide > .cms-edit-item-controls { inset-block-start: 2rem }`;
+- the documented `--cms-editor-*` variables and the `--cms-admin-*` colours,
+  radii and fonts.
+
+A site's own editing panel gets the same clean start when its root element
+carries `data-cms-ui`: the site's element rules stop applying inside it, its
+text takes the editor's font and colour, and the panel's own classes style the
+rest. The site's content inside a panel, in `.rendered-content` or a
+ProseMirror surface, keeps the site's styles.
+
+A control that shows only an icon says what it does on hover and on keyboard
+focus. Give it the class `icon-action` and put its words in a `cms-tip` element
+inside it, where a screen reader also finds them:
+
+```svelte
+<button type="button" class="icon-action" onclick={duplicate}>
+  <Copy aria-hidden="true" /><span class="cms-tip">Duplicate</span>
+</button>
+```
+
+A touch screen has no hover. The editor bar and the controls on the page write
+the words there, apart from the cross that closes the editor.
+
+An implementation must not:
 
 - hide formatting controls that remain enabled in the editor profile;
 - absolutely position individual toolbar buttons;
 - give controls fixed pixel widths that prevent wrapping;
-- style generated ProseMirror elements through tag-only public selectors;
-- replace visible labels with implementation-specific icon fonts;
+- show an icon alone without its `cms-tip`;
 - make a rich-text surface wider than its containing editable section.
 
 Keep the editor's typography close enough to the public reading experience to
 make hierarchy meaningful, while retaining an unmistakable control boundary.
-The implementation may supply its heading and body font families, border
-character, and surface colors. The shared profile retains hit targets, focus
-states, wrapping, overflow, and disabled-state behavior.
+The shared profile keeps hit targets, focus states, wrapping, overflow and
+disabled states.
 
 ## Media
 
@@ -184,7 +211,7 @@ The shared layer owns:
 - toolbar and palette wrapping;
 - overflow containment and mobile fallback;
 - loading, selected, disabled, error, and empty states;
-- semantic control colors derived from the guarded editor theme.
+- the controls' colours, type and spacing.
 
 The implementation owns:
 
@@ -194,12 +221,12 @@ The implementation owns:
 - the documented editor variables;
 - localized explanatory copy around its site-owned groups.
 
-Load `editor-profile.css` only with the edit view. The starter mounts
+Load the editor's styles only with the edit view. The starter mounts
 `FrontendEditorAssets` inside its selected edit component, so anonymous
-visitors never download the editor stylesheet; do not import it from a public
-layout. Render `presentation.editorTheme.cssText` in edit mode as well. The two
-pieces are required together: the stylesheet supplies behavior and structure,
-while the resolved editor theme supplies guarded, contrast-safe semantic colors.
+visitors never download them. `editor-profile.css` is the same stylesheet
+without the protection, for the administration's own pages; do not import it
+from a public layout. Render `presentation.editorTheme.cssText` in edit mode as
+well: it carries the controls' light and dark colours.
 
 ## Saving
 
@@ -273,7 +300,7 @@ Every frontend editor implementation must meet all of these conditions:
 - Dialog content scrolls inside the viewport; the page behind it does not.
 - Visible focus is never removed without an equivalent replacement.
 - Controls remain usable at 320 CSS pixels without horizontal page scrolling.
-- Toolbar groups wrap; text labels are not clipped to preserve one row.
+- Toolbar groups wrap. An icon alone has its words in a `cms-tip`.
 - Touch targets are at least 42 by 42 CSS pixels.
 - Light and dark editor themes remain legible.
 - Zoom at 200% does not hide the save, close, or publish paths.
@@ -293,7 +320,6 @@ Before shipping a custom frontend editor, verify:
   affects the edit.
 - [ ] Media libraries, search, crop, and import open as modal tasks.
 - [ ] The rich-text toolbar uses the shared DOM and stylesheet contract.
-- [ ] Site CSS changes theme and rhythm, not shared control mechanics.
 - [ ] Empty, loading, selected, error, disabled, dirty, saving, and saved
   states are visually distinct.
 - [ ] The opening trigger, dialog close control, and fixed save bar are
@@ -312,10 +338,8 @@ Before shipping a custom frontend editor, verify:
 Avoid these implementation patterns:
 
 - putting a complete media grid under every media field;
-- importing only the public theme while omitting the guarded editor theme;
+- rendering only the public theme and leaving out the editor theme;
 - targeting obsolete or guessed component class names;
-- using a site-wide `button`, `input`, or heading selector to style editor
-  controls;
 - placing the editor in a container with a fixed desktop width;
 - hiding the overflow of a decorated container instead of clipping it:
   `overflow: hidden` makes the container scrollable, so focusing a field

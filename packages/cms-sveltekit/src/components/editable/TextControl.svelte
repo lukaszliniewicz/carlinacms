@@ -183,6 +183,7 @@
     >
       {initial}
     </span>{#if focused && maxLength}<span
+        data-cms-ui
         class={[
           'cms-edit-counter',
           { 'cms-edit-counter-over': length > maxLength }

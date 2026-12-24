@@ -1,14 +1,9 @@
 /* Narrow viewports and forced colours, over everything above. */
 
 @media (max-width: 1050px) {
-  .source-page-create,
   .redirect-form,
   .redirect-list form {
     grid-template-columns: 1fr 1fr;
-  }
-
-  .dashboard-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -56,15 +51,13 @@
     flex-direction: column;
   }
 
-  .dashboard-stats,
-  .bilingual-page-pair,
   .navigation-translation-group,
   .two-column-fields,
+  .admin-list.dashboard-pages li,
   .api-key-options,
   .scope-grid,
   .scope-presets,
   .client-tabs,
-  .source-page-create,
   .redirect-form,
   .redirect-list form,
   .navigation-item-form,
@@ -73,7 +66,6 @@
   }
 
   .three-column-fields,
-  .dashboard-foundation-grid,
   .theme-previews,
   .theme-token-grid,
   .seo-locale-grid,
@@ -81,12 +73,20 @@
     grid-template-columns: 1fr;
   }
 
+  .dashboard-foundation-grid article {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-foundation-grid > article > :is(span, strong, p, a) {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
   .seo-status-panel dl > div {
     grid-template-columns: 1fr;
     gap: 0.25rem;
   }
 
-  .bilingual-page-pair > section + section,
   .navigation-language + .navigation-language {
     border-top: 1px solid var(--cms-admin-line);
     border-left: 0;
@@ -105,7 +105,7 @@
 
 @media (hover: none), (pointer: coarse) {
   .admin-sidebar {
-    scrollbar-color: var(--cms-admin-primary-contrast) transparent;
+    scrollbar-color: var(--cms-admin-muted) transparent;
   }
 }
 

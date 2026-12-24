@@ -152,7 +152,6 @@
       translationGuidance?: string;
     };
     moduleNotice?: {
-      eyebrow: string;
       heading: string;
       description: string;
       href: string;
@@ -765,7 +764,9 @@
 >
   <header class="editor-heading">
     <div>
-      <p class="eyebrow">{format.languageName(page.locale, 'standalone')}</p>
+      <p class="plain-label">
+        {format.languageName(page.locale, 'standalone')}
+      </p>
       <h1>{t('editTitle', { title: page.h1 })}</h1>
       <p class="publication-state">
         {session.isLive
@@ -814,34 +815,42 @@
     </div>
     <div class="editor-actions">
       {#if source}<button
-          class="button-secondary"
+          class="icon-action"
           type="button"
           onclick={() => (translationMode = !translationMode)}
         >
-          {#if translationMode}<FilePenLine aria-hidden="true" />{t(
-              'standardEditor'
-            )}{:else}<Columns2 aria-hidden="true" />{t('translationView')}{/if}
+          {#if translationMode}<FilePenLine aria-hidden="true" /><span
+              class="cms-tip"
+            >
+              {t('standardEditor')}
+            </span>{:else}<Columns2 aria-hidden="true" /><span class="cms-tip">
+              {t('translationView')}
+            </span>{/if}
         </button>{:else if translationTarget}<a
-          class="button-secondary"
+          class="icon-action"
           href={cmsPath(
             `/admin/edit/${translationTarget.locale}/${translationTarget.slug || '_home'}?translation=1`
           )}
         >
-          <Columns2 aria-hidden="true" />{t('translateReview')}
+          <Columns2 aria-hidden="true" /><span class="cms-tip">
+            {t('translateReview')}
+          </span>
         </a>{/if}
       <!-- The draft as visitors will see it, in the site's own layout. -->
       <a
-        class="button-secondary"
+        class="icon-action"
         href={cmsPath(`${localizedPath(page)}?edit=1&preview=1`)}
         data-sveltekit-reload
       >
-        <Eye aria-hidden="true" />{t('preview')}
+        <Eye aria-hidden="true" /><span class="cms-tip">{t('preview')}</span>
       </a>
       {#if isAdmin}<a
-          class="button-secondary"
+          class="icon-action"
           href={cmsPath(`/admin/revisions/${page.id}`)}
         >
-          <History aria-hidden="true" />{t('history')}
+          <History aria-hidden="true" /><span class="cms-tip">
+            {t('history')}
+          </span>
         </a>{/if}
       {#if source && sourceDraftDirty}
         <button
@@ -905,10 +914,7 @@
         >
           {t('unpublishToDraft')}
         </button>
-        {#if isAdmin}<a
-            class="button-secondary"
-            href={cmsPath('/admin/navigation')}
-          >
+        {#if isAdmin}<a class="text-button" href={cmsPath('/admin/navigation')}>
             {t('reviewNavigation')}
           </a>{/if}
       {/if}
@@ -963,7 +969,6 @@
     >
       <Info aria-hidden="true" />
       <div>
-        <p class="eyebrow">{moduleNotice.eyebrow}</p>
         <h2 id="module-settings-notice-heading">{moduleNotice.heading}</h2>
         <p>{moduleNotice.description}</p>
       </div>

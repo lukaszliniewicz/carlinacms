@@ -1,0 +1,49 @@
+/*
+ * The part of the reset that has to outweigh the site's class rules. Only
+ * FrontendEditorAssets uses it, with the weight it gives the controls.
+ */
+
+/* These stand inside the site's own sections, whose rules (`.hero button`) are
+   heavier than the page reset, so they are cleared again at full weight. */
+:is(.element-palette, .inline-block-toolbar, .inline-text-toolbar)
+  :where(:not(svg, svg *)) {
+  all: revert;
+  box-sizing: border-box;
+}
+
+:is(.element-palette, .inline-block-toolbar, .inline-text-toolbar)
+  :where(button, input, select) {
+  color: inherit;
+  font: inherit;
+}
+
+:is(.element-palette, .inline-block-toolbar, .inline-text-toolbar) :where(svg) {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Every control is set in the editor's own type, whatever text it stands in. */
+[data-cms-ui] {
+  letter-spacing: normal;
+  text-shadow: none;
+  text-transform: none;
+  word-spacing: normal;
+}
+
+[data-cms-ui]
+  :where(
+    :not(code, pre, .ProseMirror *, .rendered-content, .rendered-content *)
+  ) {
+  font-family: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-transform: inherit;
+  word-spacing: inherit;
+}
+
+/* Focus looks the same on every control, not like the site's own. */
+[data-cms-ui]:is(button, a):focus-visible,
+[data-cms-ui] :where(button, a, summary):focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+  outline-offset: 2px;
+}

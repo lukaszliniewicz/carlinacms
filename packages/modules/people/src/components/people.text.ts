@@ -5,7 +5,6 @@ export const peopleText = defineInterfaceText({
   en: {
     adminPageTitle: 'Team | {editor}',
     cmsEditor: 'CMS editor',
-    peopleEyebrow: 'People',
     teamTranslationsHeading: 'Team translations',
     teamTranslationsIntroduction:
       'Edit the original and one selected translation side by side. Every translation links directly to the original person.',
@@ -54,8 +53,6 @@ export const peopleText = defineInterfaceText({
     translationAwaitingReview: 'Translation awaiting human review',
     sourceChangedUpdateTranslation:
       'The original changed. Update this translation.',
-    newTeamMember: 'New team member',
-    teamMember: 'Team member',
     addPersonHeading: 'Add a person',
     editorHelp:
       'Changes apply to this language only. Only publishers and administrators can publish them.',
@@ -80,7 +77,6 @@ export const peopleText = defineInterfaceText({
   pl: {
     adminPageTitle: 'Zespół | {editor}',
     cmsEditor: 'Edytor CMS',
-    peopleEyebrow: 'Osoby',
     teamTranslationsHeading: 'Tłumaczenia zespołu',
     teamTranslationsIntroduction:
       'Edytuj oryginał i jedno wybrane tłumaczenie obok siebie. Każde tłumaczenie łączy się bezpośrednio z osobą z oryginału.',
@@ -132,8 +128,6 @@ export const peopleText = defineInterfaceText({
       'Tłumaczenie czeka na sprawdzenie przez redakcję',
     sourceChangedUpdateTranslation:
       'Oryginał zmieniono. Zaktualizuj to tłumaczenie.',
-    newTeamMember: 'Nowy członek zespołu',
-    teamMember: 'Członek zespołu',
     addPersonHeading: 'Dodaj osobę',
     editorHelp:
       'Zmiany dotyczą tylko tego języka. Publikować mogą je tylko redakcja naczelna i administracja.',
@@ -159,7 +153,6 @@ export const peopleText = defineInterfaceText({
   de: {
     adminPageTitle: 'Team | {editor}',
     cmsEditor: 'CMS-Editor',
-    peopleEyebrow: 'Personen',
     teamTranslationsHeading: 'Teamübersetzungen',
     teamTranslationsIntroduction:
       'Bearbeiten Sie das Original und eine ausgewählte Übersetzung nebeneinander. Jede Übersetzung ist direkt mit der Person im Original verknüpft.',
@@ -209,8 +202,6 @@ export const peopleText = defineInterfaceText({
     translationAwaitingReview: 'Übersetzung wartet auf redaktionelle Prüfung',
     sourceChangedUpdateTranslation:
       'Das Original wurde geändert. Aktualisieren Sie diese Übersetzung.',
-    newTeamMember: 'Neues Teammitglied',
-    teamMember: 'Teammitglied',
     addPersonHeading: 'Person hinzufügen',
     editorHelp:
       'Änderungen gelten nur für diese Sprache. Veröffentlichen können sie nur Chefredaktion und Administration.',

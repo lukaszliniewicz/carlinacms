@@ -324,6 +324,7 @@
   let blockToolbarVisible = $state(false);
   let blockToolbarTop = $state(0);
   let blockToolbarRight = $state(0);
+  let blockToolbarElement = $state<HTMLElement | null>(null);
   let moreOpen = $state(false);
   let textMoreOpen = $state(false);
   let textToolbar = $state({ visible: false, top: 0, left: 0 });
@@ -1098,6 +1099,25 @@
     return node.type.name;
   };
 
+  /**
+   * The blocks marked by a class. ProseMirror owns their elements and undoes
+   * a class written on one by drawing the block again, so the marks are part
+   * of its decorations.
+   */
+  let activeBlockMark: number | null = null;
+  let dropBlockMark: number | null = null;
+  const markBlocks = ({
+    active = activeBlockMark,
+    drop = dropBlockMark
+  }: {
+    active?: number | null;
+    drop?: number | null;
+  }) => {
+    if (active === activeBlockMark && drop === dropBlockMark) return;
+    activeBlockMark = active;
+    dropBlockMark = drop;
+    if (view && !destroyed) view.setProps({});
+  };
   const blockHandles = new Plugin({
     props: {
       decorations(state) {
@@ -1109,7 +1129,14 @@
             : undefined;
           decorations.push(
             Decoration.node(position, position + node.nodeSize, {
-              class: `editor-content-block${translationState ? ` translation-block-${translationState}` : ''}`,
+              class: [
+                'editor-content-block',
+                translationState && `translation-block-${translationState}`,
+                index === activeBlockMark && 'is-active',
+                index === dropBlockMark && 'is-drop-target'
+              ]
+                .filter(Boolean)
+                .join(' '),
               'data-editor-block': node.type.name,
               'data-block-label': label,
               'data-block-index': String(index),
@@ -1350,6 +1377,32 @@
         if (textToolbarElement) positionTextToolbar();
       });
   };
+  /**
+   * The toolbar takes the block's top right corner, or hangs below the block
+   * where it would cover the words being edited and there is room.
+   */
+  const blockToolbarEdge = (block: HTMLElement) => {
+    const { top, right, bottom } = block.getBoundingClientRect();
+    const toolbar = blockToolbarElement?.getBoundingClientRect();
+    if (!toolbar?.height) return top;
+    const floor =
+      document.querySelector('.inline-editor-toolbar')?.getBoundingClientRect()
+        .top ?? document.documentElement.clientHeight;
+    if (bottom + toolbar.height > floor) return top;
+    const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const words = document.createRange();
+    while (texts.nextNode()) {
+      words.selectNodeContents(texts.currentNode);
+      for (const line of words.getClientRects())
+        if (
+          line.width &&
+          line.right > right - toolbar.width &&
+          line.top < top + toolbar.height
+        )
+          return bottom;
+    }
+    return top;
+  };
   const positionBlockToolbar = (index: number) => {
     if (!inline || !editorSurface || !mount) return;
     const block = mount.querySelector<HTMLElement>(
@@ -1358,18 +1411,9 @@
     if (!block) return;
     const surfaceRect = editorSurface.getBoundingClientRect();
     const blockRect = block.getBoundingClientRect();
-    blockToolbarTop = blockRect.top - surfaceRect.top;
+    blockToolbarTop = blockToolbarEdge(block) - surfaceRect.top;
     blockToolbarRight = Math.max(0, surfaceRect.right - blockRect.right);
-    mount
-      .querySelectorAll<HTMLElement>(
-        '.editor-content-block, .block-drag-handle'
-      )
-      .forEach((element) => {
-        element.classList.toggle(
-          'is-active',
-          element.dataset.blockIndex === String(index)
-        );
-      });
+    markBlocks({ active: index });
   };
   const showBlockToolbar = (index: number) => {
     const current = topLevelBlockAt(index);
@@ -1521,17 +1565,7 @@
   const moveCurrentBlock = (direction: -1 | 1) =>
     moveBlock(currentTopLevelBlock()?.index ?? -1, direction);
   const clearBlockDropTarget = () => {
-    mount
-      ?.querySelectorAll(
-        '.editor-content-block.is-drop-target, .editor-content-block.is-palette-drop-before, .editor-content-block.is-palette-drop-after'
-      )
-      .forEach((element) =>
-        element.classList.remove(
-          'is-drop-target',
-          'is-palette-drop-before',
-          'is-palette-drop-after'
-        )
-      );
+    markBlocks({ drop: null });
     editorSurface?.classList.remove('is-palette-empty-drop');
     paletteGuide = null;
   };
@@ -1635,8 +1669,7 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    clearBlockDropTarget();
-    block.classList.add('is-drop-target');
+    markBlocks({ drop: Number(block.dataset.blockIndex) });
   };
   const handleInlineDrop = (event: DragEvent) => {
     if (readonly) {
@@ -2573,7 +2606,9 @@
             paletteOpen = !paletteOpen;
           }}
         >
-          <Plus aria-hidden="true" /><span>{t('addBlock')}</span>
+          <Plus aria-hidden="true" /><span class="cms-tip">
+            {t('addBlock')}
+          </span>
         </button>{/if}
       <span class="current-block-label">
         <GripVertical aria-hidden="true" /><strong>
@@ -2587,7 +2622,7 @@
           type="button"
           onclick={() => command(setBlockType(schema.nodes.paragraph))}
         >
-          <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+          <Pilcrow aria-hidden="true" /><span class="cms-tip">
             {t('transformParagraph')}
           </span>
         </button>
@@ -2596,7 +2631,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
           >
-            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+            <Heading2 aria-hidden="true" /><span class="cms-tip">
               {t('transformHeading2')}
             </span>
           </button>{/if}
@@ -2605,7 +2640,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
           >
-            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+            <Heading3 aria-hidden="true" /><span class="cms-tip">
               {t('transformHeading3')}
             </span>
           </button>{/if}
@@ -2613,7 +2648,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
         >
-          <Bold aria-hidden="true" /><span class="visually-hidden">
+          <Bold aria-hidden="true" /><span class="cms-tip">
             {t('bold')}
           </span>
         </button>
@@ -2621,7 +2656,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
         >
-          <Italic aria-hidden="true" /><span class="visually-hidden">
+          <Italic aria-hidden="true" /><span class="cms-tip">
             {t('italic')}
           </span>
         </button>
@@ -2629,7 +2664,7 @@
             type="button"
             onclick={() => command(wrapInList(schema.nodes.bullet_list))}
           >
-            <List aria-hidden="true" /><span class="visually-hidden">
+            <List aria-hidden="true" /><span class="cms-tip">
               {t('bulletedList')}
             </span>
           </button>{/if}
@@ -2637,7 +2672,7 @@
             type="button"
             onclick={() => command(wrapInList(schema.nodes.ordered_list))}
           >
-            <ListOrdered aria-hidden="true" /><span class="visually-hidden">
+            <ListOrdered aria-hidden="true" /><span class="cms-tip">
               {t('numberedList')}
             </span>
           </button>{/if}
@@ -2645,7 +2680,7 @@
             type="button"
             onclick={() => command(wrapIn(schema.nodes.blockquote))}
           >
-            <Quote aria-hidden="true" /><span class="visually-hidden">
+            <Quote aria-hidden="true" /><span class="cms-tip">
               {t('blockquote')}
             </span>
           </button>{/if}
@@ -2654,78 +2689,57 @@
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
         >
-          <Link aria-hidden="true" /><span class="visually-hidden">
+          <Link aria-hidden="true" /><span class="cms-tip">
             {t('addOrEditLink')}
           </span>
         </button>
         <button type="button" onclick={addLanguage}>
-          <Languages aria-hidden="true" /><span class="visually-hidden">
+          <Languages aria-hidden="true" /><span class="cms-tip">
             {t('markLanguageChange')}
           </span>
         </button>
         {#if tableActive}
-          <button
-            type="button"
-            onclick={() => command(addRowAfter)}
-            title={t('tableAddRowBelow')}
-          >
-            <ListPlus aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(addRowAfter)}>
+            <ListPlus aria-hidden="true" /><span class="cms-tip">
               {t('tableAddRowBelow')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(deleteRow)}
-            title={t('tableDeleteRow')}
-          >
-            <ListX aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(deleteRow)}>
+            <ListX aria-hidden="true" /><span class="cms-tip">
               {t('tableDeleteRow')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(addColumnAfter)}
-            title={t('tableAddColumnRight')}
-          >
-            <Columns3 aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(addColumnAfter)}>
+            <Columns3 aria-hidden="true" /><span class="cms-tip">
               {t('tableAddColumnRight')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(deleteColumn)}
-            title={t('tableDeleteColumn')}
-          >
-            <Trash2 aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(deleteColumn)}>
+            <Trash2 aria-hidden="true" /><span class="cms-tip">
               {t('tableDeleteColumn')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(toggleHeaderRow)}
-            title={t('tableToggleHeaderRow')}
-          >
-            <PanelTop aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(toggleHeaderRow)}>
+            <PanelTop aria-hidden="true" /><span class="cms-tip">
               {t('tableToggleHeaderRow')}
             </span>
           </button>
         {/if}
         <button type="button" onclick={() => command(undo)}>
-          <Undo2 aria-hidden="true" /><span class="visually-hidden">
+          <Undo2 aria-hidden="true" /><span class="cms-tip">
             {tc('undo')}
           </span>
         </button>
         <button type="button" onclick={() => command(redo)}>
-          <Redo2 aria-hidden="true" /><span class="visually-hidden">
+          <Redo2 aria-hidden="true" /><span class="cms-tip">
             {t('redo')}
           </span>
         </button>
         {#if translation && activeBlock.editable}<button
             type="button"
             onclick={() => editBlockAt(activeBlock.index)}
-            title={t('editBlockSettings')}
           >
-            <Pencil aria-hidden="true" /><span class="visually-hidden">
+            <Pencil aria-hidden="true" /><span class="cms-tip">
               {t('editBlockLabel', { label: activeBlock.label })}
             </span>
           </button>{/if}
@@ -2736,7 +2750,7 @@
           onclick={() => moveCurrentBlock(-1)}
           disabled={blockState.index <= 0}
         >
-          <ArrowUp aria-hidden="true" /><span class="visually-hidden">
+          <ArrowUp aria-hidden="true" /><span class="cms-tip">
             {t('moveCurrentBlockUp')}
           </span>
         </button>
@@ -2746,7 +2760,7 @@
           disabled={!blockState.count ||
             blockState.index >= blockState.count - 1}
         >
-          <ArrowDown aria-hidden="true" /><span class="visually-hidden">
+          <ArrowDown aria-hidden="true" /><span class="cms-tip">
             {t('moveCurrentBlockDown')}
           </span>
         </button>
@@ -2756,7 +2770,7 @@
           onclick={deleteCurrentBlock}
           disabled={!blockState.count}
         >
-          <Trash2 aria-hidden="true" /><span class="visually-hidden">
+          <Trash2 aria-hidden="true" /><span class="cms-tip">
             {t('removeCurrentBlock')}
           </span>
         </button>{/if}
@@ -2786,6 +2800,7 @@
   {#if paletteGuide}
     <div
       class="editor-palette-insertion-guide"
+      data-cms-ui
       aria-hidden="true"
       style={`top:${paletteGuide.top}px;left:${paletteGuide.left}px;width:${paletteGuide.width}px`}
     ></div>
@@ -2795,7 +2810,9 @@
        the block toolbar would sit over a small field's text. -->
   {#if inline && !textOnly && blockToolbarVisible && activeBlock.count}
     <div
+      bind:this={blockToolbarElement}
       class="inline-block-toolbar"
+      data-cms-ui
       role="toolbar"
       lang={format.language}
       aria-label={t('blockControlsLabel', { label: activeBlock.label })}
@@ -2820,9 +2837,8 @@
       {#if activeBlock.duplicable}<button
           type="button"
           onclick={() => duplicateBlock(activeBlock.index)}
-          title={t('duplicateBlockTitle')}
         >
-          <Copy aria-hidden="true" /><span class="visually-hidden">
+          <Copy aria-hidden="true" /><span class="cms-tip">
             {t('duplicateBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2830,18 +2846,16 @@
         type="button"
         aria-expanded={paletteOpen}
         onclick={() => openInserter(activeBlock.index, 'below')}
-        title={t('openBlockPalette')}
       >
-        <Plus aria-hidden="true" /><span class="visually-hidden">
+        <Plus aria-hidden="true" /><span class="cms-tip">
           {t('addBlockNearLabel', { label: activeBlock.label })}
         </span>
       </button>
       {#if activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
-          title={t('editBlockSettings')}
         >
-          <Pencil aria-hidden="true" /><span class="visually-hidden">
+          <Pencil aria-hidden="true" /><span class="cms-tip">
             {t('editBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2849,9 +2863,8 @@
         type="button"
         aria-expanded={moreOpen}
         onclick={() => (moreOpen = !moreOpen)}
-        title={t('moreBlockActions')}
       >
-        <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+        <Ellipsis aria-hidden="true" /><span class="cms-tip">
           {t('moreActionsForLabel', { label: activeBlock.label })}
         </span>
       </button>
@@ -2907,6 +2920,7 @@
   {#if contextualFormatting && textToolbar.visible}
     <div
       bind:this={textToolbarElement}
+      data-cms-ui
       class={[
         'inline-text-toolbar',
         { 'translation-context-toolbar': translation }
@@ -2924,7 +2938,7 @@
             type="button"
             onclick={() => command(setBlockType(schema.nodes.paragraph))}
           >
-            <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+            <Pilcrow aria-hidden="true" /><span class="cms-tip">
               {t('textParagraph')}
             </span>
           </button>{/if}
@@ -2933,7 +2947,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
           >
-            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+            <Heading2 aria-hidden="true" /><span class="cms-tip">
               {t('headingLevel2')}
             </span>
           </button>{/if}
@@ -2942,7 +2956,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
           >
-            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+            <Heading3 aria-hidden="true" /><span class="cms-tip">
               {t('headingLevel3')}
             </span>
           </button>{/if}
@@ -2950,7 +2964,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
         >
-          <Bold aria-hidden="true" /><span class="visually-hidden">
+          <Bold aria-hidden="true" /><span class="cms-tip">
             {t('bold')}
           </span>
         </button>
@@ -2958,7 +2972,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
         >
-          <Italic aria-hidden="true" /><span class="visually-hidden">
+          <Italic aria-hidden="true" /><span class="cms-tip">
             {t('italic')}
           </span>
         </button>
@@ -2967,27 +2981,26 @@
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
         >
-          <Link aria-hidden="true" /><span class="visually-hidden">
+          <Link aria-hidden="true" /><span class="cms-tip">
             {t('addOrEditLink')}
           </span>
         </button>
       {/if}
       <button type="button" onclick={() => command(undo)}>
-        <Undo2 aria-hidden="true" /><span class="visually-hidden">
+        <Undo2 aria-hidden="true" /><span class="cms-tip">
           {tc('undo')}
         </span>
       </button>
       <button type="button" onclick={() => command(redo)}>
-        <Redo2 aria-hidden="true" /><span class="visually-hidden">
+        <Redo2 aria-hidden="true" /><span class="cms-tip">
           {t('redo')}
         </span>
       </button>
       {#if translation && activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
-          title={t('editBlockSettings')}
         >
-          <Pencil aria-hidden="true" /><span class="visually-hidden">
+          <Pencil aria-hidden="true" /><span class="cms-tip">
             {t('editBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2995,9 +3008,8 @@
           type="button"
           aria-expanded={textMoreOpen}
           onclick={() => (textMoreOpen = !textMoreOpen)}
-          title={t('moreFormatting')}
         >
-          <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+          <Ellipsis aria-hidden="true" /><span class="cms-tip">
             {t('moreFormatting')}
           </span>
         </button>{/if}
@@ -3110,7 +3122,6 @@
 
 {#if dialog}
   <EditorDialog
-    eyebrow={t('reusableContent')}
     title={dialog === 'figure'
       ? t('figureDialogTitle')
       : dialog === 'highlight'

@@ -6,12 +6,10 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const mediaLibraryText = defineInterfaceText({
   en: {
     pageTitle: 'Media library | {site} editor',
-    filesEyebrow: 'Files',
     introduction:
       'Upload images, videos or documents, then edit the descriptions in the original and in the translation and set the point that stays in view.',
     translationLanguage: 'Translation language',
     switchLanguageDiscard: 'Switch language and discard unsaved changes?',
-    addMediaEyebrow: 'Add media',
     addFilesHeading: 'Bring files into the library',
     addIntro:
       'Upload your own file or import an openly licensed image with its attribution attached.',
@@ -43,18 +41,15 @@ export const mediaLibraryText = defineInterfaceText({
     file: 'File',
     editDescriptions: 'Edit descriptions',
     editDescriptionsAsset: 'Edit descriptions: {filename}',
-    openImageSearchEyebrow: 'Open image search',
     openverseImportHelp: 'Review attribution before importing an original.',
     closeOpenverseSearch: 'Close Openverse search'
   },
   pl: {
     pageTitle: 'Biblioteka mediów | Edytor witryny {site}',
-    filesEyebrow: 'Pliki',
     introduction:
       'Prześlij obrazy, wideo lub dokumenty, a następnie edytuj opisy w oryginale i w tłumaczeniu oraz ustaw punkt, który pozostaje w polu widzenia.',
     translationLanguage: 'Język tłumaczenia',
     switchLanguageDiscard: 'Zmienić język i odrzucić niezapisane zmiany?',
-    addMediaEyebrow: 'Dodaj media',
     addFilesHeading: 'Dodaj pliki do biblioteki',
     addIntro:
       'Prześlij własny plik lub zaimportuj obraz na otwartej licencji wraz z przypisaniem autorstwa.',
@@ -92,20 +87,17 @@ export const mediaLibraryText = defineInterfaceText({
     file: 'Plik',
     editDescriptions: 'Edytuj opisy',
     editDescriptionsAsset: 'Edytuj opisy: {filename}',
-    openImageSearchEyebrow: 'Wyszukiwanie obrazów o otwartej licencji',
     openverseImportHelp:
       'Sprawdź przypisanie autorstwa przed zaimportowaniem oryginału.',
     closeOpenverseSearch: 'Zamknij wyszukiwanie w Openverse'
   },
   de: {
     pageTitle: 'Mediathek | Editor für {site}',
-    filesEyebrow: 'Dateien',
     introduction:
       'Laden Sie Bilder, Videos oder Dokumente hoch und bearbeiten Sie dann die Beschreibungen im Original und in der Übersetzung und legen Sie den Punkt fest, der im Bild bleibt.',
     translationLanguage: 'Sprache der Übersetzung',
     switchLanguageDiscard:
       'Sprache wechseln und ungespeicherte Änderungen verwerfen?',
-    addMediaEyebrow: 'Medien hinzufügen',
     addFilesHeading: 'Dateien in die Mediathek bringen',
     addIntro:
       'Laden Sie Ihre eigene Datei hoch oder importieren Sie ein Bild mit offener Lizenz samt Urheberangabe.',
@@ -137,7 +129,6 @@ export const mediaLibraryText = defineInterfaceText({
     file: 'Datei',
     editDescriptions: 'Beschreibungen bearbeiten',
     editDescriptionsAsset: 'Beschreibungen bearbeiten: {filename}',
-    openImageSearchEyebrow: 'Suche nach Bildern mit offener Lizenz',
     openverseImportHelp:
       'Prüfen Sie die Urheberangabe, bevor Sie das Original importieren.',
     closeOpenverseSearch: 'Openverse-Suche schließen'

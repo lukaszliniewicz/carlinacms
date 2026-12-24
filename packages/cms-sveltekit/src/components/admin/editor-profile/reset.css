@@ -1,0 +1,41 @@
+/*
+ * Clears what a site's element rules (`button`, `h2`, `label`) set on the
+ * editor's controls, which carry `data-cms-ui`. The site's content inside them,
+ * such as a page preview, keeps the site's styles. Icons draw themselves with
+ * attributes, which `revert` would clear too.
+ */
+[data-cms-ui],
+[data-cms-ui]
+  :where(
+    :not(
+      svg,
+      svg *,
+      .ProseMirror,
+      .ProseMirror *,
+      .rendered-content,
+      .rendered-content *
+    )
+  ) {
+  all: revert;
+  box-sizing: border-box;
+}
+
+[data-cms-ui] {
+  color: var(--cms-admin-ink);
+  font: 400 1rem / 1.45 var(--cms-admin-font);
+  text-align: start;
+  text-indent: 0;
+  white-space: normal;
+}
+
+[data-cms-ui] :where(button, input, select, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+[data-cms-ui] :where(svg) {
+  width: 1.5rem;
+  height: 1.5rem;
+  max-width: none;
+  fill: none;
+}

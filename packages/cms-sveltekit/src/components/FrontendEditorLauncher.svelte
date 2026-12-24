@@ -99,8 +99,8 @@
     border-radius: calc(var(--cms-shape-radius-medium, 0.75rem) * 0.7);
     color: inherit;
     background: transparent;
-    font-size: 0.78rem;
-    font-weight: 750;
+    font-size: 0.8125rem;
+    font-weight: 600;
     line-height: 1.2;
     text-decoration: none;
   }

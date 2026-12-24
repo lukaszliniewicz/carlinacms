@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from './StatusLabel.svelte';
   import { enhanceForm } from '../../forms';
   import { Check, Copy, UserPlus } from '@lucide/svelte';
   import {
@@ -41,7 +42,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('access')}</p>
     <h1>{t('heading')}</h1>
     <p>
       {t('introduction')}
@@ -178,33 +178,21 @@
             <th scope="row">{user.name}</th>
             <td>{user.email}</td>
             <td>
-              <span
-                class={[
-                  'status-pill',
-                  {
-                    'translation-outdated': user.banned,
-                    'translation-current': !user.banned
-                  }
-                ]}
-              >
+              <StatusLabel kind={user.banned ? 'attention' : 'plain'}>
                 {user.banned ? t('banned') : roleLabel(user.role)}
-              </span>
+              </StatusLabel>
             </td>
             <td>
               {#if user.provisioning?.mustChangePassword}
-                <span class="status-pill translation-outdated">
+                <StatusLabel kind="attention">
                   {t('passwordChangeRequired')}
-                </span>
+                </StatusLabel>
               {:else if user.provisioning?.method === 'temporary_password'}
-                <span class="status-pill translation-current">
-                  {t('temporaryPasswordChanged')}
-                </span>
+                {t('temporaryPasswordChanged')}
               {:else if user.provisioning?.method === 'email_link'}
-                <span class="status-pill translation-current">
-                  {t('emailSetup')}
-                </span>
+                {t('emailSetup')}
               {:else}
-                <span class="status-pill">{t('existingAccount')}</span>
+                {t('existingAccount')}
               {/if}
             </td>
             <td>

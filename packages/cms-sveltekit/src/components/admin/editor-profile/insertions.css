@@ -83,7 +83,7 @@
   height: 2.75rem;
   place-items: center;
   border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  border-radius: var(--cms-editor-radius-small);
   color: var(--cms-admin-danger);
   background: var(--cms-admin-panel);
 }
@@ -143,7 +143,7 @@
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--cms-admin-line);
   background: var(--cms-admin-subtle);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .docx-import-warnings {

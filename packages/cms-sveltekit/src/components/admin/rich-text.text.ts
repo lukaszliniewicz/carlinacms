@@ -77,7 +77,6 @@ export const richTextText = defineInterfaceText({
       one: 'Imported {count} block from Word. Review: {warnings}',
       other: 'Imported {count} blocks from Word. Review: {warnings}'
     },
-    reusableContent: 'Reusable content',
     blockDialogDescription:
       'Configure this block without losing your place in the page.',
     closeBlockEditor: 'Close content block editor',
@@ -209,7 +208,6 @@ export const richTextText = defineInterfaceText({
       many: 'Zaimportowano {count} bloków z Worda. Do sprawdzenia: {warnings}',
       other: 'Zaimportowano {count} bloku z Worda. Do sprawdzenia: {warnings}'
     },
-    reusableContent: 'Treść wielokrotnego użytku',
     blockDialogDescription: 'Skonfiguruj ten blok bez opuszczania strony.',
     closeBlockEditor: 'Zamknij edytor bloku',
     figureDialogTitle: 'Media i podpis',
@@ -335,7 +333,6 @@ export const richTextText = defineInterfaceText({
       one: '{count} Block wurde aus Word importiert. Prüfung: {warnings}',
       other: '{count} Blöcke wurden aus Word importiert. Prüfung: {warnings}'
     },
-    reusableContent: 'Wiederverwendbarer Inhalt',
     blockDialogDescription:
       'Konfigurieren Sie diesen Block, ohne die Seite zu verlassen.',
     closeBlockEditor: 'Blockeditor schließen',

@@ -380,11 +380,11 @@
   {#if editMode}
     <div class="team-inline-heading">
       <div>
-        <span class="eyebrow">{t('editTeam')}</span>
+        <strong>{t('editTeam')}</strong>
         <p>{t('editTeamHelp')}</p>
       </div>
       {#if sourceLocale}<button
-          class="button-primary"
+          class="button-secondary"
           type="button"
           onclick={addMember}
         >
@@ -556,9 +556,6 @@
     <div class="content-block-card">
       <header>
         <div>
-          <span class="eyebrow">
-            {isNew ? t('newTeamMember') : t('teamMember')}
-          </span>
           <h2 id="team-editor-heading">
             {isNew
               ? t('addPersonHeading')

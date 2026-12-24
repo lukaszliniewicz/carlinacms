@@ -194,7 +194,6 @@
 </script>
 
 <EditorDialog
-  eyebrow={t('mediaDetails')}
   title={t('editAsset', { filename: draft.filename })}
   description={isVisual ? t('visualDescription') : t('documentDescription')}
   closeLabel={t('closeMediaEditor')}
