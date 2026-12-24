@@ -1,4 +1,8 @@
-import type { ThemeColorTokenId } from './theme';
+import type {
+  ThemeColorTokenId,
+  ThemeDefinition,
+  ThemeTokenValues
+} from './theme';
 
 /**
  * A complete light and dark palette from one hue, as plain hex theme values.
@@ -99,4 +103,46 @@ export function createHuePalette(hue: number): ThemePalette {
     ) as Pick<ThemePalette, keyof typeof tones>),
     ...stateColors
   };
+}
+
+/**
+ * The one-hue palette for a theme's own editable colours, ready to merge into
+ * its stored values. State colours, locked tokens and a site's own tokens are
+ * left out.
+ */
+export function huePaletteValues(
+  definition: ThemeDefinition,
+  hue: number
+): Record<string, ThemeTokenValues> {
+  const palette = createHuePalette(hue);
+  return Object.fromEntries(
+    definition.tokens
+      .filter((token) => token.editable && token.id in tones)
+      .map((token) => [
+        token.id,
+        { ...palette[token.id as keyof typeof tones] }
+      ])
+  );
+}
+
+/** The OKLCH hue of a `#rrggbb` colour, or nothing for a grey. */
+export function colorHue(color: string): number | undefined {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return undefined;
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const value = Number.parseInt(color.slice(start, start + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(
+    0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue
+  );
+  const m = Math.cbrt(
+    0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue
+  );
+  const s = Math.cbrt(
+    0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue
+  );
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  if (Math.hypot(a, b) < 0.02) return undefined;
+  return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
 }

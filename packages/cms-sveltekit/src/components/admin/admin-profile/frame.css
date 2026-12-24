@@ -55,7 +55,11 @@ body {
 }
 
 :where(.admin-main, .auth-page)
-  :where(select, textarea, input:not([type='checkbox'], [type='radio'])) {
+  :where(
+    select,
+    textarea,
+    input:not([type='checkbox'], [type='radio'], [type='range'])
+  ) {
   min-height: 42px;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--cms-admin-muted);

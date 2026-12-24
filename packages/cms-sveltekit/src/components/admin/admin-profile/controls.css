@@ -77,10 +77,10 @@
   font-weight: 600;
 }
 
-.editor-panel input:not([type='checkbox'], [type='radio']),
+.editor-panel input:not([type='checkbox'], [type='radio'], [type='range']),
 .editor-panel textarea,
 .editor-panel select,
-.auth-form input:not([type='checkbox'], [type='radio']),
+.auth-form input:not([type='checkbox'], [type='radio'], [type='range']),
 .auth-form textarea,
 .auth-form select,
 .redirect-form input,
@@ -96,6 +96,12 @@
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   font: inherit;
+}
+
+.editor-panel input[type='range'] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--cms-admin-primary);
 }
 
 .editor-panel input:is([type='checkbox'], [type='radio']) {

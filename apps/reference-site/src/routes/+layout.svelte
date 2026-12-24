@@ -22,6 +22,7 @@
     padding: 0.65rem 0.9rem;
     color: var(--cms-color-primary-contrast, Canvas);
     background: var(--cms-color-primary, CanvasText);
+    font-family: var(--cms-typography-body-font, system-ui, sans-serif);
     transform: translateY(-160%);
   }
 

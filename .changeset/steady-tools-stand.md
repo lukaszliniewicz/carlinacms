@@ -34,6 +34,9 @@ or returns `contrastFallbacks`; `ADMIN_THEME_ALIAS_IDS` and
 and `language-chip` give way to the `StatusLabel` component and `plain-label`.
 
 Migration: A site that recolours the administration sets the `--cms-admin-*`
-variables in its own admin stylesheet. Rules a site wrote to restyle the
+variables in its own admin stylesheet. `--cms-admin-accent` is now a pale grey
+in the light mode, for fills behind dark text: a site's own admin page that used
+it for text, borders or outlines takes `--cms-admin-primary`, `--cms-admin-link`
+or `--cms-admin-focus` instead. Rules a site wrote to restyle the
 frontend editor's controls no longer apply; delete them, or set the
 `--cms-admin-*` and `--cms-editor-*` variables instead.
