@@ -179,15 +179,6 @@
   margin-bottom: 0;
 }
 
-.ProseMirror :where(h2, h3, p, blockquote, ul, ol, figure) {
-  max-width: 100%;
-}
-
-.ProseMirror :where(img, video, iframe) {
-  max-width: 100%;
-  height: auto;
-}
-
 /* A data block: the site's component as an inert preview, named above. */
 .ProseMirror .editor-data-block {
   display: grid;
@@ -212,18 +203,6 @@
 
 .ProseMirror .editor-data-block-preview {
   min-width: 0;
-}
-
-.ProseMirror table {
-  display: block;
-  overflow-x: auto;
-  border-collapse: collapse;
-}
-
-.ProseMirror :where(td, th) {
-  min-width: 5rem;
-  padding: 0.55rem;
-  border: 1px solid var(--cms-admin-line);
 }
 
 .full-editor-surface .editor-content-block {

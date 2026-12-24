@@ -164,7 +164,7 @@ inside it, where a screen reader also finds them:
 ```
 
 A touch screen has no hover. The editor bar and the controls on the page write
-the words beside the icon there, in one row that swipes.
+the words there, apart from the cross that closes the editor.
 
 An implementation must not:
 

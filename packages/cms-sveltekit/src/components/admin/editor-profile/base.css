@@ -40,3 +40,10 @@
   text-transform: inherit;
   word-spacing: inherit;
 }
+
+/* Focus looks the same on every control, not like the site's own. */
+[data-cms-ui]:is(button, a):focus-visible,
+[data-cms-ui] :where(button, a, summary):focus-visible {
+  outline: 3px solid var(--cms-admin-focus);
+  outline-offset: 2px;
+}

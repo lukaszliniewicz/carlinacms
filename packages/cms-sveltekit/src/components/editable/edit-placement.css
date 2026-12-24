@@ -35,7 +35,8 @@
 .cms-edit-media-controls > .cms-edit-chip,
 .cms-edit-link-controls > .cms-edit-chip,
 .cms-edit-visible > .cms-edit-chip {
-  position: static;
+  position: relative;
+  inset: auto;
 }
 
 .cms-edit-media-empty {

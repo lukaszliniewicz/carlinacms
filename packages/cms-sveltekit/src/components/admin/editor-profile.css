@@ -6,4 +6,5 @@
 @import './profile-tokens.css';
 @import './editor-profile/page.css';
 @import '../editable/edit-placement.css';
+@import './editor-profile/content.css';
 @import './editor-profile/controls.css';

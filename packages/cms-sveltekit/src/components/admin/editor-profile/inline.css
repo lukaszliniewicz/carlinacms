@@ -239,6 +239,11 @@
     flex: none;
   }
 
+  /* The row clips what stands outside it. */
+  .inline-editor-tools > :is(button, a):focus-visible {
+    outline-offset: -3px;
+  }
+
   /* The language's name says more than its code. */
   .inline-editor-tools span[aria-hidden='true'] {
     display: none;

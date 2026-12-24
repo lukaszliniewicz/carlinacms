@@ -4,6 +4,7 @@
   import page from './admin/editor-profile/page.css?inline';
   import reset from './admin/editor-profile/reset.css?inline';
   import placement from './editable/edit-placement.css?inline';
+  import content from './admin/editor-profile/content.css?inline';
   import base from './admin/editor-profile/base.css?inline';
   import controls from './admin/editor-profile/controls.css?inline';
 
@@ -12,6 +13,7 @@
     page,
     reset,
     placement,
+    content,
     protectEditorStyles(base + controls)
   ].join('\n');
 </script>

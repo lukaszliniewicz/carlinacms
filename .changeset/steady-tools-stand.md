@@ -18,7 +18,7 @@ translations into every language can be started from it.
 
 The bar of the frontend editor is one slim row of icons that say what they do
 on hover and keyboard focus, with Publish in words. The controls on the page and
-the format buttons follow, and on a touch screen the words are written out.
+the format buttons follow. On a touch screen the words are written out.
 Buttons are outlined; one action on each screen is filled.
 
 A site's own CSS no longer restyles the frontend editor. `FrontendEditorAssets`

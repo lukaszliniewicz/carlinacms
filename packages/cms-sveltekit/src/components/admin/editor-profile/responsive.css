@@ -239,20 +239,44 @@
 }
 
 /*
- * A phone or a very narrow window: saving and publishing beside the status,
- * the rest in a row below.
+ * A touch screen, where the controls have words, or a very narrow window:
+ * saving and publishing beside the status, the rest in a row below.
  */
-@media (max-width: 30rem), (hover: none) and (max-width: 760px) {
+@media (max-width: 30rem), (hover: none) {
+  .inline-editor-toolbar {
+    column-gap: 0.5rem;
+  }
+
   .inline-editor-actions {
     display: contents;
   }
 
   .inline-editor-state {
-    flex: 1 1 0;
+    flex: 1 1 6rem;
   }
 
   .inline-editor-tools {
     order: 1;
     flex: 1 0 100%;
+  }
+}
+
+@media (hover: none) and (max-width: 760px) {
+  .inline-editor-state strong {
+    font-size: 0.9375rem;
+  }
+
+  /* The words alone, which leaves room for the status. */
+  .inline-editor-finish > button svg {
+    display: none;
+  }
+
+  .inline-editor-finish > button {
+    padding-inline: 0.4rem;
+  }
+
+  .inline-editor-toolbar .inline-publish {
+    margin-inline: 0.2rem;
+    padding-inline: 0.65rem;
   }
 }

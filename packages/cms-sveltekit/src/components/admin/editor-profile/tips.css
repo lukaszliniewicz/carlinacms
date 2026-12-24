@@ -2,7 +2,7 @@
  * Controls that show only an icon. Their words are in `.cms-tip`: a screen
  * reader reads them, hovering or focusing the control shows them. The bar and
  * the controls on the page write them out on a touch screen, which has no
- * hover.
+ * hover. Only the cross that closes the editor stays alone.
  */
 
 .icon-action {
@@ -28,7 +28,8 @@
   height: 1.2rem;
 }
 
-:is(button, a):has(> .cms-tip) {
+/* A chip on the page has its position from `edit-placement.css`. */
+:is(button, a):has(> .cms-tip):not(.cms-edit-chip) {
   position: relative;
 }
 
@@ -73,12 +74,20 @@
 }
 
 @media (hover: none) {
-  :is(.inline-editor-tools, .cms-edit-chip) .cms-tip {
+  .inline-editor-tools > :is(button, a) > .cms-tip,
+  .inline-editor-finish > button > .cms-tip,
+  .cms-edit-chip:is(button, a) > .cms-tip {
     position: static;
     width: auto;
     height: auto;
+    padding: 0;
+    border: 0;
     overflow: visible;
+    color: inherit;
+    background: none;
     clip-path: none;
+    font: inherit;
+    transform: none;
   }
 
   .icon-action:hover {
