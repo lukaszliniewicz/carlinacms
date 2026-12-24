@@ -66,17 +66,17 @@
 <main id="main-content" class="page-main">
   <section class="hero">
     <div class="hero-copy">
-      <EditableSurface id={northstarPageIntroSurfaceId}>
-        {#if intro.eyebrow || data.editMode}
-          <p class="eyebrow">
-            <EditableText field="eyebrow" value={intro.eyebrow} />
-          </p>
-        {/if}
-      </EditableSurface>
       <h1><EditableText field="heading" value={data.page.h1} /></h1>
       <p>
         <EditableText field="introduction" value={data.page.introduction} />
       </p>
+      <EditableSurface id={northstarPageIntroSurfaceId}>
+        {#if intro.eyebrow || data.editMode}
+          <p class="hero-note">
+            <EditableText field="eyebrow" value={intro.eyebrow} />
+          </p>
+        {/if}
+      </EditableSurface>
       <EditableLink
         surface={northstarPageIntroSurfaceId}
         field="call-to-action"
@@ -85,7 +85,7 @@
         {#snippet children(link, controls)}
           <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Editors may link outside the site; paths within it are resolved. -->
           <a class="hero-cta" href={linkHref(link.href)}>
-            {link.label ?? link.href}<span aria-hidden="true">→</span>
+            {link.label ?? link.href}
           </a>{@render controls?.()}
         {/snippet}
       </EditableLink>

@@ -1,4 +1,5 @@
 import type { SiteDefinition } from './site-definition';
+import { createHuePalette } from './theme-palette';
 
 export const BASE_THEME_TOKEN_IDS = [
   'color.background',
@@ -27,6 +28,7 @@ export const BASE_THEME_TOKEN_IDS = [
 ] as const;
 
 export type BaseThemeTokenId = (typeof BASE_THEME_TOKEN_IDS)[number];
+export type ThemeColorTokenId = Extract<BaseThemeTokenId, `color.${string}`>;
 export type ThemeColorMode = 'light' | 'dark';
 export type ThemeTokenMode = 'shared' | 'light' | 'dark';
 export type ThemeTokenValue = string | number;
@@ -129,92 +131,48 @@ export function themeColorModes(
 
 const colorDefaults: Readonly<
   Record<
-    Extract<BaseThemeTokenId, `color.${string}`>,
-    {
-      label: string;
-      light: string;
-      dark: string;
-      contrastWith?: string;
-      minimumContrast?: number;
-    }
+    ThemeColorTokenId,
+    { label: string; contrastWith?: string; minimumContrast?: number }
   >
 > = Object.freeze({
-  'color.background': {
-    label: 'Page background',
-    light: '#ffffff',
-    dark: '#16151a'
-  },
-  'color.surface': {
-    label: 'Raised surface',
-    light: '#f5f3f7',
-    dark: '#242128'
-  },
+  'color.background': { label: 'Page background' },
+  'color.surface': { label: 'Raised surface' },
   'color.text': {
     label: 'Body text',
-    light: '#211f25',
-    dark: '#f4f1f7',
     contrastWith: 'color.background',
     minimumContrast: 4.5
   },
   'color.muted-text': {
     label: 'Muted text',
-    light: '#625d69',
-    dark: '#c3bdc9',
     contrastWith: 'color.background',
     minimumContrast: 4.5
   },
-  'color.border': {
-    label: 'Borders',
-    light: '#d9d4de',
-    dark: '#4a454f'
-  },
-  'color.primary': {
-    label: 'Primary',
-    light: '#51406b',
-    dark: '#bca4dc'
-  },
+  'color.border': { label: 'Borders' },
+  'color.primary': { label: 'Primary' },
   'color.primary-contrast': {
     label: 'Primary contrast',
-    light: '#ffffff',
-    dark: '#21182d',
     contrastWith: 'color.primary',
     minimumContrast: 4.5
   },
-  'color.accent': {
-    label: 'Accent',
-    light: '#d7a62b',
-    dark: '#e7c76d'
-  },
+  'color.accent': { label: 'Accent' },
   'color.accent-contrast': {
     label: 'Accent contrast',
-    light: '#241a03',
-    dark: '#241a03',
     contrastWith: 'color.accent',
     minimumContrast: 4.5
   },
   'color.focus': {
     label: 'Focus indicator',
-    light: '#1264a3',
-    dark: '#75bdf2',
     contrastWith: 'color.background',
     minimumContrast: 3
   },
-  'color.success': {
-    label: 'Success',
-    light: '#167447',
-    dark: '#77d4a4'
-  },
-  'color.warning': {
-    label: 'Warning',
-    light: '#926200',
-    dark: '#f0c35b'
-  },
-  'color.danger': {
-    label: 'Danger',
-    light: '#a32638',
-    dark: '#f09aa6'
-  }
+  'color.success': { label: 'Success' },
+  'color.warning': { label: 'Warning' },
+  'color.danger': { label: 'Danger' }
 });
+
+/** Blue, the hue a site has until it chooses its own. */
+export const DEFAULT_THEME_HUE = 258;
+const defaultPalette = createHuePalette(DEFAULT_THEME_HUE);
 
 const numberDefaults: Readonly<
   Record<
@@ -242,7 +200,7 @@ const numberDefaults: Readonly<
   },
   'typography.line-height': {
     label: 'Body line height',
-    value: 1.6,
+    value: 1.55,
     minimum: 1.2,
     maximum: 2,
     step: 0.05,
@@ -250,7 +208,7 @@ const numberDefaults: Readonly<
   },
   'typography.heading-weight': {
     label: 'Heading weight',
-    value: 700,
+    value: 600,
     minimum: 400,
     maximum: 900,
     step: 50,
@@ -274,7 +232,7 @@ const numberDefaults: Readonly<
   },
   'shape.radius-small': {
     label: 'Small radius',
-    value: 0.35,
+    value: 0.15,
     minimum: 0,
     maximum: 2,
     step: 0.05,
@@ -282,7 +240,7 @@ const numberDefaults: Readonly<
   },
   'shape.radius-medium': {
     label: 'Medium radius',
-    value: 0.75,
+    value: 0.2,
     minimum: 0,
     maximum: 3,
     step: 0.05,
@@ -290,7 +248,7 @@ const numberDefaults: Readonly<
   },
   'shape.radius-large': {
     label: 'Large radius',
-    value: 1.5,
+    value: 0.3,
     minimum: 0,
     maximum: 5,
     step: 0.1,
@@ -330,8 +288,8 @@ export function createBaseThemeDefinition(options: {
   const tokens: ThemeTokenDefinition[] = [];
   for (const id of include) {
     if (id.startsWith('color.')) {
-      const value =
-        colorDefaults[id as Extract<BaseThemeTokenId, `color.${string}`>];
+      const value = colorDefaults[id as ThemeColorTokenId];
+      const palette = defaultPalette[id as ThemeColorTokenId];
       tokens.push({
         id,
         kind: 'color',
@@ -341,8 +299,8 @@ export function createBaseThemeDefinition(options: {
         editable: editable.has(id),
         modes: ['light', 'dark'],
         defaultValue: {
-          light: options.defaults?.[id]?.light ?? value.light,
-          dark: options.defaults?.[id]?.dark ?? value.dark
+          light: options.defaults?.[id]?.light ?? palette.light,
+          dark: options.defaults?.[id]?.dark ?? palette.dark
         },
         contrastWith: value.contrastWith,
         minimumContrast: value.minimumContrast

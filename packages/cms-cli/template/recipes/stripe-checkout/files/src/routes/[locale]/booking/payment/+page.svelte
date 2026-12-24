@@ -92,7 +92,7 @@
     margin-top: 1.5rem;
     padding: 0.85rem 1rem;
     border: 1px solid currentColor;
-    border-radius: 0.2rem;
+    border-radius: var(--cms-shape-radius-medium, 0.2rem);
     line-height: 1.5;
   }
   a {
@@ -113,9 +113,9 @@
   button {
     padding: 0.85rem 1.2rem;
     border: 0;
-    border-radius: 0.2rem;
-    background: var(--cms-color-primary, #315f53);
-    color: var(--cms-color-primary-contrast, #fff);
+    border-radius: var(--cms-shape-radius-medium, 0.2rem);
+    background: var(--cms-color-text, CanvasText);
+    color: var(--cms-color-background, Canvas);
     font: inherit;
     cursor: pointer;
   }

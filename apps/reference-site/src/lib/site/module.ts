@@ -22,7 +22,7 @@ export const northstarSiteModule = {
       },
       fields: {
         hero: false,
-        // The hero renders northstar.page-intro's label instead.
+        // The hero renders northstar.page-intro's line instead.
         eyebrow: false
       },
       creation: {
@@ -40,24 +40,24 @@ export const northstarSiteModule = {
       // and calls to action; the cards carry the rest.
       allowedBlocks: ['paragraph', 'heading-2', 'call-to-action'],
       agentGuidance:
-        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields. The body allows paragraphs, level-2 headings and calls to action only. Edit the label above the heading through the Northstar page-introduction surface, not the core eyebrow field.'
+        'Do not change hero media or heroVariant for feature-overview pages because the public layout does not render those fields. The body allows paragraphs, level-2 headings and calls to action only. Edit the line below the introduction through the Northstar page-introduction surface, not the core eyebrow field.'
     },
     {
       id: 'northstar.standard-page-editor',
       moduleId: 'northstar',
       label: 'Standard page editor',
       description:
-        'The regular page layout, whose label above the heading is edited through the Northstar page-introduction surface.',
+        'The regular page layout, whose line below the introduction is edited through the Northstar page-introduction surface.',
       appliesTo: {
         contentTypeId: 'page',
         pageKinds: ['standard']
       },
       fields: {
-        // The hero renders northstar.page-intro's label instead.
+        // The hero renders northstar.page-intro's line instead.
         eyebrow: false
       },
       agentGuidance:
-        'Edit the label above the heading through the Northstar page-introduction surface, not the core eyebrow field.'
+        'Edit the line below the introduction through the Northstar page-introduction surface, not the core eyebrow field.'
     }
   ],
   editableSurfaces: [
@@ -196,27 +196,27 @@ export const northstarSiteModule = {
       label: 'Page introduction',
       labels: { de: 'Seiteneinleitung', pl: 'Wprowadzenie strony' },
       description:
-        'The short label above the page heading and an optional call to action below the introduction.',
+        'A short line below the introduction and an optional call to action.',
       descriptions: {
-        de: 'Die kurze Bezeichnung über der Seitenüberschrift und ein optionaler Handlungsaufruf unter der Einleitung.',
-        pl: 'Krótka etykieta nad nagłówkiem strony i opcjonalne wezwanie do działania pod wprowadzeniem.'
+        de: 'Eine kurze Zeile unter der Einleitung und ein optionaler Handlungsaufruf.',
+        pl: 'Krótki wiersz pod wprowadzeniem i opcjonalne wezwanie do działania.'
       },
       appliesTo: {
         contentTypeId: 'page',
         pageKinds: ['standard', 'feature-overview']
       },
       translationGuidance:
-        'Translate the label and the link text. Point the link at the page in the same language.',
+        'Translate the line and the link text. Point the link at the page in the same language.',
       agentGuidance:
-        'Keep the label to a few words. Link to pages on this site with a path such as /en/features.',
+        'Keep the line to a few words. Link to pages on this site with a path such as /en/features.',
       fields: [
         {
           path: 'eyebrow',
           kind: 'text',
-          label: 'Label above the heading',
+          label: 'Line below the introduction',
           labels: {
-            de: 'Bezeichnung über der Überschrift',
-            pl: 'Etykieta nad nagłówkiem'
+            de: 'Zeile unter der Einleitung',
+            pl: 'Wiersz pod wprowadzeniem'
           },
           maxLength: 48,
           localization: 'localized',

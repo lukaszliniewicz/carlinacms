@@ -14,6 +14,7 @@
     type LocaleMessages
   } from '@carlinacms/sveltekit/i18n/messages';
   import { rememberLocale } from '#lib/site/locale-cookie.ts';
+  import type { HeaderBrand } from '../brand';
 
   const {
     locale,
@@ -30,38 +31,31 @@
     messages?: LocaleMessages;
     navigation: NavItem[];
     variants?: CorePageContent<string>[];
-    locales?: Pick<SiteLocale, 'code' | 'status'>[];
+    locales?: Pick<SiteLocale, 'code' | 'nativeName' | 'status'>[];
     currentPath: string;
     themeStorageKey?: string;
-    brand?: {
-      name: string;
-      logo?: {
-        path: string;
-        width: number;
-        height: number;
-        alt?: string;
-        decorative?: boolean;
-      };
-    };
+    brand: HeaderBrand;
   } = $props();
 
   const primary = $derived(
     navigation.filter((item) => item.area === 'primary')
   );
-  const alternate = $derived(
-    variants.find((variant) => variant.locale !== locale)
-  );
-  // The translation of this page, else the home page of another active
-  // language; a site with one language has no switcher.
-  const alternateLocale = $derived(
-    alternate?.locale ??
-      locales.find(
+  // The translation of this page in each other active language, else that
+  // language's home page.
+  const languages = $derived(
+    locales
+      .filter(
         (candidate) =>
           candidate.code !== locale && candidate.status === 'active'
-      )?.code
-  );
-  const alternatePath = $derived(
-    alternate ? localizedPath(alternate) : `/${alternateLocale}`
+      )
+      .map(({ code, nativeName }) => {
+        const variant = variants.find((page) => page.locale === code);
+        return {
+          code,
+          nativeName,
+          path: variant ? localizedPath(variant) : `/${code}`
+        };
+      })
   );
 </script>
 
@@ -69,49 +63,48 @@
   <a
     class="wordmark"
     href={resolve('/[locale]', { locale })}
-    aria-label={`${brand?.name ?? '__SITE_NAME__'}, ${messages.home}`}
+    aria-label={`${brand.name}, ${messages.home}`}
   >
-    {#if brand?.logo}
+    {#if brand.logo}
       <img
         src={brand.logo.path}
-        alt={brand.logo.decorative ? '' : (brand.logo.alt ?? '')}
+        alt={brand.logo.alt}
         width={brand.logo.width}
         height={brand.logo.height}
       />
     {/if}
-    <span>{brand?.name ?? '__SITE_NAME__'}</span>
+    <span>{brand.name}</span>
   </a>
-  <div class="header-actions">
-    <nav class="primary-nav" aria-label={messages.primaryNavigation}>
-      {#each primary as item (item.id)}
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal paths use resolve; external and fragment navigation retains its destination. -->
-        <a
-          href={item.href.startsWith('/') && !item.href.startsWith('//')
-            ? cmsPath(item.href)
-            : item.href}
-          aria-current={item.href === currentPath ? 'page' : undefined}
-        >
-          {item.label}
-        </a>
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      {/each}
-    </nav>
+  <nav class="primary-nav" aria-label={messages.primaryNavigation}>
+    {#each primary as item (item.id)}
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- Internal paths use resolve; external and fragment navigation retains its destination. -->
+      <a
+        href={item.href.startsWith('/') && !item.href.startsWith('//')
+          ? cmsPath(item.href)
+          : item.href}
+        aria-current={item.href === currentPath ? 'page' : undefined}
+      >
+        {item.label}
+      </a>
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    {/each}
+  </nav>
+  <div class="header-tools">
+    {#each languages as language (language.code)}
+      <a
+        href={cmsPath(language.path)}
+        hreflang={language.code}
+        lang={language.code}
+        onclick={() => rememberLocale(language.code)}
+      >
+        {language.nativeName}
+      </a>
+    {/each}
     {#if themeStorageKey}
       <ThemeToggle
         storageKey={themeStorageKey}
         labels={themeToggleLabels(messages)}
       />
-    {/if}
-    {#if alternateLocale}
-      <a
-        class="language-link"
-        href={cmsPath(alternatePath)}
-        hreflang={alternateLocale}
-        lang={alternateLocale}
-        onclick={() => alternateLocale && rememberLocale(alternateLocale)}
-      >
-        {alternateLocale.toUpperCase()}
-      </a>
     {/if}
   </div>
 </header>

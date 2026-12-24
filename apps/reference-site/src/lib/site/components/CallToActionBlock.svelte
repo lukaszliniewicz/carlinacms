@@ -44,7 +44,7 @@
     {#if href && values.link?.label}
       <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Editors may link outside the site; paths within it are resolved. -->
       <a href={linkHref(href)} tabindex={preview ? -1 : undefined}>
-        {values.link.label}<span aria-hidden="true">→</span>
+        {values.link.label}
       </a>
     {/if}
   </div>
@@ -69,23 +69,17 @@
     gap: 1.5rem;
     align-items: center;
     margin-block: 2.5rem;
-    padding: clamp(1.4rem, 4vw, 2.4rem);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    /* The accent stays lime in both themes, so its ink is fixed too. */
-    --call-to-action-ink: #102a2a;
-    --call-to-action-on-ink: #fffdf6;
-    color: var(--call-to-action-ink);
-    background: var(--lime);
+    padding: clamp(1.4rem, 4vw, 2.25rem);
+    color: var(--cms-color-accent-contrast);
+    background: var(--cms-color-accent);
   }
 
   .call-to-action-quiet {
-    --call-to-action-ink: var(--ink);
-    --call-to-action-on-ink: var(--panel);
-    background: var(--panel);
+    color: var(--cms-color-text);
+    background: var(--cms-color-surface);
   }
 
-  @media (min-width: 760px) {
+  @media (min-width: 48rem) {
     .call-to-action-with-image {
       grid-template-columns: minmax(0, 1fr) 18rem;
     }
@@ -93,43 +87,22 @@
 
   .call-to-action h2 {
     margin: 0;
-    font-size: clamp(1.5rem, 3vw, 2.1rem);
-    letter-spacing: -0.035em;
-    line-height: 1.1;
-    color: inherit;
   }
 
   .call-to-action p {
-    margin: 0.8rem 0 0;
-    line-height: 1.55;
-    color: inherit;
+    margin: 0.6rem 0 0;
   }
 
   .call-to-action a {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-top: 1.4rem;
-    padding: 0.8rem 1.15rem;
-    color: var(--call-to-action-on-ink);
-    background: var(--call-to-action-ink);
-    border-radius: 999px;
+    display: inline-block;
+    margin-top: 1rem;
+    color: inherit;
     font-weight: 700;
-    text-decoration: none;
-  }
-
-  .call-to-action a span {
-    transition: transform 160ms ease;
-  }
-
-  .call-to-action a:hover span {
-    transform: translateX(0.2rem);
   }
 
   .call-to-action :global(.call-to-action-image) {
     width: 100%;
     aspect-ratio: 4 / 3;
-    border-radius: calc(var(--radius) * 0.6);
     object-fit: cover;
   }
 </style>

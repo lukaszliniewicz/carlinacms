@@ -2,32 +2,15 @@
   import FrontendEditorLauncher from '@carlinacms/sveltekit/components/FrontendEditorLauncher.svelte';
   import SeoHead from '@carlinacms/sveltekit/components/SeoHead.svelte';
   import ThemeHead from '@carlinacms/sveltekit/components/ThemeHead.svelte';
-  import { brandMediaForDisplay } from '@carlinacms/core/brand';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
+  import { headerBrand } from '../brand';
   import { siteDefinition } from '../definition';
 
   const { data }: { data: Record<string, any> } = $props();
 
   const View = $derived(data.View);
   const currentPath = $derived(localizedPath(data.page));
-  const publicLogo = $derived(
-    brandMediaForDisplay(
-      data.presentation?.brand?.resolved?.media?.['public-logo'],
-      { width: 40, density: 3 }
-    )
-  );
-  const brand = $derived({
-    name:
-      data.presentation?.brand?.resolved?.organization?.name ??
-      siteDefinition.name,
-    logo: {
-      path: publicLogo?.path ?? siteDefinition.organization.logo.path,
-      width: publicLogo?.width ?? siteDefinition.organization.logo.width,
-      height: publicLogo?.height ?? siteDefinition.organization.logo.height,
-      alt: publicLogo?.alt ?? '',
-      decorative: publicLogo?.decorative ?? true
-    }
-  });
+  const brand = $derived(headerBrand(data.presentation));
 </script>
 
 <ThemeHead

@@ -36,6 +36,33 @@ describe('theme variables', () => {
     expect(unknown).toEqual([]);
   });
 
+  // A setting nothing reads is a control in the administration that does nothing.
+  it.each(['packages/cms-cli/template/site/src', 'apps/reference-site/src'])(
+    'are all read by the styles of %s, which offers them to editors',
+    (site) => {
+      const definition = readFileSync(
+        path.join(root, site, 'lib/site/definition.ts'),
+        'utf8'
+      );
+      const offered = BASE_THEME_TOKEN_IDS.filter((id) =>
+        new RegExp(`include: \\[[^\\]]*'${id}'`, 'u').test(definition)
+      );
+      const styles = styledFiles(path.join(root, site))
+        .map((file) => readFileSync(file, 'utf8'))
+        .join('\n');
+      expect(offered.length).toBeGreaterThan(5);
+      expect(
+        offered.filter(
+          (id) =>
+            !new RegExp(
+              `var\\(\\s*--cms-${id.replaceAll('.', '-')}\\s*[,)]`,
+              'u'
+            ).test(styles)
+        )
+      ).toEqual([]);
+    }
+  );
+
   it('carry every colour of the starter, so its dark theme stays legible', () => {
     const css = readFileSync(
       path.join(root, 'packages/cms-cli/template/site/src/app.css'),
@@ -50,8 +77,8 @@ describe('theme variables', () => {
         )
     ].flatMap(([, value]) => value.match(/(?<![\w-])[a-z#][\w-]*/giu) ?? []);
     const notColours = new Set([
-      ...['none', 'solid', 'transparent', 'inherit'],
-      ...['radial-gradient', 'linear-gradient', 'circle', 'at']
+      ...['none', 'solid', 'transparent', 'inherit', 'collapse'],
+      ...['linear-gradient', 'to', 'right']
     ]);
     expect(words.filter((word) => !notColours.has(word))).toEqual([]);
   });

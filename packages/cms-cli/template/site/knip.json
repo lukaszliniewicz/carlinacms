@@ -24,6 +24,7 @@
   "ignoreDependencies": [
     "dependency-cruiser",
     "@better-auth/oauth-provider",
+    "@fontsource-variable/source-sans-3",
     "@opentelemetry/api",
     "prosemirror-model",
     "prosemirror-state",

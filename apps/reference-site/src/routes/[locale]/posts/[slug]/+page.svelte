@@ -30,27 +30,24 @@
 <SiteCollectionShell {data} seo={data.post.seo}>
   <article class="post">
     <header class="collection-heading">
-      <time datetime={post.firstPublishedAt}>
-        {date(post.firstPublishedAt)}
-      </time>
       <h1>{post.title}</h1>
-      {#if post.values.summary}<p class="post-summary">
-          {post.values.summary}
-        </p>{/if}
-      {#if post.tags.length}
-        <p class="post-tags">
-          {#each post.tags as tag (tag)}
-            <a
-              class="post-tag"
-              href={cmsPath(
-                `/${data.locale}/posts?tag=${encodeURIComponent(tag)}`
-              )}
-            >
-              {tag}
-            </a>
-          {/each}
-        </p>
+      {#if post.values.summary}
+        <p class="post-summary">{post.values.summary}</p>
       {/if}
+      <p class="post-details">
+        <time datetime={post.firstPublishedAt}>
+          {date(post.firstPublishedAt)}
+        </time>
+        {#each post.tags as tag (tag)}
+          <a
+            href={cmsPath(
+              `/${data.locale}/posts?tag=${encodeURIComponent(tag)}`
+            )}
+          >
+            {tag}
+          </a>
+        {/each}
+      </p>
     </header>
     {#if cover?.source}
       <figure class="post-cover">

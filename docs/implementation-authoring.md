@@ -214,14 +214,23 @@ Choose the vocabulary actually consumed by the site:
 
 ```ts
 import { createBaseThemeDefinition } from '@carlinacms/core/theme';
+import { createHuePalette } from '@carlinacms/core/theme-palette';
 
 export const theme = createBaseThemeDefinition({
   siteId: 'example',
   include: ['color.background', 'color.text', 'color.primary', 'shape.radius-medium'],
   editable: ['color.primary', 'shape.radius-medium'],
-  defaults: { 'color.primary': { light: '#315f53', dark: '#a9c6a8' } }
+  defaults: {
+    ...createHuePalette(145),
+    'color.primary': { light: '#1d5c2e', dark: '#9fd8a8' }
+  }
 });
 ```
+
+`createHuePalette` makes a complete light and dark palette from one hue in
+degrees: 25 is red, 95 yellow, 145 green and 258 blue. Text stays readable on
+its background at every hue. It returns ordinary colour values, so a site can
+replace any of them, as `color.primary` above, or write its own palette instead.
 
 Consume resolved `--cms-*` tokens for shared controls and add validated namespaced
 site tokens for distinct public design. Keep unused or locked tokens out of

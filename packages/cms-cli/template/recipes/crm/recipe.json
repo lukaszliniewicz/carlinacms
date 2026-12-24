@@ -42,9 +42,7 @@
       "from": "@carlinacms/module-crm/admin-screens"
     }
   ],
-  "schemaExports": [
-    "@carlinacms/module-crm/server/db-schema"
-  ],
+  "schemaExports": ["@carlinacms/module-crm/server/db-schema"],
   "contributions": [
     {
       "id": "crm",

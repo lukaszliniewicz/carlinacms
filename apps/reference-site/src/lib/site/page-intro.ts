@@ -4,7 +4,7 @@ import {
   type StructuredLinkValue
 } from '@carlinacms/core/editable-surfaces';
 
-/** The label above a page's heading and its optional call to action. */
+/** The line below a page's introduction and its optional call to action. */
 export const northstarPageIntroSurfaceId = 'northstar.page-intro';
 
 export interface NorthstarPageIntro {
