@@ -4,10 +4,7 @@
   "platformVersion": "0.15.2",
   "summary": "Provider-neutral payments ledger and Booking settlement.",
   "rank": 40,
-  "requires": [
-    "booking",
-    "consent"
-  ],
+  "requires": ["booking", "consent"],
   "dependencies": {
     "@carlinacms/module-payments": "0.15.2"
   },
@@ -30,9 +27,7 @@
       "order": 60
     }
   ],
-  "schemaExports": [
-    "@carlinacms/module-payments/server/db-schema"
-  ],
+  "schemaExports": ["@carlinacms/module-payments/server/db-schema"],
   "contributions": [
     {
       "id": "payments",

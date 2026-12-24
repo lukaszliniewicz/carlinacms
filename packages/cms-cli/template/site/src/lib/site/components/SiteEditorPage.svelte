@@ -19,13 +19,19 @@
     navigation={data.navigation}
     variants={data.variants}
     locales={data.locales}
+    homeLocales={data.homeLocales}
     {currentPath}
     {brand}
     themeStorageKey={data.presentation?.theme?.preference?.storageKey}
   />
 {/snippet}
 {#snippet footer()}
-  <SiteFooter locale={data.locale} settings={data.settings} />
+  <SiteFooter
+    locale={data.locale}
+    messages={data.messages}
+    navigation={data.navigation}
+    settings={data.settings}
+  />
 {/snippet}
 <EditShell data={data as any} {header} {footer}>
   <SitePublicPage {data} {brand} {currentPath} />

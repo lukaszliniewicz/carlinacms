@@ -8,6 +8,7 @@ import {
 } from '@carlinacms/sveltekit/server/locale';
 import {
   getNavigation,
+  getPage,
   getSettings
 } from '@carlinacms/sveltekit/server/content/repository';
 import {
@@ -30,18 +31,28 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
   );
   if (!siteLocale) error(404, 'Language not found.');
   const locale = siteLocale.code;
-  const [navigation, settings, messages, presentation] = await Promise.all([
-    getNavigation(locale),
-    getSettings(locale),
-    getLocaleMessages(locale),
-    locals.user
-      ? readSitePresentation(locale)
-      : readPublicSitePresentation(locale)
-  ]);
+  const [navigation, settings, messages, homes, presentation] =
+    await Promise.all([
+      getNavigation(locale),
+      getSettings(locale),
+      getLocaleMessages(locale),
+      Promise.all(
+        locales
+          .filter(({ code, status }) => code !== locale && status === 'active')
+          .map(async ({ code }) =>
+            (await getPage(code, { slug: '' })) ? [code] : []
+          )
+      ),
+      locals.user
+        ? readSitePresentation(locale)
+        : readPublicSitePresentation(locale)
+    ]);
   const data = {
     locale,
     siteLocale,
     locales,
+    // The other languages with a published home page, for the header's links.
+    homeLocales: homes.flat(),
     primaryLocale: configuration.primaryLocale,
     translationReviewPolicy: configuration.translationReviewPolicy,
     navigation,

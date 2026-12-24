@@ -1,5 +1,4 @@
 <script lang="ts">
-  import '../../app.css';
   import LanguageList from '#lib/site/components/LanguageList.svelte';
   import SiteNotice from '#lib/site/components/SiteNotice.svelte';
   import type { PageProps } from './$types';
@@ -12,7 +11,7 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<SiteNotice siteName={data.siteName}>
+<SiteNotice>
   <div class="not-found">
     <h1>Page not found.</h1>
     <p>Nothing is published at this address. The home page of each language:</p>

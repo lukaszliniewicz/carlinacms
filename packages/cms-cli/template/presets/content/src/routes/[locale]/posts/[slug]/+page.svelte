@@ -30,27 +30,24 @@
 <SiteCollectionShell {data} seo={data.post.seo}>
   <article class="post">
     <header class="collection-heading">
-      <time datetime={post.firstPublishedAt}>
-        {date(post.firstPublishedAt)}
-      </time>
       <h1>{post.title}</h1>
-      {#if post.values.summary}<p class="post-summary">
-          {post.values.summary}
-        </p>{/if}
-      {#if post.tags.length}
-        <p class="post-tags">
-          {#each post.tags as tag (tag)}
-            <a
-              class="post-tag"
-              href={cmsPath(
-                `/${data.locale}/posts?tag=${encodeURIComponent(tag)}`
-              )}
-            >
-              {tag}
-            </a>
-          {/each}
-        </p>
+      {#if post.values.summary}
+        <p class="introduction">{post.values.summary}</p>
       {/if}
+      <p class="post-details">
+        <time datetime={post.firstPublishedAt}>
+          {date(post.firstPublishedAt)}
+        </time>
+        {#each post.tags as tag (tag)}
+          <a
+            href={cmsPath(
+              `/${data.locale}/posts?tag=${encodeURIComponent(tag)}`
+            )}
+          >
+            {tag}
+          </a>
+        {/each}
+      </p>
     </header>
     {#if cover?.source}
       <figure class="post-cover">
@@ -78,40 +75,28 @@
 </SiteCollectionShell>
 
 <style>
-  .collection-heading h1 {
-    margin: 0.25rem 0 0.75rem;
-  }
-
-  .collection-heading time {
-    color: var(--cms-color-muted-text, #52605b);
-    font-size: 0.9rem;
-  }
-
-  .post-summary {
-    font-size: 1.15rem;
-  }
-
-  .post-tags {
+  .post-details {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.25rem 1.25rem;
+    margin: 1.4rem 0 0;
+    color: var(--cms-color-muted-text);
   }
 
-  .post-tag {
-    font-weight: 600;
+  .post-cover {
+    margin: 2.5rem 0 0;
   }
 
   .post-cover :global(img) {
-    border-radius: 0.5rem;
-    height: auto;
+    display: block;
     width: 100%;
+    height: auto;
   }
 
   .post-read-next {
-    border-top: 1px solid var(--cms-color-border, #d7ddd9);
     display: grid;
     gap: 0.25rem;
-    margin-top: 2rem;
-    padding-top: 1rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--cms-color-border);
   }
 </style>

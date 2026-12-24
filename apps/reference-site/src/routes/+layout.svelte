@@ -20,8 +20,8 @@
     top: 0.75rem;
     left: 0.75rem;
     padding: 0.65rem 0.9rem;
-    color: var(--cms-color-primary-contrast, #ffffff);
-    background: var(--cms-color-primary, #315f53);
+    color: var(--cms-color-primary-contrast, Canvas);
+    background: var(--cms-color-primary, CanvasText);
     transform: translateY(-160%);
   }
 

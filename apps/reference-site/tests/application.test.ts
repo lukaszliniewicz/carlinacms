@@ -58,7 +58,7 @@ describe('Northstar reference consumer', () => {
     expect(context.registry.hasModule('contact')).toBe(false);
   });
 
-  it('edits the label above the heading through the page-introduction surface', () => {
+  it('edits the line below the introduction through the page-introduction surface', () => {
     for (const kind of ['standard', 'feature-overview']) {
       const profile = northstarCmsRegistry.getPageEditorProfile('page', kind);
       expect(

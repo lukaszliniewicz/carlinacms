@@ -2,6 +2,7 @@ import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { defaultBrandProfileDefinition } from '@carlinacms/core/brand';
 import { defaultSiteSeoDefinition } from '@carlinacms/core/site-seo';
 import { createBaseThemeDefinition } from '@carlinacms/core/theme';
+import { createHuePalette } from '@carlinacms/core/theme-palette';
 
 export const northstarSiteDefinition = {
   id: 'northstar',
@@ -72,45 +73,7 @@ export const northstarSiteDefinition = {
       'typography.body-font',
       'shape.radius-medium'
     ],
-    defaults: {
-      'color.background': {
-        light: '#f3f1e8',
-        dark: '#102a2a'
-      },
-      'color.surface': {
-        light: '#fffdf6',
-        dark: '#183c3a'
-      },
-      'color.text': {
-        light: '#102a2a',
-        dark: '#f3f1e8'
-      },
-      'color.muted-text': {
-        light: '#536866',
-        dark: '#c8d0c6'
-      },
-      'color.border': {
-        light: '#c8d0c6',
-        dark: '#536866'
-      },
-      'color.primary': {
-        light: '#167b70',
-        dark: '#86ddd2'
-      },
-      'color.primary-contrast': {
-        light: '#ffffff',
-        dark: '#102a2a'
-      },
-      'color.accent': {
-        light: '#d8ff70',
-        dark: '#d8ff70'
-      },
-      'color.focus': {
-        light: '#167b70',
-        dark: '#86ddd2'
-      },
-      'shape.radius-medium': { shared: 1.25 }
-    }
+    defaults: createHuePalette(165)
   }),
   seo: defaultSiteSeoDefinition,
   agent: {

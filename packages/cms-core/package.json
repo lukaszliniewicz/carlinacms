@@ -56,6 +56,7 @@
     "./settings": "./src/settings.ts",
     "./site-definition": "./src/site-definition.ts",
     "./site-seo": "./src/site-seo.ts",
-    "./theme": "./src/theme.ts"
+    "./theme": "./src/theme.ts",
+    "./theme-palette": "./src/theme-palette.ts"
   }
 }

@@ -30,47 +30,32 @@
     display: grid;
     margin: 0;
     padding: 0;
-    border-top: 1px solid rgba(24, 49, 45, 0.2);
     list-style: none;
   }
 
   .language-list a {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1.1rem 0.25rem;
-    border-bottom: 1px solid rgba(24, 49, 45, 0.2);
+    gap: 0 1rem;
+    padding-block: 0.7rem;
     text-decoration: none;
   }
 
   .language-native {
-    font-family: var(
-      --cms-typography-heading-font,
-      Georgia,
-      'Times New Roman',
-      serif
-    );
-    font-size: clamp(1.75rem, 5vw, 2.6rem);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font-size: var(--text-title);
+    font-weight: var(--cms-typography-heading-weight);
+    line-height: 1.15;
   }
 
   .language-english {
-    color: var(--cms-color-primary, #315f53);
-    font-size: 0.85rem;
-    font-weight: 650;
+    color: var(--cms-color-muted-text);
   }
 
   .language-list a:hover .language-native,
   .language-list a:focus-visible .language-native {
     text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 0.3rem;
-  }
-
-  .language-list a:focus-visible {
-    outline: 2px solid var(--cms-color-primary, #315f53);
-    outline-offset: 2px;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
   }
 </style>

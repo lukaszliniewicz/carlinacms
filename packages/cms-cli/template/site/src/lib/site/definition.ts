@@ -2,6 +2,7 @@ import type { SiteDefinition } from '@carlinacms/core/site-definition';
 import { defaultBrandProfileDefinition } from '@carlinacms/core/brand';
 import { defaultSiteSeoDefinition } from '@carlinacms/core/site-seo';
 import { createBaseThemeDefinition } from '@carlinacms/core/theme';
+import { createHuePalette } from '@carlinacms/core/theme-palette';
 
 export const siteDefinition = {
   id: '__SITE_ID__',
@@ -59,45 +60,44 @@ export const siteDefinition = {
     siteId: '__SITE_ID__',
     include: [
       'color.background',
+      'color.surface',
       'color.text',
       'color.muted-text',
       'color.border',
       'color.primary',
       'color.primary-contrast',
       'color.accent',
+      'color.accent-contrast',
+      'color.focus',
       'color.danger',
       'typography.body-font',
-      'typography.heading-font'
+      'typography.heading-font',
+      'typography.base-size',
+      'typography.line-height',
+      'typography.heading-weight',
+      'typography.scale',
+      'shape.border-width',
+      'shape.radius-medium'
+    ],
+    fontStacks: [
+      {
+        id: 'source-sans',
+        label: 'Source Sans 3',
+        stack: '"Source Sans 3 Variable", ui-sans-serif, system-ui, sans-serif'
+      },
+      {
+        id: 'system-serif',
+        label: 'System serif',
+        stack: 'ui-serif, Georgia, "Times New Roman", serif'
+      }
     ],
     defaults: {
-      'color.background': {
-        light: '#f4f2e9',
-        dark: '#18312d'
-      },
-      'color.text': {
-        light: '#18312d',
-        dark: '#f9f7ef'
-      },
-      'color.muted-text': {
-        light: '#4d625e',
-        dark: '#b9c9c2'
-      },
-      'color.border': {
-        light: '#c6cfc6',
-        dark: '#4a645e'
-      },
-      'color.primary': {
-        light: '#315f53',
-        dark: '#a9c6a8'
-      },
-      'color.primary-contrast': {
-        light: '#ffffff',
-        dark: '#18312d'
-      },
-      'color.accent': {
-        light: '#a9c6a8',
-        dark: '#d7e7d2'
-      }
+      // One hue makes the whole palette, light and dark: 25 is red, 95 yellow,
+      // 145 green, 258 blue. Any colour can still be set on its own below it.
+      ...createHuePalette(258),
+      'typography.body-font': { shared: 'source-sans' },
+      'typography.heading-font': { shared: 'source-sans' },
+      'typography.base-size': { shared: 1.175 }
     }
   }),
   seo: defaultSiteSeoDefinition,

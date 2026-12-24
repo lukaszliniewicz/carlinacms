@@ -204,7 +204,6 @@
   }
 
   .inline-text-toolbar {
-    width: auto;
     flex-wrap: wrap;
   }
 }

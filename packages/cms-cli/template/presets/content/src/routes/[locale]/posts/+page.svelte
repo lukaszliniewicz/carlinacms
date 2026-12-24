@@ -39,20 +39,22 @@
         {const cover = $derived(post.values.cover as any)}
         <li>
           <article>
-            {#if cover?.source}
-              <ResponsiveImage
-                src={`/media/${cover.mediaId}`}
-                source={cover.source}
-                alt={cover.alt ?? ''}
-                width={640}
-                height={400}
-                sizes="(min-width: 960px) 20rem, 100vw"
-              />
-            {/if}
-            <div>
+            <div class="post-date">
               <time datetime={post.firstPublishedAt}>
                 {date(post.firstPublishedAt)}
               </time>
+              {#if cover?.source}
+                <ResponsiveImage
+                  src={`/media/${cover.mediaId}`}
+                  source={cover.source}
+                  alt={cover.alt ?? ''}
+                  width={640}
+                  height={400}
+                  sizes="(min-width: 832px) 20rem, 100vw"
+                />
+              {/if}
+            </div>
+            <div>
               <h2>
                 {#if post.href}
                   <a href={cmsPath(post.href)}>{post.title}</a>
@@ -82,38 +84,38 @@
 </SiteCollectionShell>
 
 <style>
-  .collection-heading h1 {
-    margin: 0 0 0.5rem;
+  .collection-heading p {
+    margin: 0.75rem 0 0;
   }
 
   .post-list {
     display: grid;
-    gap: 1.5rem;
+    gap: 2.25rem;
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
-  .post-list article {
+  .post-list article,
+  .post-date {
     display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    align-content: start;
+    gap: 0.75rem;
   }
 
   .post-list :global(img) {
-    border-radius: 0.5rem;
     display: block;
+    width: 100%;
     height: auto;
-    max-width: 100%;
   }
 
   .post-list time {
-    color: var(--cms-color-muted-text, #52605b);
-    font-size: 0.9rem;
+    color: var(--cms-color-muted-text);
   }
 
-  .post-list h2 {
-    margin: 0.25rem 0 0.5rem;
+  .post-list h2 + p {
+    max-width: 45rem;
+    margin: 0.4rem 0 0;
   }
 
   .post-tag {
@@ -126,13 +128,15 @@
   }
 
   .post-pages a[aria-current='page'] {
+    color: inherit;
     font-weight: 700;
     text-decoration: none;
   }
 
-  @media (max-width: 40rem) {
+  @media (min-width: 52rem) {
     .post-list article {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      column-gap: 3rem;
     }
   }
 </style>

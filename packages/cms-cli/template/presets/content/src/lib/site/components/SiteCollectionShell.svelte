@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { PageContent } from '@carlinacms/core/content-types';
-  import { brandMediaForDisplay } from '@carlinacms/core/brand';
   import SeoHead from '@carlinacms/sveltekit/components/SeoHead.svelte';
   import ThemeHead from '@carlinacms/sveltekit/components/ThemeHead.svelte';
   import { localizedPath } from '@carlinacms/sveltekit/seo';
+  import { headerBrand } from '../brand';
   import { siteDefinition } from '../definition';
   import SiteFooter from './SiteFooter.svelte';
   import SiteHeader from './SiteHeader.svelte';
@@ -22,24 +22,7 @@
 
   const variants = $derived([seo.page, ...seo.alternates]);
   const currentPath = $derived(localizedPath(seo.page));
-  const publicLogo = $derived(
-    brandMediaForDisplay(
-      data.presentation?.brand?.resolved?.media?.['public-logo'],
-      { width: 40, density: 3 }
-    )
-  );
-  const brand = $derived({
-    name:
-      data.presentation?.brand?.resolved?.organization?.name ??
-      siteDefinition.name,
-    logo: {
-      path: publicLogo?.path ?? siteDefinition.organization.logo.path,
-      width: publicLogo?.width ?? siteDefinition.organization.logo.width,
-      height: publicLogo?.height ?? siteDefinition.organization.logo.height,
-      alt: publicLogo?.alt ?? '',
-      decorative: publicLogo?.decorative ?? true
-    }
-  });
+  const brand = $derived(headerBrand(data.presentation));
 </script>
 
 <ThemeHead
@@ -65,6 +48,7 @@
   navigation={data.navigation}
   {variants}
   locales={data.locales}
+  homeLocales={data.homeLocales}
   {currentPath}
   {brand}
   themeStorageKey={data.presentation?.theme?.preference?.storageKey}
@@ -76,6 +60,8 @@
 
 <SiteFooter
   locale={data.locale}
+  messages={data.messages}
+  navigation={data.navigation}
   settings={data.settings}
   editorLink={!data.staticTier}
 />
@@ -83,9 +69,8 @@
 <style>
   .collection-main {
     display: grid;
+    align-content: start;
     gap: 2rem;
-    margin-inline: auto;
-    max-width: 72rem;
-    padding: 2rem 1rem 4rem;
+    padding-block: clamp(2.25rem, 6vw, 4.75rem) 4rem;
   }
 </style>

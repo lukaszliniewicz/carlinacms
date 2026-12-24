@@ -4,9 +4,7 @@
   "platformVersion": "0.15.2",
   "summary": "Booking resources, availability and reservations.",
   "rank": 30,
-  "requires": [
-    "crm"
-  ],
+  "requires": ["crm"],
   "dependencies": {
     "@carlinacms/module-booking": "0.15.2"
   },
@@ -64,9 +62,7 @@
       "from": "@carlinacms/module-booking/admin-screens"
     }
   ],
-  "schemaExports": [
-    "@carlinacms/module-booking/server/db-schema"
-  ],
+  "schemaExports": ["@carlinacms/module-booking/server/db-schema"],
   "contributions": [
     {
       "id": "data-subject-retention",
@@ -91,9 +87,7 @@
           "schemaVersion": 1,
           "mode": "site-history",
           "sourceJournal": "drizzle/meta/_journal.json",
-          "adoptedMigrations": [
-            "@carlinacms/integration-altcha:0001"
-          ]
+          "adoptedMigrations": ["@carlinacms/integration-altcha:0001"]
         }
       },
       "env": {
@@ -124,9 +118,7 @@
           "order": 10
         }
       ],
-      "schemaExports": [
-        "@carlinacms/integration-altcha/db-schema"
-      ],
+      "schemaExports": ["@carlinacms/integration-altcha/db-schema"],
       "contributions": [
         {
           "id": "altcha",

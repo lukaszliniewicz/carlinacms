@@ -73,15 +73,20 @@ async function expectToolbarBySelection(page: Page, when: string) {
         right: toolbarRect.right,
         bottom: toolbarRect.bottom
       },
-      selection: { x: range.x, y: range.y, right: range.right }
+      selection: { x: range.x, y: range.y, right: range.right },
+      viewport: document.documentElement.clientWidth
     };
   });
   expect(boxes, `toolbar and selection boxes ${when}`).not.toBeNull();
-  const { toolbar, selection } = boxes!;
+  const { toolbar, selection, viewport } = boxes!;
+  // Centred, or as near as the edge of the window allows.
+  const nearest = 8 + (toolbar.right - toolbar.x) / 2;
+  const centre = Math.min(
+    Math.max((selection.x + selection.right) / 2, nearest),
+    viewport - nearest
+  );
   expect(
-    Math.abs(
-      (toolbar.x + toolbar.right) / 2 - (selection.x + selection.right) / 2
-    ),
+    Math.abs((toolbar.x + toolbar.right) / 2 - centre),
     `toolbar centred on the selection ${when}`
   ).toBeLessThan(48);
   expect(
@@ -250,7 +255,11 @@ test.describe.serial('browser suite', () => {
         .getByRole('button', { name: /Paragraph/u })
         .first()
         .click();
-      await body.click();
+      // The text toolbar floats above the caret, over the block before it.
+      await body
+        .locator('> p')
+        .last()
+        .click({ position: { x: 5, y: 5 } });
       await page.keyboard.type(BODY_TEXT);
       await expect(body).toContainText(BODY_TEXT);
 
@@ -782,10 +791,18 @@ test.describe.serial('browser suite', () => {
       }
 
       // The focused text field's counter is a chip too: it must not cover
-      // the heading under the eyebrow it counts.
+      // the link under the line it counts. The hero clips a decoration that
+      // hangs over its edge, as a site's own design may.
       await page.goto('/en?edit=1');
+      await page.addStyleTag({
+        content:
+          ".hero::after{content:'';position:absolute;right:-8rem;width:16rem;height:1rem}"
+      });
       await page
-        .getByRole('textbox', { name: 'Label above the heading', exact: true })
+        .getByRole('textbox', {
+          name: 'Line below the introduction',
+          exact: true
+        })
         .click();
       const heroScroll = await page.locator('.hero').evaluate((element) => {
         const overflowing = element.scrollWidth > element.clientWidth;
@@ -806,15 +823,15 @@ test.describe.serial('browser suite', () => {
       await expect(counter).toBeVisible();
       const counterReport = await page.evaluate(() => {
         const counterElement = document.querySelector('.cms-edit-counter');
-        const heading = document.querySelector('h1');
-        if (!counterElement || !heading) return null;
+        const following = document.querySelector('.hero-cta');
+        if (!counterElement || !following) return null;
         const counterRect = counterElement.getBoundingClientRect();
-        const headingRect = heading.getBoundingClientRect();
+        const followingRect = following.getBoundingClientRect();
         const overlaps =
-          counterRect.x < headingRect.right - 1 &&
-          counterRect.right > headingRect.x + 1 &&
-          counterRect.y < headingRect.bottom - 1 &&
-          counterRect.bottom > headingRect.y + 1;
+          counterRect.x < followingRect.right - 1 &&
+          counterRect.right > followingRect.x + 1 &&
+          counterRect.y < followingRect.bottom - 1 &&
+          counterRect.bottom > followingRect.y + 1;
         let clipped = false;
         let ancestor = counterElement.parentElement;
         while (ancestor && ancestor !== document.body) {
@@ -837,18 +854,18 @@ test.describe.serial('browser suite', () => {
             right: counterRect.right,
             bottom: counterRect.bottom
           },
-          heading: {
-            x: headingRect.x,
-            y: headingRect.y,
-            right: headingRect.right,
-            bottom: headingRect.bottom
+          following: {
+            x: followingRect.x,
+            y: followingRect.y,
+            right: followingRect.right,
+            bottom: followingRect.bottom
           },
           overlaps,
           clipped
         };
       });
       console.log(`field counter: ${JSON.stringify(counterReport)}`);
-      expect(counterReport, 'counter and heading boxes').not.toBeNull();
+      expect(counterReport, 'counter and link boxes').not.toBeNull();
       expect(
         counterReport!.overlaps,
         'the counter covers no following text'
@@ -945,14 +962,8 @@ test.describe.serial('browser suite', () => {
             node = node.parentElement
           ) {
             // A background image paints above its element's colour and this
-            // check cannot measure it. The page's own glow is confined to the
-            // header corner, which the navigation test measures.
-            if (
-              node !== document.body &&
-              node !== document.documentElement &&
-              getComputedStyle(node).backgroundImage !== 'none'
-            )
-              return null;
+            // check cannot measure it.
+            if (getComputedStyle(node).backgroundImage !== 'none') return null;
             const layer = parse(getComputedStyle(node).backgroundColor);
             if (layer && layer.alpha > 0) layers.push(layer);
             if (layer && layer.alpha >= 1) break;
@@ -1123,8 +1134,8 @@ test.describe.serial('browser suite', () => {
           (response.request().postData() ?? '').includes(eyebrowText),
         { timeout: 30_000 }
       );
-      const eyebrow = page.locator('.hero .eyebrow').getByRole('textbox', {
-        name: 'Label above the heading',
+      const eyebrow = page.locator('.hero .hero-note').getByRole('textbox', {
+        name: 'Line below the introduction',
         exact: true
       });
       await eyebrow.click();
@@ -1136,7 +1147,7 @@ test.describe.serial('browser suite', () => {
       );
 
       await page.reload();
-      await expect(page.locator('.hero .eyebrow')).toContainText(eyebrowText);
+      await expect(page.locator('.hero .hero-note')).toContainText(eyebrowText);
     });
   });
 

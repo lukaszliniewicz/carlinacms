@@ -238,10 +238,10 @@ describe('presentation contracts', () => {
 
     expect(resolved.variables.light).toMatchObject({
       '--cms-color-background': '#ffffff',
-      '--cms-color-text': '#211f25',
+      '--cms-color-text': '#18202b',
       '--cms-typography-body-font':
         'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-      '--cms-shape-radius-medium': '0.75rem'
+      '--cms-shape-radius-medium': '0.2rem'
     });
     expect(resolved.cssText).toContain('@media (prefers-color-scheme:dark)');
     expect(resolved.cssText).toContain(

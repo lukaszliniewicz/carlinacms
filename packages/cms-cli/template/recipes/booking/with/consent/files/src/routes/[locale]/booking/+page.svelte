@@ -132,7 +132,6 @@
       {message(data.messageKeys.submitted)}
     </p>{/if}
   <header class="booking-header">
-    <p class="booking-kicker">{data.stage === 'offer' ? '01' : '02'}</p>
     <h1>
       {message(
         data.stage === 'offer'
@@ -320,7 +319,9 @@
     <section class="booking-review" aria-labelledby="booking-review-title">
       <div class="booking-review-heading">
         <div>
-          <p class="booking-kicker">{message(data.messageKeys.reviewStay)}</p>
+          <p class="booking-stay-label">
+            {message(data.messageKeys.reviewStay)}
+          </p>
           <h2 id="booking-review-title">
             {data.review.stay.arrival} <span>→</span>
             {data.review.stay.departure}
@@ -869,20 +870,17 @@
     --booking-muted: color-mix(in srgb, var(--booking-text) 66%, transparent);
     --booking-line: color-mix(in srgb, var(--booking-text) 20%, transparent);
     --booking-soft: color-mix(in srgb, var(--booking-text) 7%, transparent);
-    max-width: 74rem;
+    max-width: 72.5rem;
     margin: 0 auto;
-    padding: clamp(3rem, 8vw, 7rem) clamp(1.1rem, 4vw, 3rem) 7rem;
+    padding: clamp(2.25rem, 6vw, 4.75rem) clamp(1.125rem, 4vw, 3.5rem) 4rem;
     color: var(--booking-text);
   }
   .booking-header {
     max-width: 48rem;
-    margin-bottom: clamp(2.5rem, 7vw, 5rem);
+    margin-bottom: clamp(2rem, 4vw, 2.75rem);
   }
   .booking-header h1 {
     margin: 0 0 1rem;
-    font-size: clamp(2.8rem, 8vw, 6.8rem);
-    line-height: 0.92;
-    letter-spacing: -0.045em;
   }
   .booking-header > p:last-child {
     max-width: 42rem;
@@ -891,13 +889,9 @@
     font-size: clamp(1rem, 2vw, 1.2rem);
     line-height: 1.65;
   }
-  .booking-kicker {
-    margin: 0 0 0.8rem;
+  .booking-stay-label {
+    margin: 0 0 0.35rem;
     color: var(--booking-muted);
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
   }
   .booking-form {
     display: grid;
@@ -947,14 +941,7 @@
     grid-column: 1 / -1;
   }
   .booking-field label {
-    color: var(--booking-muted);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .booking-field label span {
-    text-transform: none;
+    font-weight: 600;
   }
   input,
   textarea,
@@ -968,7 +955,7 @@
     min-height: 3.25rem;
     padding: 0.75rem 0.85rem;
     border: 1px solid var(--booking-line);
-    border-radius: 0.25rem;
+    border-radius: var(--cms-shape-radius-medium, 0.2rem);
     background: var(--booking-surface);
     color: inherit;
   }
@@ -997,7 +984,7 @@
     min-height: 3.5rem;
     padding: 0.85rem 1.2rem;
     border: 1px solid var(--booking-text);
-    border-radius: 0;
+    border-radius: var(--cms-shape-radius-medium, 0.2rem);
     background: var(--booking-text);
     color: var(--booking-surface);
     cursor: pointer;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import SiteNotice from '#lib/site/components/SiteNotice.svelte';
 </script>
 
 <svelte:head>
@@ -8,10 +9,14 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<main id="main-content" class="auth-page">
-  <section class="auth-card">
-    <p class="eyebrow">Error {page.status}</p>
-    <h1>{page.error?.message ?? 'Something went wrong.'}</h1>
-    <p><a href={resolve('/')}>Return home</a></p>
-  </section>
-</main>
+<SiteNotice>
+  <h1>{page.error?.message ?? 'Something went wrong.'}</h1>
+  <p>Error {page.status}. <a href={resolve('/')}>Go to the home page</a></p>
+</SiteNotice>
+
+<style>
+  h1,
+  p {
+    margin: 0;
+  }
+</style>
