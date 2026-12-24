@@ -1,0 +1,226 @@
+/* Narrow viewports and forced colours, over everything above. */
+
+@media (max-width: 760px) {
+  body:has(.inline-editor-toolbar) {
+    padding-bottom: var(
+      --cms-editor-toolbar-mobile-clearance,
+      calc(var(--cms-editor-toolbar-space, 17rem) + 1rem)
+    );
+  }
+
+  .frontend-target-selector {
+    width: calc(100% - 2rem);
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .frontend-target-selector select {
+    width: 100%;
+  }
+
+  .regular-main.inline-edit-mode {
+    padding-inline: 1rem;
+  }
+
+  .inline-edit-mode > .page-hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+
+  .inline-edit-mode .page-hero-copy {
+    min-height: 24rem;
+    padding: clamp(1.5rem, 8vw, 2.75rem);
+  }
+
+  .inline-edit-mode .page-hero figure {
+    min-height: 20rem;
+  }
+
+  .inline-structured-editor > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .editor-heading,
+  .translation-workspace-heading,
+  .translation-body-heading,
+  .inline-editor-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .inline-editor-toolbar:has(.inline-editor-notice) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inline-editor-toolbar {
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    max-height: min(60dvh, 30rem);
+    overflow-y: auto;
+  }
+
+  .inline-editor-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .block-editor-toolbar {
+    align-items: flex-start;
+  }
+
+  .current-block-label {
+    max-width: 100%;
+  }
+
+  .block-format-actions {
+    flex-basis: 100%;
+  }
+
+  .toolbar-divider {
+    display: none;
+  }
+
+  .element-palette {
+    top: auto;
+    right: 0.5rem;
+    bottom: calc(
+      var(
+          --cms-editor-toolbar-mobile-clearance,
+          calc(var(--cms-editor-toolbar-space, 17rem) + 1rem)
+        ) +
+        0.25rem
+    );
+    left: 0.5rem;
+    width: auto;
+    max-height: min(66dvh, 38rem);
+    border-radius: var(--cms-editor-radius, 1rem) var(--cms-editor-radius, 1rem)
+      0 0;
+  }
+
+  .editor-dialog {
+    width: calc(100vw - 1rem);
+    height: calc(100dvh - 1rem);
+    border-radius: var(--cms-editor-radius-small, 0.65rem);
+  }
+
+  .editor-dialog-medium {
+    height: fit-content;
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .editor-dialog-medium .editor-dialog-card {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .editor-dialog-header,
+  .editor-dialog-body,
+  .editor-dialog-footer {
+    padding-inline: 0.85rem;
+  }
+
+  .media-picker-sources {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .media-picker-sources button {
+    justify-content: center;
+    padding-inline: 0.45rem;
+  }
+
+  .media-picker-grid,
+  .openverse-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .openverse-search > div,
+  .two-column-fields,
+  .figure-selection,
+  .gallery-selection-list li {
+    grid-template-columns: 1fr;
+  }
+
+  .openverse-search .button-primary {
+    width: 100%;
+  }
+
+  .gallery-selection-list img {
+    width: 100%;
+    max-height: 12rem;
+    aspect-ratio: 16 / 9;
+  }
+
+  .gallery-selection-list li > button {
+    justify-self: end;
+  }
+
+  .focal-stage,
+  .focal-stage img {
+    min-height: 15rem;
+    height: 15rem;
+  }
+
+  .focal-preview-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .translation-field-grid,
+  .translation-body-grid,
+  .translation-unit-columns,
+  .translation-page-controls,
+  .focal-coordinates,
+  .hero-layout-options {
+    grid-template-columns: 1fr;
+  }
+
+  .translation-source-value {
+    border-right: 0;
+    border-bottom: 1px solid var(--cms-admin-line);
+  }
+
+  .translation-column-labels {
+    display: none;
+  }
+
+  .translation-workspace-section > summary {
+    grid-template-columns: minmax(0, 1fr) 2.35rem;
+  }
+
+  .translation-section-summary-status {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 420px) {
+  .media-picker-grid,
+  .openverse-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inline-block-toolbar,
+  .inline-text-toolbar {
+    max-width: calc(100vw - 1rem);
+  }
+
+  .inline-text-toolbar {
+    width: auto;
+    flex-wrap: wrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .editor-dialog,
+  .block-editor-toolbar,
+  .full-editor-surface,
+  .media-picker-grid article,
+  .element-palette {
+    border: 1px solid CanvasText;
+  }
+
+  .selected-check,
+  .media-crop-trigger,
+  .focal-marker {
+    forced-color-adjust: none;
+  }
+}

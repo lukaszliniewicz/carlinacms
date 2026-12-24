@@ -453,7 +453,6 @@ h1 {
   font-size: 0.9rem;
 }
 
-.admin-page,
 .error-page {
   width: min(50rem, calc(100% - 2rem));
   min-height: 75vh;
@@ -461,7 +460,6 @@ h1 {
   padding-block: 5rem;
 }
 
-.admin-panel,
 .error-card {
   padding: clamp(1.5rem, 5vw, 3rem);
   border: 1px solid var(--line);
@@ -470,7 +468,6 @@ h1 {
   box-shadow: 0 1.5rem 4rem rgb(16 42 42 / 8%);
 }
 
-.admin-page h1,
 .error-card h1 {
   max-width: none;
   margin: 1.5rem 0 0.75rem;
@@ -521,51 +518,6 @@ h1 {
   color: var(--cms-color-danger, #9f2f22);
 }
 
-.auth-link {
-  display: inline-block;
-  margin: 1rem 0 0 0.75rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.consent-card {
-  display: grid;
-  gap: 1.5rem;
-}
-
-.scope-list {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.scope-list legend {
-  margin-bottom: 0.75rem;
-  font-weight: 760;
-}
-
-.scope-list label {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.8rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-}
-
-.scope-list small {
-  display: block;
-  margin-top: 0.25rem;
-  color: var(--muted);
-}
-
-.consent-actions {
-  display: flex;
-  gap: 0.75rem;
-}
-
 .button-secondary {
   min-height: 3rem;
   margin-top: 1.25rem;
@@ -576,29 +528,6 @@ h1 {
   background: transparent;
   font-weight: 720;
   cursor: pointer;
-}
-
-.page-list {
-  display: grid;
-  gap: 0.75rem;
-  margin: 2rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.page-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-}
-
-.status-pill {
-  color: var(--muted);
-  font-size: 0.82rem;
-  text-transform: capitalize;
 }
 
 @media (max-width: 760px) {

@@ -19,6 +19,7 @@ import {
   themePreferenceBootstrapScript,
   themePreferenceStorageKey
 } from '@carlinacms/sveltekit/theme-preference';
+import { stylesheet } from '../helpers/stylesheet';
 
 const source = (relative: string) =>
   readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
@@ -275,10 +276,10 @@ describe('shared administration presentation', () => {
   });
 
   it('uses the semantic palette and explicit overflow fallbacks', () => {
-    const adminCss = source(
+    const adminCss = stylesheet(
       'packages/cms-sveltekit/src/components/admin/admin-profile.css'
     );
-    const editorCss = source(
+    const editorCss = stylesheet(
       'packages/cms-sveltekit/src/components/admin/editor-profile.css'
     );
     const profileTokens = source(
@@ -301,8 +302,12 @@ describe('shared administration presentation', () => {
     expect(editorCss).toContain('.inline-publish');
     expect(adminCss).toContain("a[aria-current='page']");
     expect(editorCss).toContain('var(--cms-admin-accent-contrast)');
-    expect(adminCss).toContain("@import './profile-tokens.css';");
-    expect(editorCss).toContain("@import './profile-tokens.css';");
+    expect(
+      source('packages/cms-sveltekit/src/components/admin/admin-profile.css')
+    ).toContain("@import './profile-tokens.css';");
+    expect(
+      source('packages/cms-sveltekit/src/components/admin/editor-profile.css')
+    ).toContain("@import './profile-tokens.css';");
     expect(profileTokens).toContain(
       '--cms-admin-panel: var(--cms-color-surface, #ffffff)'
     );
@@ -312,7 +317,7 @@ describe('shared administration presentation', () => {
     const auth = source(
       'packages/cms-sveltekit/src/components/admin/AdminAuthShell.svelte'
     );
-    const css = source(
+    const css = stylesheet(
       'packages/cms-sveltekit/src/components/admin/admin-profile.css'
     );
     expect(() => compile(auth, { generate: 'server' })).not.toThrow();
@@ -409,13 +414,13 @@ describe('shared administration presentation', () => {
     const targetSelector = source(
       'packages/cms-sveltekit/src/components/TargetLocaleSelector.svelte'
     );
-    const adminCss = source(
+    const adminCss = stylesheet(
       'packages/cms-sveltekit/src/components/admin/admin-profile.css'
     );
     const regularPage = source(
       'packages/cms-sveltekit/src/components/RegularPage.svelte'
     );
-    const css = source(
+    const css = stylesheet(
       'packages/cms-sveltekit/src/components/admin/editor-profile.css'
     );
 

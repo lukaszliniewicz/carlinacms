@@ -1,0 +1,154 @@
+/* The palette of blocks an editor can add. */
+
+.element-palette {
+  position: fixed;
+  z-index: var(--cms-editor-palette-z, 150);
+  top: 1rem;
+  right: 1rem;
+  bottom: calc(
+    var(
+        --cms-editor-toolbar-clearance,
+        calc(var(--cms-editor-toolbar-space, 6.5rem) + 1rem)
+      ) +
+      0.5rem
+  );
+  display: grid;
+  width: min(28rem, calc(100vw - 2rem));
+  min-height: 0;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius, 1rem);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  box-shadow: var(--cms-admin-shadow);
+}
+
+.element-palette > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--cms-admin-line);
+}
+
+.element-palette h2,
+.element-palette h3,
+.element-palette p {
+  margin-block: 0;
+}
+
+.element-palette > header button,
+.element-palette-scopes button {
+  display: inline-grid;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+}
+
+.element-palette-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.75rem 1rem 0;
+}
+
+.element-palette-scopes button {
+  width: auto;
+  padding-inline: 0.7rem;
+  font-size: 0.76rem;
+  font-weight: 740;
+}
+
+.element-palette-scopes button.active {
+  border-color: var(--cms-admin-primary);
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+}
+
+.element-palette-help {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  color: var(--cms-admin-muted);
+  font-size: 0.76rem;
+}
+
+.element-palette-help svg {
+  width: 1rem;
+  flex: 0 0 1rem;
+}
+
+.element-palette-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1rem 1rem;
+}
+
+.element-palette-category {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.element-palette-category h3 {
+  color: var(--cms-admin-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.element-palette-grid {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.element-palette-grid > button {
+  display: grid;
+  min-width: 0;
+  min-height: 4rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  grid-template-columns: 1.25rem 1.25rem minmax(0, 1fr) 1.25rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.element-palette-grid > button:hover,
+.element-palette-grid > button:focus-visible {
+  border-color: var(--cms-admin-link);
+  background: var(--cms-admin-selected);
+}
+
+.element-palette-grid > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.element-palette-grid > button > span {
+  display: grid;
+  min-width: 0;
+}
+
+.element-palette-grid small {
+  color: var(--cms-admin-muted);
+  line-height: 1.35;
+}
+
+.element-palette-drag {
+  color: var(--cms-admin-muted);
+}

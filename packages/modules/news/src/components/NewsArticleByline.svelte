@@ -77,11 +77,12 @@
   .article-byline {
     margin: 0 0 2.25rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid rgb(0 51 153 / 14%);
+    border-bottom: 1px solid
+      color-mix(in srgb, var(--cms-color-primary, #003399) 14%, transparent);
   }
   .article-publication {
     margin: 0;
-    color: rgb(7 22 51 / 62%);
+    color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
     font-size: 0.9rem;
     font-weight: 700;
     letter-spacing: 0.035em;

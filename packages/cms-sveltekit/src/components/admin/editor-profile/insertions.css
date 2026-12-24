@@ -1,0 +1,172 @@
+/* Forms for diagrams, figures, galleries and Word imports. */
+
+.mermaid-editor-preview {
+  display: grid;
+  min-height: 12rem;
+  max-height: 30rem;
+  overflow: auto;
+  place-items: center;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius-small, 0.65rem);
+  background: var(--cms-admin-panel);
+  color: var(--cms-admin-ink);
+  --cms-diagram-background: var(--cms-admin-panel);
+  --cms-diagram-surface: var(--cms-admin-subtle);
+  --cms-diagram-surface-alt: var(--cms-admin-subtle);
+  --cms-diagram-border: var(--cms-admin-line);
+  --cms-diagram-line: var(--cms-admin-muted);
+  --cms-diagram-text: var(--cms-admin-ink);
+  --cms-diagram-accent: var(--cms-admin-link);
+}
+
+.mermaid-editor-preview-svg,
+.mermaid-editor-preview-svg svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+.mermaid-editor-preview > p {
+  max-width: 34rem;
+  margin: 0;
+  text-align: center;
+}
+
+.figure-selection {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(10rem, 0.55fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.figure-selection > img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--cms-editor-radius-small, 0.65rem);
+}
+
+.figure-selection > div {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gallery-selection-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery-selection-list li {
+  display: grid;
+  min-width: 0;
+  align-items: end;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1fr) 2.75rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius-small, 0.65rem);
+}
+
+.gallery-selection-list img {
+  width: 6rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.gallery-selection-list li > button {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  color: var(--cms-admin-danger);
+  background: var(--cms-admin-panel);
+}
+
+.docx-file-picker {
+  position: relative;
+  display: flex;
+  min-height: 8rem;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px dashed var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius-small, 0.65rem);
+  background: var(--cms-admin-subtle);
+  cursor: pointer;
+}
+
+.docx-file-picker > span {
+  display: grid;
+}
+
+.docx-file-picker small {
+  color: var(--cms-admin-muted);
+  line-height: 1.45;
+}
+
+.docx-file-picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.docx-import-preview {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius-small, 0.65rem);
+}
+
+.docx-import-preview h3 {
+  margin: 0;
+}
+
+.docx-import-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.docx-import-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--cms-admin-line);
+  background: var(--cms-admin-subtle);
+  font-size: 0.76rem;
+}
+
+.docx-import-warnings {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  color: var(--cms-admin-warning);
+}
+
+.docx-import-warnings ul {
+  margin-bottom: 0;
+}
+
+.focal-coordinates,
+.hero-layout-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.hero-layout-options label,
+.check-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}

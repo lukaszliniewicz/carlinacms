@@ -1,0 +1,226 @@
+/* Brand, theme, search engine and revision screens. */
+
+.presentation-form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.dashboard-foundation-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.dashboard-foundation-grid article {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.dashboard-foundation-grid span,
+.dashboard-foundation-grid p {
+  color: var(--cms-admin-muted);
+}
+
+.dashboard-foundation-grid p {
+  margin: 0;
+}
+
+.dashboard-foundation-grid > article > a {
+  margin-top: auto;
+}
+
+.three-column-fields,
+.theme-previews,
+.theme-token-grid,
+.seo-locale-grid,
+.brand-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.three-column-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.brand-role-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.brand-role-card > header,
+.seo-locale-grid article > header,
+.revision-list article {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.brand-role-card h3,
+.brand-role-card p,
+.seo-locale-grid h3 {
+  margin-top: 0;
+}
+
+.brand-media-preview {
+  display: grid;
+  min-height: 9rem;
+  place-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background:
+    linear-gradient(45deg, var(--cms-admin-subtle) 25%, transparent 25%) 0 0 /
+      1rem 1rem,
+    linear-gradient(-45deg, var(--cms-admin-subtle) 25%, transparent 25%) 0 0 /
+      1rem 1rem,
+    linear-gradient(45deg, transparent 75%, var(--cms-admin-subtle) 75%) 0 0 /
+      1rem 1rem,
+    linear-gradient(-45deg, transparent 75%, var(--cms-admin-subtle) 75%) 0 0 /
+      1rem 1rem,
+    var(--cms-admin-panel);
+}
+
+.brand-media-preview img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 7rem;
+  object-fit: contain;
+}
+
+.localized-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.theme-preview {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: var(--cms-shape-border-width, 1px) solid
+    var(--cms-color-border, #d9d4de);
+  border-radius: var(--cms-shape-radius-medium, 0.75rem);
+  color: var(--cms-color-text, #211f25);
+  background: var(--cms-color-background, #fff);
+  font-family: var(--cms-typography-body-font, system-ui, sans-serif);
+}
+
+.theme-preview h3 {
+  color: var(--cms-color-text, #211f25);
+  font-family: var(--cms-typography-heading-font, inherit);
+}
+
+.theme-preview p {
+  color: var(--cms-color-muted-text, #625d69);
+}
+
+.theme-preview button {
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-radius: var(--cms-shape-radius-small, 0.35rem);
+  color: var(--cms-color-primary-contrast, #fff);
+  background: var(--cms-color-primary, #51406b);
+}
+
+.theme-token {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+}
+
+.theme-token legend {
+  padding: 0 0.35rem;
+  font-weight: 780;
+}
+
+.theme-token > p {
+  min-height: 2.5rem;
+  color: var(--cms-admin-muted);
+}
+
+.colour-input {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.colour-input input {
+  width: 4rem;
+  min-height: 2.7rem;
+  padding: 0.2rem;
+}
+
+.revision-list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.revision-list article {
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.revision-list p {
+  margin: 0.2rem 0 0;
+  color: var(--cms-admin-muted);
+}
+
+.seo-status-panel dl {
+  display: grid;
+  gap: 0;
+}
+
+.seo-status-panel dl > div {
+  display: grid;
+  grid-template-columns: minmax(9rem, 0.35fr) 1fr;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--cms-admin-line);
+}
+
+.seo-status-panel dt {
+  font-weight: 750;
+}
+
+.seo-status-panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.seo-status-panel a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.seo-status-panel svg {
+  width: 1rem;
+}
+
+.sticky-form-actions {
+  position: sticky;
+  z-index: 3;
+  bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+  box-shadow: var(--cms-admin-shadow);
+  backdrop-filter: blur(10px);
+}

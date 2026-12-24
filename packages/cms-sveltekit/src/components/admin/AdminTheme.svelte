@@ -2,6 +2,7 @@
   import { enhanceForm } from '../../forms';
   import { RotateCcw, Save } from '@lucide/svelte';
   import { untrack } from 'svelte';
+  import { colorContrastRatio } from '@carlinacms/core/theme';
   import type { InterfaceTextKey } from '@carlinacms/sveltekit/i18n/interface-text';
   import {
     serverCode,
@@ -144,6 +145,20 @@
         const option = token.options.find((item: any) => item.id === raw);
         if (option) values.push(`${token.cssVariable}:${option.stack}`);
       }
+    }
+    // A theme may declare its primary colour without the text colour that goes
+    // on it. The example button then takes whichever of black and white reads.
+    const primary = payload.values['color.primary']?.[mode];
+    if (
+      /^#[0-9a-f]{6}$/i.test(primary ?? '') &&
+      !payload.values['color.primary-contrast']
+    ) {
+      const readable =
+        colorContrastRatio('#ffffff', primary) >=
+        colorContrastRatio('#111111', primary)
+          ? '#ffffff'
+          : '#111111';
+      values.push(`--cms-color-primary-contrast:${readable}`);
     }
     return values.join(';');
   };

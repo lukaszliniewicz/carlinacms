@@ -202,13 +202,13 @@
   .news-frontend-editor {
     max-width: 82rem;
     margin: 0 auto 2.5rem;
-    color: #071633;
+    color: var(--cms-admin-ink, #071633);
   }
   .news-editor-summary,
   .news-create-form {
-    background: #fff;
-    border: 1px solid rgb(0 51 153 / 18%);
-    box-shadow: 0 1rem 3rem rgb(7 22 51 / 8%);
+    background: var(--cms-admin-panel, #ffffff);
+    border: 1px solid var(--cms-admin-line, #aeb9ca);
+    box-shadow: var(--cms-admin-shadow, 0 1rem 3rem rgb(7 22 51 / 8%));
   }
   .news-editor-summary {
     display: flex;
@@ -223,14 +223,14 @@
     gap: 0.8rem;
   }
   .news-editor-summary > div :global(svg) {
-    color: var(--cms-accent, #3159a6);
+    color: var(--cms-admin-link, var(--cms-accent, #3159a6));
   }
   .news-editor-summary span {
     display: grid;
     gap: 0.1rem;
   }
   .news-editor-summary small {
-    color: rgb(7 22 51 / 62%);
+    color: var(--cms-admin-muted, rgb(7 22 51 / 62%));
   }
   .news-create-form {
     display: grid;
@@ -240,7 +240,7 @@
   }
   .news-create-form h2 {
     margin: 0;
-    font-family: var(--font-heading);
+    font-family: var(--cms-admin-heading-font, var(--font-heading, inherit));
     font-size: clamp(1.5rem, 3vw, 2.2rem);
   }
   .news-create-form p {
@@ -257,18 +257,18 @@
   .slug-field {
     display: flex;
     align-items: stretch;
-    border: 1px solid #aeb9ca;
-    background: #f5f7fb;
+    border: 1px solid var(--cms-admin-line, #aeb9ca);
+    background: var(--cms-admin-subtle, #f5f7fb);
   }
   .slug-field:focus-within {
-    outline: 2px solid var(--cms-accent, #3159a6);
+    outline: 2px solid var(--cms-admin-link, var(--cms-accent, #3159a6));
     outline-offset: 2px;
   }
   .slug-field span {
     display: flex;
     align-items: center;
     padding: 0 0.7rem;
-    color: rgb(7 22 51 / 62%);
+    color: var(--cms-admin-muted, rgb(7 22 51 / 62%));
     font-size: 0.86rem;
     white-space: nowrap;
   }
@@ -284,7 +284,7 @@
     gap: 1rem;
   }
   .news-publish-help {
-    color: rgb(7 22 51 / 62%);
+    color: var(--cms-admin-muted, rgb(7 22 51 / 62%));
     font-size: 0.88rem;
   }
   @media (max-width: 720px) {

@@ -96,7 +96,7 @@
     line-height: 1.5;
   }
   a {
-    color: var(--cms-color-link, currentColor);
+    color: inherit;
     font-weight: 700;
   }
   a:focus-visible {

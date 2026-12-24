@@ -64,6 +64,7 @@ export const northstarSiteDefinition = {
       'color.muted-text',
       'color.border',
       'color.primary',
+      'color.primary-contrast',
       'color.accent',
       'color.accent-contrast',
       'color.focus',
@@ -95,6 +96,10 @@ export const northstarSiteDefinition = {
       'color.primary': {
         light: '#167b70',
         dark: '#86ddd2'
+      },
+      'color.primary-contrast': {
+        light: '#ffffff',
+        dark: '#102a2a'
       },
       'color.accent': {
         light: '#d8ff70',
