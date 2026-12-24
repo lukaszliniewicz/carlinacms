@@ -1,16 +1,6 @@
 /* Narrow viewports and forced colours, over everything above. */
 
 @media (max-width: 760px) {
-  .frontend-target-selector {
-    width: calc(100% - 2rem);
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .frontend-target-selector select {
-    width: 100%;
-  }
-
   .inline-structured-editor > header {
     align-items: flex-start;
     flex-direction: column;
