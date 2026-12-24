@@ -73,15 +73,20 @@ async function expectToolbarBySelection(page: Page, when: string) {
         right: toolbarRect.right,
         bottom: toolbarRect.bottom
       },
-      selection: { x: range.x, y: range.y, right: range.right }
+      selection: { x: range.x, y: range.y, right: range.right },
+      viewport: document.documentElement.clientWidth
     };
   });
   expect(boxes, `toolbar and selection boxes ${when}`).not.toBeNull();
-  const { toolbar, selection } = boxes!;
+  const { toolbar, selection, viewport } = boxes!;
+  // Centred, or as near as the edge of the window allows.
+  const nearest = 8 + (toolbar.right - toolbar.x) / 2;
+  const centre = Math.min(
+    Math.max((selection.x + selection.right) / 2, nearest),
+    viewport - nearest
+  );
   expect(
-    Math.abs(
-      (toolbar.x + toolbar.right) / 2 - (selection.x + selection.right) / 2
-    ),
+    Math.abs((toolbar.x + toolbar.right) / 2 - centre),
     `toolbar centred on the selection ${when}`
   ).toBeLessThan(48);
   expect(

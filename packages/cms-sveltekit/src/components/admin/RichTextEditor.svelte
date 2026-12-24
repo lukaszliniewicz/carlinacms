@@ -1305,9 +1305,11 @@
     textFormattingAvailable = textSelection;
     if (!textSelection) textMoreOpen = false;
     const viewportWidth = document.documentElement.clientWidth;
+    // An estimate until the toolbar is there to be measured.
     const toolbarWidth = Math.min(
       Math.max(0, viewportWidth - 16),
-      textSelection ? (translation ? 356 : 544) : 120
+      textToolbarElement?.getBoundingClientRect().width ||
+        (textSelection ? (translation ? 356 : 544) : 120)
     );
     const desiredLeft = (start.left + end.right) / 2;
     rememberedTextSelection =
@@ -1342,6 +1344,10 @@
         )
       )
     };
+    if (!textToolbarElement)
+      void tick().then(() => {
+        if (textToolbarElement) positionTextToolbar();
+      });
   };
   const positionBlockToolbar = (index: number) => {
     if (!inline || !editorSurface || !mount) return;
