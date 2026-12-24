@@ -17,6 +17,7 @@
   navigation={data.navigation}
   variants={data.variants}
   locales={data.locales}
+  homeLocales={data.homeLocales}
   {currentPath}
   {brand}
   themeStorageKey={data.presentation?.theme?.preference?.storageKey}

@@ -1302,14 +1302,15 @@
     const end = view.state.selection.empty
       ? start
       : view.coordsAtPos(selected.to, -1);
+    // Its width is known once it is drawn with the buttons it is about to have.
+    const redrawn =
+      !textToolbarElement || textFormattingAvailable !== textSelection;
     textFormattingAvailable = textSelection;
     if (!textSelection) textMoreOpen = false;
     const viewportWidth = document.documentElement.clientWidth;
-    // An estimate until the toolbar is there to be measured.
     const toolbarWidth = Math.min(
       Math.max(0, viewportWidth - 16),
-      textToolbarElement?.getBoundingClientRect().width ||
-        (textSelection ? (translation ? 356 : 544) : 120)
+      textToolbarElement?.getBoundingClientRect().width ?? 0
     );
     const desiredLeft = (start.left + end.right) / 2;
     rememberedTextSelection =
@@ -1344,7 +1345,7 @@
         )
       )
     };
-    if (!textToolbarElement)
+    if (redrawn)
       void tick().then(() => {
         if (textToolbarElement) positionTextToolbar();
       });

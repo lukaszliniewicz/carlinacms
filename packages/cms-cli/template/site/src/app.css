@@ -206,7 +206,12 @@ a:hover {
 
 @media (min-width: 52rem) {
   .hero-pictured::before {
-    background: linear-gradient(to right, var(--shade) 60%, transparent);
+    /* Dense past the end of the longest line, 36rem and the margin. */
+    background: linear-gradient(
+      to right,
+      var(--shade) max(60%, 42rem),
+      transparent
+    );
   }
 
   .hero-pictured .hero-copy > * {

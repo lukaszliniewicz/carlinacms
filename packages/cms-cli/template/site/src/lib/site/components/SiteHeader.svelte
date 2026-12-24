@@ -21,6 +21,7 @@
     navigation,
     variants = [],
     locales = [],
+    homeLocales = [],
     currentPath,
     brand,
     themeStorageKey,
@@ -32,6 +33,8 @@
     navigation: NavItem[];
     variants?: CorePageContent<string>[];
     locales?: Pick<SiteLocale, 'code' | 'nativeName' | 'status'>[];
+    /** The languages with a published home page. */
+    homeLocales?: string[];
     currentPath: string;
     themeStorageKey?: string;
     brand: HeaderBrand;
@@ -41,20 +44,23 @@
     navigation.filter((item) => item.area === 'primary')
   );
   // The translation of this page in each other active language, else that
-  // language's home page.
+  // language's home page. A language with neither has nothing to open yet.
   const languages = $derived(
     locales
       .filter(
         (candidate) =>
           candidate.code !== locale && candidate.status === 'active'
       )
-      .map(({ code, nativeName }) => {
+      .flatMap(({ code, nativeName }) => {
         const variant = variants.find((page) => page.locale === code);
-        return {
-          code,
-          nativeName,
-          path: variant ? localizedPath(variant) : `/${code}`
-        };
+        if (!variant && !homeLocales.includes(code)) return [];
+        return [
+          {
+            code,
+            nativeName,
+            path: variant ? localizedPath(variant) : `/${code}`
+          }
+        ];
       })
   );
 </script>
