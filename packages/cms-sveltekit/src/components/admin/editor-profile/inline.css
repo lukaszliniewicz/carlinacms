@@ -1,0 +1,193 @@
+/* Editing in place: headings, field buttons and the floating toolbar. */
+
+.inline-edit-region {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+  border: 2px solid transparent;
+}
+
+.inline-edit-region:hover,
+.inline-edit-region:focus-within,
+.inline-edit-active {
+  border-color: var(--cms-admin-link);
+}
+
+.inline-edit-trigger {
+  position: absolute;
+  z-index: 5;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: 999px;
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.inline-heading-input,
+.inline-introduction-input {
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid var(--cms-admin-link);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+}
+
+.inline-heading-input {
+  font-size: inherit;
+  font-weight: 760;
+}
+
+.inline-editor-toolbar {
+  position: fixed;
+  z-index: var(--cms-editor-toolbar-z, 140);
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  width: min(70rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: 0.8rem;
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  box-shadow: var(--cms-admin-shadow);
+}
+
+.inline-editor-toolbar button,
+.inline-editor-toolbar a {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--cms-admin-link);
+  border-radius: 0.45rem;
+  color: var(--cms-admin-link);
+  background: var(--cms-admin-panel);
+  font: inherit;
+  font-weight: 720;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* A notice takes a row above the controls, which keep their own layout. */
+.inline-editor-toolbar:has(.inline-editor-notice) {
+  display: grid;
+  grid-template-columns: fit-content(14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.inline-editor-notice {
+  grid-column: 1 / -1;
+}
+
+.inline-editor-toolbar .inline-editor-notice .draft-conflict {
+  margin: 0;
+}
+
+/* Compact, so the page and the field an issue names stay in view. */
+.inline-editor-toolbar .inline-editor-notice .editor-issues {
+  max-height: min(25vh, 9rem);
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  overflow: auto;
+  font-size: 0.88rem;
+}
+
+.inline-editor-toolbar .inline-editor-notice .editor-issues h2 {
+  font-size: inherit;
+}
+
+.inline-editor-toolbar .inline-editor-notice .editor-issues ul {
+  margin-top: 0.25rem;
+}
+
+.inline-editor-notice .editor-issues + .editor-issues {
+  margin-top: 0.5rem;
+}
+
+.inline-field-issues {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.65rem;
+  border-left: 4px solid var(--cms-admin-danger);
+  border-radius: var(--cms-admin-radius-small);
+  background: var(--cms-admin-panel);
+  color: var(--cms-admin-danger);
+  font: 650 0.85rem / 1.35 var(--cms-admin-font);
+}
+
+.inline-field-issues p {
+  margin: 0;
+}
+
+.inline-editor-state {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.inline-editor-state span,
+.inline-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.inline-editor-state span {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+}
+
+.inline-editor-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.inline-editor-toolbar .inline-editor-retry,
+.inline-editor-toolbar .inline-editor-history {
+  justify-self: start;
+  min-height: 0;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.inline-editor-toolbar button:hover,
+.inline-editor-toolbar button:focus-visible,
+.inline-editor-toolbar a:hover,
+.inline-editor-toolbar a:focus-visible,
+.inline-editor-toolbar .translation-view-active {
+  border-color: var(--cms-admin-accent);
+  color: var(--cms-admin-accent-contrast);
+  background: var(--cms-admin-accent);
+}
+
+.inline-editor-toolbar .inline-publish {
+  border-color: var(--cms-admin-primary);
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+}
+
+.inline-editor-toolbar .inline-publish:hover,
+.inline-editor-toolbar .inline-publish:focus-visible {
+  border-color: var(--cms-admin-accent);
+  color: var(--cms-admin-accent-contrast);
+  background: var(--cms-admin-accent);
+}
+
+.inline-editor-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}

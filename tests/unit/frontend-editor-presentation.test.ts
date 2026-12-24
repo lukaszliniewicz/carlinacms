@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
+import { stylesheet } from '../helpers/stylesheet';
 
 const source = (relative: string) =>
   readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
@@ -38,7 +39,7 @@ describe('frontend editor presentation contract', () => {
   });
 
   it('styles the current rich-text and media-picker DOM contract', () => {
-    const css = source(
+    const css = stylesheet(
       'packages/cms-sveltekit/src/components/admin/editor-profile.css'
     );
 

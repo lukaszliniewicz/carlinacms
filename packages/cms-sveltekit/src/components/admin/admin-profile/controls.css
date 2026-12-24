@@ -1,0 +1,199 @@
+/* Headings, sections, fields and buttons. */
+
+.admin-page-heading,
+.section-title,
+.paired-actions,
+.config-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.admin-page-heading {
+  align-items: flex-end;
+  margin-bottom: 2.25rem;
+}
+
+.admin-page-heading h1 {
+  margin: 0;
+  font-family: var(--cms-admin-heading-font);
+  font-size: clamp(2.2rem, 4vw, 3.75rem);
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.admin-page-heading p:not(.eyebrow),
+.section-title p {
+  max-width: 48rem;
+  color: var(--cms-admin-muted);
+}
+
+.eyebrow {
+  margin: 0 0 0.65rem;
+  color: var(--cms-admin-link);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.admin-section {
+  margin-top: 2.5rem;
+}
+
+.section-title {
+  margin-bottom: 1rem;
+}
+
+.section-title h2,
+.section-title h3,
+.editor-panel h2,
+.editor-panel h3 {
+  margin: 0;
+  font-family: var(--cms-admin-heading-font);
+}
+
+.editor-panel {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.field label,
+.field-label,
+.redirect-form label,
+.redirect-list label,
+.page-link-suggestion {
+  font-size: 0.8rem;
+  font-weight: 720;
+}
+
+.editor-panel input:not([type='checkbox'], [type='radio']),
+.editor-panel textarea,
+.editor-panel select,
+.auth-form input:not([type='checkbox'], [type='radio']),
+.auth-form textarea,
+.auth-form select,
+.redirect-form input,
+.redirect-form select,
+.redirect-list input,
+.redirect-list select,
+.page-link-suggestion select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-admin-radius) * 0.65);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+}
+
+.editor-panel input:is([type='checkbox'], [type='radio']) {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--cms-admin-primary);
+}
+
+.field-help,
+.form-status,
+.empty-state {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+}
+
+.field-issues {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--cms-admin-danger);
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.field-issues p {
+  margin: 0;
+}
+
+.field:has(> .field-issues) {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--cms-admin-danger);
+}
+
+.editor-panel :is(input, textarea, select)[aria-invalid='true'] {
+  border-color: var(--cms-admin-danger);
+}
+
+.button-primary,
+.button-secondary,
+.button-danger,
+.text-button,
+.navigation-save,
+.navigation-item-actions button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--cms-admin-radius) * 0.7);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 740;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-primary {
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+}
+
+.button-secondary {
+  border-color: var(--cms-admin-link);
+  color: var(--cms-admin-link);
+  background: var(--cms-admin-panel);
+}
+
+.button-danger {
+  border-color: var(--cms-admin-danger);
+  color: var(--cms-admin-danger);
+  background: var(--cms-admin-danger-surface);
+}
+
+.text-button {
+  color: var(--cms-admin-link);
+  background: transparent;
+}
+
+.button-primary:hover,
+.button-primary:focus-visible,
+.button-secondary:hover,
+.button-secondary:focus-visible,
+.button-danger:hover,
+.button-danger:focus-visible {
+  border-color: var(--cms-admin-accent);
+  color: var(--cms-admin-accent-contrast);
+  background: var(--cms-admin-accent);
+}
+
+.button-primary:disabled,
+.button-secondary:disabled,
+.button-danger:disabled,
+.cms-theme-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.button-primary svg,
+.button-secondary svg {
+  width: 1rem;
+}

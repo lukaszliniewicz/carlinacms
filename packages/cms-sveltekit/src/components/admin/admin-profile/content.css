@@ -1,0 +1,267 @@
+/* The dashboard, pages, menus and redirects. */
+
+.warning-summary,
+.error-summary,
+.app-password-reveal {
+  margin: 1rem 0;
+  padding: 1rem;
+  border-left: 5px solid var(--cms-admin-accent);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-warning-surface);
+}
+
+.error-summary {
+  border-left-color: var(--cms-admin-danger);
+  background: var(--cms-admin-danger-surface);
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-stats article {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  border-top: 5px solid var(--cms-admin-primary);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.dashboard-stats strong {
+  font-size: 1.7rem;
+}
+
+.dashboard-stats span {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+}
+
+.system-healthy {
+  color: var(--cms-admin-success);
+}
+
+.system-degraded,
+.system-unavailable {
+  color: var(--cms-admin-danger);
+}
+
+.admin-page-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.admin-page-grid article {
+  display: flex;
+  min-height: 13rem;
+  flex-direction: column;
+  padding: 1.2rem;
+  border-top: 5px solid var(--cms-admin-primary);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.admin-page-grid h3 {
+  margin: 1rem 0 0.3rem;
+}
+
+.admin-page-grid p {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+}
+
+.admin-page-grid .paired-actions {
+  align-items: flex-start;
+  margin-top: auto;
+}
+
+.paired-actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.paired-actions a {
+  color: var(--cms-admin-link);
+  /* The semantic colour alone misses AA on the tinted panels it sits on;
+     drawn toward the ink, which the theme guards for contrast, it keeps
+     its hue and clears AA on panel and subtle alike. */
+  color: color-mix(in srgb, var(--cms-admin-link) 65%, var(--cms-admin-ink));
+  font-weight: 720;
+}
+
+.unpublish-page-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.status-pill,
+.review-dot,
+.language-chip,
+.translation-pill {
+  display: inline-flex;
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+  color: var(--cms-admin-link);
+  /* Small pill text on a tinted surface: the bare semantic colour misses
+     AA there. Mixing it toward the guarded ink keeps the hue and clears
+     AA on the tint in both colour modes. */
+  color: color-mix(in srgb, var(--cms-admin-link) 65%, var(--cms-admin-ink));
+  background: var(--cms-admin-selected);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.review-dot,
+.translation-needs_review,
+.translation-outdated {
+  color: var(--cms-admin-warning);
+  color: color-mix(in srgb, var(--cms-admin-warning) 65%, var(--cms-admin-ink));
+  background: var(--cms-admin-warning-surface);
+}
+
+.translation-current,
+.status-published {
+  color: var(--cms-admin-success);
+  color: color-mix(in srgb, var(--cms-admin-success) 65%, var(--cms-admin-ink));
+  background: var(--cms-admin-success-surface);
+}
+
+.source-page-create {
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(18rem, 2fr) auto;
+  align-items: end;
+  gap: 1rem;
+}
+
+.source-page-create .field {
+  margin: 0;
+}
+
+.bilingual-page-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.bilingual-page-list > article,
+.navigation-translation-group {
+  overflow: hidden;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.bilingual-page-pair,
+.navigation-translation-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bilingual-page-pair > section,
+.navigation-language {
+  min-width: 0;
+  padding: 1.2rem;
+}
+
+.bilingual-page-pair > section + section,
+.navigation-language + .navigation-language {
+  border-left: 1px solid var(--cms-admin-line);
+  background: var(--cms-admin-subtle);
+}
+
+.translation-create-form,
+.navigation-add-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.navigation-manager,
+.navigation-area,
+.redirect-list,
+.api-key-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.navigation-language h3 {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.navigation-item-form {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 1.4fr) auto;
+  align-items: end;
+  gap: 0.7rem;
+}
+
+.navigation-item-form .field {
+  margin: 0;
+}
+
+.navigation-save,
+.navigation-item-actions button {
+  width: 44px;
+  padding: 0;
+  color: var(--cms-admin-link);
+  background: var(--cms-admin-panel);
+  border-color: var(--cms-admin-line);
+}
+
+.navigation-item-actions {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+.navigation-item-actions form {
+  margin: 0;
+}
+
+.navigation-item-actions .danger-icon {
+  color: var(--cms-admin-danger);
+}
+
+.page-link-suggestion {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.redirect-form,
+.redirect-list form {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 1fr) auto auto auto;
+  align-items: end;
+  gap: 0.8rem;
+}
+
+.redirect-form label,
+.redirect-list label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.redirect-list form {
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.redirect-list form.inactive {
+  opacity: 0.62;
+}
+
+.two-column-fields,
+.api-key-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}

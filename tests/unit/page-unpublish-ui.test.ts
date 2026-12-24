@@ -60,6 +60,7 @@ import {
   createAdminPageEditorActions,
   createAdminRevisionActions
 } from '@carlinacms/sveltekit/server/admin/pages';
+import { stylesheet } from '../helpers/stylesheet';
 
 const source = (relative: string) =>
   readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
@@ -284,7 +285,7 @@ describe('normal-page unpublish administration', () => {
     const editor = source(
       'packages/cms-sveltekit/src/components/admin/PageEditor.svelte'
     );
-    const adminCss = source(
+    const adminCss = stylesheet(
       'packages/cms-sveltekit/src/components/admin/admin-profile.css'
     );
 

@@ -589,8 +589,8 @@
   }
   .news-admin-list > article {
     padding: clamp(1.2rem, 3vw, 2rem);
-    background: white;
-    border: 1px solid #dfe4ec;
+    background: var(--cms-admin-panel, #ffffff);
+    border: 1px solid var(--cms-admin-line, #dfe4ec);
     border-radius: 0.8rem;
   }
   .news-admin-list > article > header {
@@ -613,7 +613,7 @@
     gap: 1rem;
     margin: 1.2rem 0;
     padding: 1rem;
-    background: #f5f7fb;
+    background: var(--cms-admin-subtle, #f5f7fb);
   }
   .article-metadata-form > label:not(.checkbox-field) {
     display: grid;
@@ -628,7 +628,7 @@
     display: grid;
     gap: 0.65rem;
     padding: 1rem;
-    border: 1px solid #e2e7ef;
+    border: 1px solid var(--cms-admin-line, #dfe4ec);
   }
   .article-locale-list > section > div:first-child {
     display: flex;
@@ -649,11 +649,11 @@
   }
   .schedule-notice {
     margin: 0;
-    color: var(--cms-accent, #3159a6);
+    color: var(--cms-admin-link, var(--cms-accent, #3159a6));
     font-weight: 750;
   }
   .danger-text {
-    color: #a21a1a;
+    color: var(--cms-admin-danger, #a21a1a);
   }
   .author-profile-grid {
     display: grid;
@@ -668,7 +668,7 @@
     display: grid;
     gap: 0.8rem;
     padding: 1rem;
-    border: 1px solid #dfe4ec;
+    border: 1px solid var(--cms-admin-line, #dfe4ec);
   }
   .author-localization-form h3 {
     margin: 0;

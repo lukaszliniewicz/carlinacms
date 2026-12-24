@@ -1,0 +1,215 @@
+/* Users, agent access and account security. */
+
+.admin-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 0.85rem;
+  border-bottom: 1px solid var(--cms-admin-line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.user-access-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.copy-row,
+.connection-endpoint {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.copy-row code,
+.connection-endpoint code {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.connection-wizard,
+.api-key-create {
+  margin-top: 1.5rem;
+}
+
+.connection-endpoint,
+.client-config,
+.temporary-password-result {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-subtle);
+}
+
+.client-tabs,
+.scope-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.client-tabs button,
+.scope-presets button {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.8rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  text-align: left;
+  cursor: pointer;
+}
+
+.client-tabs button.active,
+.scope-presets button.active {
+  border-color: var(--cms-admin-link);
+  box-shadow: inset 0 -4px var(--cms-admin-accent);
+}
+
+.client-config pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 1rem;
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+}
+
+.scope-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+}
+
+.scope-grid label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem;
+  background: var(--cms-admin-subtle);
+}
+
+.scope-grid span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.oauth-consent-card {
+  display: grid;
+  max-width: 58rem;
+  gap: 1.25rem;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.oauth-client-heading,
+.oauth-consent-note,
+.oauth-consent-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.oauth-client-heading > svg,
+.oauth-consent-note > svg {
+  width: 2rem;
+  flex: 0 0 2rem;
+  color: var(--cms-admin-link);
+}
+
+.oauth-client-heading img {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--cms-admin-radius-small);
+  object-fit: contain;
+}
+
+.oauth-client-heading h2,
+.oauth-client-heading p,
+.oauth-consent-note {
+  margin: 0;
+}
+
+.oauth-client-heading a {
+  color: var(--cms-admin-link);
+  overflow-wrap: anywhere;
+}
+
+.oauth-scope-grid {
+  margin: 0;
+}
+
+.oauth-scope-grid label.high-privilege {
+  border-left: 4px solid var(--cms-admin-warning);
+  background: var(--cms-admin-warning-surface);
+}
+
+.oauth-consent-note {
+  color: var(--cms-admin-muted);
+  line-height: 1.55;
+}
+
+.oauth-consent-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.api-key-list article,
+.admin-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-left: 5px solid var(--cms-admin-primary);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.api-key-list h3,
+.api-key-list p {
+  margin: 0.2rem 0;
+}
+
+.api-key-list p {
+  color: var(--cms-admin-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.security-card {
+  max-width: 48rem;
+}
+
+.security-card > svg {
+  width: 3rem;
+  height: 3rem;
+  color: var(--cms-admin-link);
+}

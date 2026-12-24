@@ -60,9 +60,12 @@ export const siteDefinition = {
     include: [
       'color.background',
       'color.text',
+      'color.muted-text',
+      'color.border',
       'color.primary',
       'color.primary-contrast',
       'color.accent',
+      'color.danger',
       'typography.body-font',
       'typography.heading-font'
     ],
@@ -74,6 +77,14 @@ export const siteDefinition = {
       'color.text': {
         light: '#18312d',
         dark: '#f9f7ef'
+      },
+      'color.muted-text': {
+        light: '#4d625e',
+        dark: '#b9c9c2'
+      },
+      'color.border': {
+        light: '#c6cfc6',
+        dark: '#4a645e'
       },
       'color.primary': {
         light: '#315f53',

@@ -1,0 +1,219 @@
+/* Editor dialogs. */
+
+body:has(.editor-dialog[open]) {
+  overflow: hidden;
+}
+
+.editor-dialog,
+.media-picker {
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+}
+
+.editor-dialog {
+  width: min(calc(100vw - 2rem), 76rem);
+  height: min(calc(100dvh - 2rem), 56rem);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-editor-radius, 1rem);
+  box-shadow: var(--cms-admin-shadow);
+}
+
+/* A modal dialog is pinned to the viewport's edges, so `auto` would stretch
+   it to full height; `fit-content` is the browser's own default. */
+.editor-dialog-medium {
+  width: min(calc(100vw - 2rem), 54rem);
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+}
+
+/* Long content scrolls inside the body, under a header that stays. */
+.editor-dialog-medium .editor-dialog-card {
+  max-height: calc(100dvh - 2rem);
+}
+
+.editor-dialog::backdrop {
+  background: var(--cms-admin-overlay);
+  backdrop-filter: blur(3px);
+}
+
+.editor-dialog-card {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+}
+
+.editor-dialog-header,
+.editor-dialog-footer,
+.media-modal-actions,
+.docx-import-actions,
+.openverse-pagination,
+.openverse-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.editor-dialog-header {
+  align-items: flex-start;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid var(--cms-admin-line);
+}
+
+.editor-dialog-header > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.3rem;
+}
+
+.editor-dialog-header :where(.eyebrow, h2, p) {
+  margin: 0;
+}
+
+.editor-dialog-header h2 {
+  overflow-wrap: anywhere;
+  font-family: var(--cms-admin-heading-font);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.1;
+}
+
+.editor-dialog-header > div > p:last-child:not(.eyebrow) {
+  max-width: 52rem;
+  color: var(--cms-admin-muted);
+  line-height: 1.5;
+}
+
+.editor-dialog-close {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.75);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  cursor: pointer;
+}
+
+.editor-dialog-close svg {
+  width: 1.15rem;
+}
+
+.editor-dialog-close:hover,
+.editor-dialog-close:focus-visible {
+  border-color: var(--cms-admin-link);
+  background: var(--cms-admin-selected);
+}
+
+.editor-dialog-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.editor-dialog-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  scrollbar-gutter: stable;
+}
+
+.editor-dialog-footer {
+  justify-content: flex-end;
+  padding: 0.85rem clamp(1rem, 2.5vw, 1.5rem);
+  border-top: 1px solid var(--cms-admin-line);
+}
+
+.editor-dialog
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+    textarea,
+    select
+  ) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  color: var(--cms-admin-ink);
+  background: var(--cms-admin-panel);
+  font: inherit;
+}
+
+.editor-dialog textarea {
+  resize: vertical;
+}
+
+.editor-dialog :where(.field, .structured-media-field) {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+}
+
+.editor-dialog :where(.field label, label > span) {
+  font-size: 0.78rem;
+  font-weight: 720;
+}
+
+.editor-dialog :where(.button-primary, .button-secondary, .button-danger),
+.media-picker :where(.button-primary, .button-secondary),
+.media-modal-actions button,
+.docx-import-actions button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  color: var(--cms-admin-link);
+  background: var(--cms-admin-panel);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 740;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Replaces or removes content: kept apart from the primary action. */
+.editor-dialog .button-danger {
+  border-color: var(--cms-admin-danger);
+  color: var(--cms-admin-danger);
+  background: var(--cms-admin-danger-surface);
+}
+
+.editor-dialog .button-danger:not(:disabled):hover,
+.editor-dialog .button-danger:not(:disabled):focus-visible {
+  border-color: var(--cms-admin-danger);
+  color: var(--cms-admin-danger-surface);
+  background: var(--cms-admin-danger);
+}
+
+.editor-dialog .button-primary,
+.media-picker .button-primary,
+.media-modal-actions .button-primary,
+.docx-import-actions .button-primary {
+  border-color: var(--cms-admin-primary);
+  color: var(--cms-admin-primary-contrast);
+  background: var(--cms-admin-primary);
+}
+
+.editor-dialog
+  :where(.button-primary, .button-secondary, .button-danger):disabled,
+.media-picker :where(.button-primary, .button-secondary):disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

@@ -170,7 +170,7 @@
   .news-main {
     min-height: 70vh;
     padding: clamp(6rem, 13vw, 10rem) clamp(1.25rem, 6vw, 6rem) 6rem;
-    background: #f5f7fb;
+    background: var(--cms-color-surface, #f5f7fb);
   }
   .news-heading {
     max-width: 58rem;
@@ -182,8 +182,11 @@
   }
   .news-heading h1 {
     margin: 0.15rem 0 1rem;
-    color: var(--cms-accent, #3159a6);
-    font-family: var(--font-heading);
+    color: var(--cms-accent, var(--cms-color-primary, #3159a6));
+    font-family: var(
+      --font-heading,
+      var(--cms-typography-heading-font, inherit)
+    );
     font-size: clamp(3rem, 8vw, 6.8rem);
     line-height: 0.95;
     letter-spacing: -0.065em;
@@ -191,7 +194,7 @@
   .news-heading > p:last-child {
     max-width: 44rem;
     margin: 0;
-    color: rgb(7 22 51 / 72%);
+    color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
     font-size: clamp(1.05rem, 2vw, 1.35rem);
   }
   .article-grid {
@@ -203,8 +206,10 @@
   }
   .article-grid article {
     overflow: hidden;
-    background: white;
-    border: 1px solid rgb(0 51 153 / 10%);
+    color: var(--cms-color-text, #071633);
+    background: var(--cms-color-background, #ffffff);
+    border: 1px solid
+      color-mix(in srgb, var(--cms-color-primary, #003399) 10%, transparent);
     box-shadow: 0 1rem 3rem rgb(7 22 51 / 7%);
   }
   .article-grid .featured-article {
@@ -216,7 +221,11 @@
     display: block;
     min-height: 17rem;
     overflow: hidden;
-    background: #dfe6f2;
+    background: color-mix(
+      in srgb,
+      var(--cms-color-primary, #003399) 12%,
+      transparent
+    );
   }
   .article-card-image :global(picture),
   .article-card-image :global(img) {
@@ -238,7 +247,7 @@
     flex-wrap: wrap;
     gap: 0.35rem 1rem;
     margin: 0 0 1rem;
-    color: rgb(7 22 51 / 58%);
+    color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
     font-size: 0.82rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -246,20 +255,23 @@
   }
   .article-card-copy h2 {
     margin: 0 0 0.85rem;
-    font-family: var(--font-heading);
+    font-family: var(
+      --font-heading,
+      var(--cms-typography-heading-font, inherit)
+    );
     font-size: clamp(1.55rem, 3vw, 2.55rem);
     line-height: 1.08;
     letter-spacing: -0.04em;
   }
   .article-card-copy h2 a {
-    color: #071633;
+    color: inherit;
     text-decoration: none;
   }
   .article-card-copy h2 a:hover {
-    color: var(--cms-accent, #3159a6);
+    color: var(--cms-accent, var(--cms-color-primary, #3159a6));
   }
   .article-card-copy > p:not(.article-card-meta) {
-    color: rgb(7 22 51 / 72%);
+    color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
   }
   .article-read-more {
     display: inline-block;

@@ -1,0 +1,128 @@
+/* Narrow viewports and forced colours, over everything above. */
+
+@media (max-width: 1050px) {
+  .source-page-create,
+  .redirect-form,
+  .redirect-list form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .icon-button {
+    display: grid;
+  }
+
+  .sidebar-collapse-button,
+  .admin-user {
+    display: none;
+  }
+
+  .admin-sidebar,
+  .admin-sidebar.collapsed {
+    display: none;
+    width: min(19rem, 86vw);
+    padding: 1rem 0.8rem;
+  }
+
+  .admin-sidebar.open {
+    display: flex;
+  }
+
+  .admin-sidebar.collapsed a,
+  .admin-sidebar.collapsed .admin-signout {
+    justify-content: flex-start;
+    gap: 0.8rem;
+  }
+
+  .admin-sidebar.collapsed a > span,
+  .admin-sidebar.collapsed .admin-signout > span {
+    display: inline;
+  }
+
+  .admin-main,
+  .admin-main.sidebar-collapsed,
+  html[data-cms-admin-sidebar='collapsed'] .admin-main {
+    margin-left: 0;
+    padding-top: 6rem;
+  }
+
+  .admin-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-stats,
+  .bilingual-page-pair,
+  .navigation-translation-group,
+  .two-column-fields,
+  .api-key-options,
+  .scope-grid,
+  .scope-presets,
+  .client-tabs,
+  .source-page-create,
+  .redirect-form,
+  .redirect-list form,
+  .navigation-item-form,
+  .media-add-options {
+    grid-template-columns: 1fr;
+  }
+
+  .three-column-fields,
+  .dashboard-foundation-grid,
+  .theme-previews,
+  .theme-token-grid,
+  .seo-locale-grid,
+  .brand-role-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .seo-status-panel dl > div {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+
+  .bilingual-page-pair > section + section,
+  .navigation-language + .navigation-language {
+    border-top: 1px solid var(--cms-admin-line);
+    border-left: 0;
+  }
+
+  .media-add-divider {
+    min-height: 2rem;
+  }
+
+  .api-key-list article,
+  .admin-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .admin-sidebar {
+    scrollbar-color: var(--cms-admin-primary-contrast) transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .admin-sidebar {
+    scrollbar-color: auto;
+  }
+
+  .admin-frame :focus-visible,
+  .auth-page :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar,
+  .admin-main {
+    transition: none;
+  }
+}

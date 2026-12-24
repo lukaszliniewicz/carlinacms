@@ -1,0 +1,165 @@
+/* The media library. */
+
+.media-add-panel > header,
+.media-add-option-heading,
+.media-openverse-modal > header,
+.media-openverse-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.media-add-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.media-add-option {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1rem;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-subtle);
+}
+
+.media-add-option > .button-secondary,
+.media-add-option form .button-primary {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.media-library-search {
+  margin-bottom: 1rem;
+}
+
+.media-add-divider {
+  display: grid;
+  place-items: center;
+  color: var(--cms-admin-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.8rem;
+}
+
+.media-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--cms-admin-line);
+  border-radius: var(--cms-admin-radius);
+  background: var(--cms-admin-panel);
+}
+
+.media-card > img,
+.document-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--cms-admin-subtle);
+}
+
+.document-thumb {
+  display: grid;
+  place-items: center;
+}
+
+.media-card-summary {
+  min-height: 5.5rem;
+  padding: 0.8rem;
+}
+
+.media-card-summary h3 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.media-card-summary p {
+  color: var(--cms-admin-muted);
+  font-size: 0.72rem;
+}
+
+.media-card-edit {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: auto;
+  padding: 0.7rem;
+  border: 0;
+  border-top: 1px solid var(--cms-admin-line);
+  color: var(--cms-admin-link);
+  background: var(--cms-admin-panel);
+  font: inherit;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.media-delete-form {
+  position: absolute;
+  z-index: 2;
+  top: 0.4rem;
+  right: 0.4rem;
+}
+
+.media-delete-form button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 2px solid var(--cms-admin-panel);
+  border-radius: 50%;
+  color: var(--cms-admin-panel);
+  background: var(--cms-admin-danger);
+}
+
+.media-openverse-dialog {
+  width: min(calc(100vw - 2rem), 78rem);
+  height: min(calc(100dvh - 2rem), 58rem);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--cms-admin-radius);
+}
+
+.media-openverse-dialog::backdrop {
+  background: var(--cms-admin-overlay);
+}
+
+.media-openverse-modal {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.media-openverse-modal > header {
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--cms-admin-line);
+}
+
+.media-openverse-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 1.25rem;
+}
+
+.connection-ok {
+  color: var(--cms-admin-success);
+}
+
+.connection-error {
+  color: var(--cms-admin-danger);
+}
