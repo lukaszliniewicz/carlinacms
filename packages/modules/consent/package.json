@@ -1,6 +1,6 @@
 {
   "name": "@carlinacms/module-consent",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "description": "Reusable neutral consent-document and privacy-evidence foundation for CarlinaCMS.",
   "type": "module",
   "svelte": "./src/index.ts",
@@ -45,10 +45,10 @@
     "./server/*": "./src/server/*.ts"
   },
   "dependencies": {
-    "@carlinacms/agent": "workspace:0.15.2",
-    "@carlinacms/core": "workspace:0.15.2",
-    "@carlinacms/domain-contracts": "workspace:0.15.2",
-    "@carlinacms/sveltekit": "workspace:0.15.2",
+    "@carlinacms/agent": "workspace:0.16.0",
+    "@carlinacms/core": "workspace:0.16.0",
+    "@carlinacms/domain-contracts": "workspace:0.16.0",
+    "@carlinacms/sveltekit": "workspace:0.16.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.6.7"
   },

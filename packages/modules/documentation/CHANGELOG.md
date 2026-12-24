@@ -1,5 +1,47 @@
 # @carlinacms/module-documentation
 
+## 0.16.0
+
+### Minor Changes
+
+- [#111](https://github.com/lukaszliniewicz/carlinacms/pull/111) [`8120349`](https://github.com/lukaszliniewicz/carlinacms/commit/8120349fbf5e4d36f1e1bf0c7c417f27d06b808c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The administration and the frontend editor look the same in every site: black on
+  white or white on black, in the system font, with no small capital labels above
+  headings, no pill-shaped labels and no coloured edges. The pages screen is a
+  table with a column per language, a search field and statuses in words, and
+  translations into every language can be started from it.
+  
+  The bar of the frontend editor is one slim row of icons that say what they do
+  on hover and keyboard focus, with Publish in words. The controls on the page and
+  the format buttons follow. On a touch screen the words are written out.
+  Buttons are outlined; one action on each screen is filled.
+  
+  A site's own CSS no longer restyles the frontend editor. `FrontendEditorAssets`
+  protects the controls, and a custom panel gets the same protection from a
+  `data-cms-ui` attribute on its root element. Controls can still be moved with
+  ordinary rules on their classes.
+  
+  `resolveAdminThemePresentation` no longer derives colours from the site's theme
+  or returns `contrastFallbacks`; `ADMIN_THEME_ALIAS_IDS` and
+  `adminThemeAliasCss` are gone, and `adminColors` holds the palette.
+  `EditorDialog`, the page editor's `moduleNotice` and the contact notice have no
+  `eyebrow` any more. The classes `status-pill`, `translation-pill`, `review-dot`
+  and `language-chip` give way to the `StatusLabel` component and `plain-label`.
+  
+  Migration: A site that recolours the administration sets the `--cms-admin-*`
+  variables in its own admin stylesheet. `--cms-admin-accent` is now a pale grey
+  in the light mode, for fills behind dark text: a site's own admin page that used
+  it for text, borders or outlines takes `--cms-admin-primary`, `--cms-admin-link`
+  or `--cms-admin-focus` instead. Rules a site wrote to restyle the
+  frontend editor's controls no longer apply; delete them, or set the
+  `--cms-admin-*` and `--cms-editor-*` variables instead.
+
+### Patch Changes
+
+- Updated dependencies [[`d8a7b57`](https://github.com/lukaszliniewicz/carlinacms/commit/d8a7b5779cdd1452650b076f0f4a7978edacf682), [`4fa3876`](https://github.com/lukaszliniewicz/carlinacms/commit/4fa387619c5a2d25178b24426dfb084a8798b712), [`f362cf8`](https://github.com/lukaszliniewicz/carlinacms/commit/f362cf86f36d97807523f61fbbece3bcb5f5cf43), [`d8a7b57`](https://github.com/lukaszliniewicz/carlinacms/commit/d8a7b5779cdd1452650b076f0f4a7978edacf682), [`8120349`](https://github.com/lukaszliniewicz/carlinacms/commit/8120349fbf5e4d36f1e1bf0c7c417f27d06b808c), [`4a77a9f`](https://github.com/lukaszliniewicz/carlinacms/commit/4a77a9f359624a3d6f34189fd13ca47a56318a1d), [`8120349`](https://github.com/lukaszliniewicz/carlinacms/commit/8120349fbf5e4d36f1e1bf0c7c417f27d06b808c)]:
+  - @carlinacms/sveltekit@0.16.0
+  - @carlinacms/core@0.16.0
+  - @carlinacms/agent@0.16.0
+
 ## 0.15.2
 
 ### Patch Changes

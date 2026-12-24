@@ -1,5 +1,62 @@
 # @carlinacms/cli
 
+## 0.16.0
+
+### Minor Changes
+
+- [#110](https://github.com/lukaszliniewicz/carlinacms/pull/110) [`d8a7b57`](https://github.com/lukaszliniewicz/carlinacms/commit/d8a7b5779cdd1452650b076f0f4a7978edacf682) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - New sites start from a lighter default design: a white page, headings in the
+  margin beside their text, one colour for links and square corners, set in Source
+  Sans 3. A page with a picture has its heading on it. The page keeps this layout
+  while it is edited. The starter offers only
+  theme settings its styles use, now including text size, line height, heading
+  weight, type scale and border width. Its error page is styled, its footer shows
+  the footer menu, and its header links to every active language by name.
+  
+  `createHuePalette` from `@carlinacms/core/theme-palette` makes a light and dark
+  palette from one hue, with text that stays readable at every hue.
+  `createBaseThemeDefinition` uses it, with blue, for colours a site does not set,
+  and its default corners are smaller and headings lighter.
+  
+  Migration: None. A site that sets its own `defaults` keeps its look. One that
+  relied on the old default colours, corner radii, heading weight or line height
+  can write those values into its theme definition.
+
+### Patch Changes
+
+- [#112](https://github.com/lukaszliniewicz/carlinacms/pull/112) [`4fa3876`](https://github.com/lukaszliniewicz/carlinacms/commit/4fa387619c5a2d25178b24426dfb084a8798b712) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The Theme screen sets a whole palette with one slider. It starts at the hue of
+  the site's main colour, changes the editable base colours in light and dark, and
+  puts the old ones back on request. Success, warning and danger colours stay as
+  they are. The preview now shows the accent colour too.
+  
+  `@carlinacms/core/theme-palette` adds `huePaletteValues`, the palette for a
+  theme's editable colours, and `colorHue`, the hue of a colour.
+  
+  In the administration, sliders no longer sit in a text field's box, colour
+  swatches keep their size, and the language menu matches the buttons beside it.
+  The starter's skip link uses the site's font on every page.
+  
+  Migration: None. A theme with a fixed brand palette can lock `color.primary`,
+  which leaves the slider out.
+
+- [#109](https://github.com/lukaszliniewicz/carlinacms/pull/109) [`4a77a9f`](https://github.com/lukaszliniewicz/carlinacms/commit/4a77a9f359624a3d6f34189fd13ca47a56318a1d) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Dark themes stay legible where styles used fixed colours. The News list, its
+  byline and its administration screen take their colours from the site's theme
+  and the admin theme instead of fixed light ones, and keep `--cms-accent` and
+  `--font-heading` where a site defines them. Links in the administration that
+  had the browser's default blue use the admin link colour, and the theme
+  screen's example button stays readable when a theme declares a primary colour
+  without the text colour that goes on it.
+  
+  A new starter site declares its muted text, border and danger colours, so its
+  footer, borders and contact form can be read in the dark theme, and no longer
+  ships styles for sign-in and consent screens it does not have.
+  
+  `admin-profile.css` and `editor-profile.css` import one file per part of the
+  interface. Their paths and rules are unchanged.
+  
+  Migration: None. Existing sites keep their own `app.css`; a site on the
+  News module whose theme declares a surface colour sees it behind the News list
+  in place of a fixed pale grey.
+
 ## 0.15.2
 
 No changes in this release.

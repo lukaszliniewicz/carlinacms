@@ -1,12 +1,14 @@
 {
   "formatVersion": 1,
   "id": "stripe-checkout",
-  "platformVersion": "0.15.2",
+  "platformVersion": "0.16.0",
   "summary": "Stripe Checkout provider for Core payments, with return pages and webhook.",
   "rank": 50,
-  "requires": ["payments"],
+  "requires": [
+    "payments"
+  ],
   "dependencies": {
-    "@carlinacms/integration-stripe-checkout": "0.15.2"
+    "@carlinacms/integration-stripe-checkout": "0.16.0"
   },
   "env": {
     "BOOKING_STAFF_CANCELLATION_ENABLED": "false",
@@ -82,5 +84,7 @@
       "target": "src/routes/booking/payment/complete/+page.server.ts"
     }
   ],
-  "retiredFiles": ["src/lib/site/server/booking-payment-return-locale.ts"]
+  "retiredFiles": [
+    "src/lib/site/server/booking-payment-return-locale.ts"
+  ]
 }

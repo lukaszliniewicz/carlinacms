@@ -1,12 +1,14 @@
 {
   "formatVersion": 1,
   "id": "consent",
-  "platformVersion": "0.15.2",
+  "platformVersion": "0.16.0",
   "summary": "Consent evidence, privacy settings and legal document routes.",
   "rank": 20,
-  "requires": ["crm"],
+  "requires": [
+    "crm"
+  ],
   "dependencies": {
-    "@carlinacms/module-consent": "0.15.2"
+    "@carlinacms/module-consent": "0.16.0"
   },
   "schemaOwners": {
     "@carlinacms/module-consent": {
@@ -46,7 +48,9 @@
       "from": "@carlinacms/module-consent/admin-screens"
     }
   ],
-  "schemaExports": ["@carlinacms/module-consent/server/db-schema"],
+  "schemaExports": [
+    "@carlinacms/module-consent/server/db-schema"
+  ],
   "contributions": [
     {
       "id": "data-subject-retention",
