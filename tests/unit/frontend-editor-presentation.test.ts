@@ -66,9 +66,21 @@ describe('frontend editor presentation contract', () => {
     const selectors = [
       ...stylesheet(`${profile}content.css`).matchAll(/([^{};]+)\{/gu)
     ].map(([, selector]) => selector.replace(/\/\*[^]*?\*\//gu, '').trim());
-    for (const selector of selectors.filter((text) => page.test(text))) {
-      expect(selector).toMatch(/^:where\(.*\)$/su);
-    }
+    // Weightless only when one `:where()` holds the whole selector.
+    const weightless = (selector: string) => {
+      if (!selector.startsWith(':where(')) return false;
+      let depth = 0;
+      const end = [...selector].findIndex((character) => {
+        if (character === '(') depth += 1;
+        return character === ')' && (depth -= 1) === 0;
+      });
+      return end === selector.length - 1;
+    };
+    expect(weightless(':where(.page-hero :is(figure, img))')).toBe(true);
+    expect(weightless(':where(.a) > .page-hero:not(.b)')).toBe(false);
+    const layout = selectors.filter((text) => page.test(text));
+    expect(layout).not.toEqual([]);
+    expect(layout.filter((text) => !weightless(text))).toEqual([]);
   });
 
   it('documents the implementation UX and verification boundary', () => {
