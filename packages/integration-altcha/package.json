@@ -55,7 +55,7 @@
   "dependencies": {
     "@carlinacms/core": "workspace:0.16.0",
     "@carlinacms/sveltekit": "workspace:0.16.0",
-    "altcha": "3.9.0",
+    "altcha": "3.9.1",
     "altcha-lib": "2.10.0",
     "drizzle-orm": "0.45.4"
   },
