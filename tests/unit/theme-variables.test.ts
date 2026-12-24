@@ -78,7 +78,7 @@ describe('theme variables', () => {
     ].flatMap(([, value]) => value.match(/(?<![\w-])[a-z#][\w-]*/giu) ?? []);
     const notColours = new Set([
       ...['none', 'solid', 'transparent', 'inherit', 'collapse'],
-      ...['linear-gradient', 'to', 'right']
+      ...['linear-gradient', 'to', 'right', 'max']
     ]);
     expect(words.filter((word) => !notColours.has(word))).toEqual([]);
   });
