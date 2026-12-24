@@ -1,34 +1,6 @@
 /* Narrow viewports and forced colours, over everything above. */
 
 @media (max-width: 760px) {
-  .frontend-target-selector {
-    width: calc(100% - 2rem);
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .frontend-target-selector select {
-    width: 100%;
-  }
-
-  .regular-main.inline-edit-mode {
-    padding-inline: 1rem;
-  }
-
-  .inline-edit-mode > .page-hero {
-    min-height: 0;
-    grid-template-columns: 1fr;
-  }
-
-  .inline-edit-mode .page-hero-copy {
-    min-height: 24rem;
-    padding: clamp(1.5rem, 8vw, 2.75rem);
-  }
-
-  .inline-edit-mode .page-hero figure {
-    min-height: 20rem;
-  }
-
   .inline-structured-editor > header {
     align-items: flex-start;
     flex-direction: column;

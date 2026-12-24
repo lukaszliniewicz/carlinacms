@@ -1,6 +1,6 @@
 /*
- * Defaults for the content being edited. They have ordinary weight, so the
- * site's own rules for its content win and the page looks as published.
+ * Defaults for the content being edited. They have ordinary weight or none, so
+ * the site's own rules for its content win and the page looks as published.
  */
 
 .ProseMirror :where(h2, h3, p, blockquote, ul, ol, figure) {
@@ -22,4 +22,68 @@
   min-width: 5rem;
   padding: 0.55rem;
   border: 1px solid var(--cms-admin-line);
+}
+
+/*
+ * The page form, for a site that never styled the classes PublicRegularPage
+ * publishes with. Every property here is one such a site sets for itself:
+ * space around or between the sections would add to the published layout.
+ */
+:where(.inline-edit-mode > .page-hero) {
+  display: grid;
+  min-height: clamp(26rem, 58vh, 43rem);
+  grid-template-columns: minmax(0, 0.9fr) minmax(20rem, 1.1fr);
+}
+
+:where(.inline-edit-mode .page-hero-copy) {
+  display: flex;
+  min-width: 0;
+  justify-content: center;
+  padding: clamp(2rem, 5vw, 4.75rem)
+    var(--cms-editor-gutter, clamp(1rem, 4vw, 3rem));
+  flex-direction: column;
+}
+
+:where(.inline-edit-mode .page-hero-copy h1) {
+  max-width: 12ch;
+  overflow-wrap: anywhere;
+  font-size: clamp(2.75rem, 6vw, 5.75rem);
+  line-height: 0.95;
+}
+
+:where(.inline-edit-mode .page-hero :is(figure, picture, img)) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+:where(.inline-edit-mode .page-hero figure) {
+  margin: 0;
+}
+
+:where(.inline-edit-mode .page-hero img) {
+  object-fit: cover;
+}
+
+:where(.inline-edit-mode > .page-content) {
+  width: min(
+    100% - 2 * var(--cms-editor-gutter, clamp(1rem, 4vw, 3rem)),
+    var(--cms-editor-layout-max, 78rem)
+  );
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4rem) 0;
+}
+
+:where(.inline-edit-mode .inline-body-region) {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+@media (max-width: 760px) {
+  :where(.inline-edit-mode > .page-hero) {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

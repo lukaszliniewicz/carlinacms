@@ -56,6 +56,33 @@ describe('frontend editor presentation contract', () => {
     expect(css).toContain('@media (max-width: 420px)');
   });
 
+  it('gives no weight to the layout of the page that is edited', () => {
+    const profile =
+      'packages/cms-sveltekit/src/components/admin/editor-profile/';
+    const page =
+      /\.(?:page-hero|page-content|regular-main|inline-body-region)/u;
+    // FrontendEditorAssets protects these rules from the site's own.
+    expect(stylesheet(`${profile}controls.css`)).not.toMatch(page);
+    const selectors = [
+      ...stylesheet(`${profile}content.css`).matchAll(/([^{};]+)\{/gu)
+    ].map(([, selector]) => selector.replace(/\/\*[^]*?\*\//gu, '').trim());
+    // Weightless only when one `:where()` holds the whole selector.
+    const weightless = (selector: string) => {
+      if (!selector.startsWith(':where(')) return false;
+      let depth = 0;
+      const end = [...selector].findIndex((character) => {
+        if (character === '(') depth += 1;
+        return character === ')' && (depth -= 1) === 0;
+      });
+      return end === selector.length - 1;
+    };
+    expect(weightless(':where(.page-hero :is(figure, img))')).toBe(true);
+    expect(weightless(':where(.a) > .page-hero:not(.b)')).toBe(false);
+    const layout = selectors.filter((text) => page.test(text));
+    expect(layout).not.toEqual([]);
+    expect(layout.filter((text) => !weightless(text))).toEqual([]);
+  });
+
   it('documents the implementation UX and verification boundary', () => {
     const guidance = source('docs/frontend-editing-experience.md');
     const implementationGuide = source('docs/implementation-authoring.md');
