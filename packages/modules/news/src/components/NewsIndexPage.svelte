@@ -170,7 +170,7 @@
   .news-main {
     min-height: 70vh;
     padding: clamp(6rem, 13vw, 10rem) clamp(1.25rem, 6vw, 6rem) 6rem;
-    background: var(--cms-color-surface, #f5f7fb);
+    background: var(--cms-color-surface, var(--cms-color-background, #f5f7fb));
   }
   .news-heading {
     max-width: 58rem;

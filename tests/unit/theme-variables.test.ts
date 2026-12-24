@@ -27,7 +27,7 @@ describe('theme variables', () => {
     const unknown = styledFiles(path.join(root, 'packages')).flatMap((file) =>
       [
         ...readFileSync(file, 'utf8').matchAll(
-          /--cms-(?:color|typography|shape)-[a-z-]+/gu
+          /--cms-(?:color|typography|shape)-[\w-]+/gu
         )
       ]
         .filter(([variable]) => !declared.has(variable))
@@ -41,9 +41,18 @@ describe('theme variables', () => {
       path.join(root, 'packages/cms-cli/template/site/src/app.css'),
       'utf8'
     );
-    const outsideFallbacks = css.replaceAll(/var\([^()]*\)/gu, '');
-    const literalColour =
-      /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|:[^;{}]*\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|orange|purple)\b/giu;
-    expect(outsideFallbacks.match(literalColour)).toBeNull();
+    const words = [
+      ...css
+        .replaceAll(/\/\*[\s\S]*?\*\//gu, '')
+        .replaceAll(/var\([^()]*\)/gu, '')
+        .matchAll(
+          /[{;]\s*(?:color|background|border|outline|fill|stroke)[a-z-]*:([^;}]+)/gu
+        )
+    ].flatMap(([, value]) => value.match(/(?<![\w-])[a-z#][\w-]*/giu) ?? []);
+    const notColours = new Set([
+      ...['none', 'solid', 'transparent', 'inherit'],
+      ...['radial-gradient', 'linear-gradient', 'circle', 'at']
+    ]);
+    expect(words.filter((word) => !notColours.has(word))).toEqual([]);
   });
 });
