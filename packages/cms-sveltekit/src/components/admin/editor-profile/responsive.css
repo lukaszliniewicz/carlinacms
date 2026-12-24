@@ -255,6 +255,13 @@
     flex: 1 1 6rem;
   }
 
+  /* Long labels take a second row, so none leaves the bar. */
+  .inline-editor-finish {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
   .inline-editor-tools {
     order: 1;
     flex: 1 0 100%;
