@@ -238,8 +238,11 @@
   }
 }
 
-/* A phone: saving and publishing beside the status, the rest in a row below. */
-@media (hover: none) and (max-width: 760px) {
+/*
+ * A phone or a very narrow window: saving and publishing beside the status,
+ * the rest in a row below.
+ */
+@media (max-width: 30rem), (hover: none) and (max-width: 760px) {
   .inline-editor-actions {
     display: contents;
   }

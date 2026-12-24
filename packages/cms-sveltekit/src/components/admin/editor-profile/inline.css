@@ -192,6 +192,7 @@
 
 .inline-editor-tools {
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .inline-editor-finish {
@@ -229,6 +230,7 @@
 /* One row that swipes, so the words fit without covering the page. */
 @media (hover: none) {
   .inline-editor-tools {
+    flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }

@@ -324,6 +324,7 @@
   let blockToolbarVisible = $state(false);
   let blockToolbarTop = $state(0);
   let blockToolbarRight = $state(0);
+  let blockToolbarElement = $state<HTMLElement | null>(null);
   let moreOpen = $state(false);
   let textMoreOpen = $state(false);
   let textToolbar = $state({ visible: false, top: 0, left: 0 });
@@ -1376,6 +1377,32 @@
         if (textToolbarElement) positionTextToolbar();
       });
   };
+  /**
+   * The toolbar takes the block's top right corner, or hangs below the block
+   * where it would cover the words being edited and there is room.
+   */
+  const blockToolbarEdge = (block: HTMLElement) => {
+    const { top, right, bottom } = block.getBoundingClientRect();
+    const toolbar = blockToolbarElement?.getBoundingClientRect();
+    if (!toolbar?.height) return top;
+    const floor =
+      document.querySelector('.inline-editor-toolbar')?.getBoundingClientRect()
+        .top ?? document.documentElement.clientHeight;
+    if (bottom + toolbar.height > floor) return top;
+    const texts = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const words = document.createRange();
+    while (texts.nextNode()) {
+      words.selectNodeContents(texts.currentNode);
+      for (const line of words.getClientRects())
+        if (
+          line.width &&
+          line.right > right - toolbar.width &&
+          line.top < top + toolbar.height
+        )
+          return bottom;
+    }
+    return top;
+  };
   const positionBlockToolbar = (index: number) => {
     if (!inline || !editorSurface || !mount) return;
     const block = mount.querySelector<HTMLElement>(
@@ -1384,7 +1411,7 @@
     if (!block) return;
     const surfaceRect = editorSurface.getBoundingClientRect();
     const blockRect = block.getBoundingClientRect();
-    blockToolbarTop = blockRect.top - surfaceRect.top;
+    blockToolbarTop = blockToolbarEdge(block) - surfaceRect.top;
     blockToolbarRight = Math.max(0, surfaceRect.right - blockRect.right);
     markBlocks({ active: index });
   };
@@ -2783,6 +2810,7 @@
        the block toolbar would sit over a small field's text. -->
   {#if inline && !textOnly && blockToolbarVisible && activeBlock.count}
     <div
+      bind:this={blockToolbarElement}
       class="inline-block-toolbar"
       data-cms-ui
       role="toolbar"
