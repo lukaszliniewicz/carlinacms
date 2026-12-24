@@ -232,6 +232,11 @@ degrees: 25 is red, 95 yellow, 145 green and 258 blue. Text stays readable on
 its background at every hue. It returns ordinary colour values, so a site can
 replace any of them, as `color.primary` above, or write its own palette instead.
 
+Editors get the same palette from a slider on the Theme screen, wherever
+`color.primary` is editable. It sets the editable base colours except success,
+warning and danger, and leaves a site's own namespaced colours alone. Lock
+`color.primary` to keep a brand's palette out of reach of the slider.
+
 Consume resolved `--cms-*` tokens for shared controls and add validated namespaced
 site tokens for distinct public design. Keep unused or locked tokens out of
 meaningless controls. Fonts select installed local stacks; stored settings never

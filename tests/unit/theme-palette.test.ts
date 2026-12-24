@@ -4,7 +4,11 @@ import {
   createBaseThemeDefinition,
   resolveTheme
 } from '@carlinacms/core/theme';
-import { createHuePalette } from '@carlinacms/core/theme-palette';
+import {
+  colorHue,
+  createHuePalette,
+  huePaletteValues
+} from '@carlinacms/core/theme-palette';
 
 const text = [
   ['color.text', 'color.background'],
@@ -48,5 +52,38 @@ describe('one-hue palette', () => {
 
   it('refuses a hue that is not a number', () => {
     expect(() => createHuePalette(Number.NaN)).toThrow('degrees');
+  });
+
+  it('changes only the colours an editor may change', () => {
+    const values = huePaletteValues(
+      createBaseThemeDefinition({
+        siteId: 'example',
+        include: [
+          'color.background',
+          'color.primary',
+          'color.danger',
+          'shape.radius-medium'
+        ],
+        editable: ['color.primary', 'color.danger', 'shape.radius-medium']
+      }),
+      145
+    );
+    expect(values).toEqual({
+      'color.primary': createHuePalette(145)['color.primary']
+    });
+  });
+
+  it('finds the hue a palette was made from', () => {
+    for (let hue = 0; hue < 360; hue += 1) {
+      const found = colorHue(createHuePalette(hue)['color.primary'].light)!;
+      const distance = Math.abs(((found - hue + 540) % 360) - 180);
+      expect(distance, `hue ${hue}`).toBeLessThan(1.5);
+    }
+  });
+
+  it('finds no hue in a grey or in something else', () => {
+    for (const color of ['#000000', '#ffffff', '#7b7c7e', 'red', '']) {
+      expect(colorHue(color)).toBeUndefined();
+    }
   });
 });

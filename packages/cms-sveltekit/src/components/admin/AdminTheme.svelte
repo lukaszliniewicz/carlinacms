@@ -16,6 +16,7 @@
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import { themeText } from './theme.text';
+  import ThemeHueSlider from './ThemeHueSlider.svelte';
 
   const t = useInterfaceText(themeText);
   const serverText = useServerText();
@@ -121,6 +122,11 @@
         ? !base
         : token.id.startsWith(`${prefix}.`);
     }) ?? [];
+  const hasPalette = $derived(
+    definition?.tokens.some(
+      (token: any) => token.id === 'color.primary' && token.editable
+    )
+  );
   const value = (token: any, mode: string) =>
     payload.values[token.id]?.[mode] ?? '';
   const visibleTokenModes = (token: any) =>
@@ -146,19 +152,21 @@
         if (option) values.push(`${token.cssVariable}:${option.stack}`);
       }
     }
-    // A theme may declare its primary colour without the text colour that goes
-    // on it. The example button then takes whichever of black and white reads.
-    const primary = payload.values['color.primary']?.[mode];
-    if (
-      /^#[0-9a-f]{6}$/i.test(primary ?? '') &&
-      !payload.values['color.primary-contrast']
-    ) {
-      const readable =
-        colorContrastRatio('#ffffff', primary) >=
-        colorContrastRatio('#111111', primary)
-          ? '#ffffff'
-          : '#111111';
-      values.push(`--cms-color-primary-contrast:${readable}`);
+    // A theme may declare a colour without the text colour that goes on it. The
+    // example then takes whichever of black and white reads.
+    for (const id of ['primary', 'accent']) {
+      const color = payload.values[`color.${id}`]?.[mode];
+      if (
+        /^#[0-9a-f]{6}$/i.test(color ?? '') &&
+        !payload.values[`color.${id}-contrast`]
+      ) {
+        const readable =
+          colorContrastRatio('#ffffff', color) >=
+          colorContrastRatio('#111111', color)
+            ? '#ffffff'
+            : '#111111';
+        values.push(`--cms-color-${id}-contrast:${readable}`);
+      }
     }
     return values.join(';');
   };
@@ -213,6 +221,15 @@
       {#if tokens(group).length}
         <section class="editor-panel">
           <h2>{t(groupHeadings[group])}</h2>
+          {#if group === 'color' && hasPalette}
+            {#key loadedLockVersion}
+              <ThemeHueSlider
+                {definition}
+                values={payload.values}
+                onchange={(colors) => Object.assign(payload.values, colors)}
+              />
+            {/key}
+          {/if}
           <div class="theme-token-grid">
             {#each tokens(group) as token (token.id)}
               <fieldset class="theme-token" disabled={!token.editable}>

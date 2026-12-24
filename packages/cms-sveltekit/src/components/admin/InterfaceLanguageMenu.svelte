@@ -95,8 +95,13 @@
   }
 
   .interface-language select {
+    min-height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--cms-admin-line);
+    border-radius: var(--cms-admin-radius);
+    color: inherit;
+    background: var(--cms-admin-panel);
     font: inherit;
-    min-height: 2.25rem;
   }
 
   .interface-language-error {
