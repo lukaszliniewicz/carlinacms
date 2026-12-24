@@ -309,12 +309,7 @@ describe('normal-page unpublish administration', () => {
       compactCode('getPage(event.params.locale, { slug }, true)')
     );
     expect(server).toContain('postedPageId !== current.id');
-    expect(list).toContain(
-      '(data.canPublish ?? data.isAdmin) && source.isLive'
-    );
-    expect(list).toContain(
-      '(data.canPublish ?? data.isAdmin) && target.isLive'
-    );
+    expect(list).toContain('(data.canPublish ?? data.isAdmin) && item.isLive');
     expect(list).toContain("pageEditor('unpublishConfirm'");
     expect(list).toContain("href={cmsPath('/admin/navigation')}");
     // The editor's unpublish behaviour (blocked while edits are unsaved, in

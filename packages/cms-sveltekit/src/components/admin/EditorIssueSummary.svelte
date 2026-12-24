@@ -122,7 +122,7 @@
     gap: 0.5rem 0.75rem;
     margin: 1rem 0;
     padding: 1rem;
-    border-left: 5px solid var(--cms-admin-danger);
+    border: 1px solid var(--cms-admin-danger);
     border-radius: var(--cms-admin-radius);
     background: var(--cms-admin-danger-surface);
     color: var(--cms-admin-ink);
@@ -153,7 +153,7 @@
   }
 
   .editor-issue-side {
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .editor-issue-link {

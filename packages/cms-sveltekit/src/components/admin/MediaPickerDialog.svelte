@@ -56,7 +56,6 @@
 {/snippet}
 
 <EditorDialog
-  eyebrow={t('mediaLibrary')}
   title={shownTitle}
   description={shownDescription}
   closeLabel={t('closeMediaChooser')}

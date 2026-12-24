@@ -1,9 +1,5 @@
 /* Editor dialogs. */
 
-body:has(.editor-dialog[open]) {
-  overflow: hidden;
-}
-
 .editor-dialog,
 .media-picker {
   color: var(--cms-admin-ink);
@@ -74,7 +70,7 @@ body:has(.editor-dialog[open]) {
   gap: 0.3rem;
 }
 
-.editor-dialog-header :where(.eyebrow, h2, p) {
+.editor-dialog-header :where(h2, p) {
   margin: 0;
 }
 
@@ -85,7 +81,7 @@ body:has(.editor-dialog[open]) {
   line-height: 1.1;
 }
 
-.editor-dialog-header > div > p:last-child:not(.eyebrow) {
+.editor-dialog-header > div > p:last-child {
   max-width: 52rem;
   color: var(--cms-admin-muted);
   line-height: 1.5;
@@ -98,8 +94,8 @@ body:has(.editor-dialog[open]) {
   flex: 0 0 2.75rem;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.75);
+  border: 1px solid transparent;
+  border-radius: var(--cms-editor-radius-small);
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   cursor: pointer;
@@ -111,7 +107,7 @@ body:has(.editor-dialog[open]) {
 
 .editor-dialog-close:hover,
 .editor-dialog-close:focus-visible {
-  border-color: var(--cms-admin-link);
+  border-color: var(--cms-admin-ink);
   background: var(--cms-admin-selected);
 }
 
@@ -146,7 +142,7 @@ body:has(.editor-dialog[open]) {
   min-height: 2.75rem;
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
+  border-radius: var(--cms-editor-radius-small);
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   font: inherit;
@@ -163,8 +159,8 @@ body:has(.editor-dialog[open]) {
 }
 
 .editor-dialog :where(.field label, label > span) {
-  font-size: 0.78rem;
-  font-weight: 720;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .editor-dialog :where(.button-primary, .button-secondary, .button-danger),
@@ -172,18 +168,18 @@ body:has(.editor-dialog[open]) {
 .media-modal-actions button,
 .docx-import-actions button {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: 42px;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.6rem 0.85rem;
-  border: 1px solid var(--cms-admin-line);
-  border-radius: calc(var(--cms-editor-radius-small, 0.65rem) * 0.72);
-  color: var(--cms-admin-link);
-  background: var(--cms-admin-panel);
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--cms-admin-edge);
+  border-radius: var(--cms-editor-radius-small);
+  color: var(--cms-admin-ink);
+  background: transparent;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 740;
+  font-size: 0.9375rem;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
 }
@@ -192,7 +188,7 @@ body:has(.editor-dialog[open]) {
 .editor-dialog .button-danger {
   border-color: var(--cms-admin-danger);
   color: var(--cms-admin-danger);
-  background: var(--cms-admin-danger-surface);
+  background: transparent;
 }
 
 .editor-dialog .button-danger:not(:disabled):hover,

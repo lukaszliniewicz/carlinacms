@@ -8,7 +8,6 @@ export const revisionsText = defineInterfaceText({
     versionLoadFailed: 'This version could not load.',
     pageTitle: 'History of {heading} | {site} editor',
     historyOfHeading: 'History of {heading}',
-    publishingHistory: 'Publishing history',
     introduction:
       'Each publication keeps a version. Restoring one replaces the draft; the published page and the version itself do not change.',
     backToEditor: 'Back to editor',
@@ -48,7 +47,6 @@ export const revisionsText = defineInterfaceText({
     versionLoadFailed: 'Nie można wczytać tej wersji.',
     pageTitle: 'Historia: {heading} | Edytor witryny {site}',
     historyOfHeading: 'Historia: {heading}',
-    publishingHistory: 'Historia publikacji',
     introduction:
       'Każda publikacja zachowuje wersję. Przywrócenie jej zastępuje wersję roboczą; opublikowana strona i sama wersja się nie zmieniają.',
     backToEditor: 'Wróć do edytora',
@@ -89,7 +87,6 @@ export const revisionsText = defineInterfaceText({
     versionLoadFailed: 'Diese Version konnte nicht geladen werden.',
     pageTitle: 'Verlauf: {heading} | Editor für {site}',
     historyOfHeading: 'Verlauf: {heading}',
-    publishingHistory: 'Veröffentlichungsverlauf',
     introduction:
       'Jede Veröffentlichung behält eine Version. Das Wiederherstellen ersetzt den Entwurf; die veröffentlichte Seite und die Version selbst bleiben unverändert.',
     backToEditor: 'Zurück zum Editor',

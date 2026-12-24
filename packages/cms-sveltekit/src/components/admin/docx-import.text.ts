@@ -6,7 +6,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
  */
 export const docxImportText = defineInterfaceText({
   en: {
-    eyebrow: 'Document import',
     title: 'Import a Word document',
     description:
       'Word structure becomes editable blocks on the page. Visual formatting that does not carry meaning is intentionally left out.',
@@ -49,7 +48,6 @@ export const docxImportText = defineInterfaceText({
     }
   },
   pl: {
-    eyebrow: 'Import dokumentu',
     title: 'Importuj dokument Word',
     description:
       'Struktura Word staje się edytowalnymi blokami na stronie. Formatowanie wizualne, które nie niesie znaczenia, jest celowo pomijane.',
@@ -102,7 +100,6 @@ export const docxImportText = defineInterfaceText({
     }
   },
   de: {
-    eyebrow: 'Dokumentimport',
     title: 'Word-Dokument importieren',
     description:
       'Die Word-Struktur wird zu bearbeitbaren Blöcken auf der Seite. Visuelle Formatierung ohne Bedeutung wird absichtlich weggelassen.',

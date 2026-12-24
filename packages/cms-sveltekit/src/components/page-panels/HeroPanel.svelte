@@ -142,7 +142,7 @@
     margin-block-end: 0.5rem;
     padding: 0;
     font-size: 0.82rem;
-    font-weight: 720;
+    font-weight: 600;
   }
 
   .hero-panel-layout label {
@@ -176,7 +176,7 @@
 
   .hero-panel-layout small {
     color: var(--cms-admin-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
   }
 
   .hero-panel-issues {

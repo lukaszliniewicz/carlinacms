@@ -77,7 +77,6 @@ describe('the pages list and dashboard in Polish', () => {
           { code: 'pl', nativeName: 'Polski' }
         ],
         targetLocales: [{ code: 'pl', nativeName: 'Polski' }],
-        targetLocale: 'pl',
         isAdmin: true,
         creatablePageKinds: [
           { kind: 'standard' },

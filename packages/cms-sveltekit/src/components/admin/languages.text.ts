@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const languagesText = defineInterfaceText({
   en: {
     pageTitle: 'Languages | {site} editor',
-    structure: 'Structure',
     title: 'Website languages',
     introduction:
       'Add a language as a draft, prepare it, then make it live. Visitors only see live languages.',
@@ -57,7 +56,6 @@ export const languagesText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Języki | Edytor witryny {site}',
-    structure: 'Struktura',
     title: 'Języki witryny',
     introduction:
       'Dodaj język jako wersję roboczą, przygotuj go, a potem udostępnij. Odwiedzający widzą tylko udostępnione języki.',
@@ -113,7 +111,6 @@ export const languagesText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Sprachen | {site} Editor',
-    structure: 'Struktur',
     title: 'Sprachen der Website',
     introduction:
       'Fügen Sie eine Sprache als Entwurf hinzu, bereiten Sie sie vor und schalten Sie sie dann frei. Besucher sehen nur freigeschaltete Sprachen.',

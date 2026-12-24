@@ -495,7 +495,7 @@
   }
   .structured-surface {
     border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-    border-radius: 0.8rem;
+    border-radius: var(--cms-admin-radius-small);
     display: grid;
     gap: 1rem;
     padding: 1rem;
@@ -514,7 +514,7 @@
     margin: 0;
   }
   .structured-collection legend small {
-    font-size: 0.72rem;
+    font-size: 0.8125rem;
     opacity: 0.66;
   }
   .structured-field {
@@ -522,12 +522,12 @@
     gap: 0.45rem;
   }
   .structured-field-label {
-    font-weight: 750;
+    font-weight: 600;
   }
   .structured-visibility {
     align-items: center;
     display: flex;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     gap: 0.35rem;
   }
   .structured-collection {
@@ -540,14 +540,14 @@
   .structured-collection legend {
     align-items: baseline;
     display: flex;
-    font-weight: 800;
+    font-weight: 600;
     gap: 0.6rem;
     padding: 0;
   }
   .structured-collection-item {
     background: color-mix(in srgb, currentColor 4%, transparent);
     border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
-    border-radius: 0.65rem;
+    border-radius: var(--cms-admin-radius-small);
     display: grid;
     gap: 0.85rem;
     padding: 0.85rem;

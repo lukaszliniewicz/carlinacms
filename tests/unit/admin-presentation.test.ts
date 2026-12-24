@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { compile } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 import {
+  colorContrastRatio,
   createBaseThemeDefinition,
   resolveTheme
 } from '@carlinacms/core/theme';
 import {
-  ADMIN_THEME_ALIAS_IDS,
+  adminColors,
   adminSidebarBootstrapScript,
   adminSidebarStorageKey,
   resolveAdminThemePresentation
@@ -25,42 +26,86 @@ const source = (relative: string) =>
   readFileSync(new URL(`../../${relative}`, import.meta.url), 'utf8');
 
 describe('shared administration presentation', () => {
-  it('derives semantic admin aliases from the implementation theme', () => {
-    const resolved = resolveTheme(
-      createBaseThemeDefinition({
-        siteId: 'example',
-        include: [
-          'color.background',
-          'color.surface',
-          'color.text',
-          'color.primary',
-          'color.primary-contrast'
-        ],
-        defaults: {
-          'color.primary': {
-            light: '#65439b',
-            dark: '#c9a8ff'
-          }
-        }
-      })
-    );
-    const presentation = resolveAdminThemePresentation(resolved, 'example');
+  it('keeps its own colours whatever the site looks like', () => {
+    const adminCss = (primary: string) =>
+      resolveAdminThemePresentation(
+        resolveTheme(
+          createBaseThemeDefinition({
+            siteId: 'example',
+            include: ['color.background', 'color.text', 'color.primary'],
+            defaults: { 'color.primary': { light: primary, dark: primary } }
+          })
+        ),
+        'example'
+      );
+    const violet = adminCss('#65439b');
+    const yellow = adminCss('#ffff00');
+    const adminRules = (css: string) => css.match(/--cms-admin-[^;]+;/gu);
 
-    expect(presentation.storageKey).toBe('example-theme-preference');
-    expect(presentation.cssText).toContain('--cms-color-primary:#65439b');
-    expect(presentation.cssText).toContain('--cms-admin-primary:#65439b');
-    for (const alias of ADMIN_THEME_ALIAS_IDS) {
-      expect(presentation.cssText).toContain(alias);
+    expect(violet.storageKey).toBe('example-theme-preference');
+    // The site's own variables stay, for previews of its pages.
+    expect(violet.cssText).toContain('--cms-color-primary:#65439b');
+    expect(adminRules(violet.cssText)).toEqual(adminRules(yellow.cssText));
+    expect(violet.cssText).toContain(
+      `:root[data-theme="dark"]{color-scheme:dark;--cms-admin-canvas:${adminColors.dark.canvas};`
+    );
+  });
+
+  it.each(['light', 'dark'] as const)(
+    'reads clearly in the %s mode',
+    (mode) => {
+      const colors = adminColors[mode];
+      const surfaces = [colors.canvas, colors.panel, colors.subtle];
+      for (const text of [
+        colors.ink,
+        colors.muted,
+        colors.link,
+        colors.success,
+        colors.warning,
+        colors.danger
+      ]) {
+        for (const surface of surfaces) {
+          expect(colorContrastRatio(text, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      for (const [text, surface] of [
+        [colors.ink, colors.selected],
+        [colors['primary-contrast'], colors.primary],
+        [colors['accent-contrast'], colors.accent]
+      ]) {
+        expect(colorContrastRatio(text, surface)).toBeGreaterThanOrEqual(4.5);
+      }
     }
-    expect(presentation.cssText).toContain(
-      '--cms-admin-primary:var(--cms-color-primary'
+  );
+
+  it('falls back to the light colours on a page without ThemeHead', () => {
+    const tokens = source(
+      'packages/cms-sveltekit/src/components/admin/profile-tokens.css'
     );
-    expect(presentation.cssText).toContain(
-      ':root[data-theme="light"]{color-scheme:light;'
+    for (const [name, value] of Object.entries(adminColors.light)) {
+      expect(tokens).toContain(`--cms-admin-${name}: ${value};`);
+    }
+  });
+
+  it('labels things in plain words', () => {
+    const files = ['packages/cms-sveltekit/src/components', 'packages/modules']
+      .flatMap((root) =>
+        readdirSync(new URL(`../../${root}`, import.meta.url), {
+          recursive: true,
+          encoding: 'utf8'
+        }).map((file) => `${root}/${file}`)
+      )
+      .filter(
+        (file) =>
+          /\.(?:css|svelte)$/u.test(file) && !file.includes('node_modules')
+      );
+    expect(files.length).toBeGreaterThan(100);
+    const decorated = files.filter((file) =>
+      /text-transform: uppercase|border-radius: 999px|class="eyebrow">\{t\(/u.test(
+        source(file)
+      )
     );
-    expect(presentation.cssText).toContain(
-      ':root[data-theme="dark"]{color-scheme:dark;'
-    );
+    expect(decorated).toEqual([]);
   });
 
   it('keeps a fixed-colour implementation fixed and removes its switch', () => {
@@ -91,122 +136,6 @@ describe('shared administration presentation', () => {
     );
     expect(presentation.cssText).not.toContain(
       '@media (prefers-color-scheme:dark)'
-    );
-  });
-
-  it('guards incomplete or unsafe public colours at the admin boundary', () => {
-    const resolved = resolveTheme(
-      createBaseThemeDefinition({
-        siteId: 'minimal',
-        include: ['color.background', 'color.text', 'color.primary'],
-        defaults: {
-          'color.primary': {
-            light: '#ffffff',
-            dark: '#000000'
-          }
-        }
-      })
-    );
-    const presentation = resolveAdminThemePresentation(resolved, 'minimal');
-
-    expect(presentation.contrastFallbacks).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining(
-          '--cms-color-primary/--cms-color-primary-contrast'
-        )
-      ])
-    );
-    expect(presentation.cssText).toContain('--cms-admin-primary:#51406b');
-    expect(presentation.cssText).toContain(
-      '--cms-admin-primary-contrast:#ffffff'
-    );
-  });
-
-  it('guards interactive text independently from filled button pairs', () => {
-    const resolved = resolveTheme(
-      createBaseThemeDefinition({
-        siteId: 'dark-controls',
-        include: [
-          'color.background',
-          'color.surface',
-          'color.text',
-          'color.primary',
-          'color.primary-contrast'
-        ],
-        defaults: {
-          'color.background': {
-            light: '#f2ede3',
-            dark: '#232127'
-          },
-          'color.surface': {
-            light: '#fffdf8',
-            dark: '#302d35'
-          },
-          'color.text': {
-            light: '#302b28',
-            dark: '#f2eff6'
-          },
-          'color.primary': {
-            light: '#7858a6',
-            dark: '#604184'
-          },
-          'color.primary-contrast': {
-            light: '#ffffff',
-            dark: '#ffffff'
-          }
-        }
-      })
-    );
-    const presentation = resolveAdminThemePresentation(
-      resolved,
-      'dark-controls'
-    );
-
-    expect(presentation.cssText).toContain('--cms-admin-primary:#604184');
-    expect(presentation.cssText).toContain(
-      '--cms-admin-primary-contrast:#ffffff'
-    );
-    expect(presentation.cssText).toContain('--cms-admin-link:#bca4dc');
-    expect(presentation.contrastFallbacks).toContain(
-      'dark: --cms-color-primary used the implementation accent for accessible admin links.'
-    );
-  });
-
-  it('uses an accessible implementation accent for links before a neutral fallback', () => {
-    const resolved = resolveTheme(
-      createBaseThemeDefinition({
-        siteId: 'espresso-controls',
-        include: [
-          'color.background',
-          'color.surface',
-          'color.text',
-          'color.primary',
-          'color.primary-contrast',
-          'color.accent',
-          'color.accent-contrast'
-        ],
-        defaults: {
-          'color.background': { light: '#d7c7b4', dark: '#17120f' },
-          'color.surface': { light: '#eadfd1', dark: '#261c17' },
-          'color.text': { light: '#2b241f', dark: '#f3e9dc' },
-          'color.primary': { light: '#3d4f42', dark: '#68483a' },
-          'color.primary-contrast': { light: '#fff8ed', dark: '#fff5e8' },
-          'color.accent': { light: '#7b4735', dark: '#d99b73' },
-          'color.accent-contrast': { light: '#fff8ed', dark: '#24150f' }
-        }
-      })
-    );
-    const presentation = resolveAdminThemePresentation(
-      resolved,
-      'espresso-controls'
-    );
-
-    expect(presentation.cssText).toContain('--cms-admin-link:#d99b73');
-    expect(presentation.contrastFallbacks).toContain(
-      'dark: --cms-color-primary used the implementation accent for accessible admin links.'
-    );
-    expect(presentation.contrastFallbacks).not.toContain(
-      'dark: --cms-color-primary used its neutral admin fallback for contrast.'
     );
   });
 
@@ -282,14 +211,8 @@ describe('shared administration presentation', () => {
     const editorCss = stylesheet(
       'packages/cms-sveltekit/src/components/admin/editor-profile.css'
     );
-    const profileTokens = source(
-      'packages/cms-sveltekit/src/components/admin/profile-tokens.css'
-    );
 
-    expect(adminCss).not.toContain('#2947a9');
-    expect(adminCss).not.toContain('#f1c94b');
     expect(adminCss).not.toContain('color-scheme: light dark');
-    expect(editorCss).not.toContain('#2947a9');
     expect(adminCss).toContain('scrollbar-gutter: stable');
     expect(adminCss).toContain('.admin-sidebar:focus-within');
     expect(adminCss).toContain('@media (forced-colors: active)');
@@ -308,9 +231,6 @@ describe('shared administration presentation', () => {
     expect(
       source('packages/cms-sveltekit/src/components/admin/editor-profile.css')
     ).toContain("@import './profile-tokens.css';");
-    expect(profileTokens).toContain(
-      '--cms-admin-panel: var(--cms-color-surface, #ffffff)'
-    );
   });
 
   it('isolates authentication heading scale in a reusable shell', () => {

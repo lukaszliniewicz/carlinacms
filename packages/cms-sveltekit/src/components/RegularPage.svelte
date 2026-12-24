@@ -761,7 +761,6 @@
             {#await editorDialogComponent then EditorDialog}
               {#if EditorDialog}
                 <EditorDialog
-                  eyebrow={t('heroPresentationEyebrow')}
                   title={t('heroDesignTitle')}
                   description={t('heroDesignDescription')}
                   closeLabel={t('closeHeroSettings')}
@@ -855,7 +854,6 @@
           {#await editorDialogComponent then EditorDialog}
             {#if EditorDialog}
               <EditorDialog
-                eyebrow={t('translationEyebrow')}
                 title={t('changeTranslationHeroImageTitle')}
                 description={t('changeTranslationHeroDescription')}
                 closeLabel={t('closeImageChooser')}

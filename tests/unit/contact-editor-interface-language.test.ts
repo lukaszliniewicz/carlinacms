@@ -71,7 +71,6 @@ describe('the contact editor chrome in the interface language', () => {
       editing: true,
       settingsUpdateUrl: '/settings/en'
     });
-    expect(dialogHost.textContent).toContain('Osobny blok treści');
     expect(dialogHost.textContent).toContain('Formularz wiadomości');
     expect(dialogHost.textContent).toContain('Tekst formularza');
     expect(dialogHost.textContent).toContain('Zapisz tekst formularza');
@@ -132,7 +131,6 @@ describe('the contact editor chrome in the interface language', () => {
       local: { ...settings },
       editorNotice: data.editorNotice
     });
-    expect(host.textContent).toContain('Wspólne informacje kontaktowe');
     expect(host.textContent).toContain(
       'Karta kontaktu i tekst formularza są edytowane osobno'
     );

@@ -92,7 +92,6 @@ describe('the menus and redirects screens in Polish', () => {
     });
 
     expect(target.querySelector('h1')?.textContent).toBe('Menu');
-    expect(target.textContent).toContain('Struktura');
     expect(target.textContent).toContain('Dodaj opublikowaną stronę');
     // Menu area label and description are the site's words, shown as given.
     expect(target.textContent).toContain('Header');

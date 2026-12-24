@@ -336,7 +336,7 @@
   .data-block-field-label,
   .data-block-collection legend {
     font-size: 0.85rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .data-block-field-help {
     font-size: 0.82rem;
@@ -351,7 +351,7 @@
   }
   .data-block-collection {
     border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-    border-radius: 0.6rem;
+    border-radius: var(--cms-admin-radius-small);
     display: grid;
     gap: 0.75rem;
     margin: 0;

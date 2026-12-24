@@ -10,7 +10,6 @@ export const crmAdminText = defineInterfaceText({
   en: {
     pageTitle: 'CRM | CarlinaCMS',
     heading: 'CRM',
-    privateWorkspace: 'Private workspace',
     newParty: 'New party',
     introduction:
       'Manage manually created party records. Imported or shared records stay read-only here.',
@@ -30,7 +29,6 @@ export const crmAdminText = defineInterfaceText({
     emptyType: '(empty type)',
     emptyParty: '(empty party)',
     directoryLabel: 'CRM party directory',
-    directoryEyebrow: 'Directory',
     partiesHeading: 'Parties',
     partiesShown: {
       one: '{count} party shown',
@@ -50,7 +48,6 @@ export const crmAdminText = defineInterfaceText({
     person: 'Person',
     organisation: 'Organisation',
     loadMore: 'Load more',
-    selectedPartyEyebrow: 'Selected party',
     selectedSummary: '{kind} · {state}',
     readOnlyNote:
       'This record is read-only because it is imported, shared with another source, or no longer active. CRM does not edit another system’s data.',
@@ -61,7 +58,6 @@ export const crmAdminText = defineInterfaceText({
     saveChanges: 'Save changes',
     unsavedPartyChanges: 'Unsaved party changes',
     savedVersion: 'Saved version',
-    privateTimelineEyebrow: 'Private timeline',
     timelineHeading: 'Notes and interactions',
     timelineIntroduction:
       'Append plain-text staff notes. Existing provider interactions remain read-only.',
@@ -76,7 +72,6 @@ export const crmAdminText = defineInterfaceText({
     noteBody: 'Note',
     addNote: 'Add note',
     unsavedNote: 'Unsaved note',
-    privateAssociationsEyebrow: 'Private associations',
     associationsHeading: 'Tags and relationships',
     associationsIntroduction:
       'Only the tags and relationships available here are stored. Association changes take effect immediately.',
@@ -118,7 +113,6 @@ export const crmAdminText = defineInterfaceText({
     noIncomingRelationships: 'No incoming relationships.',
     associationsNotConfigured:
       'This installation has not set up tags and relationships for CRM. Existing CRM administration remains available, but tags and relationships cannot be changed here.',
-    irreversibleAdministrationEyebrow: 'Irreversible administration',
     mergeHeading: 'Merge duplicate parties',
     mergeIntroductionPerson:
       'Merge only two active person records after reviewing their transfer counts. This cannot be undone.',
@@ -147,7 +141,6 @@ export const crmAdminText = defineInterfaceText({
     selectedPartyName: 'Selected party: {name}',
     chosenCandidate: 'Chosen candidate',
     prepareMergeReview: 'Prepare merge review',
-    manualPartyEyebrow: 'Manual party',
     newRecordHeading: 'New CRM record',
     newRecordIntroduction:
       'Check exact contact matches before creating a record.',
@@ -186,7 +179,6 @@ export const crmAdminText = defineInterfaceText({
   pl: {
     pageTitle: 'CRM | CarlinaCMS',
     heading: 'CRM',
-    privateWorkspace: 'Prywatny obszar roboczy',
     newParty: 'Nowy podmiot',
     introduction:
       'Zarządzaj ręcznie utworzonymi rekordami podmiotów. Zaimportowane lub współdzielone rekordy pozostają tutaj tylko do odczytu.',
@@ -206,7 +198,6 @@ export const crmAdminText = defineInterfaceText({
     emptyType: '(pusty typ)',
     emptyParty: '(pusty podmiot)',
     directoryLabel: 'Katalog podmiotów CRM',
-    directoryEyebrow: 'Katalog',
     partiesHeading: 'Podmioty',
     partiesShown: {
       one: '{count} wyświetlony podmiot',
@@ -228,7 +219,6 @@ export const crmAdminText = defineInterfaceText({
     person: 'Osoba',
     organisation: 'Organizacja',
     loadMore: 'Wczytaj więcej',
-    selectedPartyEyebrow: 'Wybrany podmiot',
     selectedSummary: 'Rodzaj: {kind} · Stan: {state}',
     readOnlyNote:
       'Ten rekord jest tylko do odczytu, ponieważ został zaimportowany, jest współdzielony z innym źródłem albo nie jest już aktywny. CRM nie edytuje danych innego systemu.',
@@ -239,7 +229,6 @@ export const crmAdminText = defineInterfaceText({
     saveChanges: 'Zapisz zmiany',
     unsavedPartyChanges: 'Niezapisane zmiany podmiotu',
     savedVersion: 'Zapisana wersja',
-    privateTimelineEyebrow: 'Prywatna oś czasu',
     timelineHeading: 'Notatki i interakcje',
     timelineIntroduction:
       'Dopisuj notatki personelu jako zwykły tekst. Istniejące interakcje dostawcy pozostają tylko do odczytu.',
@@ -254,7 +243,6 @@ export const crmAdminText = defineInterfaceText({
     noteBody: 'Notatka',
     addNote: 'Dodaj notatkę',
     unsavedNote: 'Niezapisana notatka',
-    privateAssociationsEyebrow: 'Prywatne powiązania',
     associationsHeading: 'Tagi i relacje',
     associationsIntroduction:
       'Przechowywane są tylko tagi i relacje dostępne tutaj. Zmiany powiązań obowiązują natychmiast.',
@@ -299,7 +287,6 @@ export const crmAdminText = defineInterfaceText({
     noIncomingRelationships: 'Brak relacji przychodzących.',
     associationsNotConfigured:
       'Ta instalacja nie skonfigurowała tagów i relacji CRM. Istniejąca administracja CRM pozostaje dostępna, ale tagów i relacji nie można tutaj zmieniać.',
-    irreversibleAdministrationEyebrow: 'Nieodwracalna administracja',
     mergeHeading: 'Łączenie zduplikowanych podmiotów',
     mergeIntroductionPerson:
       'Łącz tylko dwa aktywne rekordy osoby po sprawdzeniu liczby przenoszonych danych. Tej operacji nie można cofnąć.',
@@ -328,7 +315,6 @@ export const crmAdminText = defineInterfaceText({
     selectedPartyName: 'Wybrany podmiot: {name}',
     chosenCandidate: 'Wybrany kandydat',
     prepareMergeReview: 'Przygotuj sprawdzenie połączenia',
-    manualPartyEyebrow: 'Ręcznie utworzony podmiot',
     newRecordHeading: 'Nowy rekord CRM',
     newRecordIntroduction:
       'Przed utworzeniem rekordu sprawdź dokładne dopasowania kontaktów.',
@@ -367,7 +353,6 @@ export const crmAdminText = defineInterfaceText({
   de: {
     pageTitle: 'CRM | CarlinaCMS',
     heading: 'CRM',
-    privateWorkspace: 'Privater Arbeitsbereich',
     newParty: 'Neuer Datensatz',
     introduction:
       'Verwalten Sie manuell erstellte Datensätze. Importierte oder gemeinsam genutzte Datensätze bleiben hier schreibgeschützt.',
@@ -387,7 +372,6 @@ export const crmAdminText = defineInterfaceText({
     emptyType: '(kein Typ)',
     emptyParty: '(kein Datensatz)',
     directoryLabel: 'CRM-Datensatzverzeichnis',
-    directoryEyebrow: 'Verzeichnis',
     partiesHeading: 'Datensätze',
     partiesShown: {
       one: '{count} Datensatz angezeigt',
@@ -407,7 +391,6 @@ export const crmAdminText = defineInterfaceText({
     person: 'Person',
     organisation: 'Organisation',
     loadMore: 'Mehr laden',
-    selectedPartyEyebrow: 'Ausgewählter Datensatz',
     selectedSummary: '{kind} · {state}',
     readOnlyNote:
       'Dieser Datensatz ist schreibgeschützt, weil er importiert wurde, mit einer anderen Quelle gemeinsam genutzt wird oder nicht mehr aktiv ist. CRM bearbeitet keine Daten eines anderen Systems.',
@@ -418,7 +401,6 @@ export const crmAdminText = defineInterfaceText({
     saveChanges: 'Änderungen speichern',
     unsavedPartyChanges: 'Nicht gespeicherte Datensatzänderungen',
     savedVersion: 'Gespeicherte Version',
-    privateTimelineEyebrow: 'Private Zeitachse',
     timelineHeading: 'Notizen und Interaktionen',
     timelineIntroduction:
       'Fügen Sie Klartext-Notizen des Personals hinzu. Bestehende Interaktionen des Anbieters bleiben schreibgeschützt.',
@@ -433,7 +415,6 @@ export const crmAdminText = defineInterfaceText({
     noteBody: 'Notiz',
     addNote: 'Notiz hinzufügen',
     unsavedNote: 'Nicht gespeicherte Notiz',
-    privateAssociationsEyebrow: 'Private Zuordnungen',
     associationsHeading: 'Tags und Beziehungen',
     associationsIntroduction:
       'Nur die hier verfügbaren Tags und Beziehungen werden gespeichert. Änderungen an Zuordnungen gelten sofort.',
@@ -476,7 +457,6 @@ export const crmAdminText = defineInterfaceText({
     noIncomingRelationships: 'Keine eingehenden Beziehungen.',
     associationsNotConfigured:
       'Diese Installation hat keine Tags und Beziehungen für CRM eingerichtet. Die bestehende CRM-Administration bleibt verfügbar, aber Tags und Beziehungen können hier nicht geändert werden.',
-    irreversibleAdministrationEyebrow: 'Unumkehrbare Verwaltung',
     mergeHeading: 'Doppelte Datensätze zusammenführen',
     mergeIntroductionPerson:
       'Führen Sie nur zwei aktive Datensätze für eine Person zusammen, nachdem Sie die Anzahl der zu übertragenden Daten geprüft haben. Dies kann nicht rückgängig gemacht werden.',
@@ -506,7 +486,6 @@ export const crmAdminText = defineInterfaceText({
     selectedPartyName: 'Ausgewählter Datensatz: {name}',
     chosenCandidate: 'Ausgewählter Kandidat',
     prepareMergeReview: 'Zusammenführungsprüfung vorbereiten',
-    manualPartyEyebrow: 'Manuell erstellter Datensatz',
     newRecordHeading: 'Neuer CRM-Datensatz',
     newRecordIntroduction:
       'Prüfen Sie vor dem Erstellen eines Datensatzes die exakten Kontaktübereinstimmungen.',

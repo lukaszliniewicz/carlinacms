@@ -20,7 +20,6 @@ export const translationText = defineInterfaceText({
     searchSectionTitle: 'Search results and sharing',
     searchSectionDescription:
       'Titles and descriptions for search results and for sharing.',
-    eyebrow: 'Translation side by side',
     title: 'Original: {original} · Translation: {translation}',
     editBothDescription:
       'Both pages can be edited and are saved together. Linked blocks stay linked when either page is reordered.',
@@ -130,7 +129,6 @@ export const translationText = defineInterfaceText({
     searchSectionTitle: 'Wyniki wyszukiwania i udostępnianie',
     searchSectionDescription:
       'Tytuły i opisy do wyników wyszukiwania i do udostępniania.',
-    eyebrow: 'Tłumaczenie obok siebie',
     title: 'Oryginał: {original} · Tłumaczenie: {translation}',
     editBothDescription:
       'Obie strony można edytować i są zapisywane razem. Powiązane bloki pozostają powiązane przy zmianie kolejności na dowolnej stronie.',
@@ -241,7 +239,6 @@ export const translationText = defineInterfaceText({
     searchSectionTitle: 'Suchergebnisse und Teilen',
     searchSectionDescription:
       'Titel und Beschreibungen für Suchergebnisse und zum Teilen.',
-    eyebrow: 'Übersetzung nebeneinander',
     title: 'Original: {original} · Übersetzung: {translation}',
     editBothDescription:
       'Beide Seiten können bearbeitet werden und werden gemeinsam gespeichert. Verknüpfte Blöcke bleiben verknüpft, wenn die Reihenfolge auf einer Seite geändert wird.',

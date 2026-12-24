@@ -2573,7 +2573,9 @@
             paletteOpen = !paletteOpen;
           }}
         >
-          <Plus aria-hidden="true" /><span>{t('addBlock')}</span>
+          <Plus aria-hidden="true" /><span class="cms-tip">
+            {t('addBlock')}
+          </span>
         </button>{/if}
       <span class="current-block-label">
         <GripVertical aria-hidden="true" /><strong>
@@ -2587,7 +2589,7 @@
           type="button"
           onclick={() => command(setBlockType(schema.nodes.paragraph))}
         >
-          <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+          <Pilcrow aria-hidden="true" /><span class="cms-tip">
             {t('transformParagraph')}
           </span>
         </button>
@@ -2596,7 +2598,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
           >
-            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+            <Heading2 aria-hidden="true" /><span class="cms-tip">
               {t('transformHeading2')}
             </span>
           </button>{/if}
@@ -2605,7 +2607,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
           >
-            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+            <Heading3 aria-hidden="true" /><span class="cms-tip">
               {t('transformHeading3')}
             </span>
           </button>{/if}
@@ -2613,7 +2615,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
         >
-          <Bold aria-hidden="true" /><span class="visually-hidden">
+          <Bold aria-hidden="true" /><span class="cms-tip">
             {t('bold')}
           </span>
         </button>
@@ -2621,7 +2623,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
         >
-          <Italic aria-hidden="true" /><span class="visually-hidden">
+          <Italic aria-hidden="true" /><span class="cms-tip">
             {t('italic')}
           </span>
         </button>
@@ -2629,7 +2631,7 @@
             type="button"
             onclick={() => command(wrapInList(schema.nodes.bullet_list))}
           >
-            <List aria-hidden="true" /><span class="visually-hidden">
+            <List aria-hidden="true" /><span class="cms-tip">
               {t('bulletedList')}
             </span>
           </button>{/if}
@@ -2637,7 +2639,7 @@
             type="button"
             onclick={() => command(wrapInList(schema.nodes.ordered_list))}
           >
-            <ListOrdered aria-hidden="true" /><span class="visually-hidden">
+            <ListOrdered aria-hidden="true" /><span class="cms-tip">
               {t('numberedList')}
             </span>
           </button>{/if}
@@ -2645,7 +2647,7 @@
             type="button"
             onclick={() => command(wrapIn(schema.nodes.blockquote))}
           >
-            <Quote aria-hidden="true" /><span class="visually-hidden">
+            <Quote aria-hidden="true" /><span class="cms-tip">
               {t('blockquote')}
             </span>
           </button>{/if}
@@ -2654,78 +2656,57 @@
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
         >
-          <Link aria-hidden="true" /><span class="visually-hidden">
+          <Link aria-hidden="true" /><span class="cms-tip">
             {t('addOrEditLink')}
           </span>
         </button>
         <button type="button" onclick={addLanguage}>
-          <Languages aria-hidden="true" /><span class="visually-hidden">
+          <Languages aria-hidden="true" /><span class="cms-tip">
             {t('markLanguageChange')}
           </span>
         </button>
         {#if tableActive}
-          <button
-            type="button"
-            onclick={() => command(addRowAfter)}
-            title={t('tableAddRowBelow')}
-          >
-            <ListPlus aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(addRowAfter)}>
+            <ListPlus aria-hidden="true" /><span class="cms-tip">
               {t('tableAddRowBelow')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(deleteRow)}
-            title={t('tableDeleteRow')}
-          >
-            <ListX aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(deleteRow)}>
+            <ListX aria-hidden="true" /><span class="cms-tip">
               {t('tableDeleteRow')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(addColumnAfter)}
-            title={t('tableAddColumnRight')}
-          >
-            <Columns3 aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(addColumnAfter)}>
+            <Columns3 aria-hidden="true" /><span class="cms-tip">
               {t('tableAddColumnRight')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(deleteColumn)}
-            title={t('tableDeleteColumn')}
-          >
-            <Trash2 aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(deleteColumn)}>
+            <Trash2 aria-hidden="true" /><span class="cms-tip">
               {t('tableDeleteColumn')}
             </span>
           </button>
-          <button
-            type="button"
-            onclick={() => command(toggleHeaderRow)}
-            title={t('tableToggleHeaderRow')}
-          >
-            <PanelTop aria-hidden="true" /><span class="visually-hidden">
+          <button type="button" onclick={() => command(toggleHeaderRow)}>
+            <PanelTop aria-hidden="true" /><span class="cms-tip">
               {t('tableToggleHeaderRow')}
             </span>
           </button>
         {/if}
         <button type="button" onclick={() => command(undo)}>
-          <Undo2 aria-hidden="true" /><span class="visually-hidden">
+          <Undo2 aria-hidden="true" /><span class="cms-tip">
             {tc('undo')}
           </span>
         </button>
         <button type="button" onclick={() => command(redo)}>
-          <Redo2 aria-hidden="true" /><span class="visually-hidden">
+          <Redo2 aria-hidden="true" /><span class="cms-tip">
             {t('redo')}
           </span>
         </button>
         {#if translation && activeBlock.editable}<button
             type="button"
             onclick={() => editBlockAt(activeBlock.index)}
-            title={t('editBlockSettings')}
           >
-            <Pencil aria-hidden="true" /><span class="visually-hidden">
+            <Pencil aria-hidden="true" /><span class="cms-tip">
               {t('editBlockLabel', { label: activeBlock.label })}
             </span>
           </button>{/if}
@@ -2736,7 +2717,7 @@
           onclick={() => moveCurrentBlock(-1)}
           disabled={blockState.index <= 0}
         >
-          <ArrowUp aria-hidden="true" /><span class="visually-hidden">
+          <ArrowUp aria-hidden="true" /><span class="cms-tip">
             {t('moveCurrentBlockUp')}
           </span>
         </button>
@@ -2746,7 +2727,7 @@
           disabled={!blockState.count ||
             blockState.index >= blockState.count - 1}
         >
-          <ArrowDown aria-hidden="true" /><span class="visually-hidden">
+          <ArrowDown aria-hidden="true" /><span class="cms-tip">
             {t('moveCurrentBlockDown')}
           </span>
         </button>
@@ -2756,7 +2737,7 @@
           onclick={deleteCurrentBlock}
           disabled={!blockState.count}
         >
-          <Trash2 aria-hidden="true" /><span class="visually-hidden">
+          <Trash2 aria-hidden="true" /><span class="cms-tip">
             {t('removeCurrentBlock')}
           </span>
         </button>{/if}
@@ -2786,6 +2767,7 @@
   {#if paletteGuide}
     <div
       class="editor-palette-insertion-guide"
+      data-cms-ui
       aria-hidden="true"
       style={`top:${paletteGuide.top}px;left:${paletteGuide.left}px;width:${paletteGuide.width}px`}
     ></div>
@@ -2796,6 +2778,7 @@
   {#if inline && !textOnly && blockToolbarVisible && activeBlock.count}
     <div
       class="inline-block-toolbar"
+      data-cms-ui
       role="toolbar"
       lang={format.language}
       aria-label={t('blockControlsLabel', { label: activeBlock.label })}
@@ -2820,9 +2803,8 @@
       {#if activeBlock.duplicable}<button
           type="button"
           onclick={() => duplicateBlock(activeBlock.index)}
-          title={t('duplicateBlockTitle')}
         >
-          <Copy aria-hidden="true" /><span class="visually-hidden">
+          <Copy aria-hidden="true" /><span class="cms-tip">
             {t('duplicateBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2830,18 +2812,16 @@
         type="button"
         aria-expanded={paletteOpen}
         onclick={() => openInserter(activeBlock.index, 'below')}
-        title={t('openBlockPalette')}
       >
-        <Plus aria-hidden="true" /><span class="visually-hidden">
+        <Plus aria-hidden="true" /><span class="cms-tip">
           {t('addBlockNearLabel', { label: activeBlock.label })}
         </span>
       </button>
       {#if activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
-          title={t('editBlockSettings')}
         >
-          <Pencil aria-hidden="true" /><span class="visually-hidden">
+          <Pencil aria-hidden="true" /><span class="cms-tip">
             {t('editBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2849,9 +2829,8 @@
         type="button"
         aria-expanded={moreOpen}
         onclick={() => (moreOpen = !moreOpen)}
-        title={t('moreBlockActions')}
       >
-        <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+        <Ellipsis aria-hidden="true" /><span class="cms-tip">
           {t('moreActionsForLabel', { label: activeBlock.label })}
         </span>
       </button>
@@ -2907,6 +2886,7 @@
   {#if contextualFormatting && textToolbar.visible}
     <div
       bind:this={textToolbarElement}
+      data-cms-ui
       class={[
         'inline-text-toolbar',
         { 'translation-context-toolbar': translation }
@@ -2924,7 +2904,7 @@
             type="button"
             onclick={() => command(setBlockType(schema.nodes.paragraph))}
           >
-            <Pilcrow aria-hidden="true" /><span class="visually-hidden">
+            <Pilcrow aria-hidden="true" /><span class="cms-tip">
               {t('textParagraph')}
             </span>
           </button>{/if}
@@ -2933,7 +2913,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 2 }))}
           >
-            <Heading2 aria-hidden="true" /><span class="visually-hidden">
+            <Heading2 aria-hidden="true" /><span class="cms-tip">
               {t('headingLevel2')}
             </span>
           </button>{/if}
@@ -2942,7 +2922,7 @@
             onclick={() =>
               command(setBlockType(schema.nodes.heading, { level: 3 }))}
           >
-            <Heading3 aria-hidden="true" /><span class="visually-hidden">
+            <Heading3 aria-hidden="true" /><span class="cms-tip">
               {t('headingLevel3')}
             </span>
           </button>{/if}
@@ -2950,7 +2930,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.strong))}
         >
-          <Bold aria-hidden="true" /><span class="visually-hidden">
+          <Bold aria-hidden="true" /><span class="cms-tip">
             {t('bold')}
           </span>
         </button>
@@ -2958,7 +2938,7 @@
           type="button"
           onclick={() => command(toggleMark(schema.marks.em))}
         >
-          <Italic aria-hidden="true" /><span class="visually-hidden">
+          <Italic aria-hidden="true" /><span class="cms-tip">
             {t('italic')}
           </span>
         </button>
@@ -2967,27 +2947,26 @@
           aria-keyshortcuts="Control+K Meta+K"
           onclick={() => addLink()}
         >
-          <Link aria-hidden="true" /><span class="visually-hidden">
+          <Link aria-hidden="true" /><span class="cms-tip">
             {t('addOrEditLink')}
           </span>
         </button>
       {/if}
       <button type="button" onclick={() => command(undo)}>
-        <Undo2 aria-hidden="true" /><span class="visually-hidden">
+        <Undo2 aria-hidden="true" /><span class="cms-tip">
           {tc('undo')}
         </span>
       </button>
       <button type="button" onclick={() => command(redo)}>
-        <Redo2 aria-hidden="true" /><span class="visually-hidden">
+        <Redo2 aria-hidden="true" /><span class="cms-tip">
           {t('redo')}
         </span>
       </button>
       {#if translation && activeBlock.editable}<button
           type="button"
           onclick={() => editBlockAt(activeBlock.index)}
-          title={t('editBlockSettings')}
         >
-          <Pencil aria-hidden="true" /><span class="visually-hidden">
+          <Pencil aria-hidden="true" /><span class="cms-tip">
             {t('editBlockLabel', { label: activeBlock.label })}
           </span>
         </button>{/if}
@@ -2995,9 +2974,8 @@
           type="button"
           aria-expanded={textMoreOpen}
           onclick={() => (textMoreOpen = !textMoreOpen)}
-          title={t('moreFormatting')}
         >
-          <Ellipsis aria-hidden="true" /><span class="visually-hidden">
+          <Ellipsis aria-hidden="true" /><span class="cms-tip">
             {t('moreFormatting')}
           </span>
         </button>{/if}
@@ -3110,7 +3088,6 @@
 
 {#if dialog}
   <EditorDialog
-    eyebrow={t('reusableContent')}
     title={dialog === 'figure'
       ? t('figureDialogTitle')
       : dialog === 'highlight'

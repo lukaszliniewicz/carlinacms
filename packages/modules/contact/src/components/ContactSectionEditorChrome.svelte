@@ -74,14 +74,12 @@
   const noticeText = $derived(
     editorNotice?.code === contactEditorNoticeCode
       ? {
-          eyebrow: t('editorNoticeEyebrow'),
           heading: t('editorNoticeHeading'),
           description: t('editorNoticeDescription'),
           label: t('editorNoticeLabel')
         }
       : editorNotice
         ? {
-            eyebrow: editorNotice.eyebrow ?? '',
             heading: editorNotice.heading ?? '',
             description: editorNotice.description ?? '',
             label: editorNotice.label ?? ''
@@ -108,7 +106,6 @@
   >
     <Info aria-hidden="true" />
     <div>
-      <p class="eyebrow">{noticeText.eyebrow}</p>
       <h2 id="contact-editor-notice-heading">{noticeText.heading}</h2>
       <p>{noticeText.description}</p>
     </div>
@@ -135,7 +132,6 @@
     <div class="contact-settings-card">
       <header>
         <div>
-          <span class="eyebrow">{t('directContactEyebrow')}</span>
           <h2 id="contact-settings-heading">{t('directContact')}</h2>
           <p>{t('directContactDescription')}</p>
         </div>

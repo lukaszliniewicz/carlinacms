@@ -13,10 +13,15 @@
 
 .admin-table th,
 .admin-table td {
-  padding: 0.85rem;
+  padding: 0.85rem 1.25rem 0.85rem 0;
   border-bottom: 1px solid var(--cms-admin-line);
   text-align: left;
   vertical-align: middle;
+}
+
+.admin-table thead th {
+  color: var(--cms-admin-muted);
+  font-weight: 400;
 }
 
 .user-access-form {
@@ -78,8 +83,8 @@
 
 .client-tabs button.active,
 .scope-presets button.active {
-  border-color: var(--cms-admin-link);
-  box-shadow: inset 0 -4px var(--cms-admin-accent);
+  border-color: var(--cms-admin-ink);
+  background: var(--cms-admin-selected);
 }
 
 .client-config pre {
@@ -160,7 +165,7 @@
 }
 
 .oauth-scope-grid label.high-privilege {
-  border-left: 4px solid var(--cms-admin-warning);
+  border: 1px solid var(--cms-admin-warning);
   background: var(--cms-admin-warning-surface);
 }
 
@@ -180,9 +185,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem;
-  border-left: 5px solid var(--cms-admin-primary);
-  border-radius: var(--cms-admin-radius);
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--cms-admin-line);
   background: var(--cms-admin-panel);
 }
 
@@ -193,13 +197,12 @@
 
 .api-key-list p {
   color: var(--cms-admin-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
 .admin-list {
   display: grid;
-  gap: 0.75rem;
   padding: 0;
   list-style: none;
 }

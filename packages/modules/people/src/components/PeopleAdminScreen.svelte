@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from '@carlinacms/sveltekit/components/admin/StatusLabel.svelte';
   import { enhanceForm, type EnhanceSubmit } from '@carlinacms/sveltekit/forms';
   import { beforeNavigate } from '$app/navigation';
   import { onMount } from 'svelte';
@@ -153,13 +154,12 @@
 </svelte:head>
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('peopleEyebrow')}</p>
     <h1>{t('teamTranslationsHeading')}</h1>
     <p>
       {t('teamTranslationsIntroduction')}
     </p>
   </div>
-  {#if data.targetLocales.length === 1}<span class="language-chip">
+  {#if data.targetLocales.length === 1}<span class="plain-label">
       {localeName(data.targetLocales[0].code, 'standalone')}
     </span>{:else if data.targetLocales.length > 1}<label
       class="target-locale-selector"
@@ -227,11 +227,13 @@
                   </span>
                   <h3>{column.label}</h3>
                 </div>
-                <span
-                  class={`status-pill ${column.member?.status === 'published' ? 'status-published' : 'status-draft'}`}
+                <StatusLabel
+                  kind={column.member?.status === 'published'
+                    ? 'published'
+                    : 'draft'}
                 >
                   {memberStatusLabel(column.member)}
-                </span>
+                </StatusLabel>
               </header>
               {#if column.member}
                 <form
@@ -363,7 +365,7 @@
                       type="hidden"
                       name="targetLocale"
                       value={column.locale}
-                    /><button class="button-primary" type="submit">
+                    /><button class="button-secondary" type="submit">
                       <Plus aria-hidden="true" />{t('createDraftInLanguage', {
                         language: localeName(column.locale)
                       })}

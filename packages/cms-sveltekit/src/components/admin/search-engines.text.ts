@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const searchEnginesText = defineInterfaceText({
   en: {
     pageTitle: 'Search engines | {site} editor',
-    eyebrow: 'Search and sharing defaults',
     heading: 'Search engines',
     introduction:
       'Set the words used across the whole site here. Each page can still have its own title, description and sharing image in the page editor.',
@@ -29,7 +28,6 @@ export const searchEnginesText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Wyszukiwarki | Edytor witryny {site}',
-    eyebrow: 'Domyślne ustawienia wyszukiwania i udostępniania',
     heading: 'Wyszukiwarki',
     introduction:
       'Ustaw tutaj teksty używane w całej witrynie. Każda strona może mieć własny tytuł, opis i obraz do udostępniania w edytorze strony.',
@@ -54,7 +52,6 @@ export const searchEnginesText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Suchmaschinen | Editor für {site}',
-    eyebrow: 'Standardwerte für Suche und Teilen',
     heading: 'Suchmaschinen',
     introduction:
       'Legen Sie hier die Texte fest, die für die gesamte Website verwendet werden. Jede Seite kann in ihrem Editor weiterhin ihren eigenen Titel, ihre eigene Beschreibung und ihr eigenes Bild zum Teilen haben.',

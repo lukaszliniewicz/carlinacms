@@ -494,8 +494,8 @@
     gap: 0.35rem;
   }
   label > span {
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
   .structured-media-field {
     display: grid;
@@ -509,14 +509,14 @@
   }
   .structured-media-field figure :is(img, video) {
     aspect-ratio: 4 / 3;
-    border-radius: 0.5rem;
+    border-radius: var(--cms-admin-radius-small);
     object-fit: cover;
     width: 7rem;
   }
   .structured-media-placeholder {
     align-items: center;
     border: 1px dashed currentColor;
-    border-radius: 0.6rem;
+    border-radius: var(--cms-admin-radius-small);
     display: flex;
     gap: 0.5rem;
     min-height: 5rem;

@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const agentAccessText = defineInterfaceText({
   en: {
     pageTitle: 'Agent access | {site} editor',
-    automation: 'Automation',
     heading: 'Connect an AI agent',
     introduction:
       'Connect an agent app that asks you to sign in through your browser. Create an app password only for services that run unattended or for apps that cannot sign in that way.',
@@ -65,7 +64,6 @@ export const agentAccessText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Dostęp dla agentów | Edytor witryny {site}',
-    automation: 'Automatyzacja',
     heading: 'Połącz agenta AI',
     introduction:
       'Połącz aplikację agenta, która poprosi o zalogowanie się w przeglądarce. Hasło aplikacji twórz tylko dla usług działających bez nadzoru lub dla aplikacji, które nie mogą zalogować się w ten sposób.',
@@ -130,7 +128,6 @@ export const agentAccessText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Zugang für Agenten | Editor für {site}',
-    automation: 'Automatisierung',
     heading: 'KI-Agent verbinden',
     introduction:
       'Verbinden Sie eine Agenten-App, die Sie um eine Anmeldung im Browser bittet. Erstellen Sie ein App-Passwort nur für Dienste, die unbeaufsichtigt laufen, oder für Apps, die sich nicht auf diese Weise anmelden können.',

@@ -1,0 +1,12 @@
+/* The parts of the editor, in cascade order: the responsive rules come last. */
+@import '../../editable/edit-controls.css';
+@import './tips.css';
+@import './layout.css';
+@import './blocks.css';
+@import './palette.css';
+@import './translation.css';
+@import './inline.css';
+@import './dialogs.css';
+@import './media.css';
+@import './insertions.css';
+@import './responsive.css';

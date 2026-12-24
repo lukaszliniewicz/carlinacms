@@ -65,7 +65,6 @@ describe('the translation and revision views in Polish', () => {
       'header.admin-page-heading'
     )!;
     expect(header.getAttribute('lang')).toBe('pl');
-    expect(header.textContent).toContain('Historia publikacji');
     expect(header.textContent).toContain('Historia: Home');
     expect(header.textContent).toContain('Wróć do edytora');
     expect(target.textContent).toContain('Opublikowane wersje');

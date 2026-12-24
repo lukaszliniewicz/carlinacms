@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const redirectsText = defineInterfaceText({
   en: {
     pageTitle: 'Redirects | {site} editor',
-    structure: 'Structure',
     title: 'Redirects',
     introduction:
       'Keep old addresses working when content moves. Redirects that are switched off stay available to switch on again later.',
@@ -25,7 +24,6 @@ export const redirectsText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Przekierowania | Edytor witryny {site}',
-    structure: 'Struktura',
     title: 'Przekierowania',
     introduction:
       'Zachowaj działanie starych adresów po przeniesieniu treści. Wyłączone przekierowania pozostaną dostępne do ponownego włączenia.',
@@ -46,7 +44,6 @@ export const redirectsText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Weiterleitungen | Editor für {site}',
-    structure: 'Struktur',
     title: 'Weiterleitungen',
     introduction:
       'Behalten Sie alte Adressen bei, wenn Inhalte verschoben werden. Deaktivierte Weiterleitungen bleiben für eine spätere Aktivierung verfügbar.',

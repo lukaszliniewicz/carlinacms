@@ -37,7 +37,7 @@
           height={brand.logo.height}
         />
       {/if}
-      <p class="eyebrow">
+      <p class="auth-site">
         {brand?.editorName ?? t('editorName', { site: brand?.name ?? 'CMS' })}
       </p>
       <h1 id="cms-auth-title">{title}</h1>

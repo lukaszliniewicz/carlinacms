@@ -1,0 +1,44 @@
+/* What the editor asks of the page around it, and its animations. */
+
+/* The toolbar publishes the space it takes as --cms-editor-toolbar-space. */
+html:has(.inline-editor-toolbar) {
+  scroll-padding-block-end: var(--cms-editor-toolbar-space, 0px);
+}
+
+body:has(.inline-editor-toolbar) {
+  padding-bottom: var(
+    --cms-editor-toolbar-clearance,
+    calc(var(--cms-editor-toolbar-space, 6.5rem) + 1rem)
+  );
+}
+
+@media (max-width: 760px) {
+  body:has(.inline-editor-toolbar) {
+    padding-bottom: var(
+      --cms-editor-toolbar-mobile-clearance,
+      calc(var(--cms-editor-toolbar-space, 17rem) + 1rem)
+    );
+  }
+}
+
+body:has(.editor-dialog[open]) {
+  overflow: hidden;
+}
+
+@keyframes cms-translation-new-block {
+  0%,
+  45% {
+    box-shadow: inset 0 0 0 0.3rem var(--cms-admin-accent);
+    background: var(--cms-admin-warning-surface);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+@keyframes cms-undo-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.5rem);
+  }
+}

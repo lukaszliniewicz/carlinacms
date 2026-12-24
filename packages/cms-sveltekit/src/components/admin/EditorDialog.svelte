@@ -12,7 +12,6 @@
   const format = useInterfaceFormat();
 
   const {
-    eyebrow,
     title,
     description,
     size = 'wide',
@@ -22,7 +21,6 @@
     children,
     footer
   }: {
-    eyebrow?: string;
     title: string;
     description?: string;
     size?: 'medium' | 'wide';
@@ -68,6 +66,7 @@
 </script>
 
 <dialog
+  data-cms-ui
   bind:this={dialog}
   lang={format.language}
   {@attach fromAction(showModal)}
@@ -90,9 +89,6 @@
   <div class="editor-dialog-card">
     <header class="editor-dialog-header">
       <div>
-        {#if eyebrow}
-          <p class="eyebrow">{eyebrow}</p>
-        {/if}
         <h2>{title}</h2>
         {#if description}
           <p>{description}</p>

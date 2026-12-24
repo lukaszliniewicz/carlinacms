@@ -101,16 +101,14 @@
   figcaption {
     margin-block-end: 0.35rem;
     color: var(--cms-admin-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.8125rem;
+    font-weight: 600;
   }
 
   .search-panel-address {
     overflow: hidden;
     color: var(--cms-admin-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

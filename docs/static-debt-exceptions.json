@@ -460,7 +460,7 @@
         },
         {
           "path": "packages/cms-sveltekit/src/components/FrontendEditorAssets.svelte",
-          "expression": "{@html `<style data-carlinacms-editor>${editorStyles}</style>`}",
+          "expression": "{@html `<style data-carlinacms-editor>${styles}</style>`}",
           "reason": "Only the code-owned package stylesheet is interpolated; no content or request value reaches it."
         }
       ]

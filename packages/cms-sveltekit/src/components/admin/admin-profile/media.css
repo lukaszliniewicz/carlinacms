@@ -40,9 +40,8 @@
   display: grid;
   place-items: center;
   color: var(--cms-admin-muted);
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .media-grid {
@@ -88,7 +87,7 @@
 
 .media-card-summary p {
   color: var(--cms-admin-muted);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
 }
 
 .media-card-edit {
@@ -103,7 +102,7 @@
   color: var(--cms-admin-link);
   background: var(--cms-admin-panel);
   font: inherit;
-  font-weight: 720;
+  font-weight: 600;
   cursor: pointer;
 }
 

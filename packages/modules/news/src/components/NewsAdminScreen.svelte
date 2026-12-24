@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from '@carlinacms/sveltekit/components/admin/StatusLabel.svelte';
   import { cmsPath } from '@carlinacms/sveltekit/paths';
   import MediaPicker, {
     type MediaPickerAsset
@@ -76,7 +77,6 @@
 </svelte:head>
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('pageIntroduction')}</p>
   </div>
@@ -298,7 +298,7 @@
         <article class={{ 'archived-entry': Boolean(group.entry?.archivedAt) }}>
           <header>
             <div>
-              <span class="language-chip">
+              <span class="plain-label">
                 {group.entry?.featured
                   ? group.entry?.archivedAt
                     ? t('featuredArchived')
@@ -401,15 +401,19 @@
                   <div>
                     <strong>
                       {localeName(locale.code, 'standalone')}
-                    </strong><span
-                      class={`status-pill status-${page.isLive ? 'published' : 'draft'}`}
+                    </strong><StatusLabel
+                      kind={page.isLive
+                        ? page.hasUnpublishedChanges
+                          ? 'changed'
+                          : 'published'
+                        : 'draft'}
                     >
                       {page.isLive
                         ? page.hasUnpublishedChanges
                           ? t('publishedWithDraftChanges')
                           : t('published')
                         : t('notPublished')}
-                    </span><span>
+                    </StatusLabel><span>
                       /{page.locale}/{data.newsSlug}/{page.slug}
                     </span>
                   </div>
@@ -517,9 +521,9 @@
                   <div>
                     <strong>
                       {localeName(locale.code, 'standalone')}
-                    </strong><span class="translation-pill translation-missing">
+                    </strong><StatusLabel>
                       {t('noTranslationYet')}
-                    </span>
+                    </StatusLabel>
                   </div>
                   <form
                     method="POST"
@@ -591,7 +595,7 @@
     padding: clamp(1.2rem, 3vw, 2rem);
     background: var(--cms-admin-panel, #ffffff);
     border: 1px solid var(--cms-admin-line, #dfe4ec);
-    border-radius: 0.8rem;
+    border-radius: var(--cms-admin-radius-small);
   }
   .news-admin-list > article > header {
     display: flex;
@@ -618,7 +622,7 @@
   .article-metadata-form > label:not(.checkbox-field) {
     display: grid;
     gap: 0.35rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .article-locale-list {
     display: grid;
@@ -645,12 +649,12 @@
   .schedule-form label {
     display: grid;
     gap: 0.3rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .schedule-notice {
     margin: 0;
     color: var(--cms-admin-link, var(--cms-accent, #3159a6));
-    font-weight: 750;
+    font-weight: 600;
   }
   .danger-text {
     color: var(--cms-admin-danger, #a21a1a);
@@ -676,7 +680,7 @@
   .author-localization-form label {
     display: grid;
     gap: 0.35rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .author-portrait-picker {
     min-width: 0;

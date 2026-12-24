@@ -36,7 +36,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('structure')}</p>
     <h1>{t('title')}</h1>
     <p>
       {t('introduction')}

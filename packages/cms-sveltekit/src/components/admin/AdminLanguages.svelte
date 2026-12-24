@@ -95,7 +95,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('structure')}</p>
     <h1>{t('title')}</h1>
     <p>{t('introduction')}</p>
   </div>
@@ -324,7 +323,7 @@
               </button>
             {:else}
               <button
-                class="button-primary"
+                class="button-secondary"
                 type="submit"
                 disabled={!readiness?.ready}
               >
@@ -472,7 +471,7 @@
           {t('ogLocaleHelp')}
         </p>
       </div>
-      <button class="button-primary" type="submit">{t('add')}</button>
+      <button class="button-secondary" type="submit">{t('add')}</button>
     </form>
   </section>
 {/if}
@@ -502,7 +501,7 @@
 
   .language-status {
     border: 1px solid currentColor;
-    border-radius: 999px;
+    border-radius: var(--cms-admin-radius-small);
     padding: 0 0.6em;
     font-size: 0.85em;
   }

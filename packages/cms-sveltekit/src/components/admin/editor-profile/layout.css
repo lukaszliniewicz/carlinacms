@@ -5,18 +5,6 @@
   gap: 1rem;
 }
 
-/* The toolbar publishes the space it takes as --cms-editor-toolbar-space. */
-html:has(.inline-editor-toolbar) {
-  scroll-padding-block-end: var(--cms-editor-toolbar-space, 0px);
-}
-
-body:has(.inline-editor-toolbar) {
-  padding-bottom: var(
-    --cms-editor-toolbar-clearance,
-    calc(var(--cms-editor-toolbar-space, 6.5rem) + 1rem)
-  );
-}
-
 .inline-edit-mode .visually-hidden,
 .editor-dialog .visually-hidden,
 .element-palette .visually-hidden {
@@ -58,16 +46,15 @@ body:has(.inline-editor-toolbar) {
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   box-shadow: var(--cms-editor-shadow, var(--cms-admin-shadow));
-  font-size: 0.78rem;
-  font-weight: 750;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .frontend-target-selector select {
   min-height: 2.35rem;
   padding: 0.35rem 2.25rem 0.35rem 0.7rem;
   border: 1px solid var(--cms-admin-line);
-  border-radius: 0.4rem;
+  border-radius: var(--cms-admin-radius-small);
   color: var(--cms-admin-ink);
   background: var(--cms-admin-panel);
   font: inherit;
@@ -175,7 +162,7 @@ body:has(.inline-editor-toolbar) {
 
 .inline-structured-editor > header span {
   color: var(--cms-admin-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .editor-heading,
@@ -188,6 +175,16 @@ body:has(.inline-editor-toolbar) {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.editor-heading > :first-child {
+  flex: 1 1 22rem;
+}
+
+.editor-heading > .editor-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .editor-heading {
@@ -217,9 +214,9 @@ body:has(.inline-editor-toolbar) {
 
 .editor-heading h1 {
   margin: 0;
-  font-size: clamp(2.25rem, 5vw, 4.5rem);
-  letter-spacing: -0.05em;
-  line-height: 1;
+  font-family: var(--cms-admin-heading-font);
+  font-size: 1.75rem;
+  line-height: 1.2;
 }
 
 .editor-actions,

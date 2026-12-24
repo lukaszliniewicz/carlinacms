@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const consentAdminText = defineInterfaceText({
   en: {
     title: 'Consent catalogue · CarlinaCMS',
-    eyebrow: 'Private administration',
     heading: 'Consent catalogue',
     intro:
       'Legal text is cleaned and fixed for each language when published. Activating purposes, provider gates, legal bases and controller policy stay in code.',
@@ -68,7 +67,6 @@ export const consentAdminText = defineInterfaceText({
   },
   pl: {
     title: 'Katalog zgód · CarlinaCMS',
-    eyebrow: 'Administracja prywatna',
     heading: 'Katalog zgód',
     intro:
       'Tekst prawny jest czyszczony i utrwalany dla każdego języka przy publikacji. Aktywacja celów, bramki dostawców, podstawy prawne i zasady administratora pozostają w kodzie.',
@@ -132,7 +130,6 @@ export const consentAdminText = defineInterfaceText({
   },
   de: {
     title: 'Einwilligungskatalog · CarlinaCMS',
-    eyebrow: 'Private Verwaltung',
     heading: 'Einwilligungskatalog',
     intro:
       'Rechtstexte werden bei der Veröffentlichung für jede Sprache bereinigt und festgeschrieben. Zweckaktivierung, Anbieter-Freigaben, Rechtsgrundlagen und Richtlinien des Verantwortlichen bleiben im Code.',

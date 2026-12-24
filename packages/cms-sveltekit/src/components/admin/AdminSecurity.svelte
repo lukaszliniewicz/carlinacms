@@ -60,7 +60,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('account')}</p>
     <h1>{t('security')}</h1>
     <p>
       {t('securityIntroduction')}

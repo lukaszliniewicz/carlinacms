@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const brandText = defineInterfaceText({
   en: {
     pageTitle: 'Brand | {site} editor',
-    eyebrow: 'Site identity',
     heading: 'Brand',
     introduction:
       'Manage declared logos and organisation identity. Media remains in the library and active choices are protected from deletion.',
@@ -27,7 +26,6 @@ export const brandText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Marka | Edytor witryny {site}',
-    eyebrow: 'Tożsamość witryny',
     heading: 'Marka',
     introduction:
       'Zarządzaj zadeklarowanymi logotypami i tożsamością organizacji. Media pozostają w bibliotece, a aktywne wybory są chronione przed usunięciem.',
@@ -52,7 +50,6 @@ export const brandText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Marke | Editor für {site}',
-    eyebrow: 'Identität der Website',
     heading: 'Marke',
     introduction:
       'Verwalten Sie die deklarierten Logos und die Identität der Organisation. Die Medien bleiben in der Mediathek, und aktive Auswahlen sind vor dem Löschen geschützt.',

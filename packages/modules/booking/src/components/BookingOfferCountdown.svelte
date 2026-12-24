@@ -58,13 +58,10 @@
     color: color-mix(in srgb, currentColor 64%, transparent);
     font-size: 0.75rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   strong {
     font-size: 1.05rem;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.08em;
   }
   .expired {
     color: var(--cms-color-danger, #b42318);

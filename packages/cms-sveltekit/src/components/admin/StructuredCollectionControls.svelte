@@ -173,11 +173,11 @@
     align-items: center;
     background: color-mix(in srgb, Canvas 92%, currentColor);
     border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-    border-radius: 0.45rem;
+    border-radius: var(--cms-admin-radius-small);
     color: inherit;
     display: inline-flex;
     font: inherit;
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     gap: 0.35rem;
     justify-content: center;
     min-height: 2rem;

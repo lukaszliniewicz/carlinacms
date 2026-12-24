@@ -84,7 +84,6 @@
     {/await}
   {/if}
   <header class="news-heading">
-    <p class="eyebrow">{site.name}</p>
     <h1>{data.messages.news}</h1>
     <p>{data.messages.newsIntroduction}</p>
   </header>
@@ -250,8 +249,6 @@
     color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
     font-size: 0.82rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .article-card-copy h2 {
     margin: 0 0 0.85rem;

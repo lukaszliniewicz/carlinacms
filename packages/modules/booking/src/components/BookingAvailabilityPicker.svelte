@@ -754,14 +754,14 @@
     gap: 0.2rem;
     padding: 0.2rem;
     border: 1px solid var(--booking-picker-line);
-    border-radius: 999px;
+    border-radius: var(--cms-shape-radius-small, 0.2rem);
     background: var(--booking-picker-soft);
   }
   .booking-date-mode button {
     min-height: 2.35rem;
     padding: 0.45rem 0.9rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--cms-shape-radius-small, 0.2rem);
     background: transparent;
   }
   .booking-date-mode button.active {
@@ -784,8 +784,6 @@
     color: var(--booking-picker-muted);
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .booking-date-inputs input {
     width: 100%;
@@ -899,7 +897,6 @@
     font-size: 0.72rem;
     font-weight: 600;
     text-align: center;
-    text-transform: uppercase;
   }
   th abbr {
     text-decoration: none;

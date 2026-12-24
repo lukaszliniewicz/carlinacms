@@ -160,7 +160,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('introduction')}</p>
   </div>

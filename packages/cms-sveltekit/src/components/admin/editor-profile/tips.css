@@ -1,0 +1,87 @@
+/*
+ * Controls that show only an icon. Their words are in `.cms-tip`: a screen
+ * reader reads them, hovering or focusing the control shows them. The bar and
+ * the controls on the page write them out on a touch screen, which has no
+ * hover.
+ */
+
+.icon-action {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--cms-admin-radius-small);
+  color: var(--cms-admin-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.icon-action:hover {
+  background: var(--cms-admin-selected);
+}
+
+.icon-action svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+:is(button, a):has(> .cms-tip) {
+  position: relative;
+}
+
+.cms-tip {
+  position: absolute;
+  z-index: 10;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The transparent edge keeps the pointer on the control on its way up. */
+:is(button, a):is(:hover, :focus-visible) > .cms-tip {
+  bottom: 100%;
+  left: 50%;
+  width: auto;
+  height: auto;
+  padding: 0.35rem 0.55rem;
+  border-bottom: 0.3rem solid transparent;
+  border-radius: var(--cms-admin-radius-small);
+  overflow: visible;
+  color: var(--cms-admin-panel);
+  background: var(--cms-admin-ink) padding-box;
+  clip-path: none;
+  font: 500 0.8125rem / 1.3 var(--cms-admin-font);
+  transform: translateX(-50%);
+}
+
+/* Above the other toolbar, which may stand right over this one. */
+:is(.inline-block-toolbar, .inline-text-toolbar):has(
+  > :is(button, a):is(:hover, :focus-visible)
+) {
+  z-index: calc(var(--cms-editor-inline-controls-z, 140) + 1);
+}
+
+.inline-editor-exit:is(:hover, :focus-visible) > .cms-tip {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+@media (hover: none) {
+  :is(.inline-editor-tools, .cms-edit-chip) .cms-tip {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .icon-action:hover {
+    background: transparent;
+  }
+}

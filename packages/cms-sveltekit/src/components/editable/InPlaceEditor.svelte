@@ -479,9 +479,9 @@
       aria-expanded={panelOpen}
       onclick={() => (panelOpen = !panelOpen)}
     >
-      <ListPlus aria-hidden="true" />{t('moreFieldsWithCount', {
-        count: unplaced.count
-      })}
+      <ListPlus aria-hidden="true" /><span class="cms-tip">
+        {t('moreFieldsWithCount', { count: unplaced.count })}
+      </span>
     </button>
   {/if}
 {/snippet}

@@ -139,14 +139,13 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('structure')}</p>
     <h1>{t('title')}</h1>
     <p>
       {t('introduction')}
     </p>
   </div>
   {#if data.targetLocales.length === 1}
-    <span class="language-chip">
+    <span class="plain-label">
       {localeName(data.targetLocales[0]!.code, 'standalone')}
     </span>
   {:else if data.targetLocales.length > 1}
@@ -390,7 +389,7 @@
           </select>
         </label>
       {/if}
-      <button class="button-primary" type="submit">
+      <button class="button-secondary" type="submit">
         <Plus aria-hidden="true" />{t('addOriginalLink')}
       </button>
     </form>

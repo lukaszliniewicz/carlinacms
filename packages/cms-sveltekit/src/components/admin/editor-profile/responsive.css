@@ -1,13 +1,6 @@
 /* Narrow viewports and forced colours, over everything above. */
 
 @media (max-width: 760px) {
-  body:has(.inline-editor-toolbar) {
-    padding-bottom: var(
-      --cms-editor-toolbar-mobile-clearance,
-      calc(var(--cms-editor-toolbar-space, 17rem) + 1rem)
-    );
-  }
-
   .frontend-target-selector {
     width: calc(100% - 2rem);
     align-items: stretch;
@@ -43,25 +36,46 @@
 
   .editor-heading,
   .translation-workspace-heading,
-  .translation-body-heading,
-  .inline-editor-toolbar {
+  .translation-body-heading {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .inline-editor-toolbar:has(.inline-editor-notice) {
-    grid-template-columns: minmax(0, 1fr);
+  .editor-heading > :first-child {
+    flex: none;
+  }
+
+  .editor-heading > .editor-actions {
+    justify-content: flex-start;
   }
 
   .inline-editor-toolbar {
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    right: 0.5rem;
+    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    left: 0.5rem;
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+  }
+
+  .inline-editor-toolbar:has(.inline-editor-notice) {
     max-height: min(60dvh, 30rem);
     overflow-y: auto;
   }
 
+  .inline-editor-state {
+    min-width: 0;
+    padding-inline-start: 0.4rem;
+  }
+
   .inline-editor-actions {
     width: 100%;
-    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+
+  .inline-editor-tools {
+    flex: 1 1 auto;
   }
 
   .block-editor-toolbar {
@@ -221,5 +235,21 @@
   .media-crop-trigger,
   .focal-marker {
     forced-color-adjust: none;
+  }
+}
+
+/* A phone: saving and publishing beside the status, the rest in a row below. */
+@media (hover: none) and (max-width: 760px) {
+  .inline-editor-actions {
+    display: contents;
+  }
+
+  .inline-editor-state {
+    flex: 1 1 0;
+  }
+
+  .inline-editor-tools {
+    order: 1;
+    flex: 1 0 100%;
   }
 }

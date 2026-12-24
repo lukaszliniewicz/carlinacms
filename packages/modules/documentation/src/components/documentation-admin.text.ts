@@ -4,7 +4,6 @@ import { defineInterfaceText } from '@carlinacms/sveltekit/i18n/interface-text';
 export const documentationAdminText = defineInterfaceText({
   en: {
     pageTitle: 'Documentation administration',
-    eyebrow: 'Content module',
     heading: 'Documentation',
     introduction:
       'Organise one shared hierarchy while editing and publishing every language independently.',
@@ -52,7 +51,6 @@ export const documentationAdminText = defineInterfaceText({
   },
   pl: {
     pageTitle: 'Administracja dokumentacją',
-    eyebrow: 'Moduł treści',
     heading: 'Dokumentacja',
     introduction:
       'Organizuj jedną wspólną hierarchię podczas edytowania i publikowania każdego języka niezależnie.',
@@ -102,7 +100,6 @@ export const documentationAdminText = defineInterfaceText({
   },
   de: {
     pageTitle: 'Dokumentationsverwaltung',
-    eyebrow: 'Inhaltsmodul',
     heading: 'Dokumentation',
     introduction:
       'Organisieren Sie eine gemeinsame Hierarchie, während Sie jede Sprache unabhängig bearbeiten und veröffentlichen.',

@@ -142,7 +142,6 @@ describe('the brand, theme and search engine screens in Polish', () => {
     });
 
     expect(target.querySelector('h1')?.textContent).toBe('Motyw');
-    expect(target.textContent).toContain('Kolory, czcionki i kształty');
     expect(target.textContent).toContain('Podgląd');
     expect(target.textContent).toContain('Tryb jasny');
     expect(target.textContent).toContain('Tryb ciemny');

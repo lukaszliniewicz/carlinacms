@@ -33,7 +33,7 @@ describe('account screens in the interface language', () => {
     });
 
     expect(target.querySelector('h1')?.textContent).toBe('Zaloguj się');
-    expect(target.querySelector('.eyebrow')?.textContent).toBe(
+    expect(target.querySelector('.auth-site')?.textContent).toBe(
       'Edytor witryny Northstar'
     );
     expect(target.textContent).toContain(

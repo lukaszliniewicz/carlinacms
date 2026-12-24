@@ -137,7 +137,6 @@
 </script>
 
 <EditorDialog
-  eyebrow={t('eyebrow')}
   title={t('title')}
   description={t('description')}
   closeLabel={t('closeLabel')}

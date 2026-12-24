@@ -53,7 +53,6 @@
 
 <main class="consent-admin" aria-labelledby="consent-admin-title">
   <header>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1 id="consent-admin-title">{t('heading')}</h1>
     <p>{t('intro')}</p>
   </header>
@@ -394,11 +393,6 @@
     max-width: 88rem;
     margin: 0 auto;
     padding: 2rem;
-  }
-  .eyebrow {
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    font-size: 0.75rem;
   }
   section,
   .document-card,

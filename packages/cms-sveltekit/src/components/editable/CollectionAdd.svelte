@@ -19,6 +19,7 @@
 {#if (field.writable && field.definition.capabilities.count) || issues.length}
   <div
     class="cms-edit-collection-add"
+    data-cms-ui
     data-editor-field={field.anchor}
     lang={format.language}
   >

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from './StatusLabel.svelte';
   import { enhanceForm, type EnhanceSubmit } from '../../forms';
   import { untrack } from 'svelte';
   import { cmsPath } from '../../paths';
@@ -191,11 +192,13 @@
     <h1>{title}</h1>
     <p class="collection-record-state">
       {#if data.publication}
-        <span class="status-pill status-published">
+        <StatusLabel
+          kind={data.record.status === 'published' ? 'published' : 'changed'}
+        >
           {data.record.status === 'published'
             ? t('live')
             : t('liveWithChanges')}
-        </span>
+        </StatusLabel>
         <span>
           {t('publishedOn', {
             date: format.date(data.publication.publishedAt, {
@@ -213,10 +216,10 @@
           </a>
         {/if}
       {:else}
-        <span class="status-pill status-draft">{t('notPublished')}</span>
+        <StatusLabel kind="draft">{t('notPublished')}</StatusLabel>
       {/if}
       {#if data.collection.localized && data.locales.length > 1}
-        <span class="language-chip">{localeName(data.record.locale)}</span>
+        <span class="plain-label">{localeName(data.record.locale)}</span>
       {/if}
     </p>
   </div>
@@ -444,7 +447,7 @@
     gap: 0.35rem;
   }
   .collection-record-meta-fields small {
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     opacity: 0.8;
   }
   .collection-record-actions {

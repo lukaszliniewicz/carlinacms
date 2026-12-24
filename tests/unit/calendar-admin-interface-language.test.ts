@@ -39,7 +39,6 @@ describe('Calendar administration in the interface language', () => {
     );
 
     expect(host.textContent).toContain('Połączenia kalendarzy');
-    expect(host.textContent).toContain('Zarządzanie dostępnością');
     expect(host.textContent).toContain('Nie ma jeszcze połączeń kalendarzy.');
     expect(host.textContent).toContain('Dodaj skonfigurowany kanał');
     expect(host.textContent).not.toContain('Calendar connections');
@@ -61,7 +60,6 @@ describe('Calendar administration in the interface language', () => {
     );
 
     expect(host.textContent).toContain('Dodaj kanał kalendarza');
-    expect(host.textContent).toContain('Konfiguracja dostawcy');
     expect(host.textContent).toContain(
       'Nie skonfigurowano jeszcze żadnych kanałów.'
     );

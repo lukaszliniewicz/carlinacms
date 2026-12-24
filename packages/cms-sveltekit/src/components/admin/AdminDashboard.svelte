@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StatusLabel from './StatusLabel.svelte';
   import { cmsPath } from '../../paths';
   import {
     useInterfaceFormat,
@@ -57,7 +58,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('introduction')}</p>
   </div>
@@ -69,28 +69,28 @@
   </a>
 </header>
 
-<section class="dashboard-stats" aria-label={t('contentStatus')}>
-  <article>
-    <strong>{data.pages.length}</strong>
-    <span>{t('pagesLabel')}</span>
-  </article>
-  <article>
-    <strong>{reviewCount}</strong>
-    <span>{t('pagesNeedingReviewLabel')}</span>
-  </article>
-  <article>
-    <strong>
+<dl class="dashboard-facts" aria-label={t('contentStatus')}>
+  <div>
+    <dt>{t('pagesLabel')}</dt>
+    <dd>{data.pages.length}</dd>
+  </div>
+  <div>
+    <dt>{t('pagesNeedingReviewLabel')}</dt>
+    <dd>{reviewCount}</dd>
+  </div>
+  <div>
+    <dt>{t('activeLanguagesLabel')}</dt>
+    <dd>
       {data.locales.filter((locale: any) => locale.status === 'active').length}
-    </strong>
-    <span>{t('activeLanguagesLabel')}</span>
-  </article>
-  <article>
-    <strong class={`system-${data.maintenance.status}`}>
+    </dd>
+  </div>
+  <div>
+    <dt>{t('systemStatusLabel')}</dt>
+    <dd class={`system-${data.maintenance.status}`}>
       {systemStatus(data.maintenance.status)}
-    </strong>
-    <span>{t('systemStatusLabel')}</span>
-  </article>
-</section>
+    </dd>
+  </div>
+</dl>
 
 <section class="admin-section">
   <div class="section-title"><h2>{t('foundationHeading')}</h2></div>
@@ -174,24 +174,30 @@
     <h2>{t('pagesHeading')}</h2>
     <a href={cmsPath('/admin/pages')}>{t('viewAllPages')}</a>
   </div>
-  <div class="admin-page-grid">
+  <ul class="admin-list dashboard-pages">
     {#each data.pages.slice(0, 8) as item (item.id)}
       {const target = $derived(translationTarget(item))}
-      <article>
+      <li>
         <div>
-          <span
-            class={`status-pill status-${item.isLive ? 'published' : 'draft'}`}
+          <h3>{item.h1}</h3>
+          <p>
+            {localeName(item.locale, 'standalone')} · /{item.locale}/{item.slug}
+          </p>
+        </div>
+        <div class="dashboard-page-status">
+          <StatusLabel
+            kind={item.isLive
+              ? item.hasUnpublishedChanges
+                ? 'changed'
+                : 'published'
+              : 'draft'}
           >
             {publicationLabel(item)}
-          </span>
-          {#if item.needsReview}<span class="review-dot">
-              {t('needsReview')}
-            </span>{/if}
+          </StatusLabel>
+          {#if item.needsReview}
+            <StatusLabel kind="attention">{t('needsReview')}</StatusLabel>
+          {/if}
         </div>
-        <h3>{item.h1}</h3>
-        <p>
-          {localeName(item.locale, 'standalone')} · /{item.locale}/{item.slug}
-        </p>
         <div class="paired-actions">
           <a
             href={cmsPath(
@@ -210,7 +216,7 @@
             </a>
           {/if}
         </div>
-      </article>
+      </li>
     {/each}
-  </div>
+  </ul>
 </section>

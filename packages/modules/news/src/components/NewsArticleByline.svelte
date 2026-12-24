@@ -85,7 +85,6 @@
     color: color-mix(in srgb, var(--cms-color-text, #071633) 72%, transparent);
     font-size: 0.9rem;
     font-weight: 700;
-    letter-spacing: 0.035em;
   }
   .article-author {
     display: grid;

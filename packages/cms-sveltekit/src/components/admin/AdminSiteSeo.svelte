@@ -97,7 +97,6 @@
 
 <header class="admin-page-heading">
   <div>
-    <p class="eyebrow">{t('eyebrow')}</p>
     <h1>{t('heading')}</h1>
     <p>{t('introduction')}</p>
   </div>
@@ -136,7 +135,7 @@
           <article class="editor-panel">
             <header>
               <h3>{format.languageName(locale.code, 'standalone')}</h3>
-              <span class="status-pill">{locale.code}</span>
+              <span class="plain-label">{locale.code}</span>
             </header>
             <div class="field">
               <label for={`seo-name-${locale.code}`}>{t('siteName')}</label>

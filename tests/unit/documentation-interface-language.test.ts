@@ -173,7 +173,6 @@ describe('the documentation administration screen in Polish', () => {
 
     expect(document.title).toBe('Administracja dokumentacją');
     expect(target.querySelector('h1')?.textContent).toBe('Dokumentacja');
-    expect(target.textContent).toContain('Moduł treści');
     expect(target.textContent).toContain('Hierarchia wymaga uwagi');
     expect(target.textContent).toContain('Publiczny adres');
     expect(target.textContent).toContain('Włącz publiczną dokumentację');

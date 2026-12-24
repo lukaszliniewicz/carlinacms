@@ -69,8 +69,6 @@
     color: color-mix(in srgb, currentColor 68%, transparent);
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
   .booking-quantity-input {
     display: grid;
