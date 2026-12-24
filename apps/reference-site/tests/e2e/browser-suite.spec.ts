@@ -250,7 +250,11 @@ test.describe.serial('browser suite', () => {
         .getByRole('button', { name: /Paragraph/u })
         .first()
         .click();
-      await body.click();
+      // The text toolbar floats above the caret, over the block before it.
+      await body
+        .locator('> p')
+        .last()
+        .click({ position: { x: 5, y: 5 } });
       await page.keyboard.type(BODY_TEXT);
       await expect(body).toContainText(BODY_TEXT);
 
