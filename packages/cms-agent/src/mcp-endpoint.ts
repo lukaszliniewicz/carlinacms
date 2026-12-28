@@ -2,7 +2,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { authenticateApiRequest } from '@carlinacms/sveltekit/server/api/auth';
 import { agentResource } from '@carlinacms/sveltekit/server/oauth-resource-config';
 import { allowedMcpOrigins } from './mcp-config';
-import { DEFAULT_AGENT_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
+import { API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 
 /** The authenticated credential, in the shape the MCP SDK passes to tools. */
 export interface McpAuthInfo {
@@ -91,7 +91,9 @@ export function createMcpEndpoint(options: McpEndpointOptions) {
       request,
       getClientAddress(),
       [],
-      DEFAULT_AGENT_SCOPES
+      // A person can only grant what the client asked for, so the challenge
+      // names every scope. The consent screen ticks the everyday ones.
+      [...API_SCOPES]
     );
     if (!authentication.ok) return withCors(authentication.response, origin);
     const credential = authentication.credential;

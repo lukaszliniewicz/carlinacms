@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMcpEndpoint } from '@carlinacms/agent/mcp-endpoint';
+import { API_SCOPES } from '@carlinacms/sveltekit/server/api/scopes';
 import { configuredOrigin } from '@carlinacms/sveltekit/server/oauth-resource-config';
 
 const appPasswordHeader = 'X-Northstar-App-Password';
@@ -56,5 +57,22 @@ describe('the MCP endpoint CORS preflight', () => {
     await expect(response.json()).resolves.toMatchObject({
       error: { code: 'forbidden_origin' }
     });
+  });
+});
+
+describe('the MCP endpoint sign-in challenge', () => {
+  it('asks for every scope, because consent can only grant what was asked for', async () => {
+    const event = {
+      request: new Request('https://example.test/api/mcp', { method: 'POST' }),
+      getClientAddress: () => '127.0.0.1'
+    } as unknown as Parameters<ReturnType<typeof createMcpEndpoint>['POST']>[0];
+    const response = await createMcpEndpoint({
+      handler: { fetch: async () => new Response(null) },
+      appPasswordHeader
+    }).POST(event);
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toContain(
+      `scope="${API_SCOPES.join(' ')}"`
+    );
   });
 });

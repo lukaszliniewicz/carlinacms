@@ -78,7 +78,8 @@ describe('account screens in the interface language', () => {
       data: {
         siteName: 'Northstar',
         client: { id: 'client-1', name: 'My Agent' },
-        requestedScopes: ['content:read', 'unknown:thing']
+        requestedScopes: ['content:read', 'unknown:thing'],
+        preselectedScopes: ['content:read']
       }
     });
 
@@ -95,6 +96,10 @@ describe('account screens in the interface language', () => {
       label.textContent?.includes('unknown:thing')
     )!;
     expect(unknown.querySelector('small')?.textContent).toBe('unknown:thing');
+    const ticked = [
+      ...target.querySelectorAll<HTMLInputElement>('input:checked')
+    ].map((input) => input.value);
+    expect(ticked).toEqual(['content:read']);
     const buttons = [...target.querySelectorAll('button')].map((button) =>
       button.textContent?.trim()
     );
