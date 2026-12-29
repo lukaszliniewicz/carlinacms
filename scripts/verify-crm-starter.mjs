@@ -711,7 +711,7 @@ async function applyAndAdoptMigrations() {
   if (includesBooking) {
     const bookingAdoptionOracle = await queryInstalledMigrationOracle(
       '@carlinacms/module-booking',
-      '0021-reservation-policy-retained-deposit.adoption-postflight.sql'
+      '0024-reservation-price-adjustments.adoption-postflight.sql'
     );
     assert(
       Number(bookingAdoptionOracle.ok) === 1,

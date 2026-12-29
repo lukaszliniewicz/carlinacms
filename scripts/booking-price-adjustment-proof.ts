@@ -6,6 +6,7 @@ import type {
   PaymentPriceAdjustmentContract,
   PaymentRefundExecutionContract
 } from '@carlinacms/domain-contracts';
+import type { BookingPriceAdjustmentChange } from '@carlinacms/module-booking/types';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import {
   bookingPaymentScheduleItems,
@@ -430,9 +431,7 @@ export async function verifyBookingPriceAdjustments(options: {
       },
       /** Preview and adjust exactly as staff do. */
       async adjust(
-        change: Parameters<typeof prices.preview>[0] extends never
-          ? never
-          : Record<string, unknown>,
+        change: BookingPriceAdjustmentChange,
         service = prices,
         requestId: string = randomUUID()
       ) {
@@ -465,6 +464,12 @@ export async function verifyBookingPriceAdjustments(options: {
         // Both ledgers always ask for the same amount.
         assert.equal(item.amountMinor, obligation.amountMinor);
         assert.equal(item.settledAmountMinor, obligation.settledMinor);
+        // The job that created a payment can run again after its price changed.
+        for (const { id } of items)
+          assert.equal(
+            (await bookingPayments.provisionAndBindObligation(id)).kind,
+            'replayed'
+          );
         return {
           amount: item.amountMinor,
           adjusted: item.adjustedMinor,

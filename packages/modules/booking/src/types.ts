@@ -85,3 +85,9 @@ export type {
   BookingAdminReservationPage,
   BookingAdminReservationActionData
 } from './admin-reservation-types';
+export type {
+  BookingPriceAdjustment,
+  BookingPriceAdjustmentChange,
+  BookingPriceAdjustmentPreview,
+  BookingReservationPrice
+} from './price-adjustment-types';

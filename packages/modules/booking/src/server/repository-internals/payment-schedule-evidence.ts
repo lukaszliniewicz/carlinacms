@@ -22,6 +22,7 @@ function opaque(value: unknown, maximum = 128): value is string {
   );
 }
 
+/** The payment as it was first created; later price adjustments are left out. */
 export function paymentItemInstruction(
   item: typeof bookingPaymentScheduleItems.$inferSelect
 ): BookingPaymentScheduleItemBindingInstruction {
@@ -32,7 +33,7 @@ export function paymentItemInstruction(
     kind: item.kind as BookingPaymentScheduleItemBindingInstruction['kind'],
     obligationCreateRequestId: item.obligationCreateRequestId,
     obligationCreateRequestHash: item.obligationCreateRequestHash,
-    amountMinor: item.amountMinor,
+    amountMinor: item.amountMinor - item.adjustedMinor,
     currency: '' as string,
     requiredToConfirm: item.requiredToConfirm
   };

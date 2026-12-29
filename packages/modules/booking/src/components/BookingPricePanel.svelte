@@ -64,6 +64,15 @@
       ...(signed ? { signDisplay: 'exceptZero' as const } : {})
     });
   }
+  function label(entry: BookingPriceAdjustment) {
+    const kind = t(kindKeys[entry.kind]);
+    if (!entry.basisPoints) return kind;
+    const share = format.number(entry.basisPoints / 10_000, {
+      style: 'percent',
+      maximumFractionDigits: 2
+    });
+    return `${kind} ${share}`;
+  }
   function party(value: {
     readonly adults: number;
     readonly children: number;
@@ -116,11 +125,7 @@
           <li class={{ rejected: entry.state === 'rejected' }}>
             <div>
               <strong>
-                {t(kindKeys[entry.kind])}{#if entry.basisPoints}
-                  {format.number(entry.basisPoints / 10000, {
-                    style: 'percent',
-                    maximumFractionDigits: 2
-                  })}{/if}
+                {label(entry)}
               </strong>
               <span class="amount">{money(entry.deltaMinor, true)}</span>
             </div>
@@ -424,7 +429,7 @@
     margin-top: 1.25rem;
     border-top: 1px solid var(--cms-admin-line);
   }
-  details {
+  details:not(:last-child) {
     border-bottom: 1px solid var(--cms-admin-line);
   }
   summary {
@@ -460,6 +465,7 @@
     border-radius: var(--cms-admin-radius-small);
   }
   button {
+    grid-column: 1 / -1;
     justify-self: start;
     padding: 0.7rem 1rem;
     font: inherit;
