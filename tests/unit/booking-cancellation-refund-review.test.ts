@@ -138,8 +138,9 @@ function fakeDatabase(
     }))
   ];
   const jobs: Record<string, unknown>[] = [];
+  let state = open;
   const rows = (table: unknown): unknown[] => {
-    if (table === bookingCancellationRequests) return [requestRow(open)];
+    if (table === bookingCancellationRequests) return [requestRow(state)];
     if (table === bookingReservations)
       return [
         { id: reservationId, arrival: '2027-03-01', departure: '2027-03-08' }
@@ -173,7 +174,15 @@ function fakeDatabase(
     transaction: async (work: (tx: unknown) => Promise<unknown>) =>
       work(database)
   };
-  return { database: database as unknown as BookingDatabase, audits, jobs };
+  const complete = () => {
+    state = false;
+  };
+  return {
+    database: database as unknown as BookingDatabase,
+    audits,
+    jobs,
+    complete
+  };
 }
 
 function job(topic: string, payload: object): DurableOutboxJob {
@@ -421,6 +430,27 @@ describe('Booking refund review', () => {
       });
     }
   );
+
+  it('looks again at once when the cancellation completes during the review', async () => {
+    const { complete, review, reviewRefunds, jobs } = setup({
+      result: answer({ pending: true }),
+      open: true
+    });
+    reviewRefunds.mockImplementationOnce(async () => {
+      complete();
+      return answer({ pending: true });
+    });
+    await expect(review()).resolves.toEqual(new DurableWorkDeferral(1));
+    // By now the ended refunds are asked about, and one of them has failed.
+    reviewRefunds.mockResolvedValueOnce(answer({ failedRefunds: [refund] }));
+    await review();
+    expect(reviewRefunds).toHaveBeenLastCalledWith(expect.anything(), {
+      leaveEnded: false
+    });
+    expect(jobs).toMatchObject([
+      { deduplicationKey: `booking:refund-failure:${refund.refundId}` }
+    ]);
+  });
 
   it('reports a refund that was given up and found before the first look', async () => {
     const { review, audits, jobs } = setup({

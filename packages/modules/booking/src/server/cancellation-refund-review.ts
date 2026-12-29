@@ -311,6 +311,13 @@ export function createBookingRefundReviewHandlerRegistry(
       const accepted = result.acceptedRefunds ?? [];
       if (result.failedRefunds.length > 0 || accepted.length > 0)
         await recordOutcomes(row, result.failedRefunds, accepted);
+      // The completion cannot wake a review that is running, and this one left
+      // the ended refunds alone. Look again at once.
+      if (
+        row.state !== 'completed' &&
+        (await readRequest(row.id)).state === 'completed'
+      )
+        return new DurableWorkDeferral(1);
       // A bank can still return a paid refund, and the provider can still turn
       // out to have one that a person attested absent.
       const since = Math.max(
