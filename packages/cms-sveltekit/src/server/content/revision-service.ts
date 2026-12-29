@@ -14,6 +14,7 @@ import {
 import { savePageMutation } from '@carlinacms/sveltekit/server/content/page-writer';
 import { pageSnapshotChanges } from '@carlinacms/sveltekit/server/content/page-changes';
 import { sanitizePageSnapshot } from '@carlinacms/sveltekit/server/content/structured-content';
+import type { MarkupWarning } from '@carlinacms/sveltekit/server/content/removed-markup';
 import { apiPage } from '@carlinacms/sveltekit/server/api/operations';
 
 export { sanitizePageSnapshot } from '@carlinacms/sveltekit/server/content/structured-content';
@@ -102,6 +103,38 @@ export function draftInputFromSnapshot(
   };
 }
 
+/**
+ * Writes a snapshot back as the draft. Its blocks keep the layout they were
+ * published with. Markup a draft may never hold still goes, and since going
+ * back was the request, that is reported afterwards instead of refused.
+ */
+const snapshotMutation = (snapshot: PageContent, lockVersion: number) => ({
+  input: {
+    ...draftInputFromSnapshot(snapshot, lockVersion),
+    acknowledgeRemovedMarkup: true
+  },
+  storedVersion: {
+    bodyHtml: snapshot.bodyHtml,
+    structuredContent: snapshot.structuredContent
+  }
+});
+
+/** What to say when the snapshot did not come back whole. */
+function removedMarkupOf(body: Record<string, unknown>) {
+  const removedMarkup = body.removedMarkup as
+    readonly MarkupWarning[] | undefined;
+  if (!removedMarkup?.length) return undefined;
+  const blocks = [
+    ...new Set(removedMarkup.map((entry) => `“${entry.params?.block}”`))
+  ].join(', ');
+  return {
+    removedMarkup,
+    code: 'page.version_restored_without_markup',
+    message: `The draft is back to that version, except for markup a draft may not hold, removed from: ${blocks}.`,
+    params: { blocks }
+  };
+}
+
 async function userNamesById(
   userIds: readonly (string | null | undefined)[]
 ): Promise<Map<string, string>> {
@@ -180,6 +213,14 @@ export async function listPageRevisions(
   };
 }
 
+const revisionNotFound = () => ({
+  ok: false as const,
+  status: 404 as const,
+  code: 'page.revision_not_found',
+  message: 'Page revision not found.',
+  details: { code: 'page.revision_not_found' }
+});
+
 export async function getPageRevision(
   pageId: string,
   revisionId: string,
@@ -204,14 +245,7 @@ export async function getPageRevision(
       )
     )
     .limit(1);
-  if (!row)
-    return {
-      ok: false,
-      status: 404,
-      code: 'page.revision_not_found',
-      message: 'Page revision not found.',
-      details: { code: 'page.revision_not_found' }
-    };
+  if (!row) return revisionNotFound();
   const names = await userNamesById([row.createdBy]);
   const stored = fromJsonColumn<PageContent>(row.snapshot);
   return {
@@ -256,10 +290,19 @@ export async function restorePageRevision(
     };
   const revision = await getPageRevision(pageId, revisionId);
   if (!revision.ok) return revision;
-  const snapshot = revision.data.snapshot as PageContent;
+  const [stored] = await db
+    .select({ snapshot: revisions.snapshot })
+    .from(revisions)
+    .where(eq(revisions.id, revisionId))
+    .limit(1);
+  // The page can be deleted between the two reads.
+  if (!stored) return revisionNotFound();
+  // The stored snapshot, not the cleaned one shown as a preview, so the
+  // writer can say what it takes out.
+  const snapshot = fromJsonColumn<PageContent>(stored.snapshot);
   const result = await savePageMutation({
     pageId,
-    input: draftInputFromSnapshot(snapshot, lockVersion),
+    ...snapshotMutation(snapshot, lockVersion),
     intent: 'save',
     access: { user: { id: actor.userId }, isAdmin: true, canPublish: true },
     ipAddress: actor.ipAddress,
@@ -292,9 +335,11 @@ export async function restorePageRevision(
       revisionId,
       revisionNumber: revision.data.revisionNumber,
       page: apiPage(restored),
-      code: 'page.revision_restored',
-      message:
-        'The revision was restored as a draft. The published page was not changed.'
+      ...(removedMarkupOf(result.body) ?? {
+        code: 'page.revision_restored',
+        message:
+          'The revision was restored as a draft. The published page was not changed.'
+      })
     }
   };
 }
@@ -344,7 +389,7 @@ export async function revertPageToPublished(
   const snapshot = fromJsonColumn<PageContent>(publication.snapshot);
   const result = await savePageMutation({
     pageId,
-    input: draftInputFromSnapshot(snapshot, lockVersion),
+    ...snapshotMutation(snapshot, lockVersion),
     intent: 'save',
     access: {
       user: { id: actor.userId },
@@ -354,7 +399,7 @@ export async function revertPageToPublished(
     ipAddress: actor.ipAddress,
     surface: actor.surface ?? 'rest',
     auditAction: 'page.revert-to-published',
-    // The draft now matches the live publication, so it is not unpublished.
+    // A draft that matches the live publication is not unpublished.
     statusAfterSave: 'published'
   });
   if (!result.ok) {
@@ -383,8 +428,10 @@ export async function revertPageToPublished(
     status: 200,
     data: {
       page: apiPage(reverted),
-      code: 'page.draft_matches_published',
-      message: 'The draft now matches the published page.'
+      ...(removedMarkupOf(result.body) ?? {
+        code: 'page.draft_matches_published',
+        message: 'The draft now matches the published page.'
+      })
     }
   };
 }

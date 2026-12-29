@@ -75,7 +75,8 @@ const previousAllowedAttributes: Record<string, string[]> = {
   ],
   source: ['src', 'type'],
   track: ['src', 'kind', 'srclang', 'label', 'default'],
-  pre: ['data-language'],
+  // `data-content-block` is newer: the kit's own editor and guidance use it.
+  pre: ['data-content-block', 'data-language'],
   span: ['lang'],
   aside: [
     'data-content-block',

@@ -67,6 +67,20 @@ export const pageServerText = defineInterfaceText({
       'The scheduled publication changed elsewhere. Read the page again before scheduling or cancelling.',
     'page.draft_saved': 'Draft saved.',
     'page.published': 'Page published.',
+    'page.draft_saved_markup_removed':
+      'Draft saved, but some of its markup was removed.',
+    'page.published_markup_removed':
+      'Page published, but some of its markup was removed.',
+    'page.pair_saved_markup_removed':
+      'Both pages saved, but some of their markup was removed.',
+    'page.markup_removed':
+      'The block “{block}” loses markup that no block of this site declares: {markup}.',
+    'page.block_taken_apart':
+      'The block “{block}” does not stay whole, because no block of this site declares its markup: {markup}.',
+    'page.markup_removal_unacknowledged':
+      'Nothing was saved, because saving would take apart blocks that are on the page now.',
+    'page.version_restored_without_markup':
+      'The draft is back to that version, except for markup a draft may not hold, removed from: {blocks}.',
     'page.pair_drafts_saved': 'Both drafts saved.',
     'page.pair_published': 'Both pages published.',
     'page.pair_saved_selected_published':
@@ -259,6 +273,20 @@ export const pageServerText = defineInterfaceText({
       'Zaplanowana publikacja została zmieniona w innym miejscu. Wczytaj stronę ponownie, zanim zaplanujesz lub anulujesz publikację.',
     'page.draft_saved': 'Wersja robocza zapisana.',
     'page.published': 'Strona opublikowana.',
+    'page.draft_saved_markup_removed':
+      'Wersja robocza zapisana, ale część jej znaczników została usunięta.',
+    'page.published_markup_removed':
+      'Strona opublikowana, ale część jej znaczników została usunięta.',
+    'page.pair_saved_markup_removed':
+      'Obie strony zapisane, ale część ich znaczników została usunięta.',
+    'page.markup_removed':
+      'Blok „{block}” traci znaczniki, których nie deklaruje żaden blok tej witryny: {markup}.',
+    'page.block_taken_apart':
+      'Blok „{block}” nie pozostaje w całości, ponieważ żaden blok tej witryny nie deklaruje jego znaczników: {markup}.',
+    'page.markup_removal_unacknowledged':
+      'Nic nie zapisano, ponieważ zapis rozbiłby bloki, które są teraz na stronie.',
+    'page.version_restored_without_markup':
+      'Wersja robocza wróciła do tamtej wersji, z wyjątkiem niedozwolonych w niej znaczników, usuniętych z bloków: {blocks}.',
     'page.pair_drafts_saved': 'Obie wersje robocze zapisane.',
     'page.pair_published': 'Obie strony opublikowane.',
     'page.pair_saved_selected_published':
@@ -466,6 +494,20 @@ export const pageServerText = defineInterfaceText({
       'Die geplante Veröffentlichung wurde an anderer Stelle geändert. Laden Sie die Seite neu, bevor Sie planen oder abbrechen.',
     'page.draft_saved': 'Entwurf gespeichert.',
     'page.published': 'Seite veröffentlicht.',
+    'page.draft_saved_markup_removed':
+      'Entwurf gespeichert, aber ein Teil seines Markups wurde entfernt.',
+    'page.published_markup_removed':
+      'Seite veröffentlicht, aber ein Teil ihres Markups wurde entfernt.',
+    'page.pair_saved_markup_removed':
+      'Beide Seiten gespeichert, aber ein Teil ihres Markups wurde entfernt.',
+    'page.markup_removed':
+      'Der Block „{block}“ verliert Markup, das kein Block dieser Website deklariert: {markup}.',
+    'page.block_taken_apart':
+      'Der Block „{block}“ bleibt nicht als Ganzes erhalten, weil kein Block dieser Website sein Markup deklariert: {markup}.',
+    'page.markup_removal_unacknowledged':
+      'Es wurde nichts gespeichert, weil das Speichern Blöcke auseinandernehmen würde, die jetzt auf der Seite stehen.',
+    'page.version_restored_without_markup':
+      'Der Entwurf entspricht wieder dieser Version, bis auf Markup, das ein Entwurf nicht enthalten darf. Es wurde aus diesen Blöcken entfernt: {blocks}.',
     'page.pair_drafts_saved': 'Beide Entwürfe gespeichert.',
     'page.pair_published': 'Beide Seiten veröffentlicht.',
     'page.pair_saved_selected_published':

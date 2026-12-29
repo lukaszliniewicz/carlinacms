@@ -45,6 +45,11 @@ export interface PageBlocksValidationOptions {
   readonly actorRole?: EditableWriteRole;
   /** Body HTML currently stored for the page, for capability checks. */
   readonly current?: string;
+  /**
+   * Body HTML of the stored version being brought back, when it is not the
+   * current one: its blocks may stay whatever the palette allows now.
+   */
+  readonly stored?: string;
   /** Body HTML of the source page, for shared fields and collections. */
   readonly source?: string;
   /**
@@ -122,6 +127,7 @@ export function validatePageBlocks({
   mode = 'draft',
   actorRole,
   current,
+  stored = current,
   source,
   translationBlockState
 }: PageBlocksValidationOptions): {
@@ -140,8 +146,8 @@ export function validatePageBlocks({
   // already has: each disallowed kind, and each unregistered element, is
   // allowed up to the number the stored body contains.
   const grandfathered = new Map<string, number>();
-  if (allowedBlocks && current) {
-    for (const element of topLevelElements(current)) {
+  if (allowedBlocks && stored) {
+    for (const element of topLevelElements(stored)) {
       const kind = classifyTopLevelBlock(element, registry.blocks) ?? '';
       if (kind && allowedBlocks.includes(kind)) continue;
       grandfathered.set(kind, (grandfathered.get(kind) ?? 0) + 1);

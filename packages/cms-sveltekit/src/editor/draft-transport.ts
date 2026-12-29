@@ -74,12 +74,15 @@ export interface DraftTransport<Payload, PairPayload = never> {
     payload: Payload;
     lockVersion: number;
     reviewDecision?: ReviewDecision;
+    /** The editor agreed to lose the markup the server named. */
+    acknowledgeRemovedMarkup?: boolean;
   }): Promise<DraftOutcome>;
   savePair?(request: {
     intent: PairIntent;
     payload: PairPayload;
     lockVersions: { source: number; target: number };
     reviewDecision?: ReviewDecision;
+    acknowledgeRemovedMarkup?: boolean;
   }): Promise<DraftOutcome>;
   /** Accepted: kind `saved`, published false. */
   unpublish?(request: { lockVersion: number }): Promise<DraftOutcome>;
@@ -247,9 +250,13 @@ const pairSaveBody = (request: {
   payload: PagePairPayload;
   lockVersions: { source: number; target: number };
   reviewDecision?: ReviewDecision;
+  acknowledgeRemovedMarkup?: boolean;
 }): Record<string, unknown> => ({
   intent: request.intent,
   ...(request.reviewDecision ? { reviewDecision: request.reviewDecision } : {}),
+  ...(request.acknowledgeRemovedMarkup
+    ? { acknowledgeRemovedMarkup: true }
+    : {}),
   source: {
     ...request.payload.source,
     lockVersion: request.lockVersions.source
@@ -306,6 +313,9 @@ export function createPageApiTransport(
             intent: request.intent,
             ...(request.reviewDecision
               ? { reviewDecision: request.reviewDecision }
+              : {}),
+            ...(request.acknowledgeRemovedMarkup
+              ? { acknowledgeRemovedMarkup: true }
               : {}),
             ...request.payload,
             lockVersion: request.lockVersion
@@ -468,6 +478,8 @@ export function createAdminFormTransport(
       } else {
         data.delete('reviewDecision');
       }
+      if (request.acknowledgeRemovedMarkup)
+        data.set('acknowledgeRemovedMarkup', 'true');
       return submit(formUrl(), data);
     }
   };

@@ -1,3 +1,4 @@
+import { markupDeclarationProblem } from './block-markup';
 import type { MediaDerivativeRecipe } from './media-derivatives';
 import {
   defineCollection,
@@ -242,9 +243,11 @@ export interface BlockMarkupTagDefinition {
 }
 
 /**
- * How a built-in block's stored HTML is recognised and which tags,
- * attributes and classes its markup uses. The server sanitiser derives its
- * configuration from these declarations.
+ * How a block's stored HTML is recognised and which tags, attributes and
+ * classes its markup uses. The server sanitiser derives its configuration
+ * from the declarations of every registered block, so markup a site declares
+ * here survives a save. Layout, text, links and local media can be declared;
+ * see `markupDeclarationProblem` in `./block-markup`.
  */
 export interface BlockMarkupDefinition {
   /** The top-level element that identifies the block. */
@@ -279,7 +282,7 @@ export interface BlockDefinition {
   readonly adminPath?: string;
   readonly translationGuidance?: string;
   readonly agentGuidance: string;
-  /** Markup recognition and allowed markup of a built-in block. */
+  /** Markup recognition and allowed markup of a block stored as HTML. */
   readonly markup?: BlockMarkupDefinition;
   /**
    * The field schema of a data block, in the editable-surface field kinds.
@@ -1424,6 +1427,14 @@ export function validateCmsRegistry(
       }
       if (!block.agentGuidance.trim()) {
         throw new Error(`Block "${block.id}" must declare agent guidance.`);
+      }
+      const markupProblem = block.markup
+        ? markupDeclarationProblem(block.markup)
+        : undefined;
+      if (markupProblem) {
+        throw new Error(
+          `Block "${block.id}" declares markup a page may not hold: ${markupProblem}.`
+        );
       }
       if (block.fields !== undefined) {
         if (!dataBlockKindPattern.test(block.kind)) {

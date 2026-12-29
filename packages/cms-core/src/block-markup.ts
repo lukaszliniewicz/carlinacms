@@ -1,3 +1,5 @@
+import type { BlockMarkupDefinition } from './cms-registry';
+
 /**
  * Reads the top-level elements of stored page HTML without a DOM, so the
  * server, the public renderer and the editor read block markup the same way.
@@ -199,4 +201,68 @@ export function topLevelElements(html: string): readonly TopLevelElement[] {
     elements.push({ ...open, end: html.length, html: html.slice(open.start) });
   }
   return Object.freeze(elements);
+}
+
+/**
+ * Elements that only group or mark up content: they load, submit and run
+ * nothing. A block may declare them, and a block a site already stores keeps
+ * them when a save leaves it alone.
+ */
+export const layoutTags: readonly string[] = Object.freeze(
+  [
+    'abbr address article aside b blockquote br caption cite code col colgroup',
+    'dd del details dfn div dl dt em figcaption figure footer h1 h2 h3 h4 h5',
+    'h6 header hr i ins kbd li main mark nav ol p pre q s samp section small',
+    'span strong sub summary sup table tbody td tfoot th thead time tr u ul',
+    'var wbr'
+  ].flatMap((line) => line.split(' '))
+);
+
+/** Elements that mark up text: losing one takes no block apart. */
+export const inlineTextTags: readonly string[] = Object.freeze(
+  [
+    'a abbr b br cite code del dfn em i ins kbd mark q s samp small span',
+    'strong sub sup time u var wbr'
+  ].flatMap((line) => line.split(' '))
+);
+
+/** Elements the sanitiser checks itself: local files and safe links only. */
+const checkedTags = ['a', 'img', 'video', 'source', 'track'];
+
+const declarableAttributes = new Set(
+  [
+    'alt autoplay class cite colspan controls datetime decoding default dir',
+    'headers height href hreflang kind label lang loading loop muted open',
+    'playsinline poster preload rel reversed role rowspan scope span src',
+    'srclang start title type value width'
+  ].flatMap((line) => line.split(' '))
+);
+
+/**
+ * Why a block's markup declaration cannot be honoured, or undefined when it
+ * can. Declared markup reaches the public page, so a declaration may name
+ * layout, text, links and local media, and never an element that loads or
+ * runs something, an event handler or free styling.
+ */
+export function markupDeclarationProblem(
+  markup: BlockMarkupDefinition
+): string | undefined {
+  for (const tag of [markup.tag, ...Object.keys(markup.tags)]) {
+    if (!layoutTags.includes(tag) && !checkedTags.includes(tag))
+      return `the element <${tag}> is not allowed in page content`;
+  }
+  for (const [tag, definition] of Object.entries(markup.tags)) {
+    for (const name of definition.attributes ?? []) {
+      if (
+        declarableAttributes.has(name) ||
+        /^(?:aria|data)-[a-z0-9-]+$/.test(name)
+      )
+        continue;
+      // The sanitiser holds these two to a pattern on these elements only.
+      if (name === 'id' && (tag === 'h2' || tag === 'h3')) continue;
+      if (name === 'style' && (tag === 'img' || tag === 'video')) continue;
+      return `the attribute "${name}" is not allowed on <${tag}>`;
+    }
+  }
+  return undefined;
 }

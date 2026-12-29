@@ -22,6 +22,10 @@ import {
   type TranslationBlockState
 } from '@carlinacms/sveltekit/server/content/block-ids';
 import {
+  cleanSubmittedRichText,
+  markupWarnings
+} from '@carlinacms/sveltekit/server/content/removed-markup';
+import {
   getSettings,
   mapDbPage
 } from '@carlinacms/sveltekit/server/content/repository';
@@ -264,7 +268,8 @@ export async function createSourcePage(
     return slugRedirected(pagePath(locale, slug));
   const groupId = randomUUID();
   const pageId = randomUUID();
-  const bodyHtml = normalizeTopLevelBlockIds(content.data.bodyHtml).html;
+  const cleanedBody = cleanSubmittedRichText(String(input.bodyHtml ?? ''));
+  const bodyHtml = normalizeTopLevelBlockIds(cleanedBody.html).html;
   const embeddedMedia = richTextMediaReferences(bodyHtml);
   const embeddedMediaIds = richTextMediaIds(embeddedMedia);
   if (embeddedMediaIds.length) {
@@ -444,7 +449,17 @@ export async function createSourcePage(
     .from(pages)
     .where(eq(pages.id, pageId))
     .limit(1);
-  return { ok: true as const, status: 201, page: apiPage(created) };
+  // Nothing was on the page before, so removed markup is told, not refused.
+  const removedMarkup = [
+    ...markupWarnings(cleanedBody.removed),
+    ...structured.removedMarkup
+  ];
+  return {
+    ok: true as const,
+    status: 201,
+    page: apiPage(created),
+    ...(removedMarkup.length ? { removedMarkup } : {})
+  };
 }
 
 export async function createPageTranslation(
@@ -556,6 +571,7 @@ export async function createPageTranslation(
       const registry = getConfiguredCmsRegistry();
       const sourceValidation = validatePageStructuredContent({
         raw: fromJsonColumn(source.structuredContent),
+        stored: fromJsonColumn(source.structuredContent),
         registry,
         pageKind: source.kind,
         mode: 'draft'
@@ -578,6 +594,8 @@ export async function createPageTranslation(
       const translatedValidation = validatePageStructuredContent({
         raw: translatedStructured,
         current: undefined,
+        // A translation starts with its source's layout, as its body does.
+        stored: translatedStructured,
         source: sourceStructuredContent,
         registry,
         pageKind: source.kind,
@@ -898,6 +916,9 @@ export async function mutateApiPage(
       : {}),
     ...(input.reviewDecision !== undefined
       ? { reviewDecision: input.reviewDecision }
+      : {}),
+    ...(input.acknowledgeRemovedMarkup !== undefined
+      ? { acknowledgeRemovedMarkup: input.acknowledgeRemovedMarkup }
       : {}),
     // Never borrow the stored version: a save without one must be refused.
     lockVersion: input.lockVersion

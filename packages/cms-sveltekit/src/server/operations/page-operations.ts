@@ -85,6 +85,7 @@ type PagePairBaseInput = {
   sourceInput: Record<string, unknown>;
   targetInput: Record<string, unknown>;
   reviewDecision?: 'publish_anyway';
+  acknowledgeRemovedMarkup?: boolean;
   lockVersion: {
     source: unknown;
     target: unknown;
@@ -106,6 +107,7 @@ export function pagePairOperationInput<TIntent extends PagePairIntent>(args: {
   readonly target: Record<string, unknown>;
   readonly intent: TIntent;
   readonly reviewDecision?: 'publish_anyway';
+  readonly acknowledgeRemovedMarkup?: boolean;
 }): PagePairBaseInput & { intent: TIntent } {
   return {
     pageGroupId: args.pageGroupId,
@@ -114,6 +116,9 @@ export function pagePairOperationInput<TIntent extends PagePairIntent>(args: {
     sourceInput: args.source,
     targetInput: args.target,
     ...(args.reviewDecision ? { reviewDecision: args.reviewDecision } : {}),
+    ...(args.acknowledgeRemovedMarkup
+      ? { acknowledgeRemovedMarkup: true }
+      : {}),
     intent: args.intent,
     lockVersion: {
       source: args.source.lockVersion,

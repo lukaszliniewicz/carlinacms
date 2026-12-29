@@ -1,13 +1,15 @@
 import sanitizeHtml from 'sanitize-html';
 import type { TranslationBlockState } from '@carlinacms/core/content-types';
+import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import { builtInBlockKit } from '@carlinacms/core/block-kit';
+import { layoutTags } from '@carlinacms/core/block-markup';
 import type { BlockDefinition } from '@carlinacms/core/cms-registry';
 
 /**
  * Sanitising configuration for stored rich text. Block markup comes from the
- * built-in block kit declarations; the explicit lists below cover inline
- * marks, the lightbox anchor attributes and engine-owned managed and data
- * block sections.
+ * declarations of the registered blocks, the built-in kit always among them;
+ * the explicit lists below cover inline marks, the lightbox anchor attributes
+ * and engine-owned managed and data block sections.
  */
 export type SanitizerMarkupConfig = {
   readonly allowedTags: readonly string[];
@@ -116,6 +118,7 @@ export function sanitizerMarkupConfig(
     const markup = block.markup;
     if (!markup) continue;
     addTag(markup.tag);
+    for (const name of markup.classes ?? []) addClass(markup.tag, name);
     for (const [tag, definition] of Object.entries(markup.tags)) {
       addTag(tag);
       for (const name of definition.attributes ?? []) addAttribute(tag, name);
@@ -146,7 +149,48 @@ export function sanitizerMarkupConfig(
   });
 }
 
+/** The configuration of the built-in block kit alone. */
 export const sanitizerConfig = sanitizerMarkupConfig();
+
+type BlockMarkup = readonly Pick<BlockDefinition, 'markup'>[];
+type MarkupConfigs = {
+  /** What a save may bring in. */
+  readonly submitted: SanitizerMarkupConfig;
+  /** What HTML the site already stores keeps: see sanitizeStoredRichText. */
+  readonly stored: SanitizerMarkupConfig;
+};
+
+const markupConfigs = (submitted: SanitizerMarkupConfig): MarkupConfigs => ({
+  submitted,
+  stored: {
+    ...submitted,
+    allowedTags: [...new Set([...submitted.allowedTags, ...layoutTags])],
+    // Without a list for a tag, every class name on it is kept.
+    allowedClasses: {}
+  }
+});
+
+const builtInMarkup = markupConfigs(sanitizerConfig);
+const configuredMarkup = new WeakMap<BlockMarkup, MarkupConfigs>();
+
+/** The markup of the site's registered blocks, or of the built-in kit. */
+function activeMarkup(): MarkupConfigs {
+  let blocks: BlockMarkup | undefined;
+  try {
+    blocks = getConfiguredCmsRegistry().blocks;
+  } catch {
+    // No configured application, as in a standalone script.
+  }
+  if (!blocks) return builtInMarkup;
+  let configs = configuredMarkup.get(blocks);
+  if (!configs) {
+    configs = markupConfigs(
+      sanitizerMarkupConfig([...builtInBlockKit, ...blocks])
+    );
+    configuredMarkup.set(blocks, configs);
+  }
+  return configs;
+}
 
 const focalPositionPattern = /^(?:100|[1-9]?\d)%\s+(?:100|[1-9]?\d)%$/;
 
@@ -161,17 +205,65 @@ const sanitizedHeadingAttributes = (attrs: Record<string, string>) => {
   return safe;
 };
 
+/**
+ * Cleans HTML a caller submitted: only markup that a registered block
+ * declares comes through.
+ */
 export function sanitizeRichText(html: string): string {
-  return sanitizeHtml(html.normalize('NFC'), {
-    allowedTags: [...sanitizerConfig.allowedTags],
+  return cleanUp(html, activeMarkup().submitted);
+}
+
+/**
+ * Cleans HTML the site already stores, such as a published snapshot. It is as
+ * strict as `sanitizeRichText` about scripts, addresses and attributes, and
+ * also keeps layout elements and class names no registered block declares:
+ * they are on the page already, so keeping them lets in nothing new.
+ */
+export function sanitizeStoredRichText(html: string): string {
+  return cleanUp(html, activeMarkup().stored);
+}
+
+/** Browsers send form text with CRLF, which HTML reads as LF. */
+const normalizedText = (html: string) =>
+  html.normalize('NFC').replace(/\r\n?/gu, '\n');
+
+const iframeStart = /<iframe(?=[\s/>])((?:[^<>"']|"[^"]*"|'[^']*')*?)\/?>/giu;
+
+/**
+ * HTML written the way the sanitiser writes it with nothing taken out, so
+ * the text before and after a clean-up can be compared. Never store it.
+ */
+export function canonicalRichText(html: string): string {
+  // The clean-up drops an iframe and reads on after its start tag; allowed,
+  // it would hide everything up to its end tag as text.
+  const source = normalizedText(html)
+    .replace(iframeStart, '<dropped-iframe$1></dropped-iframe>')
+    .replace(/<\/iframe\s*>/giu, '');
+  return (
+    sanitizeHtml(source, {
+      allowedTags: false,
+      allowedAttributes: false,
+      allowVulnerableTags: true,
+      allowedSchemesAppliedToAttributes: [],
+      parseStyleAttributes: false
+    })
+      .replace(/(<\/?)dropped-iframe\b/gu, '$1iframe')
+      // Code is not markup: a `<` in it would be read as a tag.
+      .replace(/(<(script|style)(?=[\s>])[^<>]*>)[^]*?(<\/\2>)/gi, '$1$3')
+  );
+}
+
+function cleanUp(html: string, markup: SanitizerMarkupConfig): string {
+  return sanitizeHtml(normalizedText(html), {
+    allowedTags: [...markup.allowedTags],
     allowedAttributes: Object.fromEntries(
-      Object.entries(sanitizerConfig.allowedAttributes).map(([tag, names]) => [
+      Object.entries(markup.allowedAttributes).map(([tag, names]) => [
         tag,
         [...names]
       ])
     ),
     allowedClasses: Object.fromEntries(
-      Object.entries(sanitizerConfig.allowedClasses).map(([tag, values]) => [
+      Object.entries(markup.allowedClasses).map(([tag, values]) => [
         tag,
         [...values]
       ])

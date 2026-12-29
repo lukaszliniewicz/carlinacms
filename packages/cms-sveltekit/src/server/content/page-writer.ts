@@ -57,6 +57,12 @@ import {
   replacePageMediaUsages
 } from './page-media-usages';
 import { cancelPendingPageSchedule } from './page-schedules';
+import {
+  cleanSubmittedRichText,
+  markupRefusal,
+  markupWarnings
+} from './removed-markup';
+import { sanitizeStoredRichText } from './sanitize';
 import { redirectGuardedTransaction } from './redirect-lock';
 import {
   redirectHidesPageMessage,
@@ -84,9 +90,18 @@ type PageMutationArgs = {
   /**
    * Status a draft save leaves on the page. Publishing always stores
    * 'published'; 'published' on a save applies only while a publication
-   * row exists, so a reverted draft no longer counts as unpublished.
+   * row exists and nothing was cleaned out of the input, so a draft
+   * reverted in full no longer counts as unpublished.
    */
   statusAfterSave?: 'draft' | 'published';
+  /**
+   * The stored version the input was read from, when it is not the draft.
+   * Its blocks keep their layout, as unchanged blocks of the draft do.
+   */
+  storedVersion?: {
+    readonly bodyHtml: string;
+    readonly structuredContent?: unknown;
+  };
 };
 
 export type PageMutationResult =
@@ -103,6 +118,23 @@ class PageWriteConflict extends Error {
   }
 }
 
+/** What a save says: never a plain success when markup went. */
+function savedMessage(intent: 'save' | 'publish', markupRemoved: boolean) {
+  if (intent === 'publish')
+    return markupRemoved
+      ? {
+          code: 'page.published_markup_removed',
+          message: 'Page published, but some of its markup was removed.'
+        }
+      : { code: 'page.published', message: 'Page published.' };
+  return markupRemoved
+    ? {
+        code: 'page.draft_saved_markup_removed',
+        message: 'Draft saved, but some of its markup was removed.'
+      }
+    : { code: 'page.draft_saved', message: 'Draft saved.' };
+}
+
 export async function savePageMutation({
   pageId,
   input,
@@ -114,7 +146,8 @@ export async function savePageMutation({
   contentTypeLifecycle,
   auditAction,
   auditContext,
-  statusAfterSave
+  statusAfterSave,
+  storedVersion
 }: PageMutationArgs): Promise<PageMutationResult> {
   if (!db)
     return {
@@ -287,9 +320,13 @@ export async function savePageMutation({
             };
         }
 
-        const normalizedBody = normalizeTopLevelBlockIds(
-          parsed.data.bodyHtml
-        ).html;
+        // The schema's own clean-up says nothing about what it drops, so the
+        // body is cleaned from the input again, against the stored version.
+        const cleanedBody = cleanSubmittedRichText(
+          String(input.bodyHtml),
+          storedVersion?.bodyHtml ?? current.bodyHtml
+        );
+        const normalizedBody = normalizeTopLevelBlockIds(cleanedBody.html).html;
         const embeddedMedia = richTextMediaReferences(normalizedBody);
         const embeddedMediaIds = richTextMediaIds(embeddedMedia);
         if (embeddedMediaIds.length) {
@@ -328,6 +365,7 @@ export async function savePageMutation({
             : currentStructuredContent,
           current: currentStructuredContent,
           source: sourceStructuredContent,
+          ...(storedVersion ? { stored: storedVersion.structuredContent } : {}),
           registry,
           pageKind: current.kind,
           mode: intent === 'publish' ? 'publish' : 'draft',
@@ -354,6 +392,10 @@ export async function savePageMutation({
           mode: intent === 'publish' ? 'publish' : 'draft',
           actorRole: access.isAdmin ? 'admin' : 'editor',
           current: current.bodyHtml,
+          // Cleaned: text in a script would read as elements.
+          ...(storedVersion
+            ? { stored: sanitizeStoredRichText(storedVersion.bodyHtml) }
+            : {}),
           ...(sourcePage ? { source: sourcePage.bodyHtml } : {}),
           translationBlockState: {
             ...(fromJsonColumn<TranslationBlockState | null>(
@@ -375,6 +417,21 @@ export async function savePageMutation({
               blockIssues: blocks.issues,
               lockVersion: current.lockVersion
             }
+          };
+        }
+        const removedMarkup = [
+          ...markupWarnings(cleanedBody.removed),
+          ...structured.removedMarkup
+        ];
+        const refusal = markupRefusal(
+          removedMarkup,
+          input.acknowledgeRemovedMarkup
+        );
+        if (refusal) {
+          return {
+            ok: false,
+            status: 422,
+            body: { ...refusal, lockVersion: current.lockVersion }
           };
         }
         const structuredMedia = [
@@ -508,15 +565,20 @@ export async function savePageMutation({
           );
         }
 
+        // Layout kept in unchanged blocks is the site's own, so the editorial
+        // checks read the body as they always have: with declared markup only.
         const validation = await validateForPublish({
           ...parsed.data,
-          bodyHtml: normalizedBody,
           structuredContent: structured.payload,
           hero: heroMediaId ? `/media/${heroMediaId}` : undefined,
           socialImage: socialMediaId
             ? `/media/${socialMediaId}/social.jpg`
             : undefined
         });
+        for (const { code, message, params } of removedMarkup) {
+          validation.warnings.push(message);
+          validation.codedWarnings.push({ code, message, params });
+        }
         if (translationReview?.hasWarnings) {
           validation.warnings.push(translationReview.guidance);
           validation.codedWarnings.push({
@@ -594,7 +656,8 @@ export async function savePageMutation({
           : [];
         let nextStatus =
           intent === 'publish' ? 'published' : (statusAfterSave ?? 'draft');
-        if (intent !== 'publish' && statusAfterSave === 'published') {
+        if (intent !== 'publish' && removedMarkup.length) nextStatus = 'draft';
+        else if (intent !== 'publish' && statusAfterSave === 'published') {
           const [publication] = await tx
             .select({ id: pagePublications.id })
             .from(pagePublications)
@@ -859,8 +922,8 @@ export async function savePageMutation({
             translationBlockState: nextBlockState,
             translationFieldState: nextFieldState,
             translationReview,
-            code: intent === 'publish' ? 'page.published' : 'page.draft_saved',
-            message: intent === 'publish' ? 'Page published.' : 'Draft saved.',
+            ...savedMessage(intent, removedMarkup.length > 0),
+            ...(removedMarkup.length ? { removedMarkup } : {}),
             ...(cancelledSchedules.length ? { scheduleCancelled: true } : {}),
             validation
           }

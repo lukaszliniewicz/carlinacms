@@ -62,6 +62,7 @@
   import InlineEditorToolbar from './InlineEditorToolbar.svelte';
   import DraftConflictNotice from './admin/DraftConflictNotice.svelte';
   import EditorIssueSummary from './admin/EditorIssueSummary.svelte';
+  import RemovedMarkupNotice from './admin/RemovedMarkupNotice.svelte';
   import ContentRenderer from './ContentRenderer.svelte';
   import ResponsiveImage from './ResponsiveImage.svelte';
   import type { HeroPanelValue } from './page-panels/types';
@@ -437,9 +438,11 @@
       session.pending === 'publish' ||
       session.pending === 'unpublish'
   );
-  const hasBlockers = $derived(
+  const hasNotices = $derived(
     session.publishIssues.blockers.length > 0 ||
-      session.draftIssues.blockers.length > 0
+      session.draftIssues.blockers.length > 0 ||
+      session.markupRefusal !== null ||
+      session.removedMarkup.length > 0
   );
   const fieldInvalid = (key: string) =>
     session.issues.fields[key]?.length ? true : undefined;
@@ -1015,6 +1018,7 @@
       {elsewhere}
     />
   {/if}
+  <RemovedMarkupNotice {session} sideLabels={issueSideLabels} />
 {/snippet}
 
 {#snippet inlineFieldIssues(key: string)}
@@ -1055,7 +1059,7 @@
     onretry={session.canRetry ? () => session.retry() : undefined}
     notice={session.conflict
       ? conflictNotice
-      : hasBlockers
+      : hasNotices
         ? issueNotice
         : undefined}
   />

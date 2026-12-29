@@ -24,6 +24,7 @@ import {
   publicationSnapshotMediaReferences,
   replacePageMediaUsages
 } from '@carlinacms/sveltekit/server/content/page-media-usages';
+import { reportSeededMarkup } from '@carlinacms/sveltekit/server/content/seed-markup';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
 import {
   siteAddressKey,
@@ -43,6 +44,7 @@ if (!db) {
   throw new Error('DATABASE_URL is required. Apply migrations before seeding.');
 }
 const database = db;
+reportSeededMarkup(pages, siteCmsRegistry);
 
 type Transaction = Parameters<Parameters<typeof database.transaction>[0]>[0];
 type SitePage = CorePageContent<string>;

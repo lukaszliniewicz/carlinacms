@@ -84,6 +84,13 @@
   import { addBlockIdentity } from '@carlinacms/sveltekit/editor/block-identity';
   import { dataBlockSummary } from '@carlinacms/sveltekit/editor/data-block-summary';
   import { createEditorId } from '@carlinacms/sveltekit/editor/id';
+  import {
+    blocksHtml,
+    keptBlockPreview,
+    keptBlockSpec,
+    loadedBlocks,
+    sealUnknownBlocks
+  } from '@carlinacms/sveltekit/editor/kept-blocks';
   import { selectedTextRange } from '@carlinacms/sveltekit/editor/selected-text';
   import {
     duplicateTopLevelBlock,
@@ -656,7 +663,6 @@
                     'aria-label': item.alt,
                     width: item.width,
                     height: item.height,
-                    muted: 'true',
                     playsinline: 'true',
                     preload: 'metadata',
                     style: `object-position:${item.focalX}% ${item.focalY}%`
@@ -868,7 +874,6 @@
                 'aria-label': node.attrs.alt,
                 width: node.attrs.width,
                 height: node.attrs.height,
-                muted: 'true',
                 playsinline: 'true',
                 preload: 'metadata',
                 style: `object-position:${node.attrs.focalX}% ${node.attrs.focalY}%`
@@ -904,6 +909,12 @@
       ['figcaption', node.attrs.caption]
     ]
   });
+  /** The HTML of blocks this editor has no node for; read once, on mount. */
+  let keptBlocks: ReadonlyMap<string, string> = new Map();
+  nodes = nodes.addToEnd(
+    'keptBlock',
+    keptBlockSpec(() => keptBlocks)
+  );
   for (const name of [
     'paragraph',
     'heading',
@@ -912,6 +923,7 @@
     'ordered_list',
     'code_block',
     'table',
+    'keptBlock',
     'addressBlock',
     'highlight',
     'quoteCard',
@@ -1096,6 +1108,7 @@
       const definition = dataBlockDefinition(String(node.attrs.kind));
       return definition ? dataBlockLabel(definition) : String(node.attrs.kind);
     }
+    if (node.type.name === 'keptBlock') return t('keptBlock');
     return node.type.name;
   };
 
@@ -1205,6 +1218,8 @@
     }
   });
 
+  /** The HTML of a block that is still as it was loaded. */
+  let loadedHtml: ReturnType<typeof loadedBlocks> = () => undefined;
   /** The content as last serialised. */
   let serialised: string | undefined;
   /** Set once the view is gone, as when a panel holding the editor closes. */
@@ -1243,7 +1258,7 @@
     wrapper.append(
       DOMSerializer.fromSchema(schema).serializeFragment(view.state.doc.content)
     );
-    const html = wrapper.innerHTML;
+    const html = blocksHtml(wrapper, view.state.doc, loadedHtml);
     if (html === serialised) return;
     serialised = html;
     hidden.value = html;
@@ -2435,15 +2450,48 @@
     };
   };
 
+  /** A sealed block: a look at its layout, and why it is sealed. */
+  const keptBlockView = (node: ProseMirrorNode) => {
+    const dom = document.createElement('div');
+    dom.className = 'editor-data-block';
+    dom.contentEditable = 'false';
+    dom.setAttribute('role', 'group');
+    dom.setAttribute('aria-label', t('keptBlock'));
+    const note = document.createElement('div');
+    note.className = 'editor-data-block-label';
+    note.lang = format.language;
+    note.textContent = t('keptBlockHelp');
+    const preview = document.createElement('div');
+    preview.className = 'editor-data-block-preview';
+    // Not inert: it holds nothing to operate, and a screen reader reads it.
+    preview.append(keptBlockPreview(keptBlocks.get(node.attrs.key) ?? ''));
+    if (!readonly) dom.append(note);
+    dom.append(preview);
+    return { dom, ignoreMutation: () => true };
+  };
+
   onMount(() => {
     let editorReady = false;
     const parser = new window.DOMParser();
-    const source = parser.parseFromString(`<div>${value}</div>`, 'text/html')
-      .body.firstElementChild as HTMLElement;
+    const contentParser = ProseMirrorDOMParser.fromSchema(schema);
+    const sealed = sealUnknownBlocks(
+      value,
+      (element) =>
+        contentParser.rules.some(
+          (rule) => 'tag' in rule && element.matches(String(rule.tag))
+        ),
+      createEditorId()
+    );
+    keptBlocks = sealed.sources;
+    const source = parser.parseFromString(
+      `<div>${sealed.html}</div>`,
+      'text/html'
+    ).body.firstElementChild as HTMLElement;
+    const doc = contentParser.parse(source);
     view = new EditorView(mount, {
       editable: () => !readonly,
       state: EditorState.create({
-        doc: ProseMirrorDOMParser.fromSchema(schema).parse(source),
+        doc,
         plugins: [
           history(),
           keymap({
@@ -2470,6 +2518,7 @@
         : {},
       nodeViews: {
         dataBlock: dataBlockView,
+        keptBlock: keptBlockView,
         ...(managedBlockRenderer
           ? {
               dynamicBlock(node: ProseMirrorNode) {
@@ -2562,7 +2611,13 @@
           : {})
       }
     });
-    view.dispatch(view.state.tr.setMeta('ensureBlockIds', true));
+    // Not a step to undo: the ids tell which block was loaded with which HTML.
+    view.dispatch(
+      view.state.tr
+        .setMeta('ensureBlockIds', true)
+        .setMeta('addToHistory', false)
+    );
+    loadedHtml = loadedBlocks(value, view.state.doc, keptBlocks);
     const reposition = () => {
       if (blockToolbarVisible) positionBlockToolbar(activeBlock.index);
       positionTextToolbar();

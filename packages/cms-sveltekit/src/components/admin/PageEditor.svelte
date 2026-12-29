@@ -58,6 +58,7 @@
   import DraftConflictNotice from './DraftConflictNotice.svelte';
   import PagePublicationPanel from './PagePublicationPanel.svelte';
   import EditorIssueSummary from './EditorIssueSummary.svelte';
+  import RemovedMarkupNotice from './RemovedMarkupNotice.svelte';
   import {
     Check,
     Cloud,
@@ -959,6 +960,7 @@
       canFocus={issueFocusable}
     />
   {/if}
+  <RemovedMarkupNotice {session} sideLabels={issueSideLabels} />
   <input type="hidden" name="lockVersion" value={session.lockVersion} />
   <input type="hidden" name="pageId" value={page.id} />
 

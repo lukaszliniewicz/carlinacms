@@ -56,6 +56,11 @@ import {
 } from './page-media-usages';
 import { cancelPendingPageSchedule } from './page-schedules';
 import {
+  cleanSubmittedRichText,
+  markupRefusal,
+  markupWarnings
+} from './removed-markup';
+import {
   redirectHidesPageMessage,
   redirectHidingPage
 } from './page-slug-service';
@@ -78,6 +83,8 @@ type PagePairMutationArgs = {
   targetInput: Record<string, unknown>;
   intent: PagePairIntent;
   reviewDecision?: 'publish_anyway';
+  /** Saves although blocks on either page would be taken apart. */
+  acknowledgeRemovedMarkup?: boolean;
   access: EditorAccess;
   ipAddress: string;
   contentTypeLifecycle?: ContentTypeLifecycle;
@@ -131,6 +138,7 @@ export async function savePagePairMutation(
     targetInput,
     intent,
     reviewDecision,
+    acknowledgeRemovedMarkup,
     access,
     ipAddress
   } = args;
@@ -360,12 +368,18 @@ export async function savePagePairMutation(
           };
         }
 
-        const sourceBody = normalizeTopLevelBlockIds(
-          parsedSource.data.bodyHtml
-        ).html;
-        const targetBody = normalizeTopLevelBlockIds(
-          parsedTarget.data.bodyHtml
-        ).html;
+        // Cleaned from the input, as the single-page writer does, so what the
+        // clean-up takes out is known.
+        const cleanedSource = cleanSubmittedRichText(
+          String(sourceInput.bodyHtml),
+          currentSource.bodyHtml
+        );
+        const cleanedTarget = cleanSubmittedRichText(
+          String(targetInput.bodyHtml),
+          currentTarget.bodyHtml
+        );
+        const sourceBody = normalizeTopLevelBlockIds(cleanedSource.html).html;
+        const targetBody = normalizeTopLevelBlockIds(cleanedTarget.html).html;
         const sourceEmbeddedMedia = richTextMediaReferences(sourceBody);
         const targetEmbeddedMedia = richTextMediaReferences(targetBody);
         const embeddedMedia = [...sourceEmbeddedMedia, ...targetEmbeddedMedia];
@@ -487,6 +501,34 @@ export async function savePagePairMutation(
                 source: sourceBlocks.issues,
                 target: targetBlocks.issues
               },
+              sourceLockVersion: currentSource.lockVersion,
+              targetLockVersion: currentTarget.lockVersion
+            }
+          };
+        }
+        const removedMarkup = {
+          source: [
+            ...markupWarnings(cleanedSource.removed),
+            ...sourceStructured.removedMarkup
+          ],
+          target: [
+            ...markupWarnings(cleanedTarget.removed),
+            ...targetStructured.removedMarkup
+          ]
+        };
+        const markupRemoved =
+          removedMarkup.source.length + removedMarkup.target.length > 0;
+        const refusal = markupRefusal(
+          [...removedMarkup.source, ...removedMarkup.target],
+          acknowledgeRemovedMarkup
+        );
+        if (refusal) {
+          return {
+            ok: false,
+            status: 422,
+            body: {
+              ...refusal,
+              removedMarkup,
               sourceLockVersion: currentSource.lockVersion,
               targetLockVersion: currentTarget.lockVersion
             }
@@ -663,7 +705,6 @@ export async function savePagePairMutation(
         );
         const sourceValidation = await validateForPublish({
           ...parsedSource.data,
-          bodyHtml: sourceBody,
           hero: sourceHero.heroMediaId
             ? `/media/${sourceHero.heroMediaId}`
             : undefined,
@@ -673,7 +714,6 @@ export async function savePagePairMutation(
         });
         const targetValidation = await validateForPublish({
           ...parsedTarget.data,
-          bodyHtml: targetBody,
           hero: targetHero.heroMediaId
             ? `/media/${targetHero.heroMediaId}`
             : undefined,
@@ -681,6 +721,15 @@ export async function savePagePairMutation(
             ? `/media/${targetSocial.socialMediaId}/social.jpg`
             : undefined
         });
+        for (const [validation, warnings] of [
+          [sourceValidation, removedMarkup.source],
+          [targetValidation, removedMarkup.target]
+        ] as const) {
+          for (const { code, message, params } of warnings) {
+            validation.warnings.push(message);
+            validation.codedWarnings.push({ code, message, params });
+          }
+        }
         if (translationReview.hasWarnings) {
           targetValidation.warnings.push(translationReview.guidance);
           targetValidation.codedWarnings.push({
@@ -1138,18 +1187,27 @@ export async function savePagePairMutation(
             },
             validation: { source: sourceValidation, target: targetValidation },
             outdatedTargetIds,
-            code:
-              intent === 'save'
-                ? 'page.pair_drafts_saved'
-                : intent === 'publish-both'
-                  ? 'page.pair_published'
-                  : 'page.pair_saved_selected_published',
-            message:
-              intent === 'save'
-                ? 'Both drafts saved.'
-                : intent === 'publish-both'
-                  ? 'Both pages published.'
-                  : 'Page pair saved and selected page published.'
+            ...(markupRemoved
+              ? {
+                  removedMarkup,
+                  code: 'page.pair_saved_markup_removed',
+                  message:
+                    'The page pair was saved, but some of its markup was removed.'
+                }
+              : {
+                  code:
+                    intent === 'save'
+                      ? 'page.pair_drafts_saved'
+                      : intent === 'publish-both'
+                        ? 'page.pair_published'
+                        : 'page.pair_saved_selected_published',
+                  message:
+                    intent === 'save'
+                      ? 'Both drafts saved.'
+                      : intent === 'publish-both'
+                        ? 'Both pages published.'
+                        : 'Page pair saved and selected page published.'
+                })
           }
         };
       }

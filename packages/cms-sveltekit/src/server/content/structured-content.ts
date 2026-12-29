@@ -27,7 +27,12 @@ import type {
   CmsRegistry
 } from '@carlinacms/core/cms-registry';
 import type { PageContent } from '@carlinacms/core/content-types';
-import { sanitizeRichText } from './sanitize';
+import { sanitizeRichText, sanitizeStoredRichText } from './sanitize';
+import {
+  cleanSubmittedRichText,
+  markupWarnings,
+  type MarkupWarning
+} from './removed-markup';
 
 export interface StructuredMediaReference {
   readonly mediaId: string;
@@ -79,13 +84,26 @@ function setAtPath(
   current[last] = next;
 }
 
+/**
+ * Cleans one rich-text value. `path` holds the surface's id, the field's path
+ * and, inside a collection, the item's id and field: dots are allowed in each.
+ */
+type RichTextCleaner = (
+  html: string,
+  path: readonly string[],
+  field: EditableFieldDefinition
+) => string;
+
 function sanitizeField(
   field: EditableFieldDefinition,
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  container: readonly string[],
+  clean: RichTextCleaner
 ) {
   const value = valueAtPath(values, field.path);
+  const path = [...container, field.path];
   if (field.kind === 'rich-text' && typeof value === 'string') {
-    setAtPath(values, field.path, sanitizeRichText(value));
+    setAtPath(values, field.path, clean(value, path, field));
     return;
   }
   if (field.kind === 'reference') {
@@ -100,7 +118,7 @@ function sanitizeField(
     const item = record(entry);
     if (!item) continue;
     for (const itemField of field.fields) {
-      sanitizeField(itemField, item);
+      sanitizeField(itemField, item, [...path, String(item.id)], clean);
     }
   }
 }
@@ -124,7 +142,8 @@ function clonedPayload(raw: unknown): unknown {
 
 export function normalizeStructuredContent(
   raw: unknown,
-  surfaces: readonly EditableSurfaceDefinition[]
+  surfaces: readonly EditableSurfaceDefinition[],
+  clean: RichTextCleaner = sanitizeRichText
 ): StructuredContentPayload | undefined {
   const cloned = clonedPayload(raw);
   if (cloned === undefined) return undefined;
@@ -141,7 +160,7 @@ export function normalizeStructuredContent(
     const values = record(content?.values);
     if (!definition || !values) continue;
     for (const field of definition.fields) {
-      sanitizeField(field, values);
+      sanitizeField(field, values, [surfaceId], clean);
     }
   }
   return cloned as StructuredContentPayload;
@@ -149,8 +168,8 @@ export function normalizeStructuredContent(
 
 /**
  * A stored snapshot ready to render: the body and every field the current
- * definitions call rich text pass through the same sanitising a save
- * applies, so a field that changed kind cannot smuggle HTML through.
+ * definitions call rich text pass through the sanitising that restoring the
+ * snapshot applies, so a field that changed kind cannot smuggle HTML through.
  */
 export function sanitizePageSnapshot(
   snapshot: PageContent,
@@ -160,11 +179,12 @@ export function sanitizePageSnapshot(
     ...snapshot,
     bodyHtml:
       typeof snapshot.bodyHtml === 'string'
-        ? sanitizeRichText(snapshot.bodyHtml)
+        ? sanitizeStoredRichText(snapshot.bodyHtml)
         : snapshot.bodyHtml,
     structuredContent: normalizeStructuredContent(
       snapshot.structuredContent,
-      surfaces
+      surfaces,
+      sanitizeStoredRichText
     )
   };
 }
@@ -281,6 +301,7 @@ export function validatePageStructuredContent({
   raw,
   current,
   source,
+  stored = current,
   registry,
   pageKind,
   mode,
@@ -289,15 +310,42 @@ export function validatePageStructuredContent({
   raw: unknown;
   current?: unknown;
   source?: unknown;
+  /** Content whose layout may stay: the current one unless named. */
+  stored?: unknown;
   registry: Pick<CmsRegistry, 'getEditableSurfacesFor' | 'blocks'>;
   pageKind: string;
   mode: StructuredContentValidationOptions['mode'];
   actorRole?: StructuredContentValidationOptions['actorRole'];
 }) {
   const surfaces = registry.getEditableSurfacesFor('page', pageKind);
-  const payload = normalizeStructuredContent(raw, surfaces);
-  const currentPayload = normalizeStructuredContent(current, surfaces);
-  const sourcePayload = normalizeStructuredContent(source, surfaces);
+  const storedRichText = new Map<string, string>();
+  normalizeStructuredContent(stored, surfaces, (html, path) => {
+    storedRichText.set(JSON.stringify(path), html);
+    return html;
+  });
+  const removedMarkup: MarkupWarning[] = [];
+  const payload = normalizeStructuredContent(
+    raw,
+    surfaces,
+    (html, path, field) => {
+      const cleaned = cleanSubmittedRichText(
+        html,
+        storedRichText.get(JSON.stringify(path))
+      );
+      removedMarkup.push(...markupWarnings(cleaned.removed, field.label));
+      return cleaned.html;
+    }
+  );
+  const currentPayload = normalizeStructuredContent(
+    current,
+    surfaces,
+    sanitizeStoredRichText
+  );
+  const sourcePayload = normalizeStructuredContent(
+    source,
+    surfaces,
+    sanitizeStoredRichText
+  );
   const validation = validateStructuredContent(
     payload ?? emptyPayload(),
     surfaces,
@@ -316,7 +364,9 @@ export function validatePageStructuredContent({
     payload,
     surfaces,
     valid: validation.valid && !blocksHaveErrors(blockIssues),
-    issues
+    issues,
+    /** Markup the clean-up took out of rich-text fields. */
+    removedMarkup
   };
 }
 

@@ -830,6 +830,105 @@ describe('draft session outcomes', () => {
   });
 });
 
+describe('draft session and removed markup', () => {
+  const entry = {
+    code: 'page.block_taken_apart',
+    message: 'The block does not stay whole.',
+    params: { block: 'Cards', markup: '<div>' }
+  };
+  const refusal = (removedMarkup: unknown): DraftOutcome => ({
+    kind: 'refused',
+    status: 422,
+    body: {
+      success: false,
+      code: 'page.markup_removal_unacknowledged',
+      message: 'Nothing was saved.',
+      removedMarkup
+    }
+  });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('sends a refused publish again, with its choices, once the loss is accepted', async () => {
+    const { session, calls } = setup();
+    session.acceptMarkupRemoval();
+    expect(calls).toHaveLength(0);
+
+    session.markChanged();
+    session.publish({ reviewDecision: 'publish_anyway' });
+    expect(calls[0].request.acknowledgeRemovedMarkup).toBeUndefined();
+    calls[0].resolve(refusal([entry]));
+    await flush();
+    expect(session.markupRefusal).toEqual({
+      request: 'publish',
+      issues: [entry]
+    });
+    expect(session.unsavedChanges).toBe(true);
+
+    session.acceptMarkupRemoval();
+    expect(calls[1].request).toMatchObject({
+      intent: 'publish',
+      reviewDecision: 'publish_anyway',
+      acknowledgeRemovedMarkup: true
+    });
+    calls[1].resolve(
+      saved(6, { published: true, body: { removedMarkup: [entry] } })
+    );
+    await flush();
+    expect(session.markupRefusal).toBeNull();
+
+    // The acceptance covers one request; the next save asks again.
+    session.markChanged();
+    session.save();
+    expect(calls[2].request.acknowledgeRemovedMarkup).toBeUndefined();
+  });
+
+  it('does not let an acceptance cover edits made after the refusal', async () => {
+    const { session, calls } = setup();
+    session.save();
+    session.markChanged();
+    calls[0].resolve(refusal([entry]));
+    await flush();
+    session.acceptMarkupRemoval();
+    expect(calls[1].request.acknowledgeRemovedMarkup).toBeUndefined();
+
+    // Refused again for the draft as it is now, which can be accepted.
+    calls[1].resolve(refusal([entry]));
+    await flush();
+    session.acceptMarkupRemoval();
+    expect(calls[2].request.acknowledgeRemovedMarkup).toBe(true);
+
+    // A failure on the way keeps the acceptance, but only for that draft.
+    calls[2].reject(new Error('offline'));
+    await flush();
+    session.markChanged();
+    session.save();
+    expect(calls[3].request.acknowledgeRemovedMarkup).toBeUndefined();
+  });
+
+  it('keeps what a save removed through later saves until it is dismissed', async () => {
+    const { session, calls, state } = setup();
+    state.pair = true;
+    session.save();
+    calls[0].resolve(
+      saved(6, {
+        sourceLockVersion: 3,
+        body: { removedMarkup: { source: [entry], target: [] } }
+      })
+    );
+    await flush();
+    expect(session.removedMarkup).toEqual([{ ...entry, side: 'source' }]);
+
+    session.save();
+    calls[1].resolve(saved(7, { sourceLockVersion: 4 }));
+    await flush();
+    expect(session.removedMarkup).toHaveLength(1);
+    session.dismissRemovedMarkup();
+    expect(session.removedMarkup).toEqual([]);
+  });
+});
+
 describe('draft session unpublish and pending requests', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -1057,6 +1156,41 @@ describe('draft session started from an earlier answer', () => {
     expect(session.leaveRequiresConfirmation()).toBe(true);
     expect(session.canRetry).toBe(false);
     session.dispose();
+  });
+
+  it('lets a loss the page came back with be accepted, for that draft only', () => {
+    const start = () =>
+      setup({
+        initial: {
+          request: 'save',
+          outcome: {
+            kind: 'refused',
+            status: 0,
+            body: {
+              success: false,
+              code: 'page.markup_removal_unacknowledged',
+              message: 'Nothing was saved.',
+              removedMarkup: [
+                {
+                  code: 'page.block_taken_apart',
+                  message: 'The block does not stay whole.',
+                  params: { block: 'Cards', markup: '<div>' }
+                }
+              ]
+            }
+          }
+        }
+      });
+    const accepted = start();
+    accepted.session.acceptMarkupRemoval();
+    expect(accepted.calls[0].request.acknowledgeRemovedMarkup).toBe(true);
+    accepted.session.dispose();
+
+    const edited = start();
+    edited.session.markChanged();
+    edited.session.acceptMarkupRemoval();
+    expect(edited.calls[0].request.acknowledgeRemovedMarkup).toBeUndefined();
+    edited.session.dispose();
   });
 
   it('starts in conflict after a save that met a newer version', async () => {
