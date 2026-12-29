@@ -827,7 +827,9 @@ function harness(
           if (table === bookingPaymentSchedules) state.schedule = input;
           // The column default the database would fill in.
           if (table === bookingPaymentScheduleItems)
-            state.items = input.map((item) => ({ adjustedMinor: 0, ...item }));
+            state.items = (input as unknown as Record<string, unknown>[]).map(
+              (item) => ({ adjustedMinor: 0, ...item })
+            );
           if (table === bookingCommandReceipts)
             state.commandReceipts.push(input);
           if (table === bookingReservationGuestSnapshots)

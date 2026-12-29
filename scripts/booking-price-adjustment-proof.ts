@@ -503,7 +503,7 @@ export async function verifyBookingPriceAdjustments(options: {
       outstandingMinor: 30_000
     });
     const requestId = randomUUID();
-    const discount = { kind: 'discount', basisPoints: 1_000 };
+    const discount = { kind: 'discount', basisPoints: 1_000 } as const;
     const first = accepted(
       await guest.adjust(discount, prices, requestId),
       'ten per cent off'
@@ -767,7 +767,7 @@ export async function verifyBookingPriceAdjustments(options: {
   // Two operators act on the same preview: one change is made.
   {
     const guest = await stay('race', false);
-    const change = { kind: 'charge', amountMinor: 700 };
+    const change = { kind: 'charge', amountMinor: 700 } as const;
     const outcomes = await Promise.all([
       guest.adjust(change),
       guest.adjust(change)

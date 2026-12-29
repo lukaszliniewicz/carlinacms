@@ -5,6 +5,7 @@ import { asc, eq } from 'drizzle-orm';
 import {
   normalizePaymentPriceAdjustmentProof,
   normalizePaymentPriceAdjustmentRequest,
+  type PaymentAttemptResolutionContract,
   type PaymentPriceAdjustmentProof,
   type PaymentPriceAdjustmentRefundResult,
   type PaymentPriceAdjustmentRequest,
@@ -376,7 +377,9 @@ export async function verifyPaymentsPriceAdjustment(
     readMode: () => ExecutionMode
   ): PaymentRefundExecutionContract {
     return Object.freeze({
-      async executeRefund(input) {
+      async executeRefund(
+        input: Parameters<PaymentRefundExecutionContract['executeRefund']>[0]
+      ) {
         const [refund] = await database
           .select()
           .from(paymentsRefunds)
@@ -437,9 +440,7 @@ export async function verifyPaymentsPriceAdjustment(
               outcome: 'failed',
               evidenceHash,
               completionRequestId,
-              completionEvidenceHash,
-              requestId,
-              correlationId: input.correlationId
+              completionEvidenceHash
             },
             {
               action: PAYMENTS_REFUND_FAILURE_ACTION,
@@ -1057,7 +1058,11 @@ export async function verifyPaymentsPriceAdjustment(
     systemActorId: actor.systemActorId,
     collectionStop: stopProvider,
     attemptResolution: Object.freeze({
-      async resolveAttempt(request) {
+      async resolveAttempt(
+        request: Parameters<
+          PaymentAttemptResolutionContract['resolveAttempt']
+        >[0]
+      ) {
         return Object.freeze({
           ok: true as const,
           proof: Object.freeze({
