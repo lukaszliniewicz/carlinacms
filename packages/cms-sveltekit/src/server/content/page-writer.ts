@@ -36,6 +36,7 @@ import type { ContentTypeLifecycle } from './content-type-lifecycle';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import {
   mediaKind,
+  structuredContentChanged,
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
@@ -452,8 +453,10 @@ export async function savePageMutation({
         };
         const structuredSourceChanged =
           !current.sourcePageId &&
-          JSON.stringify(currentStructuredContent) !==
-            JSON.stringify(structured.payload);
+          structuredContentChanged(
+            currentStructuredContent,
+            structured.payload
+          );
         const sourceTranslationChanged =
           !current.sourcePageId &&
           (current.bodyHtml !== normalizedBody ||

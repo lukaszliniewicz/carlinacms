@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   normalizeReferenceValue,
   structuredReferenceValues,
@@ -145,6 +146,18 @@ export function normalizeStructuredContent(
     }
   }
   return cloned as StructuredContentPayload;
+}
+
+/**
+ * Whether two payloads differ in content. A page without sections holds null
+ * in its row and nothing in its snapshot, and MySQL returns object keys in an
+ * order of its own, so serialised payloads do not compare.
+ */
+export function structuredContentChanged(
+  before: unknown,
+  after: unknown
+): boolean {
+  return !isDeepStrictEqual(before ?? null, after ?? null);
 }
 
 /**
