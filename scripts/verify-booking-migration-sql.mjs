@@ -71,6 +71,12 @@ const v20 = await migrationFiles('0020-reservation-policy-security-deposit');
 const v21 = await migrationFiles('0021-reservation-policy-retained-deposit');
 const v22 = await migrationFiles('0022-stay-length-discounts');
 const v23 = await migrationFiles('0023-minimum-stay-date-match');
+const v24 = await migrationFiles('0024-reservation-price-adjustments');
+if (v24.postflight !== v24.adoption) {
+  throw new Error(
+    'Booking 0024 postflight and adoption postflight must be byte-identical.'
+  );
+}
 if (v12.postflight !== v12.adoption) {
   throw new Error(
     'Booking 0012 postflight and adoption postflight must be byte-identical.'
@@ -3391,6 +3397,246 @@ try {
       );
     }
   }
+  await expectOracle(v24.preflight, 1, 'Booking 0024 upgrade preflight');
+  const v24BeforeFinance = await capturePolicyQuoteCancellationState({
+    includeResolution: true
+  });
+  const v24ScheduleColumns =
+    'id, schedule_id, position, owner_reference, kind, obligation_create_request_id, obligation_create_request_hash, obligation_id, due_kind, due_rule, due_at, due_offset_hours, due_timezone, due_local_date, due_utc_offset_seconds, amount_minor, settled_amount_minor, required_to_confirm, state, lock_version, created_at, provisioning_started_at, bound_at, settled_at';
+  const [v24BeforeScheduleRows] = await connection.query(
+    `SELECT ${v24ScheduleColumns} FROM booking_payment_schedule_items ORDER BY id`
+  );
+  await connection.query(v24.apply);
+  await expectOracle(v24.postflight, 1, 'Booking 0024 exact postflight');
+  await expectOracle(v24.adoption, 1, 'Booking 0024 exact adoption');
+  if (
+    JSON.stringify(v24BeforeFinance) !==
+    JSON.stringify(
+      await capturePolicyQuoteCancellationState({ includeResolution: true })
+    )
+  ) {
+    throw new Error(
+      'Booking 0024 apply changed policy, quote, or cancellation history.'
+    );
+  }
+  const [v24AfterScheduleRows] = await connection.query(
+    `SELECT ${v24ScheduleColumns} FROM booking_payment_schedule_items ORDER BY id`
+  );
+  if (
+    JSON.stringify(v24BeforeScheduleRows) !==
+    JSON.stringify(v24AfterScheduleRows)
+  ) {
+    throw new Error(
+      'Booking 0024 apply changed existing schedule-item history.'
+    );
+  }
+  const [v24NonZeroAdjustments] = await connection.query(
+    'SELECT COUNT(*) AS count FROM booking_payment_schedule_items WHERE adjusted_minor <> 0'
+  );
+  if (Number(v24NonZeroAdjustments[0]?.count) !== 0) {
+    throw new Error(
+      'Booking 0024 apply left non-zero schedule-item adjustments.'
+    );
+  }
+  const v24AdjustmentDefaults = {
+    id: '24242424-2424-4424-8424-242424242401',
+    reservation_id: 'reservation-1',
+    intake_id: null,
+    sequence: 1,
+    kind: 'charge',
+    basis_points: null,
+    delta_minor: 500,
+    total_minor: 1500,
+    currency: 'EUR',
+    adults: 2,
+    children: 0,
+    pets: 0,
+    reason: null,
+    state: 'pending',
+    rejection_code: null,
+    schedule_item_id: null,
+    item_delta_minor: 500,
+    item_released: false,
+    refund_minor: 0,
+    refund_state: 'none',
+    refunded_minor: 0,
+    request_id: 'booking-v24-request-1',
+    request_hash: 'a'.repeat(64),
+    actor_reference: 'admin-v24',
+    correlation_id: 'booking-v24-correlation',
+    applied_at: null
+  };
+  const v24AdjustmentColumnNames = Object.keys(v24AdjustmentDefaults);
+  const v24AdjustmentInsertSql = `INSERT INTO booking_reservation_adjustments (${v24AdjustmentColumnNames.join(', ')}, created_at, updated_at) VALUES (${v24AdjustmentColumnNames.map(() => '?').join(', ')}, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))`;
+  const v24AdjustmentValues = (overrides = {}) => {
+    const row = { ...v24AdjustmentDefaults, ...overrides };
+    return v24AdjustmentColumnNames.map((name) => row[name]);
+  };
+  const v24InsertAdjustment = async (overrides = {}) => {
+    await connection.query(
+      v24AdjustmentInsertSql,
+      v24AdjustmentValues(overrides)
+    );
+  };
+  await expectRejectNamedCheck(
+    "UPDATE booking_payment_schedule_items SET adjusted_minor = 9007199254740992 WHERE id = '19191919-1919-4919-8919-191919191901'",
+    'Booking 0024 rejects an out-of-range schedule adjustment',
+    'booking_payment_schedule_items_adjusted_ck'
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an invalid adjustment sequence',
+    'booking_reservation_adjustments_sequence_ck',
+    v24AdjustmentValues({ sequence: 0 })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an invalid adjustment kind',
+    'booking_reservation_adjustments_kind_ck',
+    v24AdjustmentValues({ kind: 'fee' })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an inconsistent adjustment state',
+    'booking_reservation_adjustments_state_ck',
+    v24AdjustmentValues({ state: 'pending', rejection_code: 'declined' })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an inconsistent refund state',
+    'booking_reservation_adjustments_refund_ck',
+    v24AdjustmentValues({ refund_minor: 100 })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects out-of-range adjustment amounts',
+    'booking_reservation_adjustments_amounts_ck',
+    v24AdjustmentValues({ delta_minor: 9007199254740992 })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects a malformed adjustment request hash',
+    'booking_reservation_adjustments_hash_ck',
+    v24AdjustmentValues({ request_hash: 'A'.repeat(64) })
+  );
+  await expectReject(
+    v24AdjustmentInsertSql,
+    'Booking 0024 enforces the adjustment reservation foreign key',
+    v24AdjustmentValues({ reservation_id: 'missing-reservation-v24' })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an adjustment of no booking',
+    'booking_reservation_adjustments_booking_ck',
+    v24AdjustmentValues({ reservation_id: null })
+  );
+  await expectReject(
+    v24AdjustmentInsertSql,
+    'Booking 0024 enforces the adjustment intake foreign key',
+    v24AdjustmentValues({ intake_id: 'missing-intake-v24' })
+  );
+  await expectReject(
+    v24AdjustmentInsertSql,
+    'Booking 0024 enforces the adjustment schedule-item foreign key',
+    v24AdjustmentValues({ schedule_item_id: 'missing-item-v24' })
+  );
+  await connection.query(
+    `ALTER TABLE booking_payment_schedule_items ${dropCheckClause} booking_payment_schedule_items_adjusted_ck`
+  );
+  await expectOracleOrNamedGuard(
+    v24.postflight,
+    'Booking 0024 rejects a missing schedule adjustment CHECK',
+    'booking_0024_guard_ck'
+  );
+  await connection.query('DROP TEMPORARY TABLE IF EXISTS booking_0024_guard');
+  await connection.query(
+    'ALTER TABLE booking_payment_schedule_items ADD CONSTRAINT booking_payment_schedule_items_adjusted_ck CHECK (adjusted_minor BETWEEN -9007199254740991 AND 9007199254740991)'
+  );
+  await connection.query(
+    'ALTER TABLE booking_payment_schedule_items MODIFY adjusted_minor BIGINT NOT NULL DEFAULT 1'
+  );
+  await expectOracleOrNamedGuard(
+    v24.postflight,
+    'Booking 0024 rejects a schedule adjustment default drift',
+    'booking_0024_guard_ck'
+  );
+  await connection.query('DROP TEMPORARY TABLE IF EXISTS booking_0024_guard');
+  await connection.query(
+    'ALTER TABLE booking_payment_schedule_items MODIFY adjusted_minor BIGINT NOT NULL DEFAULT 0'
+  );
+  await connection.query(
+    `ALTER TABLE booking_reservation_adjustments ${dropCheckClause} booking_reservation_adjustments_kind_ck, ADD CONSTRAINT booking_reservation_adjustments_kind_ck CHECK (kind IN ('discount', 'charge', 'guests', 'fee'))`
+  );
+  await expectOracleOrNamedGuard(
+    v24.postflight,
+    'Booking 0024 rejects a weakened adjustment kind CHECK',
+    'booking_0024_guard_ck'
+  );
+  await connection.query('DROP TEMPORARY TABLE IF EXISTS booking_0024_guard');
+  await connection.query(
+    `ALTER TABLE booking_reservation_adjustments ${dropCheckClause} booking_reservation_adjustments_kind_ck, ADD CONSTRAINT booking_reservation_adjustments_kind_ck CHECK (kind IN ('discount', 'charge', 'guests'))`
+  );
+  await expectOracle(
+    v24.postflight,
+    1,
+    'Booking 0024 restored checks and columns'
+  );
+  const captureV24State = async () => {
+    const [scheduleDefinition] = await connection.query(
+      'SHOW CREATE TABLE booking_payment_schedule_items'
+    );
+    const [adjustmentDefinition] = await connection.query(
+      'SHOW CREATE TABLE booking_reservation_adjustments'
+    );
+    const [scheduleRows] = await connection.query(
+      'SELECT * FROM booking_payment_schedule_items ORDER BY id'
+    );
+    const [adjustmentRows] = await connection.query(
+      'SELECT * FROM booking_reservation_adjustments ORDER BY id'
+    );
+    return JSON.stringify({
+      scheduleDefinition: scheduleDefinition[0]?.['Create Table'] ?? '',
+      adjustmentDefinition: adjustmentDefinition[0]?.['Create Table'] ?? '',
+      scheduleRows,
+      adjustmentRows
+    });
+  };
+  await v24InsertAdjustment();
+  const v24BeforeRowRefusal = await captureV24State();
+  await expectRejectNamedCheck(
+    v24.rollback,
+    'Booking 0024 refuses rollback with an adjustment row',
+    'booking_0024_rollback_guard_ck'
+  );
+  await connection.query(
+    'DROP TEMPORARY TABLE IF EXISTS booking_0024_rollback_guard'
+  );
+  if (v24BeforeRowRefusal !== (await captureV24State())) {
+    throw new Error(
+      'Booking 0024 adjustment-row refusal changed schema or rows.'
+    );
+  }
+  await connection.query('DELETE FROM booking_reservation_adjustments');
+  await connection.query(
+    "UPDATE booking_payment_schedule_items SET adjusted_minor = 5 WHERE id = '19191919-1919-4919-8919-191919191901'"
+  );
+  const v24BeforeAmountRefusal = await captureV24State();
+  await expectRejectNamedCheck(
+    v24.rollback,
+    'Booking 0024 refuses rollback with a non-zero adjusted amount',
+    'booking_0024_rollback_guard_ck'
+  );
+  await connection.query(
+    'DROP TEMPORARY TABLE IF EXISTS booking_0024_rollback_guard'
+  );
+  if (v24BeforeAmountRefusal !== (await captureV24State())) {
+    throw new Error('Booking 0024 amount refusal changed schema or rows.');
+  }
+  await connection.query(
+    "UPDATE booking_payment_schedule_items SET adjusted_minor = 0 WHERE id = '19191919-1919-4919-8919-191919191901'"
+  );
+  await connection.query(v24.rollback);
+  await expectOracle(v24.postRollback, 1, 'Booking 0024 safe rollback');
   await connection.query(v23.rollback);
   await expectOracle(v23.postRollback, 1, 'Booking 0023 final safe rollback');
   await connection.query(v22.rollback);

@@ -4,6 +4,11 @@ import { page } from '$app/state';
 import { render } from 'svelte/server';
 import BookingReservationsScreen from '@carlinacms/module-booking/components/BookingReservationsScreen.svelte';
 import BookingReservationsAdminScreen from '@carlinacms/module-booking/components/BookingReservationsAdminScreen.svelte';
+import type {
+  BookingAdminReservationActionData,
+  BookingAdminReservationPage
+} from '../../packages/modules/booking/src/admin-reservation-types';
+import type { BookingReservationPrice } from '../../packages/modules/booking/src/price-adjustment-types';
 import { bookingAdminScreenComponents } from '@carlinacms/module-booking/admin-screens';
 
 afterEach(() => {
@@ -139,6 +144,7 @@ describe('staff cancellation review and progress SSR', () => {
       currency: 'PLN',
       settledMinor: 10000,
       refundedMinor: 1000,
+      failedPriceRefundMinor: 0,
       additionalRefundMinor: 4000,
       evaluatedAt: '2026-09-28T10:00:00.000Z'
     };
@@ -150,6 +156,21 @@ describe('staff cancellation review and progress SSR', () => {
     expect(reviewed).toContain('required');
     expect(reviewed).toContain('50%');
     expect(reviewed).toContain('Dates remain reserved');
+    const separately = 'to be returned separately';
+    expect(reviewed).not.toContain(separately);
+    expect(
+      render(BookingReservationsScreen, {
+        props: {
+          data,
+          form: {
+            cancellationPreview: {
+              ...cancellationPreview,
+              failedPriceRefundMinor: 2000
+            }
+          }
+        }
+      }).body
+    ).toContain(separately);
     expect(
       render(BookingReservationsScreen, {
         props: {
@@ -198,6 +219,218 @@ describe('staff cancellation review and progress SSR', () => {
     }).body;
     expect(result).not.toContain('Review cancellation');
     expect(result).not.toContain('Confirm cancellation');
+  });
+});
+
+describe('changing the price after booking SSR', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const selected = {
+    id,
+    arrival: '2026-10-03',
+    departure: '2026-10-06',
+    confirmedAt: '2026-09-23T08:00:00.000Z',
+    state: 'confirmed' as const,
+    version: 1
+  };
+  const currentPrice: BookingReservationPrice = {
+    reservationId: id,
+    intakeId: null,
+    reservationState: 'confirmed',
+    currency: 'PLN',
+    quotedTotalMinor: 50_000,
+    totalMinor: 43_000,
+    adults: 3,
+    children: 0,
+    pets: 0,
+    payments: { paidMinor: 50_000, refundedMinor: 0, outstandingMinor: 0 },
+    adjustments: [
+      {
+        id: '00000000-0000-4000-8000-000000000003',
+        sequence: 1,
+        kind: 'discount',
+        basisPoints: 1_400,
+        deltaMinor: -7_000,
+        totalMinor: 43_000,
+        adults: 3,
+        children: 0,
+        pets: 0,
+        reason: '<b>Late</b> check-in',
+        state: 'applied',
+        balanceChangeMinor: 0,
+        refundMinor: 7_000,
+        refundState: 'failed',
+        refundedMinor: 0,
+        createdAt: '2026-09-28T10:00:00.000Z'
+      }
+    ]
+  };
+  const data = {
+    reference: '',
+    items: [selected],
+    selected,
+    mutationRequestId: '00000000-0000-4000-8000-000000000002',
+    price: {
+      resourceLabel: 'House',
+      timezone: 'Europe/Warsaw',
+      currency: 'PLN',
+      adults: 2,
+      children: 0,
+      pets: 0,
+      accommodation: 50_000,
+      fees: 0,
+      discount: 0,
+      total: 50_000
+    },
+    currentPrice
+  };
+  const html = (
+    props: Partial<BookingAdminReservationPage> = {},
+    form?: BookingAdminReservationActionData
+  ) =>
+    render(BookingReservationsScreen, {
+      props: { data: { ...data, ...props }, form }
+    }).body;
+
+  it('lists each change with its reason and a refund that did not arrive', () => {
+    const body = html();
+    expect(body).toContain('Discount 14%');
+    expect(body).toContain('&lt;b>Late&lt;/b> check-in');
+    expect(body).toMatch(/A refund of PLN\s70\.00 did not reach the guest/u);
+    expect(body).toMatch(/Price now[\s\S]*?PLN\s430\.00/u);
+    // The guests shown are the present ones, not those of the quote.
+    expect(body).toMatch(/Adults<\/dt>\s*<dd[^>]*>3<\/dd>/u);
+    for (const kind of ['discount', 'charge', 'guests'])
+      expect(body).toContain(`name="kind" value="${kind}"`);
+    expect(body).not.toContain('?/adjustPrice');
+  });
+
+  it('confirms only a preview of the reservation on the page', () => {
+    const pricePreview = {
+      change: { kind: 'charge' as const, amountMinor: 4_000 },
+      reason: 'Extra bed',
+      requestId: '00000000-0000-4000-8000-000000000004',
+      result: {
+        reservationId: id,
+        intakeId: null,
+        currency: 'PLN',
+        previousTotalMinor: 43_000,
+        deltaMinor: 4_000,
+        totalMinor: 47_000,
+        adults: 3,
+        children: 0,
+        pets: 0,
+        payments: {
+          balanceChangeMinor: 4_000,
+          outstandingMinor: 4_000,
+          refundMinor: 0
+        }
+      }
+    };
+    const body = html({}, { pricePreview });
+    expect(body).toContain('?/adjustPrice');
+    expect(body).toContain('name="reviewedTotalMinor" value="47000"');
+    expect(body).toContain('name="reviewedRefundMinor" value="0"');
+    expect(body).toContain('Extra bed');
+    expect(body).not.toContain('?/previewPrice');
+    expect(
+      html(
+        {},
+        {
+          pricePreview: {
+            ...pricePreview,
+            result: { ...pricePreview.result, reservationId: 'another' }
+          }
+        }
+      )
+    ).not.toContain('?/adjustPrice');
+  });
+
+  it('returns a refused draft to its own form and explains it', () => {
+    const body = html(
+      {},
+      {
+        priceDraft: {
+          bookingId: id,
+          kind: 'charge',
+          values: { amount: '12,345', reason: 'Extra bed' },
+          error: 'invalid'
+        }
+      }
+    );
+    expect(body).toContain('Check the amounts and the number of guests');
+    expect(body.match(/value="12,345"/gu)).toHaveLength(1);
+    expect(body.match(/value="Extra bed"/gu)).toHaveLength(1);
+    expect(body.match(/<details[^>]* open/gu)).toHaveLength(1);
+  });
+
+  it('shows a booking that waits for its first payment', () => {
+    const intakeId = '00000000-0000-4000-8000-000000000005';
+    const awaiting = {
+      intakeId,
+      resourceLabel: 'Garden <i>suite</i>',
+      timezone: 'Europe/Warsaw',
+      arrival: '2026-11-01',
+      departure: '2026-11-03',
+      adults: 2,
+      children: 1,
+      pets: 0,
+      currency: 'PLN',
+      totalMinor: 50_000,
+      paidMinor: 0,
+      dueMinor: 20_000,
+      payBy: '2026-10-05T10:00:00.000Z',
+      createdAt: '2026-10-01T10:00:00.000Z'
+    };
+    const body = html(
+      {
+        selected: undefined,
+        price: undefined,
+        awaiting: [awaiting],
+        selectedAwaiting: awaiting,
+        currentPrice: {
+          ...currentPrice,
+          reservationId: null,
+          intakeId,
+          reservationState: 'awaiting-payment',
+          adjustments: []
+        }
+      },
+      {
+        priceDraft: {
+          bookingId: intakeId,
+          kind: 'discount',
+          values: { amount: '400' },
+          error: 'first-payment'
+        }
+      }
+    );
+    expect(body).toContain(`?intakeId=${intakeId}#reservation-detail`);
+    expect(body).toContain('Garden &lt;i>suite&lt;/i>');
+    expect(body).toMatch(/First payment<\/dt>\s*<dd[^>]*>PLN\s200\.00/u);
+    expect(body).toMatch(/Payment due by[\s\S]*?12:00/u);
+    expect(body).toContain('This would change the first payment');
+    expect(body).toContain(`name="intakeId" value="${intakeId}"`);
+    expect(body).toContain(`?/previewPrice&amp;intakeId=${intakeId}`);
+    expect(body).not.toContain('name="requestId"');
+    expect(html({ awaiting: null })).toContain(
+      'Bookings waiting for payment are temporarily unavailable.'
+    );
+    expect(html({ awaiting: [] })).not.toContain(
+      'Waiting for the first payment'
+    );
+  });
+
+  it('offers no change while one is under way, or when the price is unknown', () => {
+    for (const body of [
+      html({
+        currentPrice: { ...currentPrice, blockedBy: 'adjustment-pending' }
+      }),
+      html({ currentPrice: null })
+    ])
+      expect(body).not.toContain('?/previewPrice');
+    expect(html({ currentPrice: null })).toContain(
+      'The present price and payments are temporarily unavailable.'
+    );
   });
 });
 

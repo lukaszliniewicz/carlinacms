@@ -233,6 +233,18 @@ describe('public immutable commercial terms', () => {
       })
     ).toThrow();
   });
+  it('states a price agreed before the first payment', () => {
+    const { snapshot } = quote(900, 'deposit');
+    const booked = projectBookingQuoteCommercialTermsForDisplay(snapshot)!;
+    const paid = booked.confirmationPaymentMinor;
+    expect(projectBookingQuoteCommercialTermsForDisplay(snapshot, 800)).toEqual(
+      { ...booked, totalMinor: 800, balanceMinor: 800 - paid }
+    );
+    // The first payment is never lowered, so a smaller total is an error.
+    expect(() =>
+      projectBookingQuoteCommercialTermsForDisplay(snapshot, paid - 1)
+    ).toThrow();
+  });
   it('projects retain-confirmation-deposit without private security-policy fields', () => {
     const { snapshot } = quote(900, 'deposit', {
       cancellation: { mode: 'retain-confirmation-deposit' },

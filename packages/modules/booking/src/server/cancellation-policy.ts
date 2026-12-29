@@ -232,7 +232,9 @@ function ordinal(date: string): number | undefined {
  * Assess the quote-bound cancellation rule using a caller-supplied, trusted
  * database-time instant. The assessment grants no cancellation authority.
  * `policyRefundMinor` is the cumulative policy amount for this quote's gross
- * settled amount before prior refunds, not an additional refund due.
+ * settled amount before prior refunds, not an additional refund due. The
+ * amount paid may exceed the quoted price, which can be raised after booking;
+ * callers bound it by the payment schedule.
  */
 export function assessBookingCancellationPolicy(
   input: unknown
@@ -277,10 +279,7 @@ export function assessBookingCancellationPolicy(
     return invalid('invalid-quote');
   }
   const { snapshot } = quote;
-  if (
-    parsed.currency !== snapshot.resource.currency ||
-    parsed.amountPaidMinor > quote.grandTotalMinor
-  )
+  if (parsed.currency !== snapshot.resource.currency)
     return invalid('invalid-input');
   const local = localDate(parsed.instant, quote.timezone);
   if ('error' in local) return invalid(local.error);

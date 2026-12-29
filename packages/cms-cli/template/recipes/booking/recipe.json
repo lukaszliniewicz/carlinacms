@@ -12,7 +12,7 @@
   },
   "schemaOwners": {
     "@carlinacms/module-booking": {
-      "schemaVersion": 23,
+      "schemaVersion": 24,
       "mode": "site-history",
       "sourceJournal": "drizzle/meta/_journal.json",
       "adoptedMigrations": [
@@ -38,7 +38,8 @@
         "@carlinacms/module-booking:0020",
         "@carlinacms/module-booking:0021",
         "@carlinacms/module-booking:0022",
-        "@carlinacms/module-booking:0023"
+        "@carlinacms/module-booking:0023",
+        "@carlinacms/module-booking:0024"
       ]
     }
   },

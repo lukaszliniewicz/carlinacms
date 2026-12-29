@@ -23,6 +23,7 @@ export * from './payment-cancellation-completion';
 export * from './payment-provider-adapters';
 export * from './calendar-channel-capabilities';
 export * from './payment-obligation-cancellation';
+export * from './payment-price-adjustment';
 
 export type {
   PrivateDomainId,

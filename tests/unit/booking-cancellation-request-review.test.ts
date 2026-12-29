@@ -72,6 +72,8 @@ const evidence = {
   scheduleSnapshotHash: 'b'.repeat(64),
   scheduleId: '33333333-3333-4333-8333-333333333333',
   reservation: { state: 'confirmed' },
+  recordedSettledMinor: 100,
+  priceRefunds: { agreedMinor: 0, failedMinor: 0 },
   readAt
 };
 
@@ -413,6 +415,32 @@ describe('Booking explicit retained deposit resolution', () => {
       expect(summary(persisted).cancellationComplete).toBe(true);
       persisted.financialProof = { ...proof, refundBasisPoints: 0 };
       expect(() => summary(persisted)).toThrow('lifecycle');
+    }
+  );
+  it.each([
+    [policyResolution, 25],
+    [returnAll, 5]
+  ] as const)(
+    'keeps a failed price refund, which staff return, back from %j',
+    async (resolution, amountMinor) => {
+      retainedPolicy();
+      mocks.evidence.mockResolvedValue({
+        ...evidence,
+        priceRefunds: { agreedMinor: 15, failedMinor: 5 }
+      });
+      const persisted = withResolution(resolution);
+      persisted.state = 'collection-stopped';
+      persisted.lockVersion = 2;
+      persisted.collectionStoppedAt = new Date(requestedAt.getTime() + 1000);
+      persisted.updatedAt = persisted.collectionStoppedAt;
+      expect(
+        await cancellationFinancialRequest(
+          fakeDatabase([persisted]).database,
+          persisted
+        )
+      ).toMatchObject({
+        refundRule: { mode: 'retain-fixed-minor', amountMinor }
+      });
     }
   );
   it('rejects new resolutions on legacy policies and domain-binds exception evidence', async () => {

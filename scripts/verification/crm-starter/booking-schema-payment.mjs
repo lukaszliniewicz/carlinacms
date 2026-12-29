@@ -1,6 +1,31 @@
 /** Create independent Booking payment-era schema expectations. */
 export function createBookingSchemaPaymentExpectations() {
   const bookingPaymentIndexes = [
+    ['booking_reservation_adjustments', 'PRIMARY', 0, 'id'],
+    [
+      'booking_reservation_adjustments',
+      'booking_reservation_adjustments_intake_sequence_unique',
+      0,
+      'intake_id,sequence'
+    ],
+    [
+      'booking_reservation_adjustments',
+      'booking_reservation_adjustments_item_fk',
+      1,
+      'schedule_item_id'
+    ],
+    [
+      'booking_reservation_adjustments',
+      'booking_reservation_adjustments_request_unique',
+      0,
+      'request_id'
+    ],
+    [
+      'booking_reservation_adjustments',
+      'booking_reservation_adjustments_sequence_unique',
+      0,
+      'reservation_id,sequence'
+    ],
     ['booking_payment_holds', 'PRIMARY', 0, 'id'],
     [
       'booking_payment_holds',
@@ -182,6 +207,33 @@ export function createBookingSchemaPaymentExpectations() {
     ]
   ];
   const bookingPaymentForeignKeys = [
+    [
+      'booking_reservation_adjustments_intake_fk',
+      'booking_reservation_adjustments',
+      'intake_id',
+      'booking_reservation_intakes',
+      'id',
+      'RESTRICT',
+      'RESTRICT'
+    ],
+    [
+      'booking_reservation_adjustments_item_fk',
+      'booking_reservation_adjustments',
+      'schedule_item_id',
+      'booking_payment_schedule_items',
+      'id',
+      'RESTRICT',
+      'RESTRICT'
+    ],
+    [
+      'booking_reservation_adjustments_reservation_fk',
+      'booking_reservation_adjustments',
+      'reservation_id',
+      'booking_reservations',
+      'id',
+      'RESTRICT',
+      'RESTRICT'
+    ],
     [
       'booking_payment_holds_offer_hold_fk',
       'booking_payment_holds',
@@ -555,6 +607,14 @@ export function createBookingSchemaPaymentExpectations() {
     'booking_payment_schedule_items_settlement_ck',
     'booking_payment_schedule_items_timestamp_order_ck',
     'booking_payment_schedule_items_lock_ck',
+    'booking_payment_schedule_items_adjusted_ck',
+    'booking_reservation_adjustments_booking_ck',
+    'booking_reservation_adjustments_kind_ck',
+    'booking_reservation_adjustments_state_ck',
+    'booking_reservation_adjustments_refund_ck',
+    'booking_reservation_adjustments_amounts_ck',
+    'booking_reservation_adjustments_hash_ck',
+    'booking_reservation_adjustments_sequence_ck',
     'booking_payment_settlement_receipts_hash_ck',
     'booking_payment_settlement_receipts_currency_ck',
     'booking_payment_settlement_receipts_amount_ck',
@@ -576,7 +636,7 @@ export function createBookingSchemaPaymentExpectations() {
     ],
     [
       'booking_payment_schedule_items',
-      'id,schedule_id,position,owner_reference,kind,obligation_create_request_id,obligation_create_request_hash,obligation_id,due_kind,due_rule,due_at,due_offset_hours,due_timezone,due_local_date,due_utc_offset_seconds,amount_minor,settled_amount_minor,required_to_confirm,state,lock_version,created_at,provisioning_started_at,bound_at,settled_at'
+      'id,schedule_id,position,owner_reference,kind,obligation_create_request_id,obligation_create_request_hash,obligation_id,due_kind,due_rule,due_at,due_offset_hours,due_timezone,due_local_date,due_utc_offset_seconds,amount_minor,settled_amount_minor,required_to_confirm,state,lock_version,created_at,provisioning_started_at,bound_at,settled_at,adjusted_minor'
     ],
     [
       'booking_payment_schedules',
@@ -593,11 +653,16 @@ export function createBookingSchemaPaymentExpectations() {
     [
       'booking_reservations',
       'id,resource_id,hold_id,payment_hold_id,quote_id,quote_snapshot_hash,arrival,departure,intake_id,intake_snapshot_hash,state,lock_version,confirmed_at,created_at,updated_at,checked_in_at,completed_at'
+    ],
+    [
+      'booking_reservation_adjustments',
+      'id,reservation_id,intake_id,sequence,kind,basis_points,delta_minor,total_minor,currency,adults,children,pets,reason,state,rejection_code,schedule_item_id,item_delta_minor,item_released,refund_minor,refund_state,refunded_minor,request_id,request_hash,actor_reference,correlation_id,created_at,applied_at,updated_at'
     ]
   ];
-  const bookingPaymentTables = bookingPaymentColumns
-    .slice(0, 5)
-    .map(([tableName]) => tableName);
+  const bookingPaymentTables = [
+    ...bookingPaymentColumns.slice(0, 5).map(([tableName]) => tableName),
+    'booking_reservation_adjustments'
+  ];
   return {
     bookingPaymentIndexes,
     bookingPaymentForeignKeys,

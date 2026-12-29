@@ -36,6 +36,16 @@ type Evidence = NonNullable<
 >;
 const ACTION = 'booking.reservation.cancellation.complete';
 
+function bookingRetainedByRate(
+  paidMinor: number,
+  refundBasisPoints: number
+): number {
+  return (
+    paidMinor -
+    Number((BigInt(paidMinor) * BigInt(refundBasisPoints) + 5_000n) / 10_000n)
+  );
+}
+
 function financialRequest(
   row: RequestRow,
   evidence: Evidence
@@ -55,19 +65,39 @@ function financialRequest(
   if (policy.value.refundBasisPoints === null && !resolution) return null;
   if (policy.value.refundBasisPoints !== null && row.resolution != null)
     return null;
+  // A percentage applies to what the guest paid for the reservation as it was
+  // finally priced. Payments counts every earlier refund towards the policy,
+  // so money returned by a price adjustment turns the rate into the exact
+  // amount to keep; otherwise the guest would pay for the adjustment.
+  // A price refund that failed is returned by staff, so Payments keeps it.
+  const { agreedMinor, failedMinor } = evidence.priceRefunds;
+  const keptMinor =
+    policy.value.refundBasisPoints !== null && agreedMinor > 0
+      ? bookingRetainedByRate(
+          evidence.recordedSettledMinor - agreedMinor,
+          policy.value.refundBasisPoints
+        ) + failedMinor
+      : null;
   return {
     ...stopRequest(row),
-    ...(policy.value.refundBasisPoints === null
+    ...(keptMinor !== null
       ? {
           refundRule: {
             mode: 'retain-fixed-minor' as const,
-            amountMinor:
-              resolution?.mode === 'return-all'
-                ? 0
-                : policy.value.refundRule!.amountMinor
+            amountMinor: keptMinor
           }
         }
-      : { refundBasisPoints: policy.value.refundBasisPoints }),
+      : policy.value.refundBasisPoints === null
+        ? {
+            refundRule: {
+              mode: 'retain-fixed-minor' as const,
+              amountMinor:
+                (resolution?.mode === 'return-all'
+                  ? 0
+                  : policy.value.refundRule!.amountMinor) + failedMinor
+            }
+          }
+        : { refundBasisPoints: policy.value.refundBasisPoints }),
     policyHash: resolution
       ? bookingCancellationResolutionPolicyHash(
           policy.value.policyHash,
@@ -317,7 +347,7 @@ export async function finalizeBookingCancellation(
           arrival: fresh.evidence.reservation.arrival,
           departure: fresh.evidence.reservation.departure,
           resourceName: fresh.evidence.quote.snapshot.resource.label,
-          guestCount: fresh.evidence.quote.snapshot.evaluation.request.guests,
+          guestCount: fresh.evidence.guestCount,
           now,
           dispatchIds: [randomUUID(), randomUUID()],
           configuration: communication

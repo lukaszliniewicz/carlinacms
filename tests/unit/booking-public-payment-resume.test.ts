@@ -539,6 +539,7 @@ function scheduleItemFixture(
     ...dueColumns(expected.due),
     amountMinor: expected.amountMinor,
     settledAmountMinor: 0,
+    adjustedMinor: 0,
     requiredToConfirm: expected.requiredToConfirm,
     state: position === 0 ? 'bound' : 'pending-binding',
     lockVersion: 1,
@@ -824,7 +825,11 @@ function harness(
           inserted.push({ table, value: input });
           if (table === bookingPaymentHolds) state.paymentHold = input;
           if (table === bookingPaymentSchedules) state.schedule = input;
-          if (table === bookingPaymentScheduleItems) state.items = input;
+          // The column default the database would fill in.
+          if (table === bookingPaymentScheduleItems)
+            state.items = (input as unknown as Record<string, unknown>[]).map(
+              (item) => ({ adjustedMinor: 0, ...item })
+            );
           if (table === bookingCommandReceipts)
             state.commandReceipts.push(input);
           if (table === bookingReservationGuestSnapshots)

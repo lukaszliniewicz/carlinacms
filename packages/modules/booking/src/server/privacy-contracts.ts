@@ -274,6 +274,27 @@ const bookingExportFieldKeys: Readonly<Record<string, readonly string[]>> =
       'completedAt',
       'cancelledAt'
     ]),
+    /** A later change of the agreed price or party, with the staff's reason. */
+    'booking.price-adjustment': Object.freeze([
+      'reservationId',
+      'intakeId',
+      'sequence',
+      'kind',
+      'basisPoints',
+      'deltaMinor',
+      'totalMinor',
+      'currency',
+      'adults',
+      'children',
+      'pets',
+      'reason',
+      'state',
+      'refundMinor',
+      'refundState',
+      'refundedMinor',
+      'createdAt',
+      'appliedAt'
+    ]),
     'booking.guest': Object.freeze([
       'preferredLocale',
       'givenName',
@@ -413,6 +434,7 @@ const bookingExportFieldKeys: Readonly<Record<string, readonly string[]>> =
       'dueUtcOffsetSeconds',
       'amountMinor',
       'settledAmountMinor',
+      'adjustedMinor',
       'requiredToConfirm',
       'state',
       'lockVersion',
@@ -948,6 +970,7 @@ export function isSafeBookingPaymentPrivacyExport(
           'dueKind',
           'amountMinor',
           'settledAmountMinor',
+          'adjustedMinor',
           'requiredToConfirm',
           'state',
           'lockVersion',
@@ -966,7 +989,9 @@ export function isSafeBookingPaymentPrivacyExport(
           String(fields.dueKind)
         ) ||
         !projectionPaymentItemDueEvidence(fields) ||
-        Number(fields.amountMinor) > Number(schedule.totalMinor) ||
+        !Number.isSafeInteger(fields.adjustedMinor) ||
+        Number(fields.amountMinor) - Number(fields.adjustedMinor) >
+          Number(schedule.totalMinor) ||
         ![
           'pending-binding',
           'provisioning',

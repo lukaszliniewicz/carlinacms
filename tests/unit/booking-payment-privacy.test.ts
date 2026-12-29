@@ -117,6 +117,7 @@ const metadataRecords: readonly DataSubjectExportRecord[] = [
       dueOffsetHours: 24,
       amountMinor: 50_000,
       settledAmountMinor: 50_000,
+      adjustedMinor: 0,
       requiredToConfirm: true,
       state: 'settled',
       lockVersion: 3,
@@ -554,6 +555,7 @@ describe('Booking payment privacy projection', () => {
     Object.assign(state.rows.item, {
       obligationId: null,
       settledAmountMinor: 0,
+      adjustedMinor: 0,
       state: 'provisioning',
       provisioningStartedAt: new Date('2026-08-28T10:30:30.000Z'),
       boundAt: null,
@@ -591,6 +593,7 @@ describe('Booking payment privacy projection', () => {
     Object.assign(state.rows.item, {
       obligationId: null,
       settledAmountMinor: 0,
+      adjustedMinor: 0,
       state: 'provisioning',
       provisioningStartedAt: new Date('2026-08-28T10:30:30.000Z'),
       boundAt: null,
@@ -671,6 +674,7 @@ describe('Booking payment privacy projection', () => {
     Object.assign(state.rows.item, {
       obligationId: null,
       settledAmountMinor: 0,
+      adjustedMinor: 0,
       state: 'provisioning',
       provisioningStartedAt: new Date('2026-08-28T10:30:30.000Z'),
       boundAt: null,
@@ -798,6 +802,7 @@ describe('Booking payment privacy projection', () => {
     Object.assign(state.rows.item, {
       obligationId: null,
       settledAmountMinor: 0,
+      adjustedMinor: 0,
       state: 'provisioning',
       provisioningStartedAt: new Date('2026-08-28T10:30:30.000Z'),
       boundAt: null,
@@ -942,6 +947,7 @@ function paymentPrivacyRepositoryFixture(
     dueUtcOffsetSeconds: null,
     amountMinor: 50_000,
     settledAmountMinor: 50_000,
+    adjustedMinor: 0,
     requiredToConfirm: true,
     state: 'settled',
     lockVersion: 2,

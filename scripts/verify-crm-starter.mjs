@@ -709,9 +709,16 @@ async function applyAndAdoptMigrations() {
     );
   }
   if (includesBooking) {
+    // The newest migration's check covers every earlier one.
+    const { migrations } = await readJson(
+      path.join(
+        siteDirectory,
+        'node_modules/@carlinacms/module-booking/migrations/manifest.json'
+      )
+    );
     const bookingAdoptionOracle = await queryInstalledMigrationOracle(
       '@carlinacms/module-booking',
-      '0021-reservation-policy-retained-deposit.adoption-postflight.sql'
+      path.basename(migrations.at(-1).adoption.postflight.file)
     );
     assert(
       Number(bookingAdoptionOracle.ok) === 1,

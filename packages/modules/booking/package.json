@@ -27,7 +27,7 @@
   "carlinacms": {
     "role": "module",
     "releaseTrain": "platform",
-    "schemaVersion": 23,
+    "schemaVersion": 24,
     "migrationManifest": "migrations/manifest.json"
   },
   "exports": {

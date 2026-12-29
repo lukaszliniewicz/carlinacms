@@ -72,7 +72,7 @@ describe('Booking hold and reservation foundation', () => {
         operation.id.startsWith('booking.hold.') ||
         operation.id.startsWith('booking.reservation.')
     );
-    expect(operations).toHaveLength(13);
+    expect(operations).toHaveLength(17);
     expect(
       operations.every((operation) => {
         const policy = operation.policy;
@@ -108,9 +108,11 @@ describe('Booking hold and reservation foundation', () => {
             operation.policy?.audit?.entityType ===
             (operation.id === 'booking.reservation.cancellation.request'
               ? 'booking_cancellation_request'
-              : operation.id.startsWith('booking.reservation.')
-                ? 'booking_reservation'
-                : 'booking_hold')
+              : operation.id === 'booking.reservation.price.adjust'
+                ? 'booking_reservation_adjustment'
+                : operation.id.startsWith('booking.reservation.')
+                  ? 'booking_reservation'
+                  : 'booking_hold')
         )
     ).toBe(true);
   });

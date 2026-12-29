@@ -19,6 +19,12 @@ import {
   type BookingPublicReservationPaymentOperationOptions
 } from './public-operation';
 import type {
+  BookingPriceAdjustmentInput,
+  BookingPriceAdjustmentPreviewInput
+} from './price-adjustment-model';
+import type { BookingPriceTarget } from '../price-adjustment-types';
+import type { BookingPriceAdjustmentService } from './price-adjustments';
+import type {
   BookingAdminService,
   BookingAdminActor,
   BookingBlockCreateInput,
@@ -63,6 +69,22 @@ export interface BookingOperationContract {
         ReturnType<typeof listBookingCommunicationDeliveryStatus>
       >;
     };
+  };
+  'booking.reservation.awaiting.list': {
+    input: { readonly limit?: number };
+    result: Awaited<ReturnType<BookingPriceAdjustmentService['awaiting']>>;
+  };
+  'booking.reservation.price.read': {
+    input: BookingPriceTarget;
+    result: Awaited<ReturnType<BookingPriceAdjustmentService['read']>>;
+  };
+  'booking.reservation.price.preview': {
+    input: BookingPriceAdjustmentPreviewInput;
+    result: Awaited<ReturnType<BookingPriceAdjustmentService['preview']>>;
+  };
+  'booking.reservation.price.adjust': {
+    input: BookingPriceAdjustmentInput;
+    result: Awaited<ReturnType<BookingPriceAdjustmentService['adjust']>>;
   };
   'booking.resource.list': {
     input: { readonly limit?: unknown };
@@ -263,9 +285,28 @@ function registration<K extends keyof BookingOperationContract>(
   return { id, handler };
 }
 
+const priceUnavailable = () =>
+  Promise.resolve({
+    ok: false as const,
+    status: 503 as const,
+    code: 'unavailable' as const,
+    message: 'Price adjustments are not set up here.'
+  });
+const unavailablePriceAdjustments: Pick<
+  BookingPriceAdjustmentService,
+  'awaiting' | 'read' | 'preview' | 'adjust'
+> = {
+  awaiting: priceUnavailable,
+  read: priceUnavailable,
+  preview: priceUnavailable,
+  adjust: priceUnavailable
+};
+
 export function createBookingOperationRegistrations(
   service: BookingAdminService,
   options: {
+    /** Without it, prices after booking can neither be read nor changed. */
+    readonly priceAdjustments?: () => BookingPriceAdjustmentService;
     readonly staffCancellation?: BookingStaffCancellationOptions;
     readonly communicationStatus?: (input: {
       readonly limit?: number;
@@ -282,6 +323,8 @@ export function createBookingOperationRegistrations(
     readonly publicReservationPreparePaymentDetails?: BookingPublicReservationPreparePaymentDetailsOperationOptions;
   } = {}
 ): readonly OperationRegistration[] {
+  const priceAdjustments = () =>
+    options.priceAdjustments?.() ?? unavailablePriceAdjustments;
   return [
     registration(
       'booking.communication.status.list',
@@ -310,6 +353,21 @@ export function createBookingOperationRegistrations(
       }
     ),
     ...createBookingStaffCancellationRegistrations(options.staffCancellation),
+    registration('booking.reservation.awaiting.list', (input, context) => {
+      actor(context);
+      return priceAdjustments().awaiting(input);
+    }),
+    registration('booking.reservation.price.read', (input, context) => {
+      actor(context);
+      return priceAdjustments().read(input);
+    }),
+    registration('booking.reservation.price.preview', (input, context) => {
+      actor(context);
+      return priceAdjustments().preview(input);
+    }),
+    registration('booking.reservation.price.adjust', (input, context) =>
+      priceAdjustments().adjust(input, actor(context))
+    ),
     registration('booking.resource.list', (input, context) =>
       service.listResources(input, actor(context))
     ),

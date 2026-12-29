@@ -48,8 +48,8 @@ describe('Booking payment-schedule snapshot v2 migration', () => {
       migrations: Array<Record<string, any>>;
     };
 
-    expect(packageJson.carlinacms.schemaVersion).toBe(23);
-    expect(manifest.schemaVersion).toBe(23);
+    expect(packageJson.carlinacms.schemaVersion).toBe(24);
+    expect(manifest.schemaVersion).toBe(24);
     const migration = manifest.migrations.find(
       (item) => item.id === '@carlinacms/module-booking:0014'
     );

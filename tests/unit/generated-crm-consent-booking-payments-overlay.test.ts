@@ -171,7 +171,7 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
       });
       expect(manifest.carlinacms.schema.owners).toMatchObject({
         '@carlinacms/integration-altcha': 1,
-        '@carlinacms/module-booking': 23,
+        '@carlinacms/module-booking': 24,
         '@carlinacms/module-consent': 8,
         '@carlinacms/module-crm': 6,
         '@carlinacms/module-payments': 3
@@ -189,7 +189,7 @@ describe('generated CRM, Consent, Booking, and Payments creation profile', () =>
             (owner as { readonly adoptedMigrations?: readonly string[] })
               .adoptedMigrations ?? []
         )
-      ).toHaveLength(51);
+      ).toHaveLength(52);
       expect(
         feature.files.map((entry: { target: string }) => entry.target)
       ).toEqual(

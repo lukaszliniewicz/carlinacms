@@ -17,6 +17,7 @@ import { createPaymentsObligationCancellationProvider } from '@carlinacms/module
 import { createPaymentsCancellationInspectionProvider } from '@carlinacms/module-payments/server/cancellation-inspection';
 import * as paymentsSchema from '@carlinacms/module-payments/server/db-schema';
 import { createPaymentsReconciliationFingerprint } from '@carlinacms/module-payments/server/reconciliation-evidence';
+import { verifyPaymentsPriceAdjustment } from './payments-price-adjustment-proof';
 import { finishVerification } from './verifier-cleanup.mjs';
 
 /**
@@ -3639,6 +3640,7 @@ try {
   await verifyRefundCompletion({ pool, database, repository, service, actor });
   await verifyStripeRefundExecution({ pool, repository, service, actor });
   await runCancellationInspectionPaths(core);
+  await verifyPaymentsPriceAdjustment(database);
   await assertHashesAndAuditShape();
 
   await deleteFixturesBeforeRollback();

@@ -1,9 +1,14 @@
 import type { BookingCommunicationPresentationFactory } from './communication-presentation';
 import { projectBookingQuoteCommercialTermsForDisplay } from './quote-commercial-terms';
 import {
+  confirmingAmountSettled,
   paymentItemInstruction,
   rehydratePaymentScheduleEvidence
 } from './repository-internals/payment-schedule-evidence';
+import {
+  adoptBookingPriceAdjustments,
+  unfinishedBookingPriceIncrease
+} from './repository-internals/price-adjustment-evidence';
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -382,6 +387,8 @@ function settlementReconciliationCode(
       ? 'inactive-hold'
       : 'late-settlement';
   }
+  // A price adjustment released this payment, so nothing was due any more.
+  if (item.state === 'bound-expired') return 'late-settlement';
   const remaining = item.amountMinor - item.settledAmountMinor;
   if (
     !Number.isSafeInteger(remaining) ||
@@ -2837,8 +2844,8 @@ export function createBookingPaymentRepository(
           const confirmed = items.some(
             (item) =>
               item.requiredToConfirm &&
-              item.state === 'settled' &&
-              item.settledAmountMinor === item.amountMinor &&
+              ['settled', 'partial'].includes(item.state) &&
+              confirmingAmountSettled(item) &&
               receipts.some(
                 (receipt) =>
                   receipt.scheduleItemId === item.id &&
@@ -3143,7 +3150,9 @@ export function createBookingPaymentRepository(
       } catch {
         return { kind: 'conflict' };
       }
-      return database.transaction(async (tx) => {
+      const consume = async (
+        tx: Tx
+      ): Promise<BookingPaymentSettlementRepositoryOutcome> => {
         // These are deliberately unlocked identity probes. They let a retry
         // with a changed obligation or idempotency key discover an existing
         // settlement receipt before an unrelated aggregate lookup can turn a
@@ -3419,6 +3428,13 @@ export function createBookingPaymentRepository(
           evidence,
           now
         );
+        // Payments may already collect a raised price that Booking has yet to
+        // take over. Ask again: the adjustment decides what is excess.
+        if (
+          reconciliationCode === 'excess-settlement' &&
+          (await unfinishedBookingPriceIncrease(tx, item.id))
+        )
+          return { kind: 'unavailable' };
         if (reconciliationCode !== null) {
           await recordReconciledSettlement(
             tx,
@@ -3692,6 +3708,11 @@ export function createBookingPaymentRepository(
               createdAt: now,
               updatedAt: now
             });
+            const agreed = await adoptBookingPriceAdjustments(
+              tx,
+              intake.id,
+              reservationId
+            );
             if (communication) {
               const quoteRow = (
                 await tx
@@ -3721,7 +3742,9 @@ export function createBookingPaymentRepository(
                 arrival: intake.arrival,
                 departure: intake.departure,
                 resourceName: quoteSnapshot.resource.label,
-                guestCount: quoteSnapshot.evaluation.request.guests,
+                guestCount: agreed
+                  ? agreed.adults + agreed.children
+                  : quoteSnapshot.evaluation.request.guests,
                 now,
                 dispatchIds: [randomUUID(), randomUUID()],
                 configuration: communication,
@@ -3731,7 +3754,8 @@ export function createBookingPaymentRepository(
                   : {
                       commercialTerms:
                         projectBookingQuoteCommercialTermsForDisplay(
-                          quoteSnapshot
+                          quoteSnapshot,
+                          agreed?.totalMinor
                         )
                     })
               });
@@ -3898,7 +3922,10 @@ export function createBookingPaymentRepository(
           }
         );
         return { kind: 'recorded' };
-      });
+      };
+      // It can wait behind a change to the same booking and then finds rows
+      // newer than its first reads, which MariaDB refuses.
+      return retryBookingTransaction(() => database.transaction(consume));
     },
     async materializeExpiredPaymentHolds(limit: number) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500)

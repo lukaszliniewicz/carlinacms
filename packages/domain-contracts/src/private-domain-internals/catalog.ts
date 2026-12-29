@@ -10,6 +10,7 @@ import {
 import { paymentCancellationInspectionCapability } from '../payment-cancellation-inspection';
 import { paymentCancellationCompletionCapability } from '../payment-cancellation-completion';
 import { paymentObligationCancellationCapability } from '../payment-obligation-cancellation';
+import { paymentPriceAdjustmentCapability } from '../payment-price-adjustment';
 import { addressAssistanceCapability } from './address-assistance';
 import {
   dataSubjectIdentityCapability,
@@ -42,6 +43,7 @@ export const privateDomainCapabilityCatalog = Object.freeze([
   paymentObligationCancellationCapability,
   paymentCancellationInspectionCapability,
   paymentCollectionStopCapability,
+  paymentPriceAdjustmentCapability,
   paymentCancellationCompletionCapability,
   paymentAttemptResolutionCapability,
   paymentCollectionResolutionCapability,

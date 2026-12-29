@@ -2,6 +2,13 @@ import type {
   BookingAdminCancellation,
   BookingAdminCancellationPreview
 } from './admin-cancellation-types';
+import type {
+  BookingAwaitingPayment,
+  BookingPriceAdjustmentChange,
+  BookingPriceAdjustmentPreview,
+  BookingPriceRefusal,
+  BookingReservationPrice
+} from './price-adjustment-types';
 import type { BookingReservationState } from './types';
 
 export interface BookingAdminReservation {
@@ -29,9 +36,14 @@ export interface BookingAdminReservationPrice {
 }
 export interface BookingAdminReservationPage {
   readonly items: readonly BookingAdminReservation[];
+  /** Bookings still to be paid for; null when they could not be read. */
+  readonly awaiting?: readonly BookingAwaitingPayment[] | null;
+  readonly selectedAwaiting?: BookingAwaitingPayment;
   readonly selected?: BookingAdminReservation;
   readonly price?: BookingAdminReservationPrice;
-  readonly error?: 'invalid' | 'not-found' | 'unavailable';
+  /** The present price; null when it could not be read. */
+  readonly currentPrice?: BookingReservationPrice | null;
+  readonly error?: 'invalid' | 'not-found' | 'expired' | 'unavailable';
   readonly canCheckIn?: boolean;
   readonly cancellation?: BookingAdminCancellation;
   readonly mutationRequestId: string;
@@ -40,7 +52,26 @@ export interface BookingAdminReservationPage {
   readonly next?: { readonly createdAt: string; readonly id: string };
 }
 
+/** A checked price change, waiting for the operator's confirmation. */
+interface BookingAdminPricePreview {
+  readonly change: BookingPriceAdjustmentChange;
+  readonly reason: string;
+  readonly requestId: string;
+  readonly result: BookingPriceAdjustmentPreview;
+}
+
+/** What the operator typed, returned so that a refusal does not clear it. */
+export interface BookingAdminPriceDraft {
+  /** The reservation or intake that the form named. */
+  readonly bookingId: string;
+  readonly kind: BookingPriceAdjustmentChange['kind'];
+  readonly values: Readonly<Record<string, string>>;
+  readonly error: BookingPriceRefusal | 'invalid' | 'unavailable';
+}
+
 export interface BookingAdminReservationActionData {
+  readonly pricePreview?: BookingAdminPricePreview;
+  readonly priceDraft?: BookingAdminPriceDraft;
   readonly cancellationPreview?: BookingAdminCancellationPreview;
   readonly error?:
     | 'invalid-action'
@@ -48,6 +79,7 @@ export interface BookingAdminReservationActionData {
     | 'action-unavailable'
     | 'forbidden'
     | 'cancellation-unavailable'
+    | 'cancellation-price-pending'
     | 'cancellation-changed';
   readonly retry?: {
     readonly action: 'checkIn' | 'complete';

@@ -10,7 +10,15 @@ import {
   bookingResources
 } from '../db-schema';
 import { bookingDatabaseNow } from './database-time';
-import { rehydratePaymentScheduleEvidence } from './payment-schedule-evidence';
+import {
+  confirmingAmountSettled,
+  rehydratePaymentScheduleEvidence
+} from './payment-schedule-evidence';
+import {
+  agreedBookingPrice,
+  lockedBookingPriceAdjustments,
+  unfinishedBookingPriceAdjustment
+} from './price-adjustment-evidence';
 import { verifiedReservationQuote } from './quote-projections';
 import { reservationSummary } from './reservation-projections';
 
@@ -115,16 +123,26 @@ export async function readBookingCancellationEvidenceInTransaction(
     .limit(17)
     .for('update');
   const snapshot = rehydratePaymentScheduleEvidence(schedule, items);
+  const adjustments = await lockedBookingPriceAdjustments(tx, reservation.id);
+  const released = new Set(
+    adjustments
+      .filter((row) => row.state === 'applied' && row.itemReleased)
+      .map((row) => row.scheduleItemId)
+  );
   if (
     !snapshot ||
+    adjustments.some(unfinishedBookingPriceAdjustment) ||
     items.some(
       (item) =>
         !item.obligationId ||
         !item.boundAt ||
         !item.provisioningStartedAt ||
-        !['bound', 'partial', 'settled'].includes(item.state) ||
+        !(
+          ['bound', 'partial', 'settled'].includes(item.state) ||
+          (item.state === 'bound-expired' && released.has(item.id))
+        ) ||
         item.ownerReference !== `booking:${schedule.id}:${item.position}` ||
-        (item.requiredToConfirm && item.state !== 'settled')
+        (item.requiredToConfirm && !confirmingAmountSettled(item))
     )
   )
     return null;
@@ -145,16 +163,43 @@ export async function readBookingCancellationEvidenceInTransaction(
   if (
     !Number.isSafeInteger(recordedSettledMinor) ||
     recordedSettledMinor < 0 ||
-    recordedSettledMinor > quote.grandTotalMinor
+    recordedSettledMinor >
+      items.reduce((total, item) => total + item.amountMinor, 0)
   )
     return null;
+  // Every refund has ended by now, so whatever was not returned has failed.
+  const priceRefunds = adjustments.reduce(
+    (total, row) => ({
+      agreedMinor: total.agreedMinor + row.refundMinor,
+      failedMinor: total.failedMinor + row.refundMinor - row.refundedMinor
+    }),
+    { agreedMinor: 0, failedMinor: 0 }
+  );
+  if (priceRefunds.agreedMinor > recordedSettledMinor) return null;
+  const party = agreedBookingPrice(adjustments) ?? quote;
   // Include the full evidence, not only lock versions, to detect header/row drift.
   const fingerprint = createHash('sha256')
-    .update(JSON.stringify({ reservation, quote: quoteRow, schedule, items }))
+    .update(
+      JSON.stringify({
+        reservation,
+        quote: quoteRow,
+        schedule,
+        items,
+        // Absent without adjustments, so earlier fingerprints stay comparable.
+        ...(adjustments.length > 0 ? { adjustments } : {})
+      })
+    )
     .digest('hex');
   return {
     reservation,
     recordedSettledMinor,
+    /**
+     * The guest's money whatever the policy says, because the price fell.
+     * Staff return the failed part another way, so a cancellation leaves it
+     * out: it is neither refunded again nor kept for the site.
+     */
+    priceRefunds,
+    guestCount: party.adults + party.children,
     quote,
     request,
     fingerprint,

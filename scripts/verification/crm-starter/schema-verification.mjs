@@ -25,11 +25,11 @@ export function createSchemaVerification(context) {
   } = context;
 
   async function assertBookingSchemaShape() {
-    const expectedTableCount = 27;
-    const expectedIndexCount = 147;
-    const expectedForeignKeyPartCount = 113;
-    const expectedMariaDbCheckCount = 294;
-    const expectedMySqlCheckCount = 285;
+    const expectedTableCount = 28;
+    const expectedIndexCount = 152;
+    const expectedForeignKeyPartCount = 116;
+    const expectedMariaDbCheckCount = 302;
+    const expectedMySqlCheckCount = 293;
     const expectedMariaDbSnapshotJsonCheckCount = 6;
     const expectedMariaDbBindingsJsonCheckCount = 1;
     const expectedMariaDbFinancialProofJsonCheckCount = 1;

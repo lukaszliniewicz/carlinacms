@@ -293,6 +293,47 @@ export const bookingCancellationResolutionSchema = z.union([
   })
 ]);
 
+const positiveAmount = safeInteger(1, MAX_SAFE_INTEGER);
+const priceChange = z
+  .union([
+    z.strictObject({
+      kind: z.literal('discount'),
+      amountMinor: positiveAmount
+    }),
+    z.strictObject({
+      kind: z.literal('discount'),
+      basisPoints: safeInteger(1, 10_000)
+    }),
+    z.strictObject({ kind: z.literal('charge'), amountMinor: positiveAmount }),
+    z.strictObject({
+      kind: z.literal('guests'),
+      adults: safeInteger(1, 1_000),
+      children: guestCount,
+      pets: safeInteger(0, 2),
+      priceChangeMinor: safeInteger(-MAX_SAFE_INTEGER, MAX_SAFE_INTEGER)
+        .describe(
+          "A signed amount to use instead of the difference the booking's own price rules give."
+        )
+        .optional()
+    })
+  ])
+  .describe(
+    'A discount (an amount or basis points of the present price), an extra charge, or a new party.'
+  );
+
+const priceTarget = {
+  reservationId: requestId.optional().describe('A confirmed reservation.'),
+  intakeId: requestId
+    .optional()
+    .describe(
+      'A booking awaiting its first payment, from booking_reservation_awaiting_list. Give this or reservationId, not both.'
+    )
+};
+const onePriceTarget = (value: {
+  readonly reservationId?: string | undefined;
+  readonly intakeId?: string | undefined;
+}) => (value.reservationId === undefined) !== (value.intakeId === undefined);
+
 export const bookingMcpInputSchemas = {
   'booking.communication.status.list': z.strictObject({
     limit: z.number().int().min(1).max(100).optional()
@@ -323,6 +364,35 @@ export const bookingMcpInputSchemas = {
       operatorAttested: z.literal(true)
     })
   ]),
+  'booking.reservation.awaiting.list': z.strictObject({
+    limit: listLimit100.optional()
+  }),
+  'booking.reservation.price.read': z
+    .strictObject(priceTarget)
+    .refine(onePriceTarget),
+  'booking.reservation.price.preview': z
+    .strictObject({ ...priceTarget, change: priceChange })
+    .refine(onePriceTarget),
+  'booking.reservation.price.adjust': z
+    .strictObject({
+      ...priceTarget,
+      change: priceChange,
+      reason: z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .describe('Why the price changes. Staff only; the guest is not told.'),
+      reviewedTotalMinor: safeInteger(0, MAX_SAFE_INTEGER).describe(
+        'totalMinor from the preview.'
+      ),
+      reviewedRefundMinor: safeInteger(0, MAX_SAFE_INTEGER).describe(
+        'payments.refundMinor from the preview, or 0 without payments.'
+      ),
+      requestId,
+      operatorAttested: z.literal(true)
+    })
+    .refine(onePriceTarget),
   'booking.resource.list': z.strictObject({ limit: listLimit100.optional() }),
   'booking.resource.read': z.strictObject({ resourceId: id }),
   'booking.resource.create': z.strictObject({

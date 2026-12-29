@@ -13,6 +13,10 @@ import type {
   BookingReservationDetail,
   BookingReservationSummary
 } from '../types';
+import type {
+  BookingAwaitingPayment,
+  BookingReservationPrice
+} from '../price-adjustment-types';
 import type { BookingResult, BookingQuoteDetail } from './contracts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
@@ -56,6 +60,7 @@ export async function loadAdminBookingReservations(
   );
   const parameters = event.url.searchParams;
   const reference = parameters.get('reservationId') ?? '';
+  const intakeId = parameters.get('intakeId');
   const beforeAt = parameters.get('beforeAt');
   const beforeId = parameters.get('beforeId');
   const base = {
@@ -64,10 +69,11 @@ export async function loadAdminBookingReservations(
     reference: reference.slice(0, 36)
   };
   if (
-    ['reservationId', 'beforeAt', 'beforeId'].some(
+    ['reservationId', 'intakeId', 'beforeAt', 'beforeId'].some(
       (key) => parameters.getAll(key).length > 1
     ) ||
     (reference !== '' && !ID.test(reference)) ||
+    (intakeId !== null && (reference !== '' || !ID.test(intakeId))) ||
     (beforeAt === null) !== (beforeId === null) ||
     (beforeId !== null &&
       (!ID.test(beforeId) ||
@@ -87,6 +93,9 @@ export async function loadAdminBookingReservations(
       { limit: PAGE_SIZE + 1, ...(before ? { before } : {}) },
       context
     );
+    const waiting = await registry.invoke<
+      BookingResult<readonly BookingAwaitingPayment[]>
+    >('booking.reservation.awaiting.list', { limit: 100 }, context);
     if (!list.ok)
       return {
         ...base,
@@ -99,11 +108,36 @@ export async function loadAdminBookingReservations(
       ...base,
       before,
       items: rows.map(projection),
+      awaiting: waiting.ok ? waiting.data : null,
       ...(list.data.length > PAGE_SIZE && last
         ? { next: { createdAt: last.createdAt, id: last.id } }
         : {})
     };
-    const selectedId = reference || rows[0]?.id;
+    let selectedId = reference || rows[0]?.id;
+    if (intakeId) {
+      const read = await registry.invoke<
+        BookingResult<BookingReservationPrice>
+      >('booking.reservation.price.read', { intakeId }, context);
+      if (!read.ok)
+        return {
+          ...page,
+          error: read.code === 'not-found' ? 'not-found' : 'unavailable'
+        };
+      if (read.data.reservationId === null) {
+        const selectedAwaiting = page.awaiting?.find(
+          (booking) => booking.intakeId === intakeId
+        );
+        return selectedAwaiting
+          ? { ...page, selectedAwaiting, currentPrice: read.data }
+          : {
+              ...page,
+              error:
+                read.data.blockedBy === 'expired' ? 'expired' : 'unavailable'
+            };
+      }
+      // Paid in the meantime, so there is a reservation to show.
+      selectedId = read.data.reservationId;
+    }
     if (!selectedId) return page;
     const result = await registry.invoke<
       BookingResult<BookingReservationDetail>
@@ -141,9 +175,17 @@ export async function loadAdminBookingReservations(
     const cancellation = options.cancellation
       ? await loadAdminBookingCancellation(registry, selected.id, context)
       : undefined;
+    const currentPrice = await registry.invoke<
+      BookingResult<BookingReservationPrice>
+    >(
+      'booking.reservation.price.read',
+      { reservationId: selected.id },
+      context
+    );
     return {
       ...page,
       selected,
+      currentPrice: currentPrice.ok ? currentPrice.data : null,
       ...(cancellation ? { cancellation } : {}),
       canCheckIn:
         !cancellation?.progress &&

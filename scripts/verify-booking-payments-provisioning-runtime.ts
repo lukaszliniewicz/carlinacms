@@ -549,6 +549,10 @@ type Fixture = {
   readonly partyId: string;
   readonly itemIds: readonly string[];
 };
+/** Far enough ahead that no fixture's stay begins while this runs. */
+const firstArrival = new Date(
+  new Date().setUTCHours(0, 0, 0, 0) + 120 * 24 * 60 * 60 * 1_000
+);
 async function fixture(
   prefix: string,
   durationSeconds = 86_400,
@@ -559,7 +563,8 @@ async function fixture(
   // range made later joined Stripe cases collide with still-active payment
   // holds from earlier provisioning/privacy cases, correctly forcing the
   // product into reconciliation while obscuring the path under test.
-  const arrivalDate = new Date(Date.UTC(2027, 0, 1 + ordinal * 3));
+  const arrivalDate = new Date(firstArrival);
+  arrivalDate.setUTCDate(arrivalDate.getUTCDate() + ordinal * 3);
   const departureDate = new Date(
     arrivalDate.getTime() + 2 * 24 * 60 * 60 * 1_000
   );
@@ -1508,7 +1513,8 @@ async function afterProvisioningDeadline<T>(
     // precisely the repository's database clock.  This lets the real expiry
     // materializer observe a later time without mutating immutable hold or
     // provisioning-deadline evidence.
-    await connection.query('SET timestamp = 1798675200'); // 2026-12-31T00:00:00.000Z
+    const later = Math.floor(Date.now() / 1_000) + 3 * 24 * 60 * 60;
+    await connection.query(`SET timestamp = ${later}`);
     const database = drizzle(connection, {
       schema: { ...coreSchema, ...bookingSchema, ...paymentsSchema },
       mode: 'default'
@@ -3361,7 +3367,7 @@ async function stripeJoinedRuntimeProof(): Promise<void> {
 async function cleanup(): Promise<void> {
   await pool.query(`SET FOREIGN_KEY_CHECKS = 0;
     DROP TABLE IF EXISTS payments_transition_audits, payments_disputes, payments_refunds, payments_settlements, payments_provider_events, payments_collection_attempts, payments_obligations;
-    DROP TABLE IF EXISTS booking_scheduled_mail_dispatches, booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases, booking_payment_settlement_receipts, booking_payment_schedule_items, booking_payment_schedules, booking_reservations, booking_payment_holds;
+    DROP TABLE IF EXISTS booking_reservation_adjustments, booking_scheduled_mail_dispatches, booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases, booking_payment_settlement_receipts, booking_payment_schedule_items, booking_payment_schedules, booking_reservations, booking_payment_holds;
     DROP TABLE IF EXISTS booking_public_reservation_resume_flows, booking_communication_dispatches, booking_reservation_retained_legal_evidence, booking_party_legal_hold_states, booking_privacy_action_blockers, booking_privacy_actions, booking_public_reservation_completion_proofs, booking_reservation_legal_receipt_snapshots, booking_reservation_special_wishes, booking_reservation_guest_snapshots, booking_reservation_intakes, booking_holds, booking_quotes, booking_reservation_policies, booking_pricing_rules, booking_pricing_plans, booking_command_receipts, booking_availability_blocks, booking_resources;
     DROP TABLE IF EXISTS public_protocol_audit_events, public_protocol_idempotency_claims, public_protocol_rate_limits;
     DROP TABLE IF EXISTS durable_outbox_jobs, durable_inbox_receipts, audit_events; SET FOREIGN_KEY_CHECKS = 1;`);
@@ -3431,6 +3437,20 @@ try {
     bookingPayments,
     createFixture: (prefix, fixtureResourceId) =>
       fixture(prefix, 48 * 3_600, fixtureResourceId)
+  });
+  const { verifyBookingPriceAdjustments } =
+    await import('./booking-price-adjustment-proof');
+  await verifyBookingPriceAdjustments({
+    bookingDatabase,
+    paymentsDatabase,
+    admin,
+    bookingPayments,
+    createFixture: (prefix, fixtureResourceId) =>
+      fixture(prefix, 48 * 3_600, fixtureResourceId),
+    expireHolds: () =>
+      afterProvisioningDeadline((repository) =>
+        repository.materializeExpiredPaymentHolds(100)
+      )
   });
   console.log('Booking/Payments provisioning runtime verifier passed.');
 } catch (error) {

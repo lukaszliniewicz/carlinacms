@@ -83,12 +83,26 @@ export function projectBookingQuoteCommercialTerms(
   return result;
 }
 
-/** Omit only incompatible unused deposit display rules on historical full quotes. */
+/**
+ * Omit only incompatible unused deposit display rules on historical full
+ * quotes. `agreedTotalMinor` is the price staff changed before the first
+ * payment; such a change moves the balance and never the first payment.
+ */
 export function projectBookingQuoteCommercialTermsForDisplay(
-  snapshot: BookingQuoteSnapshotAny
+  snapshot: BookingQuoteSnapshotAny,
+  agreedTotalMinor?: number
 ): BookingPublicCommercialTerms | undefined {
   try {
-    return projectBookingQuoteCommercialTerms(snapshot);
+    const terms = projectBookingQuoteCommercialTerms(snapshot);
+    if (!terms || agreedTotalMinor === undefined) return terms;
+    const agreed = Object.freeze({
+      ...terms,
+      totalMinor: agreedTotalMinor,
+      balanceMinor: agreedTotalMinor - terms.confirmationPaymentMinor
+    });
+    if (!isBookingPublicCommercialTerms(agreed))
+      throw new Error('Invalid booking commercial terms.');
+    return agreed;
   } catch (error) {
     if (
       error instanceof BookingQuoteCommercialTermsError &&

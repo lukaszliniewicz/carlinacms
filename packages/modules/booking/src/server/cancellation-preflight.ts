@@ -14,6 +14,7 @@ import {
 } from './cancellation-request-model';
 import type { BookingDatabase } from './database';
 import { readBookingCancellationEvidence } from './repository-internals/cancellation-evidence';
+import { hasUnfinishedBookingPriceAdjustment } from './repository-internals/price-adjustment-evidence';
 
 export interface BookingCancellationPreflightRequest {
   readonly reservationId: string;
@@ -25,7 +26,12 @@ export type BookingCancellationPreflightResult =
   | {
       readonly ok: false;
       readonly code:
-        'invalid-input' | 'unavailable' | 'changed' | 'unsupported-policy';
+        | 'invalid-input'
+        | 'unavailable'
+        | 'changed'
+        | 'unsupported-policy'
+        /** A price adjustment or its refund is still being carried out. */
+        | 'price-adjustment-pending';
     }
   | {
       readonly ok: true;
@@ -39,6 +45,8 @@ export type BookingCancellationPreflightResult =
       readonly resolution?: BookingCancellationResolution;
       readonly recordedSettledMinor: number;
       readonly recordedRefundedMinor: number;
+      /** Refunds of price adjustments that failed. Staff return them; this cancellation does not. */
+      readonly failedPriceRefundMinor: number;
       /** A ledger estimate, withheld while a refund or dispute is unresolved; never an instruction. */
       readonly indicatedAdditionalRefundMinor: number | null;
     };
@@ -119,7 +127,16 @@ export function createBookingCancellationPreflight(options: {
         options.database,
         request
       );
-      if (!before) return { ok: false, code: 'unavailable' };
+      if (!before)
+        return {
+          ok: false,
+          code: (await hasUnfinishedBookingPriceAdjustment(
+            options.database,
+            request.reservationId
+          ))
+            ? 'price-adjustment-pending'
+            : 'unavailable'
+        };
       const response = await options.payments.inspectCancellation(
         before.request
       );
@@ -150,11 +167,15 @@ export function createBookingCancellationPreflight(options: {
         )
           return { ok: false, code: 'unavailable' };
       }
+      // The policy applies to what the guest paid for the present price, so
+      // the refunds of price adjustments stay out of it.
+      const { agreedMinor, failedMinor } = before.priceRefunds;
+      const policyPaidMinor = recordedSettledMinor - agreedMinor;
       const assessment = assessBookingCancellationPolicy({
         quoteSnapshot: before.quote.snapshot,
         quoteSnapshotHash: before.quote.snapshotHash,
         evaluatedAt: after.readAt,
-        amountPaidMinor: recordedSettledMinor,
+        amountPaidMinor: policyPaidMinor,
         currency: before.quote.resourceCurrency
       });
       if (
@@ -175,12 +196,23 @@ export function createBookingCancellationPreflight(options: {
                     mode: 'retain-fixed-minor' as const,
                     amountMinor: 0
                   }),
-                  policyRefundMinor: recordedSettledMinor,
+                  policyRefundMinor: policyPaidMinor,
                   policyRetainedMinor: 0
                 }
               : {})
           })
         : assessment.value;
+      // What the site should have returned altogether, as the completion asks
+      // Payments for it: a fixed amount is kept from everything paid.
+      const refundTargetMinor =
+        policy.refundBasisPoints === null
+          ? Math.max(
+              0,
+              recordedSettledMinor -
+                (policy.refundRule?.amountMinor ?? 0) -
+                failedMinor
+            )
+          : policy.policyRefundMinor + agreedMinor - failedMinor;
       return Object.freeze({
         ok: true,
         executionAvailable: false,
@@ -193,11 +225,12 @@ export function createBookingCancellationPreflight(options: {
         ...(request.resolution ? { resolution: request.resolution } : {}),
         recordedSettledMinor,
         recordedRefundedMinor,
+        failedPriceRefundMinor: failedMinor,
         indicatedAdditionalRefundMinor: payments.obligations.some(
           (row) => row.unresolvedRefundCount > 0 || row.openDisputeCount > 0
         )
           ? null
-          : Math.max(0, policy.policyRefundMinor - recordedRefundedMinor)
+          : Math.max(0, refundTargetMinor - recordedRefundedMinor)
       });
     } catch {
       return { ok: false, code: 'unavailable' };

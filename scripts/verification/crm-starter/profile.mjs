@@ -32,11 +32,12 @@ export function createStarterProfile(creationFeature = 'crm') {
   const includesConsent = creationFeature === 'crm-consent' || isCombined;
   const includesBooking = creationFeature === 'crm-booking' || isCombined;
   // Every Booking-bearing profile deliberately adopts the complete
-  // Booking-owned v1-v23 chain, including stay discounts and occupied-night
-  // minimums, retained-deposit snapshots and cancellation-resolution evidence.
+  // Booking-owned v1-v24 chain, including stay discounts, occupied-night
+  // minimums, retained-deposit snapshots, cancellation-resolution evidence and
+  // reservation price adjustments.
   // Schema adoption does not select a provider for a provider-neutral profile.
-  const installedBookingSchemaVersion = 23;
-  const adoptedBookingSchemaVersion = 23;
+  const installedBookingSchemaVersion = 24;
+  const adoptedBookingSchemaVersion = 24;
   const crmMigrationIds = Array.from(
     { length: 6 },
     (_, index) => `@carlinacms/module-crm:${String(index + 1).padStart(4, '0')}`

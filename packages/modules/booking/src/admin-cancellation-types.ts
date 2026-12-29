@@ -20,6 +20,8 @@ export interface BookingAdminCancellationPreview {
   readonly currency: string;
   readonly settledMinor: number;
   readonly refundedMinor: number;
+  /** Failed refunds of price changes, which staff return another way. */
+  readonly failedPriceRefundMinor: number;
   readonly additionalRefundMinor: number | null;
   readonly evaluatedAt: string;
 }

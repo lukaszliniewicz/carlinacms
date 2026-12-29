@@ -18,6 +18,7 @@ import {
 } from '@carlinacms/module-booking/server/reservation-intake';
 import { createBookingPrivacyParticipantComposition } from '@carlinacms/module-booking/server/privacy-participant';
 import { createBookingCommunicationDeliveryHandler } from '@carlinacms/module-booking/server/communication-delivery';
+import { createBookingPriceAdjustmentService } from '@carlinacms/module-booking/server/price-adjustments';
 import { createCrmDataSubjectIdentityProvider } from '@carlinacms/module-crm/server/provider';
 import { createCrmOutboundCommunicationTimelineProvider } from '@carlinacms/module-crm/server/provider';
 import { isSafeBookingPrivacyExportRecord } from '@carlinacms/module-booking/server/privacy-contracts';
@@ -137,7 +138,7 @@ async function clean(): Promise<void> {
     DROP TRIGGER IF EXISTS crm_booking_retention_order;
     DROP TABLE IF EXISTS booking_public_reservation_resume_flows;
     DROP TABLE IF EXISTS booking_scheduled_mail_dispatches;
-    DROP TABLE IF EXISTS booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases;
+    DROP TABLE IF EXISTS booking_reservation_adjustments, booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases;
     DROP TABLE IF EXISTS booking_payment_settlement_receipts;
     DROP TABLE IF EXISTS booking_payment_schedule_items;
     DROP TABLE IF EXISTS booking_payment_schedules;
@@ -322,18 +323,20 @@ try {
   );
   assert.equal(policy.ok, true);
   if (!policy.ok) throw new Error('Combined runtime policy publish failed.');
+  const ahead = (days: number) =>
+    new Date(new Date().setUTCHours(12, 0, 0, 0) + days * 24 * 60 * 60 * 1_000);
   const quote = await bookingService.issueQuote(
     {
       resourceId: resource.data.id,
       request: {
-        arrival: '2027-02-01',
-        departure: '2027-02-03',
+        arrival: ahead(120).toISOString().slice(0, 10),
+        departure: ahead(122).toISOString().slice(0, 10),
         adults: 2,
         children: 0,
         pets: 0,
         payment: 'deposit'
       },
-      offerExpiresAt: '2027-02-01T12:00:00.000Z'
+      offerExpiresAt: ahead(30).toISOString()
     },
     'combined-quote',
     bookingActor
@@ -344,7 +347,7 @@ try {
   const hold = await bookingService.createHold(
     {
       quoteId,
-      expiresAt: '2027-01-31T12:00:00.000Z'
+      expiresAt: ahead(29).toISOString()
     },
     'combined-hold',
     bookingActor
@@ -353,7 +356,7 @@ try {
   const intakeService = createBookingReservationIntakeService({
     database: bookingDatabase,
     clock,
-    idFactory: factory('combined-intake'),
+    idFactory: { next: randomUUID },
     communication: {
       internalRecipient: 'owner@example.invalid',
       internalLocale: 'en',
@@ -447,6 +450,40 @@ try {
       `Combined runtime reservation confirmation failed: ${confirmed.status}/${confirmed.code}`
     );
   const reservationId = confirmed.data.id;
+
+  // This reservation was taken without site payments: only its price changes.
+  const prices = createBookingPriceAdjustmentService({
+    database: bookingDatabase
+  });
+  const discount = { kind: 'discount', basisPoints: 1_000 } as const;
+  const priceReason = 'Returning guest, agreed with Ada';
+  const pricePreview = await prices.preview({
+    reservationId,
+    change: discount
+  });
+  assert.ok(pricePreview.ok);
+  assert.equal(pricePreview.data.payments, null);
+  const adjustPrice = () =>
+    prices.adjust(
+      {
+        reservationId,
+        change: discount,
+        reason: priceReason,
+        reviewedTotalMinor: pricePreview.data.totalMinor,
+        reviewedRefundMinor: 0,
+        requestId: randomUUID()
+      },
+      {
+        surface: 'admin',
+        userId: 'combined-retention-admin',
+        ipAddress: '127.0.0.1'
+      }
+    );
+  const adjusted = await adjustPrice();
+  assert.ok(adjusted.ok);
+  assert.equal(adjusted.data.adjustments[0]?.state, 'applied');
+  assert.equal(adjusted.data.totalMinor, pricePreview.data.totalMinor);
+  assert.ok(adjusted.data.totalMinor < adjusted.data.quotedTotalMinor);
 
   const identityProvider = createCrmDataSubjectIdentityProvider({
     database: crmDatabase
@@ -958,6 +995,12 @@ try {
     ),
     false
   );
+  assert.deepEqual(
+    bookingExport.records
+      .filter((record) => record.recordType === 'booking.price-adjustment')
+      .map((record) => record.fields.reason),
+    [priceReason]
+  );
   const dispatchRecords = bookingExport.records.filter(
     (record) => record.recordType === 'booking.communication-dispatch'
   );
@@ -1325,6 +1368,16 @@ try {
   assert.equal(completed.state, 'anonymized');
   assert.equal(Number(completed.booking_actions), 1);
   assert.equal(Number(completed.crm_actions), 1);
+
+  const [adjustmentRows] = await pool.query(
+    'SELECT reason, total_minor FROM booking_reservation_adjustments WHERE reservation_id = ?',
+    [reservationId]
+  );
+  assert.deepEqual(adjustmentRows, [
+    { reason: null, total_minor: adjusted.data.totalMinor }
+  ]);
+  const erased = await adjustPrice();
+  assert.equal(!erased.ok && erased.reason, 'privacy');
 
   const finalCommunications = await readCommunications();
   assert.equal(finalCommunications.length, initialCommunications.length);

@@ -39,6 +39,12 @@ const quote = {
   status: 'expired',
   snapshot: { pricingPlan: { rules: ['private-rule'] } }
 };
+const waiting = {
+  intakeId: 'intake-waiting',
+  resourceLabel: 'House',
+  arrival: '2026-11-01',
+  departure: '2026-11-03'
+};
 const ok = (data: unknown) => ({
   ok: true,
   status: 200,
@@ -59,12 +65,67 @@ function event(query = '') {
 function registry(rows: unknown[] = [row]) {
   const invoke = vi.fn(async (id: string) => {
     if (id === 'booking.reservation.list') return ok(rows);
+    if (id === 'booking.reservation.awaiting.list') return ok([waiting]);
     if (id === 'booking.reservation.read') return ok(row);
     if (id === 'booking.quote.read') return ok(quote);
+    if (id === 'booking.reservation.price.read')
+      return { ok: false, status: 503, code: 'unavailable', message: '' };
     throw new Error('unexpected operation');
   });
   return { invoke };
 }
+
+describe('a booking that waits for its first payment', () => {
+  const load = (
+    reply: ReturnType<typeof ok>,
+    query = '?intakeId=intake-waiting'
+  ) => {
+    const operations = registry();
+    const { getMockImplementation } = operations.invoke;
+    const other = getMockImplementation()!;
+    operations.invoke.mockImplementation(async (id: string) =>
+      id === 'booking.reservation.price.read' ? reply : other(id)
+    );
+    return loadAdminBookingReservations(
+      event(query) as never,
+      operations as never
+    );
+  };
+
+  it('is listed, and opens with its price', async () => {
+    const price = { reservationId: null, intakeId: waiting.intakeId };
+    expect(await load(ok(price))).toMatchObject({
+      awaiting: [waiting],
+      selectedAwaiting: waiting,
+      currentPrice: price
+    });
+  });
+
+  it('opens its reservation once it has been paid', async () => {
+    const page = await load(
+      ok({ reservationId: row.id, intakeId: waiting.intakeId })
+    );
+    expect(page.selected?.id).toBe(row.id);
+    expect(page.selectedAwaiting).toBeUndefined();
+  });
+
+  it('says when it was not paid in time or does not exist', async () => {
+    const gone = '?intakeId=intake-late';
+    expect(
+      await load(ok({ reservationId: null, blockedBy: 'expired' }), gone)
+    ).toMatchObject({ error: 'expired' });
+    // Beyond the bookings the list holds, or paid for a moment ago.
+    expect(await load(ok({ reservationId: null }), gone)).toMatchObject({
+      error: 'unavailable'
+    });
+    expect(
+      await load({ ok: false, status: 404, code: 'not-found' } as never, gone)
+    ).toMatchObject({ error: 'not-found' });
+    expect(
+      await load(ok({}), `?intakeId=a&reservationId=${row.id}`)
+    ).toMatchObject({ error: 'invalid' });
+  });
+});
 
 describe('Booking staff reservation projection', () => {
   it('authorizes before querying and prevents caching', async () => {
@@ -80,8 +141,10 @@ describe('Booking staff reservation projection', () => {
     });
     expect(operations.invoke.mock.calls.map(([id]) => id)).toEqual([
       'booking.reservation.list',
+      'booking.reservation.awaiting.list',
       'booking.reservation.read',
-      'booking.quote.read'
+      'booking.quote.read',
+      'booking.reservation.price.read'
     ]);
     expect(data.selected).toEqual({
       id: row.id,

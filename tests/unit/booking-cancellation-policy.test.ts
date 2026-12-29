@@ -456,8 +456,7 @@ describe('booking cancellation policy assessment', () => {
       { ...base, amountPaidMinor: 1.5 },
       { ...base, amountPaidMinor: MAX_SAFE + 1 },
       { ...base, currency: 'pln' },
-      { ...base, currency: 'EUR' },
-      { ...base, amountPaidMinor: value.evaluation.grandTotalMinor + 1 }
+      { ...base, currency: 'EUR' }
     ];
     for (const invalid of invalidInputs)
       expect(assessBookingCancellationPolicy(invalid)).toEqual({

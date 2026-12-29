@@ -7,6 +7,7 @@ import {
   partyDirectoryCapability,
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
+  paymentPriceAdjustmentCapability,
   paymentCollectionCapabilityV2,
   paymentCollectionPolicyCapability,
   paymentCollectionResolutionCapability,
@@ -35,6 +36,7 @@ import type { PublicProtocolDatabase } from '@carlinacms/sveltekit/server/operat
 import { BOOKING_PUBLIC_RESERVATION_FORM_FIELDS } from '../public/contracts';
 import { bookingCmsModule } from '../definition';
 import { createAdminBookingCancellationActions } from './admin-cancellation';
+import { createAdminBookingPriceActions } from './admin-price-adjustments';
 import { loadAdminBookingCommunication } from './admin-communication';
 import {
   createAdminBookingReservationActions,
@@ -50,6 +52,14 @@ import type { BookingStaffCancellationBinding } from './cancellation-operations'
 import { createBookingCancellationService } from './cancellation-requests';
 import { createBookingRefundReviewHandlerRegistry } from './cancellation-refund-review';
 import { createBookingCancellationStatusReader } from './cancellation-status';
+import {
+  createBookingPriceAdjustmentHandlerRegistry,
+  enqueueBookingPriceRefundNotice
+} from './price-adjustment-delivery';
+import {
+  createBookingPriceAdjustmentService,
+  type BookingPriceAdjustmentService
+} from './price-adjustments';
 import type { BookingCommunicationPresentationFactory } from './communication-presentation';
 import type { BookingCommunicationTemplateResolver } from './communication-presentation';
 import { createBookingCommunicationDeliveryHandlerRegistry } from './communication-delivery';
@@ -76,6 +86,7 @@ import {
   bookingCommandReceipts,
   bookingQuotes,
   bookingHolds,
+  bookingReservationAdjustments,
   bookingReservations,
   bookingReservationPolicies,
   bookingReservationIntakes,
@@ -235,6 +246,8 @@ export interface BookingServices {
   readonly repository: BookingRepository;
   readonly admin: BookingAdminService;
   readonly intake: BookingReservationIntakeService;
+  /** Changes a reservation's price or party after booking. */
+  readonly priceAdjustments: BookingPriceAdjustmentService;
   /** The communication dispatch settings Booking read, for an installation's own scheduled communications. */
   readonly communication: NormalizedBookingCommunicationDispatchConfiguration;
   readonly payments:
@@ -408,6 +421,7 @@ export function bookingContribution(
             defineCapabilityRequirement(
               paymentCancellationInspectionCapability
             ),
+            defineCapabilityRequirement(paymentPriceAdjustmentCapability),
             defineCapabilityRequirement(paymentCollectionCapabilityV2, false),
             defineCapabilityRequirement(
               paymentCollectionResolutionCapability,
@@ -513,6 +527,15 @@ export function bookingContribution(
         );
       }
 
+      const priceAdjustments = createBookingPriceAdjustmentService({
+        database,
+        ...(payments
+          ? {
+              payments: context.port(paymentPriceAdjustmentCapability),
+              onRefundFailed: enqueueBookingPriceRefundNotice
+            }
+          : {})
+      });
       let paymentServices: BookingServices['payments'];
       let paymentRepository: BookingPaymentRepository | undefined;
       if (payments) {
@@ -571,6 +594,15 @@ export function bookingContribution(
           entry(
             durableWorkHandlerCollection,
             createBookingCancellationHandlerRegistry(cancellation)
+          ),
+          entry(
+            durableWorkHandlerCollection,
+            createBookingPriceAdjustmentHandlerRegistry({
+              database,
+              service: priceAdjustments,
+              communication,
+              mailDelivery
+            })
           ),
           ...(hosted
             ? [
@@ -754,6 +786,7 @@ export function bookingContribution(
       }
 
       const services: BookingServices = Object.freeze({
+        priceAdjustments,
         repository,
         admin,
         intake,
@@ -787,6 +820,7 @@ export function bookingContribution(
     },
     operations: (lazy) =>
       createBookingOperationRegistrations(lazy.services.admin, {
+        priceAdjustments: () => lazy.resolve().priceAdjustments,
         communicationStatus: (input) =>
           listBookingCommunicationDeliveryStatus(
             lazy.database<BookingDatabase>(),
@@ -853,6 +887,7 @@ export function bookingContribution(
           bookingQuotes,
           bookingHolds,
           bookingReservations,
+          bookingReservationAdjustments,
           bookingReservationPolicies,
           bookingReservationIntakes,
           bookingReservationGuestSnapshots,
@@ -899,6 +934,7 @@ export function bookingContribution(
         },
         actions: {
           ...createAdminBookingReservationActions(lazy.operationRegistry),
+          ...createAdminBookingPriceActions(lazy.operationRegistry),
           ...(payments
             ? createAdminBookingCancellationActions(lazy.operationRegistry)
             : {})
