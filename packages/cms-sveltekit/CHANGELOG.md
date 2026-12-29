@@ -1,5 +1,112 @@
 # @carlinacms/sveltekit
 
+## 0.18.0
+
+### Minor Changes
+
+- [#120](https://github.com/lukaszliniewicz/carlinacms/pull/120) [`a73e61e`](https://github.com/lukaszliniewicz/carlinacms/commit/a73e61e424b4812f2b8e24126d6b80b6e726f915) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Staff can settle a Stripe refund that was lost on the way. The site sends each
+  refund once, so if it stops or loses its connection at the wrong moment, the
+  refund stays open for good. Until now that kept the dates of a cancelled
+  reservation blocked, or kept a reservation from being cancelled after a price
+  change.
+  
+  The reservations screen now lists refunds that nobody has confirmed for more
+  than a day. Staff ask Stripe about one again. If Stripe does not have it, they
+  check the Stripe dashboard, confirm that no such refund exists, and mark it as
+  failed. Staff pay the guest another way, and what waited for the refund carries
+  on. Neither step sends money. If a cancellation stopped before it had sent all
+  of its refunds, the screen says how much is still to come, and the cancellation
+  sends it when it carries on. If the lost refund turns up at Stripe within 31
+  days, the site records it and emails staff. Cancellations now also send the
+  email about an unconfirmed refund that price changes already had. If a price
+  change returns money from two payments, staff now hear about each failed refund
+  with its own amount. An email about a refund that has to wait for the mail server
+  stays unsent if it is no longer true by then.
+  
+  Agents get the same through `booking_reservation_refund_unconfirmed_list`,
+  `booking_reservation_refund_check` and `booking_reservation_refund_settle`; the
+  last one needs `booking:attest`.
+  
+  Payments provides the new `payments.refund-settlement` capability, which Booking
+  requires when it takes payments. The Stripe refund executor answers `not-found`
+  instead of `unavailable` for a refund that was sent and that Stripe does not
+  have. A site with its own refund executor can answer `absent` in that case. A site
+  with its own price adjustment provider has to list the `refunds` in its answer. See
+  `docs/architecture/payments-refund-settlement.md`.
+  
+  Migration: None.
+
+- [#121](https://github.com/lukaszliniewicz/carlinacms/pull/121) [`500503d`](https://github.com/lukaszliniewicz/carlinacms/commit/500503d973668656eadd4ea7823ee4fb688248aa) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - You decide what a connected app may do, whatever it asks for. The screen that
+  authorises an app now lists every permission your account may grant, even when
+  the app requests a fixed few, and marks the ones it asked for. Only everyday
+  content work starts ticked. When an app you connected before asks for more, your
+  earlier choice is ticked instead.
+  
+  Under Agent access, "Change permissions" adds or removes permissions of a
+  connected app without a new sign-in. A removal counts from the app's next
+  request. After an addition the app renews its access once, so permissions that
+  publish, delete or touch payments still last 15 minutes at a time. Only the
+  person who connected an app can add to it, and agents have no tool for this.
+  
+  The list of permissions for an app password now describes each one. Before,
+  several that change or delete things were described as reading.
+  
+  Migration: None for connected apps, which keep their permissions. A site with
+  its own consent screen can no longer grant administrator permissions, such as
+  publishing, bookings or payments, through that screen: it might start with
+  everything ticked, and since 0.17.0 many apps ask for everything. Use the
+  platform's screen, or follow "Connecting a client with OAuth" in
+  `docs/agent-access.md`.
+
+- [#123](https://github.com/lukaszliniewicz/carlinacms/pull/123) [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Saving a page now says which markup the clean-up removed, and "Revert to
+  published" restores the published blocks.
+  
+  - A save, publish or pair save whose clean-up removes an element, a class or an
+    attribute returns `removedMarkup`, one coded entry per block
+    (`page.markup_removed` or `page.block_taken_apart`), and its result code says
+    so (for example `page.draft_saved_markup_removed`). The editors, REST and MCP
+    show it, and page validation reports it without saving.
+  - A save that would take apart a block already on the page is refused with 422
+    `page.markup_removal_unacknowledged`. Send `acknowledgeRemovedMarkup: true` to
+    save anyway; the editors offer a button for it. An integration that rewrites
+    such blocks needs to send it. New pages and new blocks are never refused for
+    this.
+  - A block that a save leaves unchanged keeps its layout, even when no registered
+    block declares it. The visual editor writes blocks nobody touched back as they
+    were loaded, and holds a block it has no editor for as a sealed block that can
+    be moved and deleted. It used to flatten the one and drop classes from the
+    other.
+  - Reverting to the published page and restoring a version bring back the blocks
+    as they were published. When a version holds markup a draft may not hold, such
+    as a script, the answer is `page.version_restored_without_markup` and names the
+    blocks.
+  - The `markup` of blocks a site registers now counts in the clean-up. The
+    registry refuses a declaration that names an element or attribute a page may
+    not hold, such as `script` or `onclick`.
+  - Code blocks keep `data-content-block="code"`, as the block's guidance asks.
+  - New sites' `db:seed` prints seeded markup that an edit would remove. An
+    existing site can add
+    `reportSeededMarkup(pages, siteCmsRegistry)` from
+    `@carlinacms/sveltekit/server/content/seed-markup` to its `scripts/seed.ts`.
+  
+  Migration: None.
+
+### Patch Changes
+
+- [#124](https://github.com/lukaszliniewicz/carlinacms/pull/124) [`b686268`](https://github.com/lukaszliniewicz/carlinacms/commit/b686268cd1813be27b31379d0b0d92c984a51fb3) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Double-clicking a block on its lower half edits that block. Saving its form used
+  to leave the block as it was and write the result behind it: over the next block
+  if that has a form too, otherwise as a second copy, which shifted the block IDs.
+  
+  Saving or reverting a source page without changing it leaves its translations
+  alone. A page without sections, and on MySQL every page with them, counted as
+  changed: its translations were marked as outdated, and publishing only the
+  translation from the side-by-side editor was refused. Translations already
+  marked this way keep the mark until they are published again.
+  
+  Migration: None.
+- Updated dependencies [[`500503d`](https://github.com/lukaszliniewicz/carlinacms/commit/500503d973668656eadd4ea7823ee4fb688248aa), [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5)]:
+  - @carlinacms/core@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
