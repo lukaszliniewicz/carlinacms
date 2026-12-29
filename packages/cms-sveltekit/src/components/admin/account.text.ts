@@ -72,10 +72,10 @@ export const accountText = defineInterfaceText({
     authorizeClient: 'Authorize: {client}',
     authorizeClientTitle: 'Authorize: {client} | {site}',
     consentIntroduction:
-      'Choose exactly what this client may do on your behalf.',
+      'Choose exactly what this client may do on your behalf. Permissions beyond everyday content work start unticked; tick one only if this client needs it.',
     requestedPermissions: 'Requested permissions',
     privilegedWithheld:
-      'Administrator-only permissions were requested, so they will not be granted to this account.',
+      'Permissions that need an administrator account are not listed, because this account cannot grant them.',
     consentNote:
       'Access is limited to the selected permissions. Administrators can revoke this client from Agent access.',
     deny: 'Deny',
@@ -201,10 +201,10 @@ export const accountText = defineInterfaceText({
     authorizeClient: 'Autoryzuj: {client}',
     authorizeClientTitle: 'Autoryzuj: {client} | {site}',
     consentIntroduction:
-      'Wybierz dokładnie, co ten klient może robić w Twoim imieniu.',
+      'Wybierz dokładnie, co ten klient może robić w Twoim imieniu. Uprawnienia wykraczające poza zwykłą pracę z treścią są początkowo niezaznaczone; zaznacz je tylko wtedy, gdy ten klient ich potrzebuje.',
     requestedPermissions: 'Żądane uprawnienia',
     privilegedWithheld:
-      'Żądano uprawnień tylko dla administratorów, więc nie zostaną one przyznane temu kontu.',
+      'Uprawnienia wymagające konta administratora nie są wymienione, ponieważ to konto nie może ich przyznać.',
     consentNote:
       'Dostęp jest ograniczony do wybranych uprawnień. Administratorzy mogą cofnąć dostęp temu klientowi w sekcji Dostęp dla agentów.',
     deny: 'Odmów',
@@ -341,10 +341,10 @@ export const accountText = defineInterfaceText({
     authorizeClient: 'Autorisieren: {client}',
     authorizeClientTitle: 'Autorisieren: {client} | {site}',
     consentIntroduction:
-      'Wählen Sie genau aus, was dieser Client in Ihrem Namen tun darf.',
+      'Wählen Sie genau aus, was dieser Client in Ihrem Namen tun darf. Berechtigungen, die über die alltägliche Arbeit mit Inhalten hinausgehen, sind zunächst nicht ausgewählt; wählen Sie sie nur aus, wenn dieser Client sie braucht.',
     requestedPermissions: 'Angeforderte Berechtigungen',
     privilegedWithheld:
-      'Es wurden Berechtigungen nur für Administratoren angefordert, daher werden sie diesem Konto nicht gewährt.',
+      'Berechtigungen, die ein Administratorkonto erfordern, sind nicht aufgeführt, weil dieses Konto sie nicht erteilen kann.',
     consentNote:
       'Der Zugriff ist auf die ausgewählten Berechtigungen beschränkt. Administratoren können diesen Client über Zugang für Agenten widerrufen.',
     deny: 'Ablehnen',

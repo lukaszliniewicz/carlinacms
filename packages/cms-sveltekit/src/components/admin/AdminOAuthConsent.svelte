@@ -20,6 +20,7 @@
         logo?: string | null;
       };
       requestedScopes: readonly string[];
+      preselectedScopes?: readonly string[];
       privilegedWithheld?: boolean;
     };
   } = $props();
@@ -27,7 +28,8 @@
   const t = useInterfaceText(accountText);
   const serverText = useServerText();
 
-  const initialScopes = () => [...data.requestedScopes];
+  // Without a preselection nothing is ticked: a client asks for every scope.
+  const initialScopes = () => [...(data.preselectedScopes ?? [])];
   let selected = $state<string[]>(initialScopes());
   let busy = $state(false);
   let message = $state('');

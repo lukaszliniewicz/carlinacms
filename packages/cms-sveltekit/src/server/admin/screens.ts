@@ -98,6 +98,7 @@ async function loadOAuthConsent({
       uri: consent.clientUri
     },
     requestedScopes: consent.requestedScopes,
+    preselectedScopes: consent.preselectedScopes,
     privilegedWithheld: consent.privilegedWithheld
   };
 }

@@ -1,4 +1,9 @@
-import { isAdministratorApiScope, isApiScope, type ApiScope } from './scopes';
+import {
+  DEFAULT_AGENT_SCOPES,
+  isAdministratorApiScope,
+  isApiScope,
+  type ApiScope
+} from './scopes';
 
 export interface OAuthConsentProjectionInput {
   readonly requestedScope: string | null | undefined;
@@ -10,6 +15,11 @@ export interface OAuthConsentProjectionInput {
 
 export interface OAuthConsentProjection {
   readonly requestedScopes: readonly (ApiScope | 'offline_access')[];
+  /**
+   * The requested scopes the screen ticks at first: everyday content work
+   * and staying signed in. The person ticks anything else deliberately.
+   */
+  readonly preselectedScopes: readonly (ApiScope | 'offline_access')[];
   readonly privilegedWithheld: boolean;
   readonly clientUri: string | null;
 }
@@ -37,7 +47,7 @@ export function projectOAuthConsent(
     input.isAdmin ||
     (canPublish && scope === 'content:publish');
   const requested = (input.requestedScope ?? '').split(/\s+/);
-  const requestedScopes = [
+  const allowedScopes = [
     ...new Set(
       requested
         .filter(
@@ -47,8 +57,18 @@ export function projectOAuthConsent(
         .filter(scopeAllowed)
     )
   ];
+  const preselectedScopes = allowedScopes.filter(
+    (scope) =>
+      scope === 'offline_access' || DEFAULT_AGENT_SCOPES.includes(scope)
+  );
+  // What starts ticked comes first, so nothing ticked hides far down the list.
+  const requestedScopes = [
+    ...preselectedScopes,
+    ...allowedScopes.filter((scope) => !preselectedScopes.includes(scope))
+  ];
   return Object.freeze({
     requestedScopes: Object.freeze(requestedScopes),
+    preselectedScopes: Object.freeze(preselectedScopes),
     privilegedWithheld: requested.some(
       (scope) =>
         isApiScope(scope) &&
