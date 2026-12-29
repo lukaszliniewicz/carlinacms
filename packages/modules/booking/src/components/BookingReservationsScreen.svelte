@@ -95,7 +95,7 @@
   <span class="stay">
     <span class="sr-only">{t('arrival')} </span><time datetime={stay.arrival}>
       {day(stay.arrival)}
-    </time><span aria-hidden="true">{' → '}</span><span class="sr-only">
+    </time><span class="until" aria-hidden="true">→</span><span class="sr-only">
       {t('departure')}
     </span><time datetime={stay.departure}>
       {day(stay.departure)}
@@ -596,6 +596,9 @@
     padding: 0.35rem 0.7rem;
     font-size: 0.8125rem;
     color: var(--cms-admin-success);
+  }
+  .until {
+    margin-inline: 0.3em;
   }
   .badge.waiting {
     color: var(--cms-admin-ink);

@@ -14,7 +14,6 @@ import type {
   BookingPriceAdjustmentPreview,
   BookingPriceBlock,
   BookingPriceRefusal,
-  BookingPriceTarget,
   BookingReservationPrice
 } from '../price-adjustment-types';
 import type { BookingReservationState } from '../types';
