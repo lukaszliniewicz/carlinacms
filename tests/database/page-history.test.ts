@@ -55,12 +55,13 @@ process.env.DATABASE_URL = testDatabaseUrl;
 
 async function loadEngine() {
   await import('$lib/site/application');
-  const [database, baseline, operations, writer, history, repository] =
+  const [database, baseline, operations, writer, pair, history, repository] =
     await Promise.all([
       import('@carlinacms/sveltekit/server/db'),
       import('@carlinacms/sveltekit/server/site-baseline'),
       import('@carlinacms/sveltekit/server/api/operations'),
       import('@carlinacms/sveltekit/server/content/page-writer'),
+      import('@carlinacms/sveltekit/server/content/page-pair-writer'),
       import('@carlinacms/sveltekit/server/content/revision-service'),
       import('@carlinacms/sveltekit/server/content/repository')
     ]);
@@ -68,7 +69,9 @@ async function loadEngine() {
     pool: database.pool,
     ensureSiteBaseline: baseline.ensureSiteBaseline,
     createSourcePage: operations.createSourcePage,
+    createPageTranslation: operations.createPageTranslation,
     savePageMutation: writer.savePageMutation,
+    savePagePairMutation: pair.savePagePairMutation,
     getPage: repository.getPage,
     listPageRevisions: history.listPageRevisions,
     getPageRevision: history.getPageRevision,
@@ -415,5 +418,144 @@ describe('page history', () => {
     );
     expect(first).toMatchObject({ createdBy: 'missing-user' });
     expect(first?.createdByName).toBeNull();
+  });
+});
+
+describe('a source page and its translations', () => {
+  const pageLine = {
+    formatVersion: 1,
+    surfaces: {
+      'northstar.page-intro': {
+        schemaVersion: 1,
+        values: {
+          eyebrow: 'A line below the introduction.',
+          'call-to-action': { label: 'Read more', href: '/en/history-page' }
+        }
+      }
+    }
+  };
+
+  async function publishedWithTranslation(
+    slug: string,
+    structuredContent?: Record<string, unknown>
+  ): Promise<{ source: string; translation: string }> {
+    const created = await engine.createSourcePage(
+      {
+        h1: 'Translated page',
+        introduction: 'Created by the page history database test.',
+        slug
+      },
+      adminApiActor
+    );
+    if (!created.ok) throw new Error(created.message);
+    const source = created.page.id;
+    const published = await engine.savePageMutation({
+      pageId: source,
+      input: pageInput(await pageLockVersion(source), { structuredContent }),
+      intent: 'publish',
+      access: { user: { id: adminUserId }, isAdmin: true },
+      ipAddress: '127.0.0.1',
+      surface: 'admin'
+    });
+    expect(published).toMatchObject({ ok: true, status: 200 });
+    expect(
+      await engine.createPageTranslation(
+        source,
+        { locale: 'de', slug },
+        adminApiActor
+      )
+    ).toMatchObject({ ok: true });
+    const [translation] = await rows<{ id: string }>(
+      'SELECT id FROM pages WHERE source_page_id = ?',
+      [source]
+    );
+    if (!translation) throw new Error('The test translation is missing.');
+    return { source, translation: translation.id };
+  }
+
+  /** The fields the server filled in, as the editor posts them back. */
+  const storedCopy = (page: Record<string, unknown>) => ({
+    h1: page.h1,
+    bodyHtml: page.body_html,
+    metaDescription: page.meta_description,
+    socialImageAlt: page.social_image_alt
+  });
+
+  // MySQL returns JSON object keys in its own order and MariaDB as written,
+  // so a page with sections is a case of its own.
+  it.each([
+    ['without sections', 'history-plain', undefined],
+    ['with sections', 'history-sections', pageLine]
+  ])(
+    'leaves the translation alone when a page %s reverts to the same content',
+    async (_case, slug, structuredContent) => {
+      const { source, translation } = await publishedWithTranslation(
+        slug,
+        structuredContent
+      );
+      const before = await pageRow(translation);
+
+      expect(
+        await engine.revertPageToPublished(
+          source,
+          await pageLockVersion(source),
+          adminActor
+        )
+      ).toMatchObject({ ok: true });
+
+      expect(await pageRow(translation)).toEqual(before);
+    }
+  );
+
+  it('publishes only the translation while the source is unchanged', async () => {
+    const { source, translation } = await publishedWithTranslation(
+      'history-pair',
+      pageLine
+    );
+    const sourceRow = await pageRow(source);
+    expect(
+      await engine.savePagePairMutation({
+        pageGroupId: String(sourceRow.page_group_id),
+        sourcePageId: source,
+        targetPageId: translation,
+        sourceInput: pageInput(await pageLockVersion(source), {
+          ...storedCopy(sourceRow),
+          structuredContent: pageLine
+        }),
+        targetInput: pageInput(await pageLockVersion(translation), {
+          ...storedCopy(await pageRow(translation)),
+          structuredContent: pageLine
+        }),
+        intent: 'publish-target',
+        reviewDecision: 'publish_anyway',
+        access: { user: { id: adminUserId }, isAdmin: true },
+        ipAddress: '127.0.0.1'
+      })
+    ).toMatchObject({ ok: true });
+    expect(await pageRow(source)).toEqual(sourceRow);
+  });
+
+  it('still marks the translation outdated when the sections change', async () => {
+    const { source, translation } = await publishedWithTranslation(
+      'history-changed',
+      pageLine
+    );
+    const changed = structuredClone(pageLine);
+    changed.surfaces['northstar.page-intro'].values.eyebrow = 'Another line.';
+    expect(
+      await engine.savePageMutation({
+        pageId: source,
+        input: pageInput(await pageLockVersion(source), {
+          structuredContent: changed
+        }),
+        intent: 'save',
+        access: { user: { id: adminUserId }, isAdmin: true },
+        ipAddress: '127.0.0.1',
+        surface: 'admin'
+      })
+    ).toMatchObject({ ok: true });
+    expect(await pageRow(translation)).toMatchObject({
+      translation_status: 'outdated'
+    });
   });
 });

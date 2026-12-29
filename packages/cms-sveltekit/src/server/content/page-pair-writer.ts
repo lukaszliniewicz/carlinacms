@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
@@ -34,6 +35,7 @@ import type { ContentTypeLifecycle } from './content-type-lifecycle';
 import { getConfiguredCmsRegistry } from '@carlinacms/core/application-context';
 import {
   mediaKind,
+  structuredContentChanged,
   structuredMediaReferences,
   validatePageStructuredContent
 } from './structured-content';
@@ -657,15 +659,18 @@ export async function savePagePairMutation(
             parsedTarget.data.heroAlt ||
             parsedTarget.data.h1
         };
-        const structuredSourceChanged =
-          JSON.stringify(currentSourceStructured) !==
-          JSON.stringify(sourceStructured.payload);
-        const structuredTargetChanged =
-          JSON.stringify(currentTargetStructured) !==
-          JSON.stringify(targetStructured.payload);
-        const sourceChanged =
-          JSON.stringify(comparablePage(currentSource)) !==
-          JSON.stringify(comparablePage(nextSource));
+        const structuredSourceChanged = structuredContentChanged(
+          currentSourceStructured,
+          sourceStructured.payload
+        );
+        const structuredTargetChanged = structuredContentChanged(
+          currentTargetStructured,
+          targetStructured.payload
+        );
+        const sourceChanged = !isDeepStrictEqual(
+          comparablePage(currentSource),
+          comparablePage(nextSource)
+        );
         const existingBlocks = fromJsonColumn<TranslationBlockState | null>(
           currentTarget.translationBlockState
         );
@@ -802,9 +807,10 @@ export async function savePagePairMutation(
           };
         }
 
-        const targetContentChanged =
-          JSON.stringify(comparablePage(currentTarget)) !==
-          JSON.stringify(comparablePage(nextTarget));
+        const targetContentChanged = !isDeepStrictEqual(
+          comparablePage(currentTarget),
+          comparablePage(nextTarget)
+        );
         const targetMetadataChanged =
           JSON.stringify(existingBlocks ?? {}) !==
             JSON.stringify(metadata.blocks) ||

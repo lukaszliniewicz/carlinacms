@@ -1453,6 +1453,37 @@ test.describe.serial('browser suite', () => {
           ]
         });
       });
+
+      await test.step('a double-click on its lower half updates the block', async () => {
+        await editorReady(page);
+        const body = page.getByRole('group', { name: 'Page content' });
+        const blocks = body.locator('.editor-data-block');
+        const count = await blocks.count();
+        const placed = blocks.filter({
+          hasText: 'Placed by the browser suite'
+        });
+        // Clear of the editing toolbar at the bottom of the window.
+        await placed.evaluate((block) =>
+          block.scrollIntoView({ block: 'center' })
+        );
+        const box = await placed.boundingBox();
+        if (!box) throw new Error('The placed block has no box.');
+        await page.mouse.dblclick(
+          box.x + box.width / 2,
+          box.y + box.height * 0.9
+        );
+        const dialog = page.getByRole('dialog', { name: 'Call to action' });
+        await dialog
+          .getByLabel('Heading', { exact: true })
+          .fill('Updated by a double-click');
+        await dialog.getByRole('button', { name: 'Update section' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(
+          body.getByText('Updated by a double-click', { exact: true })
+        ).toBeVisible();
+        await expect(blocks).toHaveCount(count);
+        await expect(placed).toHaveCount(0);
+      });
     });
   });
 

@@ -2564,7 +2564,9 @@
         if (view.state.doc !== before) sync(editorReady);
         refreshBlockState();
       },
-      handleDoubleClickOn: (_view, pos, node) => editBlock(node, pos),
+      // `_pos` is where the pointer landed: past the block, for its lower half.
+      handleDoubleClickOn: (_view, _pos, node, nodePos) =>
+        editBlock(node, nodePos),
       handleClickOn: (_view, _pos, _node, nodePos) => {
         showBlockToolbar(view.state.doc.resolve(nodePos).index(0));
         return false;
