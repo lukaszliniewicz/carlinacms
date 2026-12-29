@@ -67,10 +67,10 @@ unfinished, the cancellation completes: the proof states the amount as
 Staff get an email about the failed refund at once, also while another refund is
 still under way, and the reservations screen shows the amount.
 
-Until Booking has completed the cancellation, the review below only reads what
-the ledger has recorded. A refund that the bank returns in the meantime is found
-afterwards. An interruption between the two completions can therefore repeat the
-last step with the same evidence.
+Until Booking has completed the cancellation, the review below asks only about
+refunds that have not ended. One that was paid and that the bank returns in the
+meantime is found afterwards. An interruption between the two completions can
+therefore repeat the last step with the same evidence.
 
 Before this rule a failed refund ended the job, and the dates stayed blocked. To
 finish such a cancellation, retry its failed background job within a year of the
@@ -81,13 +81,14 @@ request.
 A bank can return a refund up to 30 days after the provider reported it as paid.
 The transaction that completes a cancellation with refunds therefore queues a
 review job. It asks the provider again through `reviewRefunds` of
-`payments.cancellation-completion@2`: ten minutes after completion, then at
-doubling intervals up to a day, until 31 days after the last refund was paid. An
-outage postpones the review instead of ending it, and a provider that still does
-not answer at the end leaves a dead job for the operator. Refunds that no composed
-provider handles, such as manual bank transfers, are not reviewed. No webhook
-event or Dashboard setting is needed. A refund that staff settled as absent is
-followed for as long, in case the provider has it after all.
+`payments.cancellation-completion@2`: ten minutes after completion, or at once if
+money did not reach the guest, then at doubling intervals up to a day, until 31
+days after the last refund was paid. An outage postpones the review instead of
+ending it, and a provider that still does not answer at the end leaves a dead job
+for the operator. Refunds that no composed provider handles, such as manual bank
+transfers, are not reviewed. No webhook event or Dashboard setting is needed. A
+refund that staff settled as absent is followed for as long, in case the provider
+has it after all.
 
 A returned refund reverses the ledger credit through the existing
 [failure accounting](payments-refund-failure.md). Booking records it once in the
@@ -96,7 +97,8 @@ to the internal recipient in the same transaction. A send without a clear answer
 repeated, so staff can receive that email twice. The cancellation stays complete
 and the dates stay released. Paying the guest another way is up to the operator.
 
-A service composed without `refundReview: true` queues no review; one that sets it
+A service composed without `refundReview: true` queues no review and tells nobody
+about a failed refund; only the financial proof then shows it. One that sets it
 must register `createBookingRefundReviewHandlerRegistry` in its worker. The Booking
 contribution does both when hosted payment collection is composed. Cancellations
 completed before the upgrade are not reviewed.

@@ -129,8 +129,9 @@ describe('payment cancellation completion contract', () => {
       { failedRefundMinor: 750.5 },
       { failedRefundMinor: '750' },
       { failedRefundMinor: undefined, attestedAbsentMinor: 750 },
-      // More than was ever paid: part of it is counted twice.
-      { failedRefundMinor: 2_501 }
+      // More than the policy returns: part of it is counted twice.
+      { failedRefundMinor: 751 },
+      { refundedMinor: 1_750, failedRefundMinor: 750 }
     ])
       expect(unpaid(fields)).toBeNull();
   });

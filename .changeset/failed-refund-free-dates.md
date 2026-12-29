@@ -22,7 +22,7 @@ For sites with their own adapters: the proof of
 `refund-failed` is no longer one of its error codes. In the cancellation status,
 `refund-failed` now means that the cancellation is complete; before that,
 `delivery` describes the job and `failedRefund` states the amount. Until the
-cancellation is complete, Booking calls `reviewRefunds` with `recordedOnly`, and
-the provider then answers from the ledger alone.
+cancellation is complete, Booking calls `reviewRefunds` with `leaveEnded`, and
+the provider then reports ended refunds from the ledger without a new lookup.
 
 Migration: None.

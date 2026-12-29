@@ -55,7 +55,7 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
       'Please agree another way to pay the guest, such as a bank transfer. The website will not try this refund again.',
     released: 'The cancellation is complete and the dates are released.',
     reserved:
-      'The cancellation is not complete yet. The dates remain reserved until its other refunds have finished.',
+      'The cancellation is not complete yet and the dates remain reserved. The reservations screen of the website shows what it is waiting for.',
     unconfirmedSubject: 'Refund not confirmed',
     unconfirmedIntro:
       'The payment provider has not confirmed the refund for a cancelled booking for more than a day. The guest may not have received it.',
@@ -89,7 +89,7 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
       'Prosimy uzgodnić z gościem inny sposób wypłaty, na przykład przelew. Strona nie ponowi tego zwrotu.',
     released: 'Anulowanie jest zakończone, a termin zwolniony.',
     reserved:
-      'Anulowanie nie jest jeszcze zakończone. Termin pozostaje zajęty do czasu zakończenia pozostałych zwrotów.',
+      'Anulowanie nie jest jeszcze zakończone i termin pozostaje zajęty. Na co czeka, pokazuje ekran rezerwacji w witrynie.',
     unconfirmedSubject: 'Zwrot niepotwierdzony',
     unconfirmedIntro:
       'Od ponad doby operator płatności nie potwierdził zwrotu za anulowaną rezerwację. Gość mógł go nie otrzymać.',
@@ -124,7 +124,7 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
     released:
       'Die Stornierung ist abgeschlossen und die Termine sind freigegeben.',
     reserved:
-      'Die Stornierung ist noch nicht abgeschlossen. Die Termine bleiben reserviert, bis ihre übrigen Rückerstattungen beendet sind.',
+      'Die Stornierung ist noch nicht abgeschlossen und die Termine bleiben reserviert. Worauf sie wartet, zeigt die Reservierungsübersicht der Website.',
     unconfirmedSubject: 'Rückerstattung nicht bestätigt',
     unconfirmedIntro:
       'Der Zahlungsanbieter hat die Rückerstattung für eine stornierte Buchung seit mehr als einem Tag nicht bestätigt. Möglicherweise hat der Gast sie nicht erhalten.',

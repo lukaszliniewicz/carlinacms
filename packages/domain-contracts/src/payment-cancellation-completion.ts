@@ -133,14 +133,14 @@ export interface PaymentCancellationCompletionContract {
    * what changed. A bank can return a refund weeks after it was reported as
    * paid. A provider without this method is not watched after completion.
    *
-   * Pass `recordedOnly` until the owner has completed the cancellation too.
-   * The answer is then what the ledger has recorded, and no provider is asked:
-   * the completion relies on that record, and an owner that was interrupted
-   * after the completion has to be able to repeat it.
+   * Pass `leaveEnded` until the owner has completed the cancellation too. A
+   * refund that has ended is then reported as the ledger has it, without a new
+   * lookup: the completion relies on that record, and an owner that was
+   * interrupted after the completion has to be able to repeat it.
    */
   reviewRefunds?(
     request: PaymentCollectionStopRequest,
-    options?: { readonly recordedOnly?: boolean }
+    options?: { readonly leaveEnded?: boolean }
   ): Promise<PaymentCancellationRefundReviewResult>;
 }
 
@@ -395,6 +395,8 @@ export function normalizePaymentCancellationCompletionProof(
     );
     if (
       !echo ||
+      // Nothing is refunded beyond the policy to make up for an unpaid part.
+      (unpaidKeys.length > 0 && accountedMinor !== input.policyRefundMinor) ||
       JSON.stringify(echo) !== JSON.stringify(request) ||
       amountTotal === null ||
       BigInt(input.settledMinor) > amountTotal ||

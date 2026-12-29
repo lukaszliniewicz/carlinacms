@@ -214,7 +214,7 @@ describe('Payments cancellation completion port', () => {
         refundExecution: { executeRefund }
       });
       return {
-        review: (options?: { readonly recordedOnly?: boolean }) =>
+        review: (options?: { readonly leaveEnded?: boolean }) =>
           provider.reviewRefunds!(stop, options),
         executeRefund
       };
@@ -403,7 +403,7 @@ describe('Payments cancellation completion port', () => {
       expect(result.ok && result.paidAt).toEqual(expect.any(String));
     });
 
-    it('reports what is recorded, and asks nobody, until the owner is done', async () => {
+    it('asks only about open refunds until the owner is done', async () => {
       const { review, executeRefund } = reviewing([
         refundRow('refund-1', {
           state: 'failed',
@@ -413,7 +413,8 @@ describe('Payments cancellation completion port', () => {
         refundRow('refund-3'),
         refundRow('refund-4', { state: 'cancelled' })
       ]);
-      await expect(review({ recordedOnly: true })).resolves.toEqual({
+      executeRefund.mockResolvedValue({ ok: false, code: 'pending' });
+      await expect(review({ leaveEnded: true })).resolves.toEqual({
         ok: true,
         pending: true,
         paidAt: paidAt.toISOString(),
@@ -422,7 +423,9 @@ describe('Payments cancellation completion port', () => {
         acceptedRefunds: [accepted('refund-2'), accepted('refund-3')],
         attestedAbsentAt: paidAt.toISOString()
       });
-      expect(executeRefund).not.toHaveBeenCalled();
+      expect(executeRefund).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ refundId: 'refund-2' })
+      );
     });
 
     it('remembers that a refund found earlier had been given up', async () => {

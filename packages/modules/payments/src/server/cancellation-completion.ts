@@ -161,7 +161,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
     },
     async reviewRefunds(
       input: PaymentCollectionStopRequest,
-      { recordedOnly = false } = {}
+      { leaveEnded = false } = {}
     ): Promise<PaymentCancellationRefundReviewResult> {
       const request = normalizePaymentCollectionStopRequest(input);
       if (!request) return reviewFailure('invalid-input');
@@ -206,26 +206,19 @@ export function createPaymentsCancellationCompletionProvider(options: {
         for (const refund of own) {
           const settled = refund.state === 'succeeded';
           const attested = isAttestedAbsentRefund(refund);
-          const recorded = settled
-            ? ({ ok: true } as const)
-            : ({
-                ok: false,
-                code: attested
-                  ? 'absent'
-                  : isUnpaidRefund(refund)
-                    ? 'failed'
-                    : 'pending'
-              } as const);
+          const unpaid = isUnpaidRefund(refund);
           const execution =
-            recordedOnly || (isUnpaidRefund(refund) && !attested)
-              ? recorded
-              : await refundExecution
-                  ?.executeRefund({
-                    refundId: refund.id,
-                    settlementId: refund.settlementId,
-                    correlationId: request.correlationId
-                  })
-                  .catch(() => undefined);
+            settled && leaveEnded
+              ? ({ ok: true } as const)
+              : unpaid && (leaveEnded || !attested)
+                ? ({ ok: false, code: attested ? 'absent' : 'failed' } as const)
+                : await refundExecution
+                    ?.executeRefund({
+                      refundId: refund.id,
+                      settlementId: refund.settlementId,
+                      correlationId: request.correlationId
+                    })
+                    .catch(() => undefined);
           // It stays failed until the provider says that it has it after all.
           if (attested && !execution?.ok && execution?.code !== 'pending') {
             failedRefunds.push(described(refund));

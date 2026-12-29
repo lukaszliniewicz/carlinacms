@@ -64,6 +64,9 @@ const REVIEW_RETENTION_MS = 120 * DAY_MS;
 
 type Transaction = Parameters<Parameters<BookingDatabase['transaction']>[0]>[0];
 
+export const bookingRefundReviewKey = (cancellationId: string) =>
+  `booking:refund-review:${cancellationId}`;
+
 /** Queue the check that keeps asking whether a cancellation's refunds arrived. */
 export async function enqueueBookingRefundReview(
   tx: Transaction,
@@ -76,7 +79,7 @@ export async function enqueueBookingRefundReview(
     {
       owner: BOOKING_CANCELLATION_OWNER,
       topic: BOOKING_REFUND_REVIEW_TOPIC,
-      deduplicationKey: `booking:refund-review:${row.id}`,
+      deduplicationKey: bookingRefundReviewKey(row.id),
       payload: { contractVersion: REVIEW_CONTRACT, cancellationId: row.id },
       payloadClassification: 'internal',
       correlationId: row.correlationId,
@@ -301,7 +304,7 @@ export function createBookingRefundReviewHandlerRegistry(
       const row = await readRequest(cancellationId);
       const result = await cancellationCompletion.reviewRefunds?.(
         stopRequest(row),
-        { recordedOnly: row.state !== 'completed' }
+        { leaveEnded: row.state !== 'completed' }
       );
       if (!result?.ok) throw new DurableWorkHandlerError('handler_failed');
       const accepted = result.acceptedRefunds ?? [];
@@ -316,9 +319,9 @@ export function createBookingRefundReviewHandlerRegistry(
       );
       const age = Date.now() - (since || +row.updatedAt);
       const watching =
-        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS) ||
-        // Nobody has asked about this one yet: the cancellation comes first.
-        (row.state !== 'completed' && Boolean(result.attestedAbsentAt));
+        // Nobody asks about the ended ones yet: the cancellation comes first.
+        row.state !== 'completed' ||
+        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS);
       if (result.pending || watching)
         return new DurableWorkDeferral(
           Math.min(Math.max(age, BOOKING_REFUND_REVIEW_FIRST_DELAY_MS), DAY_MS)

@@ -1211,7 +1211,7 @@ export async function verifyLostBookingRefunds(world: {
     for (const { id } of rest)
       assert.match(
         (await emailOf(`booking:refund-failure:${id}`)).text,
-        /dates remain reserved until its other refunds/u
+        /the dates remain reserved/u
       );
 
     await settleTogether(guest, first.id);
@@ -1442,7 +1442,7 @@ export async function verifyLostBookingRefunds(world: {
     const review = `booking:refund-review:${cancellationId}`;
     assert.ok((await carriesOn(review)) instanceof DurableWorkDeferral);
     const waiting = await emailOf(`booking:refund-failure:${refused.id}`);
-    assert.match(waiting.text, /reserved until its other refunds/u);
+    assert.match(waiting.text, /the dates remain reserved/u);
     const open = await statusOf(guest);
     assert.equal(open?.delivery, 'refund-pending');
     assert.equal(open.failedRefund?.amountMinor, refused.amountMinor);
@@ -1460,7 +1460,8 @@ export async function verifyLostBookingRefunds(world: {
     assert.equal(proof?.refundedMinor, slow.amountMinor);
     assert.equal(proof?.failedRefundMinor, refused.amountMinor);
 
-    await work(review);
+    // The review waited for its next turn; the completion makes it due.
+    await carriesOn(review);
     assert.equal(await returned(guest), 0);
     assert.equal((await statusOf(guest))?.failedRefund?.amountMinor, 25_000);
     const later = await emailOf(`booking:refund-failure:${slow.id}`);
