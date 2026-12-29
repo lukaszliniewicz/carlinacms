@@ -137,7 +137,7 @@ async function clean(): Promise<void> {
     DROP TRIGGER IF EXISTS crm_booking_retention_order;
     DROP TABLE IF EXISTS booking_public_reservation_resume_flows;
     DROP TABLE IF EXISTS booking_scheduled_mail_dispatches;
-    DROP TABLE IF EXISTS booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases;
+    DROP TABLE IF EXISTS booking_reservation_adjustments, booking_cancellation_requests; DROP TABLE IF EXISTS booking_payment_reconciliation_cases;
     DROP TABLE IF EXISTS booking_payment_settlement_receipts;
     DROP TABLE IF EXISTS booking_payment_schedule_items;
     DROP TABLE IF EXISTS booking_payment_schedules;

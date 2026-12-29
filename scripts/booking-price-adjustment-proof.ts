@@ -138,12 +138,18 @@ export async function verifyBookingPriceAdjustments(options: {
         currency: refund.currency,
         correlationId: input.correlationId
       };
+      const completed = {
+        evidenceHash: digest(`paid:${refund.id}`),
+        requestId: `price-proof-paid:${refund.id}`
+      };
       if (bank === 'refuses') {
         accepted(
           await refusal.failRefund({
             ...evidence,
             outcome: 'failed',
             evidenceHash: digest(`refused:${refund.id}`),
+            completionRequestId: completed.requestId,
+            completionEvidenceHash: completed.evidenceHash,
             requestId: `price-proof-refused:${refund.id}`
           }),
           'refund failure'
@@ -153,8 +159,7 @@ export async function verifyBookingPriceAdjustments(options: {
       accepted(
         await completion.completeRefund({
           ...evidence,
-          evidenceHash: digest(`paid:${refund.id}`),
-          requestId: `price-proof-paid:${refund.id}`
+          ...completed
         }),
         'refund completion'
       );
@@ -419,6 +424,7 @@ export async function verifyBookingPriceAdjustments(options: {
     return {
       reservationId,
       balanceId: balance.id,
+      scheduleId: balance.scheduleId,
       async price() {
         return accepted(await prices.read(reservationId), 'price').data;
       },
@@ -698,11 +704,7 @@ export async function verifyBookingPriceAdjustments(options: {
           paymentsSettlements.obligationId
         )
       )
-      .innerJoin(
-        bookingReservations,
-        eq(bookingReservations.id, guest.reservationId)
-      )
-      .where(eq(bookingPaymentScheduleItems.id, guest.balanceId));
+      .where(eq(bookingPaymentScheduleItems.scheduleId, guest.scheduleId));
     assert.ok(refunded.every((row) => row.state === 'succeeded'));
     assert.equal(
       refunded.reduce((total, row) => total + row.amountMinor, 0),
