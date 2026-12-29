@@ -54,15 +54,6 @@ const communication = {
   retentionDays: 30
 } as const;
 
-const proofRequest = (bindings: RequestRow['bindings']) => ({
-  cancellationId,
-  bindings,
-  correlationId: 'booking:test',
-  refundBasisPoints: 10_000,
-  policyHash: 'c'.repeat(64),
-  evaluatedAt: completedAt.toISOString()
-});
-
 function requestRow(open: boolean): RequestRow {
   const bindings = [
     {
@@ -83,9 +74,17 @@ function requestRow(open: boolean): RequestRow {
     scheduleSnapshotHash: 'b'.repeat(64)
   };
   const at = completedAt.toISOString();
+  const proofRequest = {
+    cancellationId,
+    bindings,
+    correlationId: 'booking:test',
+    refundBasisPoints: 10_000,
+    policyHash: 'c'.repeat(64),
+    evaluatedAt: at
+  };
   const proof = normalizePaymentCancellationCompletionProof(
     {
-      ...proofRequest(bindings),
+      ...proofRequest,
       proofVersion: 'payment-cancellation-completion-v1',
       collectionResolvedAt: at,
       completedAt: at,
@@ -94,7 +93,7 @@ function requestRow(open: boolean): RequestRow {
       policyRefundMinor: 20_000,
       refundsHash: 'd'.repeat(64)
     },
-    proofRequest(bindings)
+    proofRequest
   );
   if (!proof) throw new Error('Invalid test completion proof');
   return {
