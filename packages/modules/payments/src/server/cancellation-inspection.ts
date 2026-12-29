@@ -190,11 +190,13 @@ export function createPaymentsCancellationInspectionProvider(options: {
               let unresolvedAttemptCount = 0;
               const attemptIds = new Set<string>();
               for (const attempt of attempts) {
+                const closed =
+                  attempt.state === 'failed' || attempt.state === 'cancelled';
                 if (
                   !UUID.test(attempt.id) ||
                   attempt.obligationId !== row.id ||
                   !money(attempt.amountMinor, true) ||
-                  attempt.amountMinor > row.amountMinor ||
+                  (attempt.amountMinor > row.amountMinor && !closed) ||
                   attempt.currency !== row.currency ||
                   !version(attempt.lockVersion) ||
                   ![

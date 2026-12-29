@@ -9,6 +9,7 @@ import {
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
   paymentObligationProvisioningCapability,
+  paymentPriceAdjustmentCapability,
   paymentProviderAdapterCollection,
   paymentSettlementConsumerCapability,
   type PaymentAttemptResolutionContract,
@@ -50,6 +51,10 @@ const captured = vi.hoisted(() => ({
     attemptResolution: PaymentAttemptResolutionContract;
   }[],
   completion: [] as {
+    refundExecution?: PaymentRefundExecutionContract;
+  }[],
+  priceAdjustment: [] as {
+    systemActorId: string;
     refundExecution?: PaymentRefundExecutionContract;
   }[]
 }));
@@ -111,6 +116,27 @@ vi.mock(
       ) => {
         captured.completion.push(options);
         return actual.createPaymentsCancellationCompletionProvider(options);
+      }
+    };
+  }
+);
+
+vi.mock(
+  '../../packages/modules/payments/src/server/price-adjustment',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../packages/modules/payments/src/server/price-adjustment')
+      >();
+    return {
+      ...actual,
+      createPaymentsPriceAdjustmentProvider: (
+        options: Parameters<
+          typeof actual.createPaymentsPriceAdjustmentProvider
+        >[0]
+      ) => {
+        captured.priceAdjustment.push(options);
+        return actual.createPaymentsPriceAdjustmentProvider(options);
       }
     };
   }
@@ -230,6 +256,7 @@ describe('Payments contribution', () => {
       paymentCollectionResolutionCapability,
       paymentCancellationCompletionCapability,
       paymentCancellationInspectionCapability,
+      paymentPriceAdjustmentCapability,
       paymentsProviderBridgeCapability
     ]);
     expect(contribution.adds).toEqual([
@@ -307,6 +334,12 @@ describe('Payments contribution', () => {
     expect(
       captured.completion[captured.completion.length - 1].refundExecution
     ).toBe(router.refundExecution);
+    expect(
+      captured.priceAdjustment[captured.priceAdjustment.length - 1]
+    ).toMatchObject({
+      systemActorId: 'booking-price-adjustment',
+      refundExecution: router.refundExecution
+    });
 
     await expect(
       router.attemptResolution.resolveAttempt(request)

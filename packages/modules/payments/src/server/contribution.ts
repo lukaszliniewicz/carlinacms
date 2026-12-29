@@ -6,6 +6,7 @@ import {
   paymentCollectionResolutionCapability,
   paymentCollectionStopCapability,
   paymentObligationProvisioningCapability,
+  paymentPriceAdjustmentCapability,
   paymentProviderAdapterCollection,
   paymentSettlementConsumerCapability
 } from '@carlinacms/domain-contracts';
@@ -36,6 +37,7 @@ import {
 import { createPaymentsObligationProvisioningProvider } from './obligation-provisioning';
 import { createPaymentsOperationRegistrations } from './operations';
 import { registerPaymentsMcpOperations, type PaymentsMcpOptions } from './mcp';
+import { createPaymentsPriceAdjustmentProvider } from './price-adjustment';
 import { createPaymentsPrivacyParticipantRegistration } from './privacy-participant';
 import {
   createPaymentsProviderBridge,
@@ -52,6 +54,8 @@ export interface PaymentsContributionOptions {
   readonly provisioningSystemActorId?: string;
   /** Defaults to 'booking-cancellation'. */
   readonly cancellationSystemActorId?: string;
+  /** Defaults to 'booking-price-adjustment'. */
+  readonly priceAdjustmentSystemActorId?: string;
   /**
    * Options for the module's MCP tools, such as an installation's
    * `beforeInvoke` constraint, which its other administrative adapters apply
@@ -77,6 +81,8 @@ export function paymentsContribution(
 ): SiteContribution<undefined, PaymentsServices> {
   const cancellationSystemActorId =
     options?.cancellationSystemActorId ?? 'booking-cancellation';
+  const priceAdjustmentSystemActorId =
+    options?.priceAdjustmentSystemActorId ?? 'booking-price-adjustment';
   return defineContribution<undefined, PaymentsServices>({
     id: '@carlinacms/module-payments',
     moduleId: paymentsCmsModule.id,
@@ -86,6 +92,7 @@ export function paymentsContribution(
       paymentCollectionResolutionCapability,
       paymentCancellationCompletionCapability,
       paymentCancellationInspectionCapability,
+      paymentPriceAdjustmentCapability,
       paymentsProviderBridgeCapability
     ],
     adds: [
@@ -133,6 +140,11 @@ export function paymentsContribution(
         });
       const cancellationInspection =
         createPaymentsCancellationInspectionProvider({ database });
+      const priceAdjustment = createPaymentsPriceAdjustmentProvider({
+        database,
+        systemActorId: priceAdjustmentSystemActorId,
+        refundExecution: router.refundExecution
+      });
       const bridge = createPaymentsProviderBridge({ repository, service });
       return {
         services: Object.freeze({ repository, service }),
@@ -148,6 +160,7 @@ export function paymentsContribution(
             paymentCancellationInspectionCapability,
             cancellationInspection
           ),
+          provide(paymentPriceAdjustmentCapability, priceAdjustment),
           provide(paymentsProviderBridgeCapability, bridge)
         ],
         entries: [

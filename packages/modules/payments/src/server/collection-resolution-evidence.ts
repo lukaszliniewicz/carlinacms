@@ -185,9 +185,10 @@ export async function stoppedManifest(
     if (attempts.length + rows.length > MAX_ATTEMPTS)
       return { code: 'unavailable' as const };
     for (const row of rows) {
+      const closed = row.state === 'failed' || row.state === 'cancelled';
       if (
         !attemptRequest(row, request) ||
-        row.amountMinor > binding.amountMinor ||
+        (row.amountMinor > binding.amountMinor && !closed) ||
         row.currency !== binding.currency ||
         ![
           'created',
