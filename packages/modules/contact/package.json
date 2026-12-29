@@ -40,7 +40,7 @@
     "@carlinacms/agent": "workspace:0.18.0",
     "@carlinacms/core": "workspace:0.18.0",
     "@carlinacms/sveltekit": "workspace:0.18.0",
-    "@lucide/svelte": "1.94.0",
+    "@lucide/svelte": "1.96.0",
     "drizzle-orm": "0.45.4",
     "zod": "4.6.7"
   },
