@@ -95,7 +95,7 @@
   <span class="stay">
     <span class="sr-only">{t('arrival')} </span><time datetime={stay.arrival}>
       {day(stay.arrival)}
-    </time><span aria-hidden="true"> → </span><span class="sr-only">
+    </time><span aria-hidden="true">{' → '}</span><span class="sr-only">
       {t('departure')}
     </span><time datetime={stay.departure}>
       {day(stay.departure)}
@@ -347,7 +347,7 @@
         <BookingCancellationPanel {data} {form} />
       {:else if awaiting}
         <header class="detail-heading">
-          <span class="badge">{t('stateAwaiting')}</span>
+          <span class="badge waiting">{t('stateAwaiting')}</span>
           <h2 id="reservation-detail" tabindex="-1">
             {awaiting.resourceLabel}
           </h2>
@@ -382,7 +382,7 @@
           </div>
         </dl>
         <p class="timezone">{t('timezone')}: {awaiting.timezone}</p>
-        {@render guests(awaiting)}
+        {@render guests(party ?? awaiting)}
         <p class="scope-note">{t('awaitingNote')}</p>
         <BookingPricePanel {data} {form} />
       {:else}
@@ -480,7 +480,7 @@
     border-right: 1px solid var(--cms-admin-line);
     min-width: 0;
   }
-  .awaiting {
+  p.awaiting {
     border-bottom: 1px solid var(--cms-admin-line);
   }
   .list-heading {
@@ -596,6 +596,9 @@
     padding: 0.35rem 0.7rem;
     font-size: 0.8125rem;
     color: var(--cms-admin-success);
+  }
+  .badge.waiting {
+    color: var(--cms-admin-ink);
   }
   .detail-heading h2 {
     scroll-margin-top: 6rem;

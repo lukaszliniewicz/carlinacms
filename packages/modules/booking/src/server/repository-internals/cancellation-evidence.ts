@@ -15,6 +15,7 @@ import {
   rehydratePaymentScheduleEvidence
 } from './payment-schedule-evidence';
 import {
+  agreedBookingPrice,
   lockedBookingPriceAdjustments,
   unfinishedBookingPriceAdjustment
 } from './price-adjustment-evidence';
@@ -175,6 +176,7 @@ export async function readBookingCancellationEvidenceInTransaction(
     { agreedMinor: 0, failedMinor: 0 }
   );
   if (priceRefunds.agreedMinor > recordedSettledMinor) return null;
+  const party = agreedBookingPrice(adjustments) ?? quote;
   // Include the full evidence, not only lock versions, to detect header/row drift.
   const fingerprint = createHash('sha256')
     .update(
@@ -197,6 +199,7 @@ export async function readBookingCancellationEvidenceInTransaction(
      * out: it is neither refunded again nor kept for the site.
      */
     priceRefunds,
+    guestCount: party.adults + party.children,
     quote,
     request,
     fingerprint,

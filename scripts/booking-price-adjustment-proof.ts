@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { asc, eq, isNull } from 'drizzle-orm';
 import type {
   PaymentAttemptResolutionContract,
@@ -12,6 +13,7 @@ import type {
 } from '@carlinacms/module-booking/types';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import {
+  bookingCommunicationDispatches,
   bookingPaymentHolds,
   bookingPaymentScheduleItems,
   bookingReservationAdjustments,
@@ -570,6 +572,7 @@ export async function verifyBookingPriceAdjustments(options: {
   });
   const cancellation = createBookingCancellationService({
     database: bookingDatabase,
+    communication: mail,
     collectionStop: stop,
     collectionResolution,
     cancellationCompletion: createPaymentsCancellationCompletionProvider({
@@ -1024,6 +1027,12 @@ export async function verifyBookingPriceAdjustments(options: {
     );
     await (await collect(guest.balanceId)).settle();
     assert.equal(await cancelled({ ...guest, reservationId }), 32_500);
+    const emails = await bookingDatabase
+      .select({ text: bookingCommunicationDispatches.renderedText })
+      .from(bookingCommunicationDispatches)
+      .where(eq(bookingCommunicationDispatches.reservationId, reservationId));
+    assert.equal(emails.length, 4, 'confirmation and cancellation');
+    for (const { text } of emails) assert.match(text ?? '', /Guests: 4/u);
   }
 
   // The deposit alone covers a price lowered this far.
@@ -1086,6 +1095,45 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(after.totalMinor, 49_000);
     assert.equal(after.adjustments.length, 1);
     assert.equal((await guest.balance()).amount, 29_000);
+  }
+
+  // The deposit is recorded while a change is about to commit, so it has seen
+  // the booking as it was before the change and must look again.
+  {
+    const guest = await booked('behind');
+    const { deliver } = await (await collect(guest.depositId)).pay();
+    let delivery: ReturnType<typeof deliver> | undefined;
+    const overlapping = new Proxy(bookingDatabase, {
+      get(target, key, receiver) {
+        if (key !== 'transaction') return Reflect.get(target, key, receiver);
+        const transaction: BookingDatabase['transaction'] = (action, config) =>
+          target.transaction(async (tx) => {
+            const result = await action(tx);
+            if (!delivery) {
+              delivery = deliver();
+              // It answers only after this commits.
+              await Promise.race([delivery, setTimeout(500)]);
+            }
+            return result;
+          }, config);
+        return transaction;
+      }
+    });
+    accepted(
+      await guest.adjust(
+        { kind: 'discount', amountMinor: 1_000 },
+        createBookingPriceAdjustmentService({
+          database: overlapping,
+          payments
+        })
+      ),
+      'change ahead of the deposit'
+    );
+    assert.equal((await delivery)?.ok, true);
+    await guest.confirmed();
+    const after = await guest.price();
+    assert.equal(after.totalMinor, 49_000);
+    assert.equal(after.adjustments[0]?.state, 'applied');
   }
 
   // Not paid in time: nothing can change any more, and nothing is lost.

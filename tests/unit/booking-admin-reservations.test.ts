@@ -76,7 +76,10 @@ function registry(rows: unknown[] = [row]) {
 }
 
 describe('a booking that waits for its first payment', () => {
-  const load = (reply: unknown, query = '?intakeId=intake-waiting') => {
+  const load = (
+    reply: ReturnType<typeof ok>,
+    query = '?intakeId=intake-waiting'
+  ) => {
     const operations = registry();
     const { getMockImplementation } = operations.invoke;
     const other = getMockImplementation()!;
@@ -108,11 +111,15 @@ describe('a booking that waits for its first payment', () => {
 
   it('says when it was not paid in time or does not exist', async () => {
     const gone = '?intakeId=intake-late';
+    expect(
+      await load(ok({ reservationId: null, blockedBy: 'expired' }), gone)
+    ).toMatchObject({ error: 'expired' });
+    // Beyond the bookings the list holds, or paid for a moment ago.
     expect(await load(ok({ reservationId: null }), gone)).toMatchObject({
-      error: 'expired'
+      error: 'unavailable'
     });
     expect(
-      await load({ ok: false, status: 404, code: 'not-found' }, gone)
+      await load({ ok: false, status: 404, code: 'not-found' } as never, gone)
     ).toMatchObject({ error: 'not-found' });
     expect(
       await load(ok({}), `?intakeId=a&reservationId=${row.id}`)

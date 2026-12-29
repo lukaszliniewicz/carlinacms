@@ -129,7 +129,11 @@ export async function loadAdminBookingReservations(
         );
         return selectedAwaiting
           ? { ...page, selectedAwaiting, currentPrice: read.data }
-          : { ...page, error: page.awaiting ? 'expired' : 'unavailable' };
+          : {
+              ...page,
+              error:
+                read.data.blockedBy === 'expired' ? 'expired' : 'unavailable'
+            };
       }
       // Paid in the meantime, so there is a reservation to show.
       selectedId = read.data.reservationId;

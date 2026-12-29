@@ -3150,7 +3150,9 @@ export function createBookingPaymentRepository(
       } catch {
         return { kind: 'conflict' };
       }
-      return database.transaction(async (tx) => {
+      const consume = async (
+        tx: Tx
+      ): Promise<BookingPaymentSettlementRepositoryOutcome> => {
         // These are deliberately unlocked identity probes. They let a retry
         // with a changed obligation or idempotency key discover an existing
         // settlement receipt before an unrelated aggregate lookup can turn a
@@ -3920,7 +3922,10 @@ export function createBookingPaymentRepository(
           }
         );
         return { kind: 'recorded' };
-      });
+      };
+      // It can wait behind a change to the same booking and then finds rows
+      // newer than its first reads, which MariaDB refuses.
+      return retryBookingTransaction(() => database.transaction(consume));
     },
     async materializeExpiredPaymentHolds(limit: number) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500)

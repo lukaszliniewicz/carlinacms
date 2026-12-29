@@ -107,6 +107,13 @@ function lockedAdjustments(tx: BookingPriceTransaction, booking: SQL) {
     .for('update');
 }
 
+/** The change that holds the present price and party, if there was one. */
+export function agreedBookingPrice(
+  rows: readonly BookingPriceAdjustmentRow[]
+): BookingPriceAdjustmentRow | undefined {
+  return rows.filter((row) => row.state === 'applied').at(-1);
+}
+
 export function lockedBookingPriceAdjustments(
   tx: BookingPriceTransaction,
   reservationId: string
@@ -135,7 +142,7 @@ export async function adoptBookingPriceAdjustments(
     .update(bookingReservationAdjustments)
     .set({ reservationId })
     .where(eq(bookingReservationAdjustments.intakeId, intakeId));
-  return rows.filter((row) => row.state === 'applied').at(-1);
+  return agreedBookingPrice(rows);
 }
 
 async function lockedQuote(

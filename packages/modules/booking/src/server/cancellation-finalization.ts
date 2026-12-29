@@ -347,7 +347,7 @@ export async function finalizeBookingCancellation(
           arrival: fresh.evidence.reservation.arrival,
           departure: fresh.evidence.reservation.departure,
           resourceName: fresh.evidence.quote.snapshot.resource.label,
-          guestCount: fresh.evidence.quote.snapshot.evaluation.request.guests,
+          guestCount: fresh.evidence.guestCount,
           now,
           dispatchIds: [randomUUID(), randomUUID()],
           configuration: communication
