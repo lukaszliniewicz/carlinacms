@@ -60,9 +60,13 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 export const BOOKING_REFUND_REVIEW_FIRST_DELAY_MS = 10 * MINUTE_MS;
 /** Banks can return a refund for up to 30 days; the extra day covers the last check. */
 export const BOOKING_REFUND_REVIEW_WINDOW_MS = 31 * DAY_MS;
-const REVIEW_RETENTION_MS = 120 * DAY_MS;
+/** The cancellation's own job can be retried for a year; its refunds follow. */
+const REVIEW_RETENTION_MS = 365 * DAY_MS + 2 * BOOKING_REFUND_REVIEW_WINDOW_MS;
 
 type Transaction = Parameters<Parameters<BookingDatabase['transaction']>[0]>[0];
+
+export const bookingRefundReviewKey = (cancellationId: string) =>
+  `booking:refund-review:${cancellationId}`;
 
 /** Queue the check that keeps asking whether a cancellation's refunds arrived. */
 export async function enqueueBookingRefundReview(
@@ -76,7 +80,7 @@ export async function enqueueBookingRefundReview(
     {
       owner: BOOKING_CANCELLATION_OWNER,
       topic: BOOKING_REFUND_REVIEW_TOPIC,
-      deduplicationKey: `booking:refund-review:${row.id}`,
+      deduplicationKey: bookingRefundReviewKey(row.id),
       payload: { contractVersion: REVIEW_CONTRACT, cancellationId: row.id },
       payloadClassification: 'internal',
       correlationId: row.correlationId,
@@ -301,12 +305,19 @@ export function createBookingRefundReviewHandlerRegistry(
       const row = await readRequest(cancellationId);
       const result = await cancellationCompletion.reviewRefunds?.(
         stopRequest(row),
-        { leaveAttested: row.state !== 'completed' }
+        { leaveEnded: row.state !== 'completed' }
       );
       if (!result?.ok) throw new DurableWorkHandlerError('handler_failed');
       const accepted = result.acceptedRefunds ?? [];
       if (result.failedRefunds.length > 0 || accepted.length > 0)
         await recordOutcomes(row, result.failedRefunds, accepted);
+      // The completion cannot wake a review that is running, and this one left
+      // the ended refunds alone. Look again at once.
+      if (
+        row.state !== 'completed' &&
+        (await readRequest(row.id)).state === 'completed'
+      )
+        return new DurableWorkDeferral(1);
       // A bank can still return a paid refund, and the provider can still turn
       // out to have one that a person attested absent.
       const since = Math.max(
@@ -316,9 +327,9 @@ export function createBookingRefundReviewHandlerRegistry(
       );
       const age = Date.now() - (since || +row.updatedAt);
       const watching =
-        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS) ||
-        // Nobody has asked about this one yet: the cancellation comes first.
-        (row.state !== 'completed' && Boolean(result.attestedAbsentAt));
+        // Nobody asks about the ended ones yet: the cancellation comes first.
+        row.state !== 'completed' ||
+        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS);
       if (result.pending || watching)
         return new DurableWorkDeferral(
           Math.min(Math.max(age, BOOKING_REFUND_REVIEW_FIRST_DELAY_MS), DAY_MS)

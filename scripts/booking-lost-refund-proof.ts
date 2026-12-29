@@ -17,7 +17,10 @@ import type {
   BookingReservationPrice
 } from '@carlinacms/module-booking/types';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
-import { bookingPaymentScheduleItems } from '@carlinacms/module-booking/server/db-schema';
+import {
+  bookingCancellationRequests,
+  bookingPaymentScheduleItems
+} from '@carlinacms/module-booking/server/db-schema';
 import { createBookingCancellationHandlerRegistry } from '@carlinacms/module-booking/server/cancellation-delivery';
 import {
   BOOKING_REFUND_FAILED_ACTION,
@@ -54,6 +57,7 @@ import {
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
   DurableWorkDeferral,
+  requeueDurableWorkInTransaction,
   type DurableOutboxJob
 } from '@carlinacms/sveltekit/server/durable-work';
 
@@ -73,7 +77,7 @@ function accepted<T extends { readonly ok: boolean }>(
 const reasonOf = (value: object) =>
   'reason' in value ? value.reason : undefined;
 
-/** A Stripe account that can lose a refund on the way, or hold it back. */
+/** A Stripe account that can lose a refund on the way, or have it refused. */
 function stripeAccount(
   database: PaymentsDatabase,
   repository: ReturnType<typeof createPaymentsRepository>
@@ -81,6 +85,7 @@ function stripeAccount(
   const refunds: (Stripe.Refund & { arrived: boolean })[] = [];
   const requested = new Map<string, number>();
   let connection: 'works' | 'loses requests' = 'works';
+  let bank: 'pays' | 'takes its time' = 'pays';
   const refundId = (refund: Pick<Stripe.Refund, 'metadata'>) =>
     refund.metadata?.carlinacms_refund_id ?? '';
   const client: StripeCheckoutClient = {
@@ -143,7 +148,7 @@ function stripeAccount(
           currency: 'pln',
           payment_intent: params.payment_intent,
           metadata: params.metadata,
-          status: 'succeeded',
+          status: bank === 'pays' ? 'succeeded' : 'pending',
           arrived: connection === 'works'
         } as unknown as Stripe.Refund & { arrived: boolean };
         requested.set(
@@ -172,7 +177,16 @@ function stripeAccount(
         connection = 'works';
       }
     },
-    /** The refund turns up at Stripe after all. */
+    /** Stripe accepts every refund asked for within `work`, and no more yet. */
+    async accepting<T>(work: () => Promise<T>): Promise<T> {
+      bank = 'takes its time';
+      try {
+        return await work();
+      } finally {
+        bank = 'pays';
+      }
+    },
+    /** The refund turns up at Stripe after all, or its bank has answered. */
     arrive(id: string, status = 'succeeded') {
       const refund = refunds.find((entry) => refundId(entry) === id);
       assert.ok(refund);
@@ -195,7 +209,8 @@ interface Stay {
 /**
  * Refunds that were lost on the way to Stripe, for a price change and for a
  * cancellation: staff can end one, never while Stripe has it, and one that
- * turns up later still counts. Only Stripe's API is simulated.
+ * turns up later still counts. A cancellation's refund that Stripe reports as
+ * failed ends by itself. Only Stripe's API is simulated.
  */
 export async function verifyLostBookingRefunds(world: {
   readonly bookingDatabase: BookingDatabase;
@@ -609,11 +624,11 @@ export async function verifyLostBookingRefunds(world: {
       throw new Error('The refunds were not lost.', { cause: failure });
     });
   /**
-   * A stay whose cancellation returns money from both of its payments. The
-   * ledger takes them in the order of their obligations' IDs, and only the smaller one
-   * leaves something for the other.
+   * A stay whose cancellation returns money from one or both of its payments.
+   * The ledger takes them in the order of their obligations' IDs, and only the
+   * smaller one leaves something for the other.
    */
-  async function splitStay(label: string) {
+  async function splitStay(label: string, payments: 1 | 2 = 2) {
     for (let attempt = 1; attempt <= 20; attempt += 1) {
       const guest = await paidEarlier(`${label}-${attempt}`);
       const [first] = await paymentsDatabase
@@ -629,9 +644,9 @@ export async function verifyLostBookingRefunds(world: {
         .where(eq(bookingPaymentScheduleItems.scheduleId, guest.scheduleId))
         .orderBy(paymentsSettlements.obligationId)
         .limit(1);
-      if (first!.amountMinor < 25_000) return guest;
+      if (first!.amountMinor < 25_000 === (payments === 2)) return guest;
     }
-    throw new Error('No stay with a split return.');
+    throw new Error(`No stay that returns ${payments} payments.`);
   }
   /** A cancellation whose refunds never reached Stripe, two days ago. */
   async function lostCancellation(label: string, lose = loseAll) {
@@ -1327,7 +1342,167 @@ export async function verifyLostBookingRefunds(world: {
       assert.equal(stripe.requested(id), 1);
   }
 
+  /** A cancellation whose refunds Stripe has accepted and the bank has not. */
+  async function slowCancellation(label: string, payments: 1 | 2) {
+    const guest = await splitStay(label, payments);
+    const cancellationId = await request(guest);
+    const job = cancellationJob(cancellationId);
+    assert.ok(
+      (await stripe.accepting(() => work(job))) instanceof DurableWorkDeferral
+    );
+    const refunds = await refundsOf(guest);
+    assert.equal(refunds.length, payments);
+    assert.equal(await reservationState(guest), 'confirmed');
+    return { guest, cancellationId, job, refunds };
+  }
+  const financialProof = async (cancellationId: string) =>
+    (
+      await bookingDatabase
+        .select({ proof: bookingCancellationRequests.financialProof })
+        .from(bookingCancellationRequests)
+        .where(eq(bookingCancellationRequests.id, cancellationId))
+    )[0]?.proof as Record<string, unknown> | undefined;
+  const completions = (cancellationId: string) =>
+    countOf('booking.reservation.cancellation.complete', cancellationId);
+
+  // A cancellation whose only refund failed at Stripe while the site still gave
+  // up on that: its job is dead. Retried, two workers at once release the dates
+  // without another refund, and staff hear that they have to pay the guest.
+  {
+    const { cancellationId, guest, job, refunds } = await slowCancellation(
+      'failed-refund',
+      1
+    );
+    const [refund] = refunds;
+    assert.ok(refund);
+    const [plan] = await paymentsDatabase
+      .select({ correlationId: paymentsTransitionAudits.correlationId })
+      .from(paymentsTransitionAudits)
+      .where(eq(paymentsTransitionAudits.requestId, refund.requestId));
+    stripe.arrive(refund.id, 'failed');
+    assert.deepEqual(
+      await refundExecution.executeRefund({
+        refundId: refund.id,
+        settlementId: refund.settlementId,
+        correlationId: plan!.correlationId
+      }),
+      { ok: false, code: 'failed' }
+    );
+    assert.equal(await stateOf(guest, refund.id), 'failed');
+    await giveUp(job);
+    assert.equal(
+      await bookingDatabase.transaction((tx) =>
+        requeueDurableWorkInTransaction(tx, {
+          owner: 'carlinacms.booking',
+          deduplicationKey: job
+        })
+      ),
+      'requeued'
+    );
+    await Promise.all([1, 2].map(() => work(job).catch(() => undefined)));
+    assert.equal(await work(job), undefined);
+    assert.equal(await reservationState(guest), 'cancelled');
+    assert.equal(await completions(cancellationId), 1);
+    const proof = await financialProof(cancellationId);
+    assert.equal(proof?.refundedMinor, 0);
+    assert.equal(proof?.failedRefundMinor, 25_000);
+    assert.equal(proof?.attestedAbsentMinor, undefined);
+    assert.equal(await returned(guest), 0);
+
+    const review = `booking:refund-review:${cancellationId}`;
+    assert.equal(await carriesOn(review), undefined, 'nothing left to follow');
+    const failed = await emailOf(`booking:refund-failure:${refund.id}`);
+    assert.match(failed.text, /the dates are released/u);
+    const status = await statusOf(guest);
+    assert.equal(status?.delivery, 'refund-failed');
+    assert.equal(status?.failedRefund?.amountMinor, 25_000);
+    assert.equal(
+      accepted(await desk.settle(ask(guest, refund.id), staff), 'settle').data
+        .state,
+      'failed'
+    );
+    assert.deepEqual(await attestations(refund.id), [], 'nothing to attest');
+    assert.equal(stripe.requested(refund.id), 1);
+  }
+
+  // One refund fails beside one that the bank has not finished. The dates wait
+  // for the second. The site then stops between the ledger's completion and
+  // Booking's, and the bank returns the second refund at that very moment.
+  {
+    const { cancellationId, guest, job, refunds } = await slowCancellation(
+      'failed-beside-pending',
+      2
+    );
+    const [refused, slow] = refunds;
+    assert.ok(refused && slow);
+    stripe.arrive(refused.id, 'failed');
+    assert.ok((await work(job)) instanceof DurableWorkDeferral);
+    assert.equal(await reservationState(guest), 'confirmed');
+    assert.equal(await stateOf(guest, slow.id), 'processing');
+    const review = `booking:refund-review:${cancellationId}`;
+    assert.ok((await carriesOn(review)) instanceof DurableWorkDeferral);
+    const waiting = await emailOf(`booking:refund-failure:${refused.id}`);
+    assert.match(waiting.text, /the dates remain reserved/u);
+    const open = await statusOf(guest);
+    assert.equal(open?.delivery, 'refund-pending');
+    assert.equal(open.failedRefund?.amountMinor, refused.amountMinor);
+
+    stripe.arrive(slow.id);
+    await completeInLedgerOnly(cancellationId);
+    stripe.arrive(slow.id, 'failed');
+    assert.ok((await work(review)) instanceof DurableWorkDeferral);
+    assert.equal(await stateOf(guest, slow.id), 'succeeded', 'not asked yet');
+    assert.equal(await reservationState(guest), 'confirmed');
+    assert.equal(await work(job), undefined);
+    assert.equal(await reservationState(guest), 'cancelled');
+    assert.equal(await completions(cancellationId), 1);
+    const proof = await financialProof(cancellationId);
+    assert.equal(proof?.refundedMinor, slow.amountMinor);
+    assert.equal(proof?.failedRefundMinor, refused.amountMinor);
+
+    // The review waited for its next turn; the completion makes it due.
+    await carriesOn(review);
+    assert.equal(await returned(guest), 0);
+    assert.equal((await statusOf(guest))?.failedRefund?.amountMinor, 25_000);
+    const later = await emailOf(`booking:refund-failure:${slow.id}`);
+    assert.match(later.text, /the dates are released/u);
+    assert.equal(
+      await countOf(BOOKING_REFUND_FAILED_ACTION, cancellationId),
+      2
+    );
+    for (const { id } of refunds) assert.equal(stripe.requested(id), 1);
+  }
+
+  // One refund was lost and given up, and the other one fails: the proof keeps
+  // the two apart, and neither counts as returned.
+  {
+    const { cancellationId, guest, job, refunds } = await lostCancellation(
+      'lost-and-failed',
+      async (first) => {
+        await stripe.losing(() => work(first).catch(() => undefined));
+      }
+    );
+    const lost = refunds.find(({ state }) => state === 'processing');
+    const other = refunds.find(({ state }) => state === 'requested');
+    assert.ok(lost && other);
+    accepted(await desk.settle(ask(guest, lost.id), staff), 'settle');
+    assert.ok(
+      (await stripe.accepting(() => work(job))) instanceof DurableWorkDeferral
+    );
+    stripe.arrive(other.id, 'failed');
+    assert.equal(await work(job), undefined);
+    assert.equal(await reservationState(guest), 'cancelled');
+    const proof = await financialProof(cancellationId);
+    assert.equal(proof?.refundedMinor, 0);
+    assert.equal(proof?.attestedAbsentMinor, lost.amountMinor);
+    assert.equal(proof?.failedRefundMinor, other.amountMinor);
+    for (const { id } of refunds) assert.equal(stripe.requested(id), 1);
+  }
+
   console.log(
     'Lost refunds: attestation, late arrival and concurrent staff passed for price changes and cancellations.'
+  );
+  console.log(
+    'Failed refunds: alone, beside a slow one, with two workers and after an interruption, cancellations completed.'
   );
 }

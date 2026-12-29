@@ -82,10 +82,8 @@
               progress.failedRefund.currency
             )
           })}
-          {#if progress.state !== 'completed'}
-            {t('cancellationRefundFailedReserved')}
-          {/if}
-        </p>{:else if progress.delivery !== 'completed'}<p>
+        </p>{/if}
+      {#if progress.state !== 'completed'}<p>
           {deliveryText(progress.delivery)}
         </p>{/if}
       <p class="timestamp">

@@ -108,9 +108,7 @@ export type BookingCancellationAdvanceResult =
       readonly ok: false;
       readonly code: 'refund-pending';
       readonly requestedAt: string;
-    }
-  /** The refund ended without reaching the guest. */
-  | { readonly ok: false; readonly code: 'refund-failed' };
+    };
 export const BOOKING_CANCELLATION_OWNER = 'carlinacms.booking';
 export const BOOKING_CANCELLATION_TOPIC =
   'reservation-cancellation-collection-stop';

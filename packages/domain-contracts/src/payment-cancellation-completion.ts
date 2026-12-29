@@ -37,6 +37,12 @@ interface CompletionProofFields {
    * when there is none.
    */
   readonly attestedAbsentMinor?: number;
+  /**
+   * The part of the policy refund that a provider ended without paying it.
+   * The provider holds that money again and staff return it another way.
+   * Absent when there is none.
+   */
+  readonly failedRefundMinor?: number;
 }
 export type PaymentCancellationCompletionProof = CompletionProofFields &
   (
@@ -54,9 +60,7 @@ export type PaymentCancellationCompletionErrorCode =
   | 'conflict'
   | 'unavailable'
   /** A provider accepted a refund and has not finished it; ask again later. */
-  | 'refund-pending'
-  /** A provider ended a refund without paying it; asking again cannot help. */
-  | 'refund-failed';
+  | 'refund-pending';
 
 export type PaymentCancellationCompletionResult =
   | { readonly ok: true; readonly proof: PaymentCancellationCompletionProof }
@@ -129,14 +133,14 @@ export interface PaymentCancellationCompletionContract {
    * what changed. A bank can return a refund weeks after it was reported as
    * paid. A provider without this method is not watched after completion.
    *
-   * Pass `leaveAttested` until the owner has completed the cancellation too.
-   * A refund that was attested absent then counts as failed without a new
-   * lookup: the completion relies on it, and an owner that was interrupted
-   * after the completion has to be able to repeat it.
+   * Pass `leaveEnded` until the owner has completed the cancellation too. A
+   * refund that has ended is then reported as the ledger has it, without a new
+   * lookup: the completion relies on that record, and an owner that was
+   * interrupted after the completion has to be able to repeat it.
    */
   reviewRefunds?(
     request: PaymentCollectionStopRequest,
-    options?: { readonly leaveAttested?: boolean }
+    options?: { readonly leaveEnded?: boolean }
   ): Promise<PaymentCancellationRefundReviewResult>;
 }
 
@@ -152,7 +156,8 @@ export type PaymentRefundExecutionResult =
   | {
       readonly ok: false;
       /**
-       * 'pending' and 'failed' are the provider's own verified answers.
+       * 'pending' and 'failed' are the provider's own verified answers, and
+       * the ledger has recorded a failure by the time it is reported.
        * 'no-provider' means that nothing composed here can make or check the
        * refund, as with money returned by a manual bank transfer. 'absent'
        * means that the refund was sent once before and that the provider,
@@ -194,6 +199,12 @@ const proofFields = Object.freeze([
   'refundedMinor',
   'policyRefundMinor',
   'refundsHash'
+] as const);
+
+/** Parts of the policy refund that no provider paid, stated when not zero. */
+const unpaidFields = Object.freeze([
+  'attestedAbsentMinor',
+  'failedRefundMinor'
 ] as const);
 
 const policyHashPattern = /^[0-9a-f]{64}$/u;
@@ -330,10 +341,10 @@ export function normalizePaymentCancellationCompletionProof(
       ...(retained ? retentionRequestKeys : requestKeys),
       ...proofFields
     ];
-    const input =
-      readExactRecord(value, keys) ??
-      readExactRecord(value, [...keys, 'attestedAbsentMinor']);
-    const attestedAbsentMinor = input?.attestedAbsentMinor;
+    const unpaidKeys = unpaidFields.filter((key) =>
+      Object.hasOwn(value as object, key)
+    );
+    const input = readExactRecord(value, [...keys, ...unpaidKeys]);
     if (
       !input ||
       !request ||
@@ -355,10 +366,9 @@ export function normalizePaymentCancellationCompletionProof(
       typeof input.policyRefundMinor !== 'number' ||
       !Number.isSafeInteger(input.policyRefundMinor) ||
       input.policyRefundMinor < 0 ||
-      (attestedAbsentMinor !== undefined &&
-        (typeof attestedAbsentMinor !== 'number' ||
-          !Number.isSafeInteger(attestedAbsentMinor) ||
-          attestedAbsentMinor < 1)) ||
+      unpaidKeys.some(
+        (key) => !Number.isSafeInteger(input[key]) || Number(input[key]) < 1
+      ) ||
       typeof input.refundsHash !== 'string' ||
       !refundsHashPattern.test(input.refundsHash)
     ) {
@@ -376,9 +386,17 @@ export function normalizePaymentCancellationCompletionProof(
       evaluatedAt: input.evaluatedAt
     });
     const amountTotal = bindingAmountTotal(request);
-    const accountedMinor = input.refundedMinor + (attestedAbsentMinor ?? 0);
+    const unpaid = Object.fromEntries(
+      unpaidKeys.map((key) => [key, input[key] as number])
+    );
+    const accountedMinor = Object.values(unpaid).reduce(
+      (total, amountMinor) => total + amountMinor,
+      input.refundedMinor
+    );
     if (
       !echo ||
+      // Nothing is refunded beyond the policy to make up for an unpaid part.
+      (unpaidKeys.length > 0 && accountedMinor !== input.policyRefundMinor) ||
       JSON.stringify(echo) !== JSON.stringify(request) ||
       amountTotal === null ||
       BigInt(input.settledMinor) > amountTotal ||
@@ -405,7 +423,7 @@ export function normalizePaymentCancellationCompletionProof(
       refundedMinor: input.refundedMinor,
       policyRefundMinor: input.policyRefundMinor,
       refundsHash: input.refundsHash,
-      ...(attestedAbsentMinor === undefined ? {} : { attestedAbsentMinor })
+      ...unpaid
     };
     return 'refundRule' in request
       ? Object.freeze({

@@ -96,6 +96,46 @@ describe('payment cancellation completion contract', () => {
     ).toBeNull();
   });
 
+  it('accounts for money that did not reach the guest', () => {
+    const expected = normalizeRequest(requestInput())!;
+    const unpaid = (fields: object) =>
+      normalizeProof(
+        { ...proofInput(), refundedMinor: 1_000, ...fields },
+        expected
+      );
+    expect(unpaid({ attestedAbsentMinor: 750 })).toMatchObject({
+      refundedMinor: 1_000,
+      attestedAbsentMinor: 750
+    });
+    expect(unpaid({ failedRefundMinor: 750 })).not.toHaveProperty(
+      'attestedAbsentMinor'
+    );
+    const both = unpaid({ failedRefundMinor: 250, attestedAbsentMinor: 500 });
+    expect(both).toMatchObject({
+      attestedAbsentMinor: 500,
+      failedRefundMinor: 250
+    });
+    // The hash that Booking keeps must not depend on the order it is given.
+    expect(JSON.stringify(both)).toBe(
+      JSON.stringify(
+        unpaid({ attestedAbsentMinor: 500, failedRefundMinor: 250 })
+      )
+    );
+    for (const fields of [
+      {},
+      { failedRefundMinor: 749 },
+      { failedRefundMinor: 0, attestedAbsentMinor: 750 },
+      { failedRefundMinor: -1, attestedAbsentMinor: 751 },
+      { failedRefundMinor: 750.5 },
+      { failedRefundMinor: '750' },
+      { failedRefundMinor: undefined, attestedAbsentMinor: 750 },
+      // More than the policy returns: part of it is counted twice.
+      { failedRefundMinor: 751 },
+      { refundedMinor: 1_750, failedRefundMinor: 750 }
+    ])
+      expect(unpaid(fields)).toBeNull();
+  });
+
   it.each([
     ['negative refund basis', { refundBasisPoints: -1 }],
     ['fractional refund basis', { refundBasisPoints: 1.5 }],

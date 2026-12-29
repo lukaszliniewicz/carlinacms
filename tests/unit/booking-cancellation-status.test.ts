@@ -202,18 +202,19 @@ describe('Booking cancellation status projection', () => {
     }
   });
 
-  it('reports a refund that did not arrive ahead of the job state', async () => {
-    const result = await createBookingCancellationStatusReader(
-      database(
-        [requestRow()],
-        [job({ status: 'dead' })],
-        [failure('one'), failure('two')]
-      )
-    )(reservationId);
-    expect(result.ok && result.value).toMatchObject({
-      delivery: 'refund-failed',
-      failedRefund: { amountMinor: 160, currency: 'EUR' }
-    });
+  it('reports a refund that did not arrive beside the job state', async () => {
+    for (const [outbox, delivery] of [
+      [job({ attempts: 1 }), 'retrying'],
+      [job({ status: 'dead' }), 'attention']
+    ] as const) {
+      const result = await createBookingCancellationStatusReader(
+        database([requestRow()], [outbox], [failure('one'), failure('two')])
+      )(reservationId);
+      expect(result.ok && result.value).toMatchObject({
+        delivery,
+        failedRefund: { amountMinor: 160, currency: 'EUR' }
+      });
+    }
   });
 
   it('drops a failed refund once the provider turned out to have it', async () => {
@@ -229,10 +230,7 @@ describe('Booking cancellation status projection', () => {
     // The bank can still refuse the refund that was found.
     expect(
       await read([failure('one'), found('one'), failure('one')])
-    ).toMatchObject({
-      delivery: 'refund-failed',
-      failedRefund: { amountMinor: 80 }
-    });
+    ).toMatchObject({ failedRefund: { amountMinor: 80 } });
   });
 
   it('reports missing or duplicate jobs as attention and completed requests without a job', async () => {

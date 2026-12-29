@@ -116,6 +116,63 @@ describe('Booking reservation administration SSR', () => {
   });
 });
 
+describe('cancellation progress SSR', () => {
+  const rendered = (
+    progress: NonNullable<
+      BookingAdminReservationPage['cancellation']
+    >['progress']
+  ) => {
+    const selected = {
+      id: 'reservation-1',
+      arrival: '2026-10-03',
+      departure: '2026-10-06',
+      confirmedAt: '2026-09-23T08:00:00.000Z',
+      state: progress?.completedAt
+        ? ('cancelled' as const)
+        : ('confirmed' as const),
+      version: 1
+    };
+    return render(BookingReservationsScreen, {
+      props: {
+        data: {
+          mutationRequestId: '0a37f58e-433e-4f94-933c-712088449a94',
+          reference: '',
+          items: [selected],
+          selected,
+          cancellation: { available: true, progress }
+        }
+      }
+    }).body.replaceAll('\u00a0', ' ');
+  };
+  const failedRefund = { amountMinor: 12_500, currency: 'PLN' };
+  const requestedAt = '2026-09-28T10:00:00.000Z';
+
+  it('says what a cancellation with a failed refund still waits for', () => {
+    const body = rendered({
+      state: 'collection-stopped',
+      delivery: 'refund-pending',
+      failedRefund,
+      requestedAt,
+      completedAt: null
+    });
+    expect(body).toContain('A refund of PLN 125.00 did not reach the guest');
+    expect(body).toContain('Waiting for the bank to finish the refund');
+  });
+
+  it('leaves only the payment to staff once the dates are free', () => {
+    const body = rendered({
+      state: 'completed',
+      delivery: 'refund-failed',
+      failedRefund,
+      requestedAt,
+      completedAt: requestedAt
+    });
+    expect(body).toContain('A refund of PLN 125.00 did not reach the guest');
+    expect(body).not.toContain('Dates remain reserved');
+    expect(body).not.toContain('refund-failed');
+  });
+});
+
 describe('unconfirmed refund SSR', () => {
   const selected = {
     id: '00000000-0000-4000-8000-000000000001',

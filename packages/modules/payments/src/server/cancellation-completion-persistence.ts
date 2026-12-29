@@ -166,18 +166,29 @@ async function validateOwnRows(
   }
   return true;
 }
-/** What this cancellation owes and a person attested was never sent. */
-const attestedAbsentMinor = (snapshot: Snapshot) =>
-  snapshot.ownRefunds
-    .filter(isAttestedAbsentRefund)
-    .reduce((total, row) => total + row.amountMinor, 0);
+/** A refund that has ended without reaching the guest. */
+export const isUnpaidRefund = (refund: Pick<Refund, 'state'>): boolean =>
+  refund.state === 'failed' || refund.state === 'cancelled';
+/**
+ * What this cancellation owes and did not return: the part that a person
+ * attested was never sent, and the part that a provider reported as failed.
+ */
+function unpaid(snapshot: Snapshot) {
+  let attestedAbsentMinor = 0;
+  let failedRefundMinor = 0;
+  for (const refund of snapshot.ownRefunds.filter(isUnpaidRefund))
+    if (isAttestedAbsentRefund(refund))
+      attestedAbsentMinor += refund.amountMinor;
+    else failedRefundMinor += refund.amountMinor;
+  return { attestedAbsentMinor, failedRefundMinor };
+}
 function completedProof(
   request: PaymentCancellationCompletionRequest,
   resolution: PaymentCollectionResolutionProof,
   snapshot: Snapshot,
   at: Date
 ): PaymentCancellationCompletionProof | null {
-  const absentMinor = attestedAbsentMinor(snapshot);
+  const { attestedAbsentMinor, failedRefundMinor } = unpaid(snapshot);
   return normalizePaymentCancellationCompletionProof(
     {
       ...request,
@@ -191,7 +202,8 @@ function completedProof(
       refundedMinor: snapshot.refunded,
       policyRefundMinor: snapshot.target,
       refundsHash: digest(snapshot.actual),
-      ...(absentMinor > 0 ? { attestedAbsentMinor: absentMinor } : {})
+      ...(attestedAbsentMinor > 0 ? { attestedAbsentMinor } : {}),
+      ...(failedRefundMinor > 0 ? { failedRefundMinor } : {})
     },
     request
   );
@@ -220,11 +232,13 @@ async function completed(
   if (receipts.length !== 0 && receipts.length !== request.bindings.length)
     return { code: 'conflict' };
   if (!write && receipts.length === 0) return null;
+  const { attestedAbsentMinor, failedRefundMinor } = unpaid(snapshot);
   if (
     snapshot.ownRefunds.some(
-      (row) => row.state !== 'succeeded' && !isAttestedAbsentRefund(row)
+      (row) => row.state !== 'succeeded' && !isUnpaidRefund(row)
     ) ||
-    snapshot.refunded + attestedAbsentMinor(snapshot) < snapshot.target
+    snapshot.refunded + attestedAbsentMinor + failedRefundMinor <
+      snapshot.target
   )
     return { code: 'conflict' };
   const hash = completeHash(request, resolution, plan, snapshot, actorId);

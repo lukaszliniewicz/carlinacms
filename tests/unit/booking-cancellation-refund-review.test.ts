@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransactionalMailDeliveryError } from '@carlinacms/core/mail-delivery';
-import type {
-  PaymentCancellationRefund,
-  PaymentCancellationRefundReviewResult
+import {
+  normalizePaymentCancellationCompletionProof,
+  type PaymentCancellationRefund,
+  type PaymentCancellationRefundReviewResult
 } from '@carlinacms/domain-contracts';
 import {
   auditEvents,
@@ -53,7 +54,7 @@ const communication = {
   retentionDays: 30
 } as const;
 
-function requestRow(completed = false): RequestRow {
+function requestRow(open: boolean): RequestRow {
   const bindings = [
     {
       obligationId: '55555555-5555-4555-8555-555555555555',
@@ -72,6 +73,29 @@ function requestRow(completed = false): RequestRow {
     quoteSnapshotHash: 'a'.repeat(64),
     scheduleSnapshotHash: 'b'.repeat(64)
   };
+  const at = completedAt.toISOString();
+  const proofRequest = {
+    cancellationId,
+    bindings,
+    correlationId: 'booking:test',
+    refundBasisPoints: 10_000,
+    policyHash: 'c'.repeat(64),
+    evaluatedAt: at
+  };
+  const proof = normalizePaymentCancellationCompletionProof(
+    {
+      ...proofRequest,
+      proofVersion: 'payment-cancellation-completion-v1',
+      collectionResolvedAt: at,
+      completedAt: at,
+      settledMinor: 20_000,
+      refundedMinor: 20_000,
+      policyRefundMinor: 20_000,
+      refundsHash: 'd'.repeat(64)
+    },
+    proofRequest
+  );
+  if (!proof) throw new Error('Invalid test completion proof');
   return {
     id: cancellationId,
     reservationId,
@@ -85,14 +109,14 @@ function requestRow(completed = false): RequestRow {
     requestHash: hash(fields),
     actorReference: 'admin',
     correlationId: 'booking:test',
-    state: completed ? 'completed' : 'collection-stopped',
-    lockVersion: 2,
+    state: open ? 'collection-stopped' : 'completed',
+    lockVersion: open ? 2 : 3,
     requestedAt: completedAt,
     updatedAt: completedAt,
     collectionStoppedAt: completedAt,
-    completedAt: null,
-    financialProof: null,
-    financialProofHash: null,
+    completedAt: open ? null : completedAt,
+    financialProof: open ? null : proof,
+    financialProofHash: open ? null : hash(proof),
     resolution: null
   };
 }
@@ -101,7 +125,7 @@ function requestRow(completed = false): RequestRow {
 function fakeDatabase(
   recorded: readonly string[] = [],
   found: readonly string[] = [],
-  completed = false
+  open = false
 ) {
   const audits: Record<string, unknown>[] = [
     ...recorded.map((refundId) => ({
@@ -114,8 +138,9 @@ function fakeDatabase(
     }))
   ];
   const jobs: Record<string, unknown>[] = [];
+  let state = open;
   const rows = (table: unknown): unknown[] => {
-    if (table === bookingCancellationRequests) return [requestRow(completed)];
+    if (table === bookingCancellationRequests) return [requestRow(state)];
     if (table === bookingReservations)
       return [
         { id: reservationId, arrival: '2027-03-01', departure: '2027-03-08' }
@@ -149,7 +174,15 @@ function fakeDatabase(
     transaction: async (work: (tx: unknown) => Promise<unknown>) =>
       work(database)
   };
-  return { database: database as unknown as BookingDatabase, audits, jobs };
+  const complete = () => {
+    state = false;
+  };
+  return {
+    database: database as unknown as BookingDatabase,
+    audits,
+    jobs,
+    complete
+  };
 }
 
 function job(topic: string, payload: object): DurableOutboxJob {
@@ -195,15 +228,12 @@ function setup(
     result?: PaymentCancellationRefundReviewResult;
     recorded?: readonly string[];
     found?: readonly string[];
-    completed?: boolean;
+    /** Booking has not completed the cancellation yet. */
+    open?: boolean;
     notify?: boolean;
   } = {}
 ) {
-  const store = fakeDatabase(
-    options.recorded,
-    options.found,
-    options.completed
-  );
+  const store = fakeDatabase(options.recorded, options.found, options.open);
   const reviewRefunds = vi.fn(async () => options.result ?? answer());
   const sendTransactional = vi.fn(async () => ({ acceptedAt: new Date() }));
   const registry = createBookingRefundReviewHandlerRegistry({
@@ -380,18 +410,46 @@ describe('Booking refund review', () => {
     ]);
   });
 
-  it('leaves a refund that was given up alone while the cancellation is open', async () => {
-    const attestedAbsentAt = new Date(Date.now() - 60 * DAY).toISOString();
-    const result = answer({
-      paidAt: null,
-      failedRefunds: [refund],
-      attestedAbsentAt
+  it.each([
+    ['given up', { paidAt: null, attestedAbsentAt: true }],
+    ['paid', { paidAt: true }],
+    ['refused', { paidAt: null }]
+  ])(
+    'watches a refund that was %s until the cancellation is complete',
+    async (_, seen) => {
+      const longAgo = new Date(Date.now() - 60 * DAY).toISOString();
+      const result = answer({
+        failedRefunds: [refund],
+        paidAt: seen.paidAt ? longAgo : null,
+        ...('attestedAbsentAt' in seen ? { attestedAbsentAt: longAgo } : {})
+      });
+      const open = setup({ result, recorded: [refund.refundId], open: true });
+      await expect(open.review()).resolves.toBeInstanceOf(DurableWorkDeferral);
+      expect(open.reviewRefunds).toHaveBeenCalledWith(expect.anything(), {
+        leaveEnded: true
+      });
+    }
+  );
+
+  it('looks again at once when the cancellation completes during the review', async () => {
+    const { complete, review, reviewRefunds, jobs } = setup({
+      result: answer({ pending: true }),
+      open: true
     });
-    const open = setup({ result, recorded: [refund.refundId] });
-    await expect(open.review()).resolves.toEqual(new DurableWorkDeferral(DAY));
-    expect(open.reviewRefunds).toHaveBeenCalledWith(expect.anything(), {
-      leaveAttested: true
+    reviewRefunds.mockImplementationOnce(async () => {
+      complete();
+      return answer({ pending: true });
     });
+    await expect(review()).resolves.toEqual(new DurableWorkDeferral(1));
+    // By now the ended refunds are asked about, and one of them has failed.
+    reviewRefunds.mockResolvedValueOnce(answer({ failedRefunds: [refund] }));
+    await review();
+    expect(reviewRefunds).toHaveBeenLastCalledWith(expect.anything(), {
+      leaveEnded: false
+    });
+    expect(jobs).toMatchObject([
+      { deduplicationKey: `booking:refund-failure:${refund.refundId}` }
+    ]);
   });
 
   it('reports a refund that was given up and found before the first look', async () => {
@@ -423,7 +481,7 @@ describe('Booking refund review', () => {
   });
 
   it('emails staff about an unconfirmed and a found refund', async () => {
-    const unconfirmed = setup();
+    const unconfirmed = setup({ open: true });
     await unconfirmed.notice({ about: 'unconfirmed' });
     expect(unconfirmed.sendTransactional).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -434,12 +492,11 @@ describe('Booking refund review', () => {
       undefined
     );
     // By now the refund was settled and the cancellation is done.
-    const late = setup({ completed: true });
+    const late = setup();
     await late.notice({ about: 'unconfirmed' });
     expect(late.sendTransactional).not.toHaveBeenCalled();
 
     const found = setup({
-      completed: true,
       recorded: [refund.refundId, refund.refundId],
       found: [refund.refundId, refund.refundId]
     });
@@ -489,7 +546,7 @@ describe('Booking refund review', () => {
   });
 
   it('emails staff with the amount and the state of the dates', async () => {
-    const { notice, sendTransactional } = setup();
+    const { notice, sendTransactional } = setup({ open: true });
     await notice();
     expect(sendTransactional).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

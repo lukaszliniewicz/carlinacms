@@ -214,7 +214,7 @@ describe('Payments cancellation completion port', () => {
         refundExecution: { executeRefund }
       });
       return {
-        review: (options?: { readonly leaveAttested?: boolean }) =>
+        review: (options?: { readonly leaveEnded?: boolean }) =>
           provider.reviewRefunds!(stop, options),
         executeRefund
       };
@@ -403,27 +403,45 @@ describe('Payments cancellation completion port', () => {
       expect(result.ok && result.paidAt).toEqual(expect.any(String));
     });
 
-    it('leaves a refund that staff gave up alone until the owner is done', async () => {
+    it('asks only about open refunds until the owner is done', async () => {
       const { review, executeRefund } = reviewing([
         refundRow('refund-1', {
           state: 'failed',
           providerRefundReference: null
         }),
-        refundRow('refund-2', { state: 'processing' })
+        refundRow('refund-2', { state: 'processing' }),
+        refundRow('refund-3'),
+        refundRow('refund-4', { state: 'cancelled' })
       ]);
       executeRefund.mockResolvedValue({ ok: false, code: 'pending' });
-      await expect(review({ leaveAttested: true })).resolves.toEqual({
+      await expect(review({ leaveEnded: true })).resolves.toEqual({
         ok: true,
         pending: true,
-        paidAt: null,
+        paidAt: paidAt.toISOString(),
         unanswered: false,
-        failedRefunds: [amount('refund-1')],
-        acceptedRefunds: [accepted('refund-2')],
+        failedRefunds: [amount('refund-1'), amount('refund-4')],
+        acceptedRefunds: [accepted('refund-2'), accepted('refund-3')],
         attestedAbsentAt: paidAt.toISOString()
       });
       expect(executeRefund).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ refundId: 'refund-2' })
       );
+    });
+
+    it('waits for a refund that was not sent yet without sending it', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', {
+          state: 'requested',
+          providerRefundReference: null
+        })
+      ]);
+      await expect(review()).resolves.toMatchObject({
+        pending: true,
+        unanswered: false,
+        failedRefunds: [],
+        acceptedRefunds: []
+      });
+      expect(executeRefund).not.toHaveBeenCalled();
     });
 
     it('remembers that a refund found earlier had been given up', async () => {

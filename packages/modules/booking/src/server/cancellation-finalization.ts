@@ -6,6 +6,7 @@ import {
   type PaymentCollectionResolutionProof
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
+import { requeueDurableWorkInTransaction } from '@carlinacms/sveltekit/server/durable-work';
 import type { BookingDatabase } from './database';
 import { bookingCancellationRequests, bookingReservations } from './db-schema';
 import { assessBookingCancellationPolicy } from './cancellation-policy';
@@ -13,13 +14,17 @@ import { readBookingCancellationEvidenceInTransaction } from './repository-inter
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { loadBookingCancellationCommunicationGuest } from './repository-internals/cancellation-communication';
 import { retryBookingTransaction } from './repository';
-import { enqueueBookingRefundReview } from './cancellation-refund-review';
+import {
+  bookingRefundReviewKey,
+  enqueueBookingRefundReview
+} from './cancellation-refund-review';
 import {
   persistBookingCommunicationDispatches,
   planBookingCancellationCommunicationDispatches,
   type NormalizedBookingCommunicationDispatchConfiguration
 } from './communication-dispatch';
 import {
+  BOOKING_CANCELLATION_OWNER,
   hash,
   normalizeBookingCancellationResolution,
   bookingCancellationResolutionPolicyHash,
@@ -354,12 +359,22 @@ export async function finalizeBookingCancellation(
         });
         await persistBookingCommunicationDispatches(tx, plans, now);
       }
-      // A refund that staff gave up may still turn up, so it is followed too.
-      if (
-        refundReview &&
-        proof.refundedMinor + (proof.attestedAbsentMinor ?? 0)
-      )
+      // Staff hear at once about money that did not reach the guest. A refund
+      // that they gave up may still turn up, so it is followed as well.
+      const unpaidMinor =
+        (proof.attestedAbsentMinor ?? 0) + (proof.failedRefundMinor ?? 0);
+      if (refundReview && proof.refundedMinor + unpaidMinor > 0)
         await enqueueBookingRefundReview(tx, row, now);
+      // A review that began before the completion may be waiting for a day.
+      if (refundReview && unpaidMinor > 0)
+        await requeueDurableWorkInTransaction(
+          tx,
+          {
+            owner: BOOKING_CANCELLATION_OWNER,
+            deduplicationKey: bookingRefundReviewKey(row.id)
+          },
+          { now: () => now }
+        );
       return result;
     })
   );

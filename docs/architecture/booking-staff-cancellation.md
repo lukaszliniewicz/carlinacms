@@ -50,7 +50,9 @@ One left-joined database statement reads the cancellation request and its exact
 outbox job, avoiding a mixed snapshot when the worker finishes concurrently.
 The screen distinguishes queued, processing, retrying, waiting for the refund,
 operator attention and completed cancellation. A second read finds a refund that
-did not reach the guest, which the screen reports before and after completion. Only completed domain cancellation reports dates released;
+did not reach the guest. The screen reports its amount before and after
+completion, and before completion the state of the job as well. Only completed
+domain cancellation reports dates released;
 a completed old stop-only job reports operator attention while its request is
 unfinished. Missing, expired, redacted or dead jobs also require attention.
 A refresh is read-only. A refund that the provider does not have can be

@@ -62,8 +62,6 @@ export function createBookingCancellationHandlerRegistry(
     );
     if (!result.ok && result.code === 'refund-pending')
       return refundWait(result.requestedAt);
-    if (!result.ok && result.code === 'refund-failed')
-      throw new DurableWorkHandlerError('handler_failed', { retryable: false });
     if (
       !result.ok ||
       !['collection-stopped', 'completed'].includes(result.value.state) ||
