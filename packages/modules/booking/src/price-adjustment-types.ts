@@ -17,8 +17,8 @@ export type BookingPriceAdjustmentChange =
       readonly priceChangeMinor?: number;
     } & BookingPriceParty);
 
-export type BookingPriceAdjustmentState = 'pending' | 'applied' | 'rejected';
-export type BookingPriceRefundState = 'none' | 'pending' | 'paid' | 'failed';
+type BookingPriceAdjustmentState = 'pending' | 'applied' | 'rejected';
+type BookingPriceRefundState = 'none' | 'pending' | 'paid' | 'failed';
 
 export interface BookingPriceAdjustment extends BookingPriceParty {
   readonly id: string;

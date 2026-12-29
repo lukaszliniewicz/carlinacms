@@ -49,7 +49,7 @@ export interface BookingAdminReservationPage {
 }
 
 /** A checked price change, waiting for the operator's confirmation. */
-export interface BookingAdminPricePreview {
+interface BookingAdminPricePreview {
   readonly change: BookingPriceAdjustmentChange;
   readonly reason: string;
   readonly requestId: string;
