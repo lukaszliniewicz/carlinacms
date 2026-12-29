@@ -11,8 +11,9 @@ guests, check what that does to the balance, and confirm it. A reduction first
 lowers what the guest still owes and refunds the rest; an increase becomes
 payable. New guest numbers are priced by the rules saved with the booking, or
 by an amount staff enter. The screen lists every change with its reason and the
-state of its refund. A cancellation afterwards applies its policy to the price
-the guest paid in the end.
+state of its refund. Staff get an email if a refund fails, or if nobody has
+confirmed it after a day. A cancellation afterwards applies its policy to the
+price the guest paid in the end.
 
 Agents get the same through `booking_reservation_price_read`,
 `booking_reservation_price_preview` and `booking_reservation_price_adjust`; the

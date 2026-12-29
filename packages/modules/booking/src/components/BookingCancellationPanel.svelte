@@ -118,6 +118,12 @@
           <dt>{t('cancellationRefunded')}</dt>
           <dd>{money(preview.refundedMinor)}</dd>
         </div>
+        {#if preview.failedPriceRefundMinor > 0}
+          <div>
+            <dt>{t('cancellationPriceRefundFailed')}</dt>
+            <dd>{money(preview.failedPriceRefundMinor)}</dd>
+          </div>
+        {/if}
         <div>
           <dt>{t('cancellationEstimate')}</dt>
           <dd>

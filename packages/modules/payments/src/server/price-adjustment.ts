@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, like } from 'drizzle-orm';
 import {
   normalizePaymentPriceAdjustmentProof,
   normalizePaymentPriceAdjustmentRequest,
@@ -51,6 +51,12 @@ const MAX_REFUNDS = 256;
 const MAX_VERSION = 2_147_483_647;
 const APPLY_ACTION = 'payments.price-adjustment.apply';
 const REFUND_ACTION = 'payments.price-adjustment.refund.request';
+/** Refusals that another moment could answer differently, by their receipt. */
+const REFUSAL_ACTIONS = {
+  conflict: 'payments.price-adjustment.refuse',
+  'payment-in-progress': 'payments.price-adjustment.refuse.payment-in-progress'
+} as const;
+type Refusal = keyof typeof REFUSAL_ACTIONS;
 const ACTIVE_ATTEMPT_STATES = ['created', 'processing', 'authorized'];
 const OBLIGATION_STATES = ['open', 'partially-settled', 'settled', 'cancelled'];
 const ATTEMPT_STATES = [
@@ -175,9 +181,15 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         eq(paymentsSettlements.id, paymentsRefunds.settlementId)
       )
       .where(
-        inArray(
-          paymentsSettlements.obligationId,
-          request.bindings.map((binding) => binding.obligationId)
+        and(
+          inArray(
+            paymentsSettlements.obligationId,
+            request.bindings.map((binding) => binding.obligationId)
+          ),
+          like(
+            paymentsRefunds.requestId,
+            `${refundRequestId(request.adjustmentId, '')}%`
+          )
         )
       )
       .limit(MAX_REFUNDS + 1);
@@ -240,19 +252,24 @@ export function createPaymentsPriceAdjustmentProvider(options: {
           const prior = await auditByRequest(tx, receiptRequestId);
           if (prior) {
             const appliedAt = timestamp(prior.occurredAt);
+            if (
+              prior.requestId !== receiptRequestId ||
+              prior.requestHash !== requestHash ||
+              prior.entityType !== 'payments_obligation' ||
+              prior.entityId !== receiptEntityId ||
+              prior.correlationId !== request.correlationId ||
+              prior.actorKind !== 'system' ||
+              prior.actorReference !== systemActorId ||
+              appliedAt === null
+            )
+              return failure('conflict');
+            if (prior.action === REFUSAL_ACTIONS['payment-in-progress'])
+              return failure('payment-in-progress');
             const previous = prior.previousState;
             const next = prior.nextState;
             const change = request.change;
             const matches =
-              prior.requestId === receiptRequestId &&
-              prior.requestHash === requestHash &&
               prior.action === APPLY_ACTION &&
-              prior.entityType === 'payments_obligation' &&
-              prior.entityId === receiptEntityId &&
-              prior.correlationId === request.correlationId &&
-              prior.actorKind === 'system' &&
-              prior.actorReference === systemActorId &&
-              appliedAt !== null &&
               typeof previous === 'string' &&
               OBLIGATION_STATES.includes(previous) &&
               OBLIGATION_STATES.includes(next) &&
@@ -275,16 +292,41 @@ export function createPaymentsPriceAdjustmentProvider(options: {
               : failure('conflict');
           }
 
+          // The owner drops a refused adjustment for good. Without a receipt a
+          // second attempt could still apply it once the reason has passed.
+          const refuse = async (code: Refusal) => {
+            const occurredAt = await databaseNow(tx);
+            if (!occurredAt) return failure('unavailable');
+            const { state } = obligations.find(
+              (row) => row.id === receiptEntityId
+            )!;
+            await tx.insert(paymentsTransitionAudits).values({
+              id: randomUUID(),
+              requestId: receiptRequestId,
+              requestHash,
+              action: REFUSAL_ACTIONS[code],
+              entityType: 'payments_obligation',
+              entityId: receiptEntityId,
+              previousState: state,
+              nextState: state,
+              correlationId: request.correlationId,
+              actorKind: 'system',
+              actorReference: systemActorId,
+              occurredAt
+            });
+            return failure(code);
+          };
+
           for (const [index, binding] of request.bindings.entries()) {
             const row = obligations[index]!;
             if (row.amountMinor !== binding.amountMinor)
-              return failure('conflict');
+              return refuse('conflict');
             if (!obligationValid(row)) return failure('unavailable');
-            if (row.state === 'expired') return failure('conflict');
+            if (row.state === 'expired') return refuse('conflict');
           }
           for (const binding of request.bindings) {
             if (await hasPaymentsCollectionStop(tx, binding.obligationId))
-              return failure('conflict');
+              return refuse('conflict');
           }
 
           const attemptsByObligation = new Map<string, Attempt[]>();
@@ -320,21 +362,21 @@ export function createPaymentsPriceAdjustmentProvider(options: {
               (binding) => binding.obligationId === request.change!.obligationId
             );
             const row = obligations[changedIndex]!;
-            if (row.state === 'cancelled') return failure('conflict');
+            if (row.state === 'cancelled') return refuse('conflict');
             if (
               (attemptsByObligation.get(row.id) ?? []).some((attempt) =>
                 ACTIVE_ATTEMPT_STATES.includes(attempt.state)
               )
             )
-              return failure('payment-in-progress');
-            if (row.lockVersion >= MAX_VERSION) return failure('conflict');
+              return refuse('payment-in-progress');
+            if (row.lockVersion >= MAX_VERSION) return refuse('conflict');
             if (request.change.nextAmountMinor === null) {
-              if (row.settledMinor !== 0) return failure('conflict');
+              if (row.settledMinor !== 0) return refuse('conflict');
               nextAmountMinor = row.amountMinor;
               nextState = 'cancelled';
             } else {
               const target = request.change.nextAmountMinor;
-              if (target < row.settledMinor) return failure('conflict');
+              if (target < row.settledMinor) return refuse('conflict');
               nextAmountMinor = target;
               nextState =
                 target === row.settledMinor
@@ -384,7 +426,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
                 (settlement.state === 'settled' &&
                   settlement.reversedAt !== null)
               )
-                return failure('conflict');
+                return refuse('conflict');
             }
             const settlementIds = settlements.map((row) => row.id);
             const refunds = settlementIds.length
@@ -422,7 +464,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
                 refund.amountMinor
               );
               if (active === null || active > settlement.amountMinor)
-                return failure('conflict');
+                return refuse('conflict');
               activeBySettlement.set(refund.settlementId, active);
             }
             const disputes = settlementIds.length
@@ -450,7 +492,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
               )
                 return failure('unavailable');
               if (dispute.state === 'open' || dispute.state === 'lost')
-                return failure('conflict');
+                return refuse('conflict');
             }
             const ordered = [...settlements].sort((left, right) => {
               const byDate =
@@ -468,7 +510,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
               allocations.push(Object.freeze({ settlement, amountMinor }));
               remaining -= amountMinor;
             }
-            if (remaining !== 0) return failure('conflict');
+            if (remaining !== 0) return refuse('conflict');
           }
 
           const at = await databaseNow(tx);
@@ -476,7 +518,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
           if (changedIndex >= 0) {
             const row = obligations[changedIndex]!;
             if (at.getTime() < row.updatedAt.getTime())
-              return failure('conflict');
+              return refuse('conflict');
             const updated = await tx
               .update(paymentsObligations)
               .set({

@@ -160,6 +160,7 @@ export function createAdminBookingCancellationActions(
           currency: result.policy.currency,
           settledMinor: result.recordedSettledMinor,
           refundedMinor: result.recordedRefundedMinor,
+          failedPriceRefundMinor: result.failedPriceRefundMinor,
           additionalRefundMinor: result.indicatedAdditionalRefundMinor,
           evaluatedAt: result.policy.evaluatedAt
         };

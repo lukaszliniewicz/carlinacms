@@ -5,6 +5,7 @@ import {
   paymentItemInstruction,
   rehydratePaymentScheduleEvidence
 } from './repository-internals/payment-schedule-evidence';
+import { unfinishedBookingPriceIncrease } from './repository-internals/price-adjustment-evidence';
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -3422,6 +3423,13 @@ export function createBookingPaymentRepository(
           evidence,
           now
         );
+        // Payments may already collect a raised price that Booking has yet to
+        // take over. Ask again: the adjustment decides what is excess.
+        if (
+          reconciliationCode === 'excess-settlement' &&
+          (await unfinishedBookingPriceIncrease(tx, item.id))
+        )
+          return { kind: 'unavailable' };
         if (reconciliationCode !== null) {
           await recordReconciledSettlement(
             tx,

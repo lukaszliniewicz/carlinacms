@@ -58,6 +58,7 @@ const preflight = {
   },
   recordedSettledMinor: 10000,
   recordedRefundedMinor: 1000,
+  failedPriceRefundMinor: 0,
   indicatedAdditionalRefundMinor: 4000
 };
 

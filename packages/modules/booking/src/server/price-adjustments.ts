@@ -49,6 +49,8 @@ const ACTION = 'booking.reservation.price.adjust';
 const ENTITY = 'booking_reservation_adjustment';
 const WORKER = 'booking-price-adjustment-worker';
 const RETENTION_MS = 365 * 24 * 60 * 60_000;
+/** About 80 minutes, so that a short outage does not strand a change. */
+const MAX_ATTEMPTS = 24;
 
 type PriceFailure = Extract<BookingResult<never>, { readonly ok: false }> & {
   readonly reason?: BookingPriceRefusal;
@@ -62,6 +64,8 @@ export type BookingPriceAdvanceResult =
       readonly value: Pick<BookingPriceAdjustment, 'id' | 'state'> & {
         readonly refundState: BookingPriceAdjustment['refundState'];
         readonly createdAt: string;
+        /** Payments could not say what became of the refund. */
+        readonly refundUnanswered: boolean;
       };
     };
 
@@ -391,6 +395,7 @@ export function createBookingPriceAdjustmentService(
   async function advance(id: string): Promise<BookingPriceAdvanceResult> {
     const down = { ok: false, code: 'unavailable' } as const;
     try {
+      let refundUnanswered = false;
       let seen = await observe(id);
       if (!seen) return { ok: false, code: 'not-found' };
       if (seen.row.state === 'pending') {
@@ -411,10 +416,11 @@ export function createBookingPriceAdjustmentService(
         const refunds = await payments.advanceRefunds(
           ledgerRequest(seen.row, seen.evidence)
         );
-        if (!refunds.ok) return down;
-        await recordRefund(id, refunds.state, refunds.refundedMinor);
-        seen = await observe(id);
-        if (!seen) return down;
+        if (refunds.ok) {
+          await recordRefund(id, refunds.state, refunds.refundedMinor);
+          seen = await observe(id);
+          if (!seen) return down;
+        } else refundUnanswered = true;
       }
       return {
         ok: true,
@@ -423,7 +429,8 @@ export function createBookingPriceAdjustmentService(
           state: seen.row.state as BookingPriceAdjustment['state'],
           refundState: seen.row
             .refundState as BookingPriceAdjustment['refundState'],
-          createdAt: seen.row.createdAt.toISOString()
+          createdAt: seen.row.createdAt.toISOString(),
+          refundUnanswered
         }
       };
     } catch {
@@ -596,6 +603,7 @@ export function createBookingPriceAdjustmentService(
                   },
                   payloadClassification: 'internal',
                   correlationId: row.correlationId,
+                  maxAttempts: MAX_ATTEMPTS,
                   availableAt: now,
                   retentionExpiresAt: new Date(now.getTime() + RETENTION_MS)
                 },

@@ -98,7 +98,7 @@ export async function verifyBookingPriceAdjustments(options: {
   const systemActorId = system.systemActorId;
 
   // The bank answers every refund the way the running scenario needs it.
-  let bank: 'pays' | 'waits' | 'refuses' = 'pays';
+  let bank: 'pays' | 'waits' | 'refuses' | 'silent' = 'pays';
   const dispatch = createPaymentsRefundDispatchService({
     repository,
     systemActorId
@@ -130,6 +130,7 @@ export async function verifyBookingPriceAdjustments(options: {
         'refund dispatch'
       );
       if (bank === 'waits') return { ok: false, code: 'pending' };
+      if (bank === 'silent') return { ok: false, code: 'unavailable' };
       const evidence = {
         refundId: refund.id,
         settlementId: refund.settlementId,
@@ -257,9 +258,9 @@ export async function verifyBookingPriceAdjustments(options: {
       ),
       'attempt reference'
     );
-    return {
-      attemptId: attempt.id,
-      async settle() {
+    const paid = {
+      /** Payments takes the money; Booking hears of it with `deliver`. */
+      async pay() {
         const { event } = accepted(
           await ledger.recordProviderEvent(
             {
@@ -298,18 +299,26 @@ export async function verifyBookingPriceAdjustments(options: {
           .from(paymentsSettlements)
           .where(eq(paymentsSettlements.attemptId, attempt.id));
         assert.ok(settlement);
-        const consumed = await consumer.consumeSettlement({
-          settlementId: settlement.id,
-          obligationId: settlement.obligationId,
-          amountMinor: settlement.amountMinor,
-          currency: settlement.currency,
-          settledAt: settlement.settledAt.toISOString(),
-          idempotencyKey: `payments-settlement:${settlement.id}`,
-          correlationId
-        });
+        return {
+          deliver: () =>
+            consumer.consumeSettlement({
+              settlementId: settlement.id,
+              obligationId: settlement.obligationId,
+              amountMinor: settlement.amountMinor,
+              currency: settlement.currency,
+              settledAt: settlement.settledAt.toISOString(),
+              idempotencyKey: `payments-settlement:${settlement.id}`,
+              correlationId
+            })
+        };
+      },
+      async settle() {
+        const { deliver } = await paid.pay();
+        const consumed = await deliver();
         assert.equal(consumed.ok, true, 'the settlement reaches Booking');
       }
     };
+    return paid;
   }
 
   /** Two nights for two at 250.00, 200.00 of it as a deposit. */
@@ -494,6 +503,92 @@ export async function verifyBookingPriceAdjustments(options: {
       correlationId: `price-proof-review:${reservationId}`
     });
 
+  const stop = createPaymentsCollectionStopProvider({
+    database: paymentsDatabase,
+    systemActorId
+  });
+  const attemptResolution: PaymentAttemptResolutionContract = {
+    async resolveAttempt(request) {
+      const [settlement] = await paymentsDatabase
+        .select()
+        .from(paymentsSettlements)
+        .where(eq(paymentsSettlements.attemptId, request.attemptId));
+      return settlement
+        ? {
+            ok: true,
+            proof: {
+              ...request,
+              outcome: 'settled',
+              providerSettlementReference:
+                settlement.providerSettlementReference
+            }
+          }
+        : { ok: false, code: 'conflict' };
+    }
+  };
+  const collectionResolution = createPaymentsCollectionResolutionProvider({
+    database: paymentsDatabase,
+    systemActorId,
+    collectionStop: stop,
+    attemptResolution
+  });
+  const cancellation = createBookingCancellationService({
+    database: bookingDatabase,
+    collectionStop: stop,
+    collectionResolution,
+    cancellationCompletion: createPaymentsCancellationCompletionProvider({
+      database: paymentsDatabase,
+      systemActorId,
+      collectionResolution,
+      refundExecution
+    })
+  });
+  /** Cancel at half the price paid; what the guest got back altogether. */
+  async function cancelled(guest: Awaited<ReturnType<typeof stay>>) {
+    const requested = accepted(
+      await cancellation.requestCancellation(
+        {
+          reservationId: guest.reservationId,
+          expectedVersion: 1,
+          requestId: randomUUID(),
+          correlationId: `price-proof-cancel:${randomUUID()}`,
+          reviewedRefundBasisPoints: 5_000
+        },
+        staff
+      ),
+      'cancellation request'
+    ).value;
+    assert.equal((await guest.price()).blockedBy, 'cancelled');
+    assert.equal(
+      accepted(
+        await cancellation.advanceCancellation(requested.id),
+        'cancellation'
+      ).value.state,
+      'completed'
+    );
+    const refunds = await paymentsDatabase
+      .select({
+        amountMinor: paymentsRefunds.amountMinor,
+        state: paymentsRefunds.state
+      })
+      .from(paymentsRefunds)
+      .innerJoin(
+        paymentsSettlements,
+        eq(paymentsSettlements.id, paymentsRefunds.settlementId)
+      )
+      .innerJoin(
+        bookingPaymentScheduleItems,
+        eq(
+          bookingPaymentScheduleItems.obligationId,
+          paymentsSettlements.obligationId
+        )
+      )
+      .where(eq(bookingPaymentScheduleItems.scheduleId, guest.scheduleId));
+    return refunds
+      .filter((row) => row.state === 'succeeded')
+      .reduce((total, row) => total + row.amountMinor, 0);
+  }
+
   // Only the deposit is paid: changes move the balance, then reach the deposit.
   {
     const guest = await stay('deposit', false);
@@ -630,89 +725,8 @@ export async function verifyBookingPriceAdjustments(options: {
       20_000,
       'half of the 400.00 the stay cost in the end'
     );
-    const stop = createPaymentsCollectionStopProvider({
-      database: paymentsDatabase,
-      systemActorId
-    });
-    const attemptResolution: PaymentAttemptResolutionContract = {
-      async resolveAttempt(request) {
-        const [settlement] = await paymentsDatabase
-          .select()
-          .from(paymentsSettlements)
-          .where(eq(paymentsSettlements.attemptId, request.attemptId));
-        return settlement
-          ? {
-              ok: true,
-              proof: {
-                ...request,
-                outcome: 'settled',
-                providerSettlementReference:
-                  settlement.providerSettlementReference
-              }
-            }
-          : { ok: false, code: 'conflict' };
-      }
-    };
-    const collectionResolution = createPaymentsCollectionResolutionProvider({
-      database: paymentsDatabase,
-      systemActorId,
-      collectionStop: stop,
-      attemptResolution
-    });
-    const cancellation = createBookingCancellationService({
-      database: bookingDatabase,
-      collectionStop: stop,
-      collectionResolution,
-      cancellationCompletion: createPaymentsCancellationCompletionProvider({
-        database: paymentsDatabase,
-        systemActorId,
-        collectionResolution,
-        refundExecution
-      })
-    });
-    const requested = accepted(
-      await cancellation.requestCancellation(
-        {
-          reservationId: guest.reservationId,
-          expectedVersion: 1,
-          requestId: randomUUID(),
-          correlationId: `price-proof-cancel:${randomUUID()}`,
-          reviewedRefundBasisPoints: 5_000
-        },
-        staff
-      ),
-      'cancellation request'
-    ).value;
-    const blocked = await guest.price();
-    assert.equal(blocked.blockedBy, 'cancelled');
     assert.equal(
-      accepted(
-        await cancellation.advanceCancellation(requested.id),
-        'cancellation'
-      ).value.state,
-      'completed'
-    );
-    const refunded = await paymentsDatabase
-      .select({
-        amountMinor: paymentsRefunds.amountMinor,
-        state: paymentsRefunds.state
-      })
-      .from(paymentsRefunds)
-      .innerJoin(
-        paymentsSettlements,
-        eq(paymentsSettlements.id, paymentsRefunds.settlementId)
-      )
-      .innerJoin(
-        bookingPaymentScheduleItems,
-        eq(
-          bookingPaymentScheduleItems.obligationId,
-          paymentsSettlements.obligationId
-        )
-      )
-      .where(eq(bookingPaymentScheduleItems.scheduleId, guest.scheduleId));
-    assert.ok(refunded.every((row) => row.state === 'succeeded'));
-    assert.equal(
-      refunded.reduce((total, row) => total + row.amountMinor, 0),
+      await cancelled(guest),
       34_000,
       '140.00 for the discount and 200.00 for the cancellation'
     );
@@ -764,19 +778,59 @@ export async function verifyBookingPriceAdjustments(options: {
     );
   }
 
+  // The guest pays a raised price before Booking has noted that it was raised.
+  {
+    const guest = await stay('early', true);
+    const interrupted = accepted(
+      await guest.adjust(
+        { kind: 'charge', amountMinor: 4_000 },
+        serviceWith({
+          ...payments,
+          async applyPriceAdjustment(request) {
+            await payments.applyPriceAdjustment(request);
+            throw new Error('the process ends here');
+          }
+        })
+      ),
+      'interrupted charge'
+    ).data;
+    assert.equal(interrupted.adjustments[0]?.state, 'pending');
+    const { deliver } = await (await collect(guest.balanceId, 4_000)).pay();
+    const early = await deliver();
+    assert.equal(!early.ok && early.error.retryable, true, 'asked again later');
+    await resume(interrupted.adjustments[0]!.id);
+    assert.equal((await deliver()).ok, true);
+    assert.deepEqual(await guest.balance(), {
+      amount: 34_000,
+      adjusted: 4_000,
+      item: 'settled',
+      obligation: 'settled'
+    });
+    assert.equal((await guest.price()).payments?.outstandingMinor, 0);
+  }
+
   // Two operators act on the same preview: one change is made.
   {
     const guest = await stay('race', false);
     const change = { kind: 'charge', amountMinor: 700 } as const;
-    const outcomes = await Promise.all([
-      guest.adjust(change),
-      guest.adjust(change)
-    ]);
-    const done = outcomes.filter((result) => result.ok).length;
+    const both = () =>
+      prices.adjust(
+        {
+          reservationId: guest.reservationId,
+          change,
+          reason: 'Agreed by phone',
+          reviewedTotalMinor: 50_700,
+          reviewedRefundMinor: 0,
+          requestId: randomUUID()
+        },
+        staff
+      );
+    const outcomes = await Promise.all([both(), both()]);
+    assert.equal(outcomes.filter((result) => result.ok).length, 1);
     const price = await guest.price();
-    assert.equal(price.totalMinor, 50_000 + done * 700);
-    assert.equal((await guest.balance()).amount, 30_000 + done * 700);
-    assert.equal(price.adjustments.length, done);
+    assert.equal(price.totalMinor, 50_700);
+    assert.equal((await guest.balance()).amount, 30_700);
+    assert.equal(price.adjustments.length, 1);
   }
 
   // The bank refuses the refund: staff are told, and the price stays lowered.
@@ -800,6 +854,50 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(sent[0]!.to, 'staff@example.test');
     assert.match(sent[0]!.text, /PLN\s*20\.00/u);
     assert.doesNotMatch(sent[0]!.text, /cancel/iu);
+    // Staff return the 20.00 themselves, so the cancellation neither refunds
+    // it again nor takes it for a payment: half of 480.00 is due.
+    const reviewed = await review(guest.reservationId);
+    assert.ok(reviewed.ok);
+    assert.equal(reviewed.failedPriceRefundMinor, 2_000);
+    assert.equal(reviewed.indicatedAdditionalRefundMinor, 24_000);
+    assert.equal(await cancelled(guest), 24_000);
+  }
+
+  // Nobody can say what became of a refund: the site keeps asking, and staff
+  // hear about it after a day.
+  {
+    const guest = await stay('silent', true);
+    bank = 'silent';
+    const own = accepted(
+      await guest.adjust({ kind: 'discount', amountMinor: 2_000 }),
+      'unanswered refund'
+    ).data.adjustments[0]!;
+    assert.equal(own.state, 'applied');
+    assert.equal(own.refundState, 'pending');
+    const notice = `booking:price-refund-unconfirmed:${own.id}`;
+    const queued = () =>
+      bookingDatabase
+        .select()
+        .from(durableOutboxJobs)
+        .where(eq(durableOutboxJobs.deduplicationKey, notice));
+    assert.ok((await resume(own.id)) instanceof DurableWorkDeferral);
+    assert.equal((await queued()).length, 0);
+    await bookingDatabase
+      .update(bookingReservationAdjustments)
+      .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60_000) })
+      .where(eq(bookingReservationAdjustments.id, own.id));
+    assert.ok((await resume(own.id)) instanceof DurableWorkDeferral);
+    assert.ok((await resume(own.id)) instanceof DurableWorkDeferral);
+    assert.equal((await queued()).length, 1);
+    await work(BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY, notice);
+    assert.equal(sent.length, 2);
+    assert.match(sent[1]!.text, /has not confirmed/u);
+    assert.match(sent[1]!.text, /PLN\s*20\.00/u);
+    bank = 'pays';
+    assert.equal(await resume(own.id), undefined);
+    assert.equal((await guest.price()).adjustments[0]?.refundState, 'paid');
+    await work(BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY, notice);
+    assert.equal(sent.length, 2, 'nothing left to report');
   }
 
   const unfinished = await bookingDatabase

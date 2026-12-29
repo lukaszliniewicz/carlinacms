@@ -144,6 +144,7 @@ describe('staff cancellation review and progress SSR', () => {
       currency: 'PLN',
       settledMinor: 10000,
       refundedMinor: 1000,
+      failedPriceRefundMinor: 0,
       additionalRefundMinor: 4000,
       evaluatedAt: '2026-09-28T10:00:00.000Z'
     };
@@ -155,6 +156,21 @@ describe('staff cancellation review and progress SSR', () => {
     expect(reviewed).toContain('required');
     expect(reviewed).toContain('50%');
     expect(reviewed).toContain('Dates remain reserved');
+    const separately = 'to be returned separately';
+    expect(reviewed).not.toContain(separately);
+    expect(
+      render(BookingReservationsScreen, {
+        props: {
+          data,
+          form: {
+            cancellationPreview: {
+              ...cancellationPreview,
+              failedPriceRefundMinor: 2000
+            }
+          }
+        }
+      }).body
+    ).toContain(separately);
     expect(
       render(BookingReservationsScreen, {
         props: {

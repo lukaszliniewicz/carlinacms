@@ -69,12 +69,14 @@ function financialRequest(
   // finally priced. Payments counts every earlier refund towards the policy,
   // so money returned by a price adjustment turns the rate into the exact
   // amount to keep; otherwise the guest would pay for the adjustment.
+  // A price refund that failed is returned by staff, so Payments keeps it.
+  const { agreedMinor, failedMinor } = evidence.priceRefunds;
   const keptMinor =
-    policy.value.refundBasisPoints !== null && evidence.priceRefundedMinor > 0
+    policy.value.refundBasisPoints !== null && agreedMinor > 0
       ? bookingRetainedByRate(
-          evidence.recordedSettledMinor - evidence.priceRefundedMinor,
+          evidence.recordedSettledMinor - agreedMinor,
           policy.value.refundBasisPoints
-        )
+        ) + failedMinor
       : null;
   return {
     ...stopRequest(row),
@@ -90,9 +92,9 @@ function financialRequest(
             refundRule: {
               mode: 'retain-fixed-minor' as const,
               amountMinor:
-                resolution?.mode === 'return-all'
+                (resolution?.mode === 'return-all'
                   ? 0
-                  : policy.value.refundRule!.amountMinor
+                  : policy.value.refundRule!.amountMinor) + failedMinor
             }
           }
         : { refundBasisPoints: policy.value.refundBasisPoints }),

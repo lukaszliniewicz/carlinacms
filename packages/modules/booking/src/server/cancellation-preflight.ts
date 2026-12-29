@@ -45,6 +45,8 @@ export type BookingCancellationPreflightResult =
       readonly resolution?: BookingCancellationResolution;
       readonly recordedSettledMinor: number;
       readonly recordedRefundedMinor: number;
+      /** Refunds of price adjustments that failed. Staff return them; this cancellation does not. */
+      readonly failedPriceRefundMinor: number;
       /** A ledger estimate, withheld while a refund or dispute is unresolved; never an instruction. */
       readonly indicatedAdditionalRefundMinor: number | null;
     };
@@ -166,9 +168,9 @@ export function createBookingCancellationPreflight(options: {
           return { ok: false, code: 'unavailable' };
       }
       // The policy applies to what the guest paid for the present price, so
-      // money returned by a price adjustment stays out of it.
-      const { priceRefundedMinor } = before;
-      const policyPaidMinor = recordedSettledMinor - priceRefundedMinor;
+      // the refunds of price adjustments stay out of it.
+      const { agreedMinor, failedMinor } = before.priceRefunds;
+      const policyPaidMinor = recordedSettledMinor - agreedMinor;
       const assessment = assessBookingCancellationPolicy({
         quoteSnapshot: before.quote.snapshot,
         quoteSnapshotHash: before.quote.snapshotHash,
@@ -200,15 +202,17 @@ export function createBookingCancellationPreflight(options: {
               : {})
           })
         : assessment.value;
-      // What the guest should have back altogether, as the completion asks
+      // What the site should have returned altogether, as the completion asks
       // Payments for it: a fixed amount is kept from everything paid.
       const refundTargetMinor =
         policy.refundBasisPoints === null
           ? Math.max(
               0,
-              recordedSettledMinor - (policy.refundRule?.amountMinor ?? 0)
+              recordedSettledMinor -
+                (policy.refundRule?.amountMinor ?? 0) -
+                failedMinor
             )
-          : policy.policyRefundMinor + priceRefundedMinor;
+          : policy.policyRefundMinor + agreedMinor - failedMinor;
       return Object.freeze({
         ok: true,
         executionAvailable: false,
@@ -221,6 +225,7 @@ export function createBookingCancellationPreflight(options: {
         ...(request.resolution ? { resolution: request.resolution } : {}),
         recordedSettledMinor,
         recordedRefundedMinor,
+        failedPriceRefundMinor: failedMinor,
         indicatedAdditionalRefundMinor: payments.obligations.some(
           (row) => row.unresolvedRefundCount > 0 || row.openDisputeCount > 0
         )

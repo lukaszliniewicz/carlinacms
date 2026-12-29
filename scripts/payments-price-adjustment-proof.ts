@@ -747,16 +747,17 @@ export async function verifyPaymentsPriceAdjustment(
   );
   const overRefundAfter = await obligationOf(overRefundId);
   assert.deepEqual(overRefundAfter, overRefundBefore);
-  assert.equal(
-    (await auditsFor(`price-adjustment:${overRefundRequest.adjustmentId}`))
-      .length,
-    0
+  await singleAudit(
+    `price-adjustment:${overRefundRequest.adjustmentId}`,
+    'refused refund'
   );
   assert.equal((await refundsFor(overRefundId)).length, 0);
 
   // Refuse while a collection attempt is in progress.
   const inProgressId = await createObligation('in-progress', 1000);
-  accepted(
+  const { attempt: openAttempt } = accepted<{
+    readonly attempt: { readonly id: string };
+  }>(
     await service.beginCollection(
       {
         obligationId: inProgressId,
@@ -785,10 +786,31 @@ export async function verifyPaymentsPriceAdjustment(
     'attempt in progress'
   );
   assert.deepEqual(await obligationOf(inProgressId), inProgressBefore);
-  assert.equal(
-    (await auditsFor(`price-adjustment:${inProgressRequest.adjustmentId}`))
-      .length,
-    0
+  // The owner drops a refused adjustment, so a second attempt at it must not
+  // go through once the guest has given up paying.
+  await database
+    .update(paymentsCollectionAttempts)
+    .set({ state: 'cancelled' })
+    .where(eq(paymentsCollectionAttempts.id, openAttempt.id));
+  expectCode(
+    await provider.applyPriceAdjustment(inProgressRequest),
+    'payment-in-progress',
+    'a refusal stands'
+  );
+  assert.deepEqual(await obligationOf(inProgressId), inProgressBefore);
+  await singleAudit(
+    `price-adjustment:${inProgressRequest.adjustmentId}`,
+    'refused during a payment'
+  );
+  const afterwards = {
+    ...inProgressRequest,
+    adjustmentId: randomUUID(),
+    correlationId: 'pa-proof:in-progress:again'
+  };
+  expectApplied(
+    await provider.applyPriceAdjustment(afterwards),
+    afterwards,
+    'a new adjustment after the payment ended'
   );
 
   // Refuse after collection was stopped.
@@ -816,9 +838,9 @@ export async function verifyPaymentsPriceAdjustment(
     'conflict',
     'collection stop blocks adjustment'
   );
-  assert.equal(
-    (await auditsFor(`price-adjustment:${stoppedRequest.adjustmentId}`)).length,
-    0
+  await singleAudit(
+    `price-adjustment:${stoppedRequest.adjustmentId}`,
+    'stopped collection'
   );
 
   // Replay returns the original proof after later adjustments and settlement.

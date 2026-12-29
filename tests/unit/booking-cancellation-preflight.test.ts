@@ -159,7 +159,7 @@ function setup(refundedMinor = 1000) {
     },
     request: { bindings: [bound], correlationId: input.correlationId },
     fingerprint: 'unchanged',
-    priceRefundedMinor: 0,
+    priceRefunds: { agreedMinor: 0, failedMinor: 0 },
     scheduleId: 'schedule',
     readAt: observedAt
   };
@@ -263,11 +263,26 @@ describe('Booking cancellation preflight', () => {
     // 10000 was paid and 1000 of it returned with a discount: half of the
     // remaining 9000 is due, and none of the earlier 1000 counts towards it.
     const { inspect, evidence } = setup();
-    read.mockResolvedValue({ ...evidence, priceRefundedMinor: 1000 });
+    read.mockResolvedValue({
+      ...evidence,
+      priceRefunds: { agreedMinor: 1000, failedMinor: 0 }
+    });
     const result = await inspect(input);
     expect(result).toMatchObject({
       ok: true,
       policy: { policyRefundMinor: 4500 },
+      indicatedAdditionalRefundMinor: 4500
+    });
+  });
+  it('leaves a failed price refund to staff', async () => {
+    const { inspect, evidence } = setup(0);
+    read.mockResolvedValue({
+      ...evidence,
+      priceRefunds: { agreedMinor: 1000, failedMinor: 1000 }
+    });
+    expect(await inspect(input)).toMatchObject({
+      policy: { policyRefundMinor: 4500 },
+      failedPriceRefundMinor: 1000,
       indicatedAdditionalRefundMinor: 4500
     });
   });

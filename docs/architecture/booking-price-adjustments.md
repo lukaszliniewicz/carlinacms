@@ -29,8 +29,9 @@ cancellation has begun and one whose guest data is restricted or erased cannot.
 
 The quote and the payment schedule keep their original snapshots. Each change
 is a row of `booking_reservation_adjustments`, and the last one that was not
-refused holds the present total and party. Rows are never edited or removed: a
-mistake is corrected with the opposite change.
+refused holds the present total and party. What was agreed is never changed
+afterwards, so a mistake is corrected with the opposite change. Only the
+progress of a row moves on, and erasing the guest's data removes its reason.
 
 ## Where the money goes
 
@@ -62,7 +63,8 @@ data. The audit has the amounts and leaves the reason out.
 
 1. Booking stores the change as `pending`, together with a worker job.
 2. Payments changes the obligation and reserves the refunds in one transaction.
-   It refuses while the guest is paying.
+   It refuses while the guest is paying. It keeps a refusal like an approval,
+   so a second attempt at the same change gets the same answer.
 3. Booking takes over the amounts, or marks the change `rejected`.
 4. Payments asks the provider for the refunds.
 
@@ -72,9 +74,19 @@ or `failed`. Until step 3 no other change can be made, and until step 4 ends the
 reservation cannot be cancelled. A failed refund is shown with the change and
 emailed to staff; the price stays as agreed, and the site does not try again.
 
+A guest can pay a raised price between steps 2 and 3. Booking then asks Payments
+to deliver that payment again later, when it knows the new amount.
+
+The site [never sends a refund twice](stripe-refund-execution.md), so a refund
+whose answer was lost can stay `pending` for good. The worker keeps asking, at
+least once an hour. After a day it emails staff to look the refund up with the
+provider. The reservation cannot be cancelled until the refund turns up there.
+
 Bank transfers have no provider to ask: their refund stays `pending` until the
 installation records it in Payments and calls
-`services.priceAdjustments.advance(adjustmentId)` or its worker looks again.
+`services.priceAdjustments.advance(adjustmentId)` or its worker looks again. An
+installation with a refund executor of its own answers `pending` meanwhile, not
+`unavailable`, which counts as a lost answer.
 
 ## Cancelling afterwards
 
@@ -82,6 +94,10 @@ The saved policy applies to what the guest paid for the present price. Money a
 change returned is left out on both sides: after paying 500.00 and getting
 100.00 back as a discount, a 50 % policy returns another 200.00. A policy that
 keeps a fixed deposit keeps the same amount as before.
+
+A refund of a change that failed is for staff to return, as their email says. The
+cancellation neither refunds that money again nor counts it as paid for the
+stay. The review shows it as `failedPriceRefundMinor`.
 
 ## Limits
 

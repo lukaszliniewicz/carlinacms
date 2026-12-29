@@ -1,4 +1,4 @@
-import { and, asc, eq, or } from 'drizzle-orm';
+import { and, asc, eq, gt, or } from 'drizzle-orm';
 import type { BookingDatabase } from '../database';
 import {
   bookingCancellationRequests,
@@ -69,6 +69,26 @@ export async function hasUnfinishedBookingPriceAdjustment(
       )
     )
     .limit(1);
+  return rows.length > 0;
+}
+
+/** Whether a payment is about to be raised, on the ledger or already past it. */
+export async function unfinishedBookingPriceIncrease(
+  tx: BookingPriceTransaction,
+  scheduleItemId: string
+): Promise<boolean> {
+  const rows = await tx
+    .select({ id: bookingReservationAdjustments.id })
+    .from(bookingReservationAdjustments)
+    .where(
+      and(
+        eq(bookingReservationAdjustments.scheduleItemId, scheduleItemId),
+        eq(bookingReservationAdjustments.state, 'pending'),
+        gt(bookingReservationAdjustments.itemDeltaMinor, 0)
+      )
+    )
+    .limit(1)
+    .for('update');
   return rows.length > 0;
 }
 

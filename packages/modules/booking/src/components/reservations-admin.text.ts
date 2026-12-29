@@ -130,6 +130,8 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRetention: 'Maximum amount retained as the booking deposit',
     cancellationPaid: 'Recorded payments',
     cancellationRefunded: 'Already refunded',
+    cancellationPriceRefundFailed:
+      'Failed refund after a price change, to be returned separately',
     cancellationEstimate: 'Estimated additional refund',
     cancellationUnknown: 'Not yet determined',
     cancellationEstimateHint:
@@ -317,6 +319,8 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRetention: 'Maksymalna kwota zatrzymana jako zadatek',
     cancellationPaid: 'Zarejestrowane płatności',
     cancellationRefunded: 'Już zwrócono',
+    cancellationPriceRefundFailed:
+      'Nieudany zwrot po zmianie ceny, do wypłaty osobno',
     cancellationEstimate: 'Szacowany dodatkowy zwrot',
     cancellationUnknown: 'Jeszcze nie ustalono',
     cancellationEstimateHint:
@@ -512,6 +516,8 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRetention: 'Höchstens einbehaltene Anzahlung',
     cancellationPaid: 'Erfasste Zahlungen',
     cancellationRefunded: 'Bereits rückerstattet',
+    cancellationPriceRefundFailed:
+      'Fehlgeschlagene Rückerstattung nach einer Preisänderung, gesondert auszuzahlen',
     cancellationEstimate: 'Geschätzte zusätzliche Rückerstattung',
     cancellationUnknown: 'Noch nicht festgestellt',
     cancellationEstimateHint:

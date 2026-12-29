@@ -166,11 +166,15 @@ export async function readBookingCancellationEvidenceInTransaction(
       items.reduce((total, item) => total + item.amountMinor, 0)
   )
     return null;
-  const priceRefundedMinor = adjustments.reduce(
-    (total, row) => total + row.refundedMinor,
-    0
+  // Every refund has ended by now, so whatever was not returned has failed.
+  const priceRefunds = adjustments.reduce(
+    (total, row) => ({
+      agreedMinor: total.agreedMinor + row.refundMinor,
+      failedMinor: total.failedMinor + row.refundMinor - row.refundedMinor
+    }),
+    { agreedMinor: 0, failedMinor: 0 }
   );
-  if (priceRefundedMinor > recordedSettledMinor) return null;
+  if (priceRefunds.agreedMinor > recordedSettledMinor) return null;
   // Include the full evidence, not only lock versions, to detect header/row drift.
   const fingerprint = createHash('sha256')
     .update(
@@ -187,8 +191,12 @@ export async function readBookingCancellationEvidenceInTransaction(
   return {
     reservation,
     recordedSettledMinor,
-    /** Already returned because the price fell, whatever the policy says. */
-    priceRefundedMinor,
+    /**
+     * The guest's money whatever the policy says, because the price fell.
+     * Staff return the failed part another way, so a cancellation leaves it
+     * out: it is neither refunded again nor kept for the site.
+     */
+    priceRefunds,
     quote,
     request,
     fingerprint,

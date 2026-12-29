@@ -37,19 +37,24 @@ export const BOOKING_PRICE_ADJUSTMENT_HANDLER_KEY = `${BOOKING_PRICE_ADJUSTMENT_
 export const BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY = `${BOOKING_PRICE_ADJUSTMENT_OWNER}:${NOTICE_TOPIC}`;
 const FIRST_REFUND_WAIT_MS = 30_000;
 const LONGEST_REFUND_WAIT_MS = 60 * 60_000;
+const UNANSWERED_REFUND_NOTICE_MS = 24 * 60 * 60_000;
 
-/** Queue the staff email about a price refund that did not go through. */
+/**
+ * Queue the staff email about a price refund that failed, or that nobody can
+ * account for yet. The text follows what is true when it is sent.
+ */
 export async function enqueueBookingPriceRefundNotice(
   tx: BookingPriceTransaction,
-  row: BookingPriceAdjustmentRow,
-  now: Date
+  row: Pick<BookingPriceAdjustmentRow, 'id' | 'correlationId'>,
+  now: Date,
+  about: 'failure' | 'unconfirmed' = 'failure'
 ): Promise<void> {
   await enqueueDurableWorkInTransaction(
     tx,
     {
       owner: BOOKING_PRICE_ADJUSTMENT_OWNER,
       topic: NOTICE_TOPIC,
-      deduplicationKey: `booking:price-refund-failure:${row.id}`,
+      deduplicationKey: `booking:price-refund-${about}:${row.id}`,
       payload: {
         contractVersion: BOOKING_PRICE_ADJUSTMENT_CONTRACT,
         adjustmentId: row.id
@@ -104,8 +109,19 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
         retryable: result.code === 'unavailable'
       });
     if (result.value.refundState !== 'pending') return undefined;
-    // Wait half as long again as the refund has taken so far, at most an hour.
     const age = Date.now() - Date.parse(result.value.createdAt);
+    // The site never sends a refund twice, so one whose answer was lost can
+    // stay open for good, and with it the reservation. Staff have to know.
+    if (result.value.refundUnanswered && age >= UNANSWERED_REFUND_NOTICE_MS)
+      await database.transaction((tx) =>
+        enqueueBookingPriceRefundNotice(
+          tx,
+          { id, correlationId: context.job.correlationId ?? id },
+          new Date(),
+          'unconfirmed'
+        )
+      );
+    // Wait half as long again as the refund has taken so far, at most an hour.
     return new DurableWorkDeferral(
       Math.min(
         Math.max(Math.round(age / 2), FIRST_REFUND_WAIT_MS),
@@ -135,16 +151,19 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
         .limit(1);
       if (!found) throw new DurableWorkHandlerError('handler_failed');
       const { adjustment, arrival, departure } = found;
+      const { refundState } = adjustment;
+      if (refundState !== 'failed' && refundState !== 'pending') return;
+      const confirmed = refundState === 'failed';
       await sendBookingRefundFailureNotice(
         { communication, mailDelivery, signal: context.signal },
-        id,
+        confirmed ? id : `${id}.unconfirmed`,
         {
           reservationReference: adjustment.reservationId,
           arrival,
           departure,
           amountMinor: adjustment.refundMinor - adjustment.refundedMinor,
           currency: adjustment.currency,
-          cause: { kind: 'price-adjustment' }
+          cause: { kind: 'price-adjustment', confirmed }
         }
       );
     });

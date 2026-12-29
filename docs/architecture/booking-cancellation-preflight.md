@@ -29,7 +29,7 @@ and refuses changes. Policy evaluation uses the second Booking read's database
 clock and the verified quote's resource timezone. It applies the immutable policy
 to gross settled money, then subtracts already-recorded successful refunds.
 Money a [price adjustment](booking-price-adjustments.md) returned counts on
-neither side, and an unfinished one gives `price-adjustment-pending`.
+neither side, one that failed is left to staff, and an unfinished one gives `price-adjustment-pending`.
 The additional-refund estimate is withheld (`null`) while any refund or dispute
 is unresolved. Every successful result explicitly carries
 `executionAvailable: false`.
