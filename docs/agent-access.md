@@ -34,10 +34,10 @@ access are granted only when the person ticks them.
 
 The token carries what the person chose, and its `scope` tells the client. A
 renewed token follows the grant too, so the site ignores a scope list that a
-client sends with its refresh token. A
-client that signs in again for no more than it already holds keeps the whole
-grant without the screen; one that asks for more, or sends `prompt=consent`,
-gets the screen with the earlier choice ticked. A client an operator trusts to
+client sends with its refresh token. A client that signs in again for no more
+than it already holds keeps the whole grant without the screen; one that asks
+for more, or sends `prompt=consent`, gets the screen with the earlier choice
+ticked. A client an operator trusts to
 skip consent keeps the limits of its own request and registration. Reset its
 `scopes` when you set `skip_consent`: signing in with consent may have widened
 them.

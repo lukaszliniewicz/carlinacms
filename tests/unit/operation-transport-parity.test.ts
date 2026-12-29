@@ -105,21 +105,26 @@ describe('operation transport parity', () => {
  * Maintainer decision M11: everything a role can do in the admin interface
  * is available through MCP to a credential of that role, and high-impact
  * commands need the operator's explicit attestation.
+ *
+ * The one exception, decided on 2026-12-29: only a person signed in to the
+ * admin interface changes what a connected app may do, because an agent with
+ * a tool for it could widen its own access.
  */
 describe('operation automation parity', () => {
+  const personOnly = ['credential.oauth-grant.update'];
   const operations = firstPartyModules.flatMap(
     (module) => module.operations ?? []
   );
 
-  it('leaves no first-party operation human-only', () => {
+  it('leaves no other first-party operation human-only', () => {
     expect(
       operations
         .filter((operation) => operation.policy.automation === 'human-only')
         .map((operation) => operation.id)
-    ).toEqual([]);
+    ).toEqual(personOnly);
   });
 
-  it('offers through MCP every operation the admin interface runs', () => {
+  it('offers through MCP every other operation the admin interface runs', () => {
     expect(
       operations
         .filter(
@@ -131,7 +136,7 @@ describe('operation automation parity', () => {
             )
         )
         .map((operation) => operation.id)
-    ).toEqual([]);
+    ).toEqual(personOnly);
   });
 
   it('requires the operator attestation for every permanent deletion or merge', () => {

@@ -273,7 +273,9 @@ adapter is not yet a reachable route or tool; see below.
 
 Preserve site namespaces and existing tool names. Everything a role can do in
 the dashboard is available through MCP to a credential of that role, so a new
-first-party operation is not `human-only`. `human-confirmed` alone is guidance
+first-party operation is not `human-only`. The one exception is
+`credential.oauth-grant.update`: an agent that could change what a connected app
+may do could widen its own access. `human-confirmed` alone is guidance
 metadata. A high-impact command (a refund, merge, anonymization, permanent
 deletion or legal-document publication) also declares
 `policy.attestation: 'operator'` and its own administrator scope:
@@ -284,8 +286,8 @@ credential is the control. A module registers its tools through
 `registerModuleMcpOperations` (`@carlinacms/agent/mcp/module-operations`),
 which strips the attestation and the idempotency key before the operation
 runs; Booking's `server/mcp.ts` is the worked example. Two tests hold the
-platform to this: `tests/unit/operation-transport-parity.test.ts` refuses a
-human-only first-party operation, an admin-run operation without MCP, and a
+platform to this: `tests/unit/operation-transport-parity.test.ts` refuses any
+other human-only first-party operation, an admin-run operation without MCP, and a
 permanent deletion or merge without the attestation, and
 `tests/unit/admin-mcp-parity.test.ts` maps every load, form action and admin
 JSON route the reference site mounts to the MCP tools a credential of the

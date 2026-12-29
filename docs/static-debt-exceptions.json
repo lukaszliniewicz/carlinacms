@@ -584,6 +584,7 @@
         "packages/modules/booking/src/components/BookingAvailabilityPicker.svelte",
         "packages/cms-sveltekit/src/components/MediaLightbox.svelte",
         "packages/cms-sveltekit/src/components/admin/RichTextEditor.svelte",
+        "packages/cms-sveltekit/src/components/admin/ScopeChoices.svelte",
         "packages/cms-sveltekit/src/components/admin/TranslationWorkspace.svelte",
         "packages/modules/contact/src/components/ContactFormEditorChrome.svelte",
         "packages/modules/contact/src/components/ContactSectionEditorChrome.svelte"
