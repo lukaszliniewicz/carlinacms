@@ -17,6 +17,7 @@ import type {
   BookingAwaitingPayment,
   BookingReservationPrice
 } from '../price-adjustment-types';
+import type { BookingUnconfirmedRefund } from '../refund-settlement-types';
 import type { BookingResult, BookingQuoteDetail } from './contracts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
@@ -46,6 +47,8 @@ export async function loadAdminBookingReservations(
   registry: ServerOperationRegistry,
   options: {
     readonly cancellation?: boolean;
+    /** Show refunds that the payment provider never confirmed. */
+    readonly refunds?: boolean;
   } = {}
 ): Promise<BookingAdminReservationPage> {
   const access = requireAdmin(event.locals);
@@ -96,6 +99,15 @@ export async function loadAdminBookingReservations(
     const waiting = await registry.invoke<
       BookingResult<readonly BookingAwaitingPayment[]>
     >('booking.reservation.awaiting.list', { limit: 100 }, context);
+    const refunds = options.refunds
+      ? await registry.invoke<
+          BookingResult<readonly BookingUnconfirmedRefund[]>
+        >(
+          'booking.reservation.refund.unconfirmed.list',
+          { limit: 100 },
+          context
+        )
+      : undefined;
     if (!list.ok)
       return {
         ...base,
@@ -109,6 +121,9 @@ export async function loadAdminBookingReservations(
       before,
       items: rows.map(projection),
       awaiting: waiting.ok ? waiting.data : null,
+      ...(refunds
+        ? { unconfirmedRefunds: refunds.ok ? refunds.data : null }
+        : {}),
       ...(list.data.length > PAGE_SIZE && last
         ? { next: { createdAt: last.createdAt, id: last.id } }
         : {})

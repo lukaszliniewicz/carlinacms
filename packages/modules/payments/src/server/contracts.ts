@@ -152,6 +152,19 @@ export interface PaymentsSuspendRefundInput {
   readonly requestId: unknown;
   readonly correlationId: unknown;
 }
+export interface PaymentsReopenRefundInput {
+  readonly refundId: string;
+  readonly settlementId: string;
+  readonly providerKey: string;
+  readonly providerRefundReference: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  /** Hash of what the provider answered. */
+  readonly evidenceHash: string;
+  /** The correlation the refund was sent with. */
+  readonly correlationId: string;
+  readonly systemActorId: string;
+}
 /** Trusted server adapter command to claim one refund for provider dispatch. */
 export interface PaymentsClaimRefundDispatchInput {
   readonly refundId: unknown;
@@ -430,6 +443,13 @@ export interface PaymentsRepository {
     audit: PaymentsTransitionAudit
   ): Promise<PaymentsRefundSuspensionResult>;
   /**
+   * Atomically puts a refund back under way that a person had attested absent
+   * and that its provider turned out to have. It sends nothing.
+   */
+  reopenRefund?(
+    input: PaymentsReopenRefundInput
+  ): Promise<PaymentsRefundReopeningResult>;
+  /**
    * Must atomically verify settlement provider/currency/amount before recording
    * and auditing. Exact replay is keyed by requestId/requestHash; a later
    * provider-state transition is a new idempotent transition with a new
@@ -567,6 +587,9 @@ export type PaymentsRefundSuspensionResult =
       readonly reversedMinor: 0;
     }
   | { readonly kind: 'not-found' | 'conflict' | 'changed-evidence' };
+export type PaymentsRefundReopeningResult = {
+  readonly kind: 'applied' | 'replay' | 'not-found' | 'conflict';
+};
 export type PaymentsRefundDispatchResult =
   | {
       readonly kind: 'claimed' | 'replay';
@@ -574,6 +597,8 @@ export type PaymentsRefundDispatchResult =
       readonly settlement: PaymentsSettlementRecord;
       readonly attempt: PaymentsCollectionAttemptRecord;
       readonly claimedAt: Date;
+      /** The refund failed because a person attested that it does not exist. */
+      readonly absenceAttested?: true;
     }
   | { readonly kind: 'not-found' | 'conflict' | 'changed-evidence' };
 export type PaymentsDisputeResult =

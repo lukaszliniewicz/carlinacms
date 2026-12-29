@@ -8,6 +8,7 @@ import {
   paymentObligationProvisioningCapability,
   paymentPriceAdjustmentCapability,
   paymentProviderAdapterCollection,
+  paymentRefundSettlementCapability,
   paymentSettlementConsumerCapability
 } from '@carlinacms/domain-contracts';
 import {
@@ -46,6 +47,7 @@ import {
 } from './provider-bridge';
 import { createPaymentProviderRouter } from './provider-router';
 import { createPaymentsReconciliationDeliveryHandlerRegistry } from './reconciliation-delivery';
+import { createPaymentsRefundSettlementProvider } from './refund-settlement';
 import { createPaymentsRepository } from './repository';
 import { createPaymentsService } from './service';
 
@@ -93,6 +95,7 @@ export function paymentsContribution(
       paymentCancellationCompletionCapability,
       paymentCancellationInspectionCapability,
       paymentPriceAdjustmentCapability,
+      paymentRefundSettlementCapability,
       paymentsProviderBridgeCapability
     ],
     adds: [
@@ -145,6 +148,10 @@ export function paymentsContribution(
         systemActorId: priceAdjustmentSystemActorId,
         refundExecution: router.refundExecution
       });
+      const refundSettlement = createPaymentsRefundSettlementProvider({
+        database,
+        refundExecution: router.refundExecution
+      });
       const bridge = createPaymentsProviderBridge({ repository, service });
       return {
         services: Object.freeze({ repository, service }),
@@ -161,6 +168,7 @@ export function paymentsContribution(
             cancellationInspection
           ),
           provide(paymentPriceAdjustmentCapability, priceAdjustment),
+          provide(paymentRefundSettlementCapability, refundSettlement),
           provide(paymentsProviderBridgeCapability, bridge)
         ],
         entries: [

@@ -13,7 +13,10 @@ import {
 export const BOOKING_REFUND_NOTICE_ATTEMPTS = 24;
 export const BOOKING_REFUND_NOTICE_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
-/** Tell staff, from a worker job, about a refund that did not go through. */
+/** How long a refund stays unconfirmed before staff are asked to look for it. */
+export const BOOKING_REFUND_UNCONFIRMED_MS = 24 * 60 * 60_000;
+
+/** Tell staff, from a worker job, about a refund they may have to act on. */
 export async function sendBookingRefundFailureNotice(
   options: {
     readonly communication: NormalizedBookingCommunicationDispatchConfiguration;

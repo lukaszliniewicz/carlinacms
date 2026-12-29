@@ -103,7 +103,7 @@ export type BookingCancellationRequestResult =
 /** What one run of the cancellation worker achieved. */
 export type BookingCancellationAdvanceResult =
   | BookingCancellationRequestResult
-  /** The provider accepted the refund and the bank has not finished it. */
+  /** The bank has not finished the refund, or the provider does not have it. */
   | {
       readonly ok: false;
       readonly code: 'refund-pending';

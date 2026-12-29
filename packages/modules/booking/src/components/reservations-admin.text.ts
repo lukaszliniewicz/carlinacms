@@ -178,13 +178,53 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRefundPending:
       'Waiting for the bank to finish the refund, which can take a few hours. Dates remain reserved until then.',
     cancellationRefundFailed:
-      'A refund of {amount} did not reach the guest and the money is back with the payment provider. Agree another way to pay the guest.',
+      'A refund of {amount} did not reach the guest and the money is with the payment provider. Agree another way to pay the guest.',
     cancellationRefundFailedReserved:
       'Dates remain reserved; contact the site operator.',
     cancellationAttention:
       'This cancellation needs operator attention. Dates remain reserved; contact the site operator to inspect the job before retrying.',
     cancellationStatusError:
       'Cancellation status is temporarily unavailable. Refresh before taking another action.',
+    refundsTitle: 'Refunds to check',
+    refundsHint:
+      'The payment provider has not confirmed these for more than a day.',
+    refundsReadError:
+      'Refunds to check are temporarily unavailable. Refresh to try again.',
+    refundTitle: 'Unconfirmed refund',
+    refundIntro:
+      'The site sent this refund to the payment provider, which has not confirmed it since. It will not be sent again.',
+    refundHoldsDates:
+      'The cancellation is waiting for it, and the dates remain reserved.',
+    refundHoldsCancellation:
+      'The reservation cannot be cancelled until it is settled.',
+    refundHoldsMoney: 'The amount remains set aside until it is settled.',
+    refundAmount: 'Refund',
+    refundSentAt: 'Sent at',
+    refundPayment: 'Payment reference at the provider',
+    refundCheck: 'Ask the payment provider again',
+    refundAbsent:
+      'The payment provider does not have this refund. Find the payment in the provider’s dashboard with the reference above. If it shows no such refund, mark it as failed here and pay the guest another way.',
+    refundUnsent:
+      'A further {amount} of this return has not been sent yet. The site sends it by itself once this refund is settled, so do not pay that part another way.',
+    refundAttest:
+      'I have looked at this payment in the payment provider’s dashboard, and it shows no such refund.',
+    refundSettle: 'Mark the refund as failed',
+    refundSettled:
+      'The refund of {amount} is marked as failed. Agree another way to pay the guest. The booking carries on in a moment. You will get an email if the refund turns up after all.',
+    refundPaid: 'The payment provider has paid the refund of {amount}.',
+    refundPending:
+      'The payment provider has the refund of {amount}. The bank has not finished it yet.',
+    refundFailed:
+      'The payment provider has the refund of {amount}, but it did not reach the guest. Agree another way to pay the guest.',
+    refundErrorTooEarly:
+      'This refund was sent less than a day ago. The payment provider may still be processing it.',
+    refundErrorSettled: 'This refund has already been settled.',
+    refundErrorRefused:
+      'The payment records did not allow this, and nothing was changed. Refresh the page and check again.',
+    refundErrorInterrupted:
+      'The payment provider answered, but the site could not carry on with the booking. Ask the payment provider again in a minute.',
+    refundErrorUnavailable:
+      'The payment provider could not be asked, so nothing was changed. Try again later.',
     communicationTitle: 'Booking messages',
     communicationUnavailable: 'Message status is temporarily unavailable.',
     communicationEmpty: 'No messages yet.',
@@ -385,13 +425,51 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRefundPending:
       'Oczekiwanie na realizację zwrotu przez bank, co może potrwać kilka godzin. Do tego czasu termin pozostaje zajęty.',
     cancellationRefundFailed:
-      'Zwrot {amount} nie dotarł do gościa, a środki wróciły do operatora płatności. Uzgodnij z gościem inny sposób wypłaty.',
+      'Zwrot {amount} nie dotarł do gościa, a środki są u operatora płatności. Uzgodnij z gościem inny sposób wypłaty.',
     cancellationRefundFailedReserved:
       'Termin pozostaje zajęty; skontaktuj się z operatorem witryny.',
     cancellationAttention:
       'Anulowanie wymaga interwencji operatora. Termin pozostaje zajęty; poproś operatora witryny o sprawdzenie zadania przed ponowną próbą.',
     cancellationStatusError:
       'Stan anulowania jest chwilowo niedostępny. Odśwież stronę przed wykonaniem kolejnej czynności.',
+    refundsTitle: 'Zwroty do sprawdzenia',
+    refundsHint: 'Operator płatności nie potwierdził ich od ponad doby.',
+    refundsReadError:
+      'Lista zwrotów do sprawdzenia jest chwilowo niedostępna. Odśwież stronę, aby spróbować ponownie.',
+    refundTitle: 'Niepotwierdzony zwrot',
+    refundIntro:
+      'Strona przekazała ten zwrot operatorowi płatności, który od tego czasu go nie potwierdził. Nie zostanie on wysłany ponownie.',
+    refundHoldsDates: 'Anulowanie na niego czeka, a termin pozostaje zajęty.',
+    refundHoldsCancellation:
+      'Do czasu jego rozliczenia rezerwacji nie można anulować.',
+    refundHoldsMoney: 'Do czasu rozliczenia kwota pozostaje zarezerwowana.',
+    refundAmount: 'Zwrot',
+    refundSentAt: 'Wysłano',
+    refundPayment: 'Numer płatności u operatora',
+    refundCheck: 'Zapytaj ponownie operatora płatności',
+    refundAbsent:
+      'Operator płatności nie ma tego zwrotu. Odszukaj płatność w panelu operatora według powyższego numeru. Jeśli nie widać tam takiego zwrotu, oznacz go tutaj jako nieudany i wypłać gościowi pieniądze w inny sposób.',
+    refundUnsent:
+      'Pozostała część zwrotu, {amount}, nie została jeszcze wysłana. Strona wyśle ją sama, gdy ten zwrot będzie rozliczony, więc nie wypłacaj jej w inny sposób.',
+    refundAttest:
+      'Sprawdziłem lub sprawdziłam tę płatność w panelu operatora płatności i nie ma przy niej takiego zwrotu.',
+    refundSettle: 'Oznacz zwrot jako nieudany',
+    refundSettled:
+      'Zwrot {amount} jest oznaczony jako nieudany. Uzgodnij z gościem inny sposób wypłaty. Dalsze kroki w rezerwacji nastąpią za chwilę. Jeśli zwrot jednak się odnajdzie, otrzymasz e-mail.',
+    refundPaid: 'Operator płatności wypłacił zwrot {amount}.',
+    refundPending:
+      'Operator płatności ma zwrot {amount}. Bank jeszcze go nie zakończył.',
+    refundFailed:
+      'Operator płatności ma zwrot {amount}, ale nie dotarł on do gościa. Uzgodnij z gościem inny sposób wypłaty.',
+    refundErrorTooEarly:
+      'Ten zwrot wysłano niecałą dobę temu. Operator płatności może go jeszcze przetwarzać.',
+    refundErrorSettled: 'Ten zwrot został już rozliczony.',
+    refundErrorRefused:
+      'Zapisy płatności na to nie pozwoliły i nic nie zmieniono. Odśwież stronę i sprawdź ponownie.',
+    refundErrorInterrupted:
+      'Operator płatności odpowiedział, ale strona nie mogła dokończyć zmian w rezerwacji. Za minutę zapytaj go ponownie.',
+    refundErrorUnavailable:
+      'Nie udało się zapytać operatora płatności, więc nic nie zmieniono. Spróbuj ponownie później.',
     communicationTitle: 'Wiadomości dotyczące rezerwacji',
     communicationUnavailable: 'Status wiadomości jest chwilowo niedostępny.',
     communicationEmpty: 'Nie ma jeszcze wiadomości.',
@@ -599,13 +677,54 @@ export const reservationsAdminText = defineInterfaceText({
     cancellationRefundPending:
       'Die Bank hat die Rückerstattung noch nicht abgeschlossen; das kann einige Stunden dauern. Bis dahin bleiben die Termine reserviert.',
     cancellationRefundFailed:
-      'Eine Rückerstattung über {amount} ist nicht beim Gast angekommen; das Geld liegt wieder beim Zahlungsanbieter. Vereinbaren Sie mit dem Gast einen anderen Weg der Rückzahlung.',
+      'Eine Rückerstattung über {amount} ist nicht beim Gast angekommen; das Geld liegt beim Zahlungsanbieter. Vereinbaren Sie mit dem Gast einen anderen Weg der Rückzahlung.',
     cancellationRefundFailedReserved:
       'Die Termine bleiben reserviert; wenden Sie sich an den Betreiber der Website.',
     cancellationAttention:
       'Diese Stornierung erfordert die Aufmerksamkeit des Betreibers. Die Termine bleiben reserviert; wenden Sie sich an den Betreiber der Website, um den Vorgang zu prüfen, bevor Sie es erneut versuchen.',
     cancellationStatusError:
       'Der Stornierungsstatus ist vorübergehend nicht verfügbar. Aktualisieren Sie die Seite, bevor Sie eine weitere Aktion ausführen.',
+    refundsTitle: 'Zu prüfende Rückerstattungen',
+    refundsHint:
+      'Der Zahlungsanbieter hat sie seit mehr als einem Tag nicht bestätigt.',
+    refundsReadError:
+      'Die zu prüfenden Rückerstattungen sind vorübergehend nicht verfügbar. Laden Sie die Seite neu, um es noch einmal zu versuchen.',
+    refundTitle: 'Unbestätigte Rückerstattung',
+    refundIntro:
+      'Die Website hat diese Rückerstattung an den Zahlungsanbieter übermittelt, der sie seitdem nicht bestätigt hat. Sie wird nicht noch einmal gesendet.',
+    refundHoldsDates:
+      'Die Stornierung wartet darauf und die Termine bleiben reserviert.',
+    refundHoldsCancellation:
+      'Bis sie geklärt ist, kann die Reservierung nicht storniert werden.',
+    refundHoldsMoney: 'Bis sie geklärt ist, bleibt der Betrag zurückgelegt.',
+    refundAmount: 'Rückerstattung',
+    refundSentAt: 'Gesendet am',
+    refundPayment: 'Zahlungsreferenz beim Anbieter',
+    refundCheck: 'Zahlungsanbieter erneut abfragen',
+    refundAbsent:
+      'Der Zahlungsanbieter hat diese Rückerstattung nicht. Suchen Sie die Zahlung im Dashboard des Anbieters mit der obigen Referenz. Ist dort keine solche Rückerstattung zu sehen, markieren Sie sie hier als fehlgeschlagen und zahlen Sie dem Gast das Geld auf anderem Weg.',
+    refundUnsent:
+      'Weitere {amount} wurden noch nicht gesendet. Die Website sendet sie von selbst, sobald diese Rückerstattung geklärt ist. Zahlen Sie diesen Teil daher nicht auf anderem Weg.',
+    refundAttest:
+      'Ich habe diese Zahlung im Dashboard des Zahlungsanbieters geprüft und dort keine solche Rückerstattung gefunden.',
+    refundSettle: 'Rückerstattung als fehlgeschlagen markieren',
+    refundSettled:
+      'Die Rückerstattung über {amount} ist als fehlgeschlagen markiert. Vereinbaren Sie mit dem Gast einen anderen Weg der Rückzahlung. Die Buchung wird gleich weiterbearbeitet. Falls die Rückerstattung doch noch auftaucht, erhalten Sie eine E-Mail.',
+    refundPaid:
+      'Der Zahlungsanbieter hat die Rückerstattung über {amount} ausgezahlt.',
+    refundPending:
+      'Der Zahlungsanbieter hat die Rückerstattung über {amount}. Die Bank hat sie noch nicht abgeschlossen.',
+    refundFailed:
+      'Der Zahlungsanbieter hat die Rückerstattung über {amount}, sie ist aber nicht beim Gast angekommen. Vereinbaren Sie mit dem Gast einen anderen Weg der Rückzahlung.',
+    refundErrorTooEarly:
+      'Diese Rückerstattung wurde vor weniger als einem Tag gesendet. Möglicherweise verarbeitet der Zahlungsanbieter sie noch.',
+    refundErrorSettled: 'Diese Rückerstattung ist bereits geklärt.',
+    refundErrorRefused:
+      'Die Zahlungsdaten ließen das nicht zu und es wurde nichts geändert. Laden Sie die Seite neu und prüfen Sie noch einmal.',
+    refundErrorInterrupted:
+      'Der Zahlungsanbieter hat geantwortet, aber die Website konnte die Buchung nicht weiterbearbeiten. Fragen Sie ihn in einer Minute erneut ab.',
+    refundErrorUnavailable:
+      'Der Zahlungsanbieter konnte nicht abgefragt werden, daher wurde nichts geändert. Versuchen Sie es später noch einmal.',
     communicationTitle: 'Buchungsnachrichten',
     communicationUnavailable:
       'Der Nachrichtenstatus ist vorübergehend nicht verfügbar.',

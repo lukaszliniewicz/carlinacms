@@ -24,6 +24,8 @@ import type {
 } from './price-adjustment-model';
 import type { BookingPriceTarget } from '../price-adjustment-types';
 import type { BookingPriceAdjustmentService } from './price-adjustments';
+import type { BookingRefundSettlementInput } from '../refund-settlement-types';
+import type { BookingRefundSettlementService } from './refund-settlement';
 import type {
   BookingAdminService,
   BookingAdminActor,
@@ -85,6 +87,18 @@ export interface BookingOperationContract {
   'booking.reservation.price.adjust': {
     input: BookingPriceAdjustmentInput;
     result: Awaited<ReturnType<BookingPriceAdjustmentService['adjust']>>;
+  };
+  'booking.reservation.refund.unconfirmed.list': {
+    input: { readonly limit?: number };
+    result: Awaited<ReturnType<BookingRefundSettlementService['unconfirmed']>>;
+  };
+  'booking.reservation.refund.check': {
+    input: BookingRefundSettlementInput;
+    result: Awaited<ReturnType<BookingRefundSettlementService['check']>>;
+  };
+  'booking.reservation.refund.settle': {
+    input: BookingRefundSettlementInput;
+    result: Awaited<ReturnType<BookingRefundSettlementService['settle']>>;
   };
   'booking.resource.list': {
     input: { readonly limit?: unknown };
@@ -302,11 +316,27 @@ const unavailablePriceAdjustments: Pick<
   adjust: priceUnavailable
 };
 
+const refundsUnavailable = () =>
+  Promise.resolve({
+    ok: false as const,
+    status: 503 as const,
+    code: 'unavailable' as const,
+    message: 'Payments through the site are not set up here.'
+  });
+const unavailableRefundSettlement: BookingRefundSettlementService = {
+  unconfirmed: refundsUnavailable,
+  check: refundsUnavailable,
+  settle: refundsUnavailable
+};
+
 export function createBookingOperationRegistrations(
   service: BookingAdminService,
   options: {
     /** Without it, prices after booking can neither be read nor changed. */
     readonly priceAdjustments?: () => BookingPriceAdjustmentService;
+    /** Without it, nobody can settle a refund whose outcome was lost. */
+    readonly refundSettlement?: () =>
+      BookingRefundSettlementService | undefined;
     readonly staffCancellation?: BookingStaffCancellationOptions;
     readonly communicationStatus?: (input: {
       readonly limit?: number;
@@ -325,6 +355,8 @@ export function createBookingOperationRegistrations(
 ): readonly OperationRegistration[] {
   const priceAdjustments = () =>
     options.priceAdjustments?.() ?? unavailablePriceAdjustments;
+  const refundSettlement = () =>
+    options.refundSettlement?.() ?? unavailableRefundSettlement;
   return [
     registration(
       'booking.communication.status.list',
@@ -367,6 +399,19 @@ export function createBookingOperationRegistrations(
     }),
     registration('booking.reservation.price.adjust', (input, context) =>
       priceAdjustments().adjust(input, actor(context))
+    ),
+    registration(
+      'booking.reservation.refund.unconfirmed.list',
+      (input, context) => {
+        actor(context);
+        return refundSettlement().unconfirmed(input);
+      }
+    ),
+    registration('booking.reservation.refund.check', (input, context) =>
+      refundSettlement().check(input, actor(context))
+    ),
+    registration('booking.reservation.refund.settle', (input, context) =>
+      refundSettlement().settle(input, actor(context))
     ),
     registration('booking.resource.list', (input, context) =>
       service.listResources(input, actor(context))

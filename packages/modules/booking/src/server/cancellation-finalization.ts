@@ -354,7 +354,11 @@ export async function finalizeBookingCancellation(
         });
         await persistBookingCommunicationDispatches(tx, plans, now);
       }
-      if (refundReview && proof.refundedMinor > 0)
+      // A refund that staff gave up may still turn up, so it is followed too.
+      if (
+        refundReview &&
+        proof.refundedMinor + (proof.attestedAbsentMinor ?? 0)
+      )
         await enqueueBookingRefundReview(tx, row, now);
       return result;
     })

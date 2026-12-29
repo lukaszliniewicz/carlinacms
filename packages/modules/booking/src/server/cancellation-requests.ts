@@ -50,7 +50,12 @@ import {
   type BookingCancellationRequestInput,
   type BookingCancellationRequestResult
 } from './cancellation-request-model';
-import { enqueueBookingRefundReview } from './cancellation-refund-review';
+import {
+  enqueueBookingRefundNotice,
+  enqueueBookingRefundReview
+} from './cancellation-refund-review';
+import { BOOKING_REFUND_UNCONFIRMED_MS } from './refund-failure-notice';
+import type { BookingPriceAdjustmentService } from './price-adjustments';
 import {
   cancellationFinancialRequest,
   finalizeBookingCancellation,
@@ -94,6 +99,14 @@ export function createBookingCancellationService(options: {
    * `createBookingRefundReviewHandlerRegistry` for the jobs this queues.
    */
   readonly refundReview?: boolean;
+  /**
+   * Ends what price adjustments still have open before the cancellation counts
+   * on their refunds: one that staff had given up may just have been found.
+   */
+  readonly priceAdjustments?: Pick<
+    BookingPriceAdjustmentService,
+    'concludeRefunds'
+  >;
   /** Optional installation-owned notices created with completed cancellation. */
   readonly communication?: BookingCommunicationDispatchConfiguration;
 }) {
@@ -305,6 +318,19 @@ export function createBookingCancellationService(options: {
           request
         );
         if (!proof) return failure('unavailable');
+        if (observed.state === 'requested') {
+          const refunds =
+            (await options.priceAdjustments?.concludeRefunds(
+              observed.reservationId
+            )) ?? 'ended';
+          if (refunds === 'unavailable') return failure('unavailable');
+          if (refunds === 'pending')
+            return {
+              ok: false,
+              code: 'refund-pending',
+              requestedAt: observed.requestedAt.toISOString()
+            };
+        }
         const stopped = await retryBookingTransaction(() =>
           database.transaction(async (tx) => {
             const evidence = await readBookingCancellationEvidenceInTransaction(
@@ -419,6 +445,24 @@ export function createBookingCancellationService(options: {
                 0
               )
             );
+          // The site never sends a refund twice, so one that the provider does
+          // not have holds the dates until staff look into it.
+          const lost = (completion.absentRefunds ?? []).filter(
+            ({ sentAt }) =>
+              Date.now() - Date.parse(sentAt) >= BOOKING_REFUND_UNCONFIRMED_MS
+          );
+          if (refundReview && communication && lost.length > 0)
+            await database.transaction(async (tx) => {
+              const now = await bookingDatabaseNow(tx);
+              for (const { refundId, amountMinor, currency } of lost)
+                await enqueueBookingRefundNotice(
+                  tx,
+                  observed,
+                  { refundId, amountMinor, currency },
+                  now,
+                  'unconfirmed'
+                );
+            });
           if (completion.code === 'refund-pending')
             return {
               ok: false,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq, isNull, like } from 'drizzle-orm';
 import type {
   PaymentAttemptResolutionContract,
   PaymentPriceAdjustmentContract,
@@ -59,6 +59,8 @@ import {
   type DurableWorkHandlerContext
 } from '@carlinacms/sveltekit/server/durable-work';
 
+import { verifyLostBookingRefunds } from './booking-lost-refund-proof';
+
 const system = Object.freeze({
   surface: 'system' as const,
   systemActorId: 'price-adjustment-proof'
@@ -68,7 +70,7 @@ const staff = Object.freeze({
   userId: 'booking-payments-runtime-admin',
   ipAddress: '127.0.0.1'
 });
-const PROVIDER = 'price-adjustment-provider';
+const PROVIDER = 'stripe';
 const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -203,7 +205,10 @@ export async function verifyBookingPriceAdjustments(options: {
     createBookingPriceAdjustmentService({
       database: bookingDatabase,
       payments: provider,
-      onRefundFailed: enqueueBookingPriceRefundNotice
+      onRefundFailed: (tx, row, now, change) =>
+        enqueueBookingPriceRefundNotice(tx, row, now, 'failure', change),
+      onRefundFound: (tx, row, now, change) =>
+        enqueueBookingPriceRefundNotice(tx, row, now, 'found', change)
     });
   const prices = serviceWith(payments);
   const sent: { readonly to: string; readonly text: string }[] = [];
@@ -253,7 +258,7 @@ export async function verifyBookingPriceAdjustments(options: {
     const due = amountMinor ?? item.amountMinor - item.settledAmountMinor;
     const correlationId = `price-proof:${randomUUID()}`;
     const ids = () => ({ requestId: randomUUID(), correlationId });
-    const reference = `price-proof-attempt:${randomUUID()}`;
+    const reference = `cs_test_${randomUUID().replaceAll('-', '')}`;
     const { attempt } = accepted(
       await ledger.beginCollection(
         {
@@ -307,7 +312,7 @@ export async function verifyBookingPriceAdjustments(options: {
               attemptId: attempt.id,
               providerEventId: event.id,
               outcome: 'settled',
-              providerSettlementReference: `price-proof-settlement:${randomUUID()}`,
+              providerSettlementReference: `pi_test_${randomUUID().replaceAll('-', '')}`,
               amountMinor: due,
               currency: 'PLN',
               ...ids()
@@ -872,6 +877,21 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(price.adjustments.length, 1);
   }
 
+  /** The only email that says which of a price change's refunds failed. */
+  async function failureNoticeOf(adjustmentId: string) {
+    const refunds = await paymentsDatabase
+      .select({ id: paymentsRefunds.id })
+      .from(paymentsRefunds)
+      .where(
+        like(
+          paymentsRefunds.requestId,
+          `price-adjustment-refund:${adjustmentId}:%`
+        )
+      );
+    assert.equal(refunds.length, 1);
+    return `booking:price-refund-failure:${refunds[0]!.id}`;
+  }
+
   // The bank refuses the refund: staff are told, and the price stays lowered.
   {
     const guest = await stay('refused', true);
@@ -887,7 +907,7 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(failed.payments?.refundedMinor, 0);
     await work(
       BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY,
-      `booking:price-refund-failure:${own.id}`
+      await failureNoticeOf(own.id)
     );
     assert.equal(sent.length, 1);
     assert.equal(sent[0]!.to, 'staff@example.test');
@@ -1181,5 +1201,16 @@ export async function verifyBookingPriceAdjustments(options: {
     .from(bookingReservationAdjustments)
     .where(eq(bookingReservationAdjustments.state, 'pending'));
   assert.equal(unfinished.length, 0);
+  await verifyLostBookingRefunds({
+    bookingDatabase,
+    paymentsDatabase,
+    repository,
+    systemActorId,
+    communication: mail,
+    collectionStop: stop,
+    collectionResolution,
+    paidStay: (label) => stay(label, true),
+    reviewCancellation: review
+  });
   console.log('Booking price adjustments: ledger, refund and recovery passed.');
 }

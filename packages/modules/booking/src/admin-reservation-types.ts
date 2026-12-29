@@ -9,6 +9,11 @@ import type {
   BookingPriceRefusal,
   BookingReservationPrice
 } from './price-adjustment-types';
+import type {
+  BookingRefundSettlement,
+  BookingRefundSettlementRefusal,
+  BookingUnconfirmedRefund
+} from './refund-settlement-types';
 import type { BookingReservationState } from './types';
 
 export interface BookingAdminReservation {
@@ -38,6 +43,8 @@ export interface BookingAdminReservationPage {
   readonly items: readonly BookingAdminReservation[];
   /** Bookings still to be paid for; null when they could not be read. */
   readonly awaiting?: readonly BookingAwaitingPayment[] | null;
+  /** Refunds nobody has confirmed; null when they could not be read. */
+  readonly unconfirmedRefunds?: readonly BookingUnconfirmedRefund[] | null;
   readonly selectedAwaiting?: BookingAwaitingPayment;
   readonly selected?: BookingAdminReservation;
   readonly price?: BookingAdminReservationPrice;
@@ -69,7 +76,17 @@ export interface BookingAdminPriceDraft {
   readonly error: BookingPriceRefusal | 'invalid' | 'unavailable';
 }
 
+/** What came of looking a refund up or of marking it as failed. */
+interface BookingAdminRefundSettlement {
+  readonly reservationId: string;
+  readonly refundId: string;
+  readonly requestId?: string;
+  readonly result?: BookingRefundSettlement;
+  readonly error?: BookingRefundSettlementRefusal | 'unavailable';
+}
+
 export interface BookingAdminReservationActionData {
+  readonly refundSettlement?: BookingAdminRefundSettlement;
   readonly pricePreview?: BookingAdminPricePreview;
   readonly priceDraft?: BookingAdminPriceDraft;
   readonly cancellationPreview?: BookingAdminCancellationPreview;

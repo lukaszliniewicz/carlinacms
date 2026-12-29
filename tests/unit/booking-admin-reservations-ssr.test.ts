@@ -116,6 +116,118 @@ describe('Booking reservation administration SSR', () => {
   });
 });
 
+describe('unconfirmed refund SSR', () => {
+  const selected = {
+    id: '00000000-0000-4000-8000-000000000001',
+    arrival: '2026-10-03',
+    departure: '2026-10-06',
+    confirmedAt: '2026-09-23T08:00:00.000Z',
+    state: 'confirmed' as const,
+    version: 2
+  };
+  const refund = {
+    refundId: '00000000-0000-4000-8000-000000000003',
+    reservationId: selected.id,
+    arrival: selected.arrival,
+    departure: selected.departure,
+    purpose: 'cancellation' as const,
+    amountMinor: 12_500,
+    currency: 'PLN',
+    sentAt: '2026-09-28T10:00:00.000Z',
+    providerKey: 'stripe',
+    paymentReference: 'pi_example'
+  };
+  const data = {
+    reference: '',
+    items: [selected],
+    selected,
+    mutationRequestId: '00000000-0000-4000-8000-000000000002',
+    unconfirmedRefunds: [refund]
+  };
+  const settlement = {
+    reservationId: selected.id,
+    refundId: refund.refundId,
+    requestId: '00000000-0000-4000-8000-000000000004'
+  };
+  const html = (
+    form?: BookingAdminReservationActionData,
+    page: BookingAdminReservationPage = data
+  ) => render(BookingReservationsScreen, { props: { data: page, form } }).body;
+  const result = (state: 'absent' | 'settled' | 'paid', unsentMinor = 0) => ({
+    refundSettlement: {
+      ...settlement,
+      result: {
+        ...settlement,
+        state,
+        amountMinor: 12_500,
+        currency: 'PLN',
+        unsentMinor
+      }
+    }
+  });
+
+  it('asks the provider first and offers the attestation only when it is absent', () => {
+    const initial = html();
+    expect(initial).toContain('Refunds to check');
+    expect(initial).toContain('pi_example');
+    expect(initial).toContain('the dates remain reserved');
+    expect(initial).toContain('action="?/checkRefund&amp;');
+    expect(initial).not.toContain('settleRefund');
+
+    const absent = html(result('absent'));
+    expect(absent).toContain('action="?/settleRefund&amp;');
+    expect(absent).toContain('value="absent" required');
+    expect(absent).toContain(`value="${settlement.requestId}"`);
+    expect(absent).not.toContain('checkRefund');
+    expect(absent).not.toContain('has not been sent yet');
+    expect(html(result('absent', 7_500))).toMatch(
+      /A further PLN\s75\.00 of this return has not been sent yet/u
+    );
+    // Another refund of the same booking still has to be looked up.
+    expect(
+      html({
+        refundSettlement: {
+          ...result('absent').refundSettlement,
+          refundId: '00000000-0000-4000-8000-000000000009'
+        }
+      })
+    ).not.toContain('settleRefund');
+  });
+
+  it('says what came of it, also once the refund has left the list', () => {
+    const page = { ...data, unconfirmedRefunds: [] };
+    expect(html(undefined, page)).not.toContain('Unconfirmed refund');
+    expect(html(result('settled'), page)).toContain(
+      'Agree another way to pay the guest'
+    );
+    expect(html(result('paid'), page)).toContain(
+      'The payment provider has paid the refund'
+    );
+    expect(
+      html({ refundSettlement: { ...settlement, error: 'too-early' } })
+    ).toContain('less than a day ago');
+  });
+
+  it('offers another look after an interruption, once and in either case', () => {
+    const interrupted = {
+      refundSettlement: { ...settlement, error: 'interrupted' as const }
+    };
+    for (const unconfirmedRefunds of [[], [refund]]) {
+      const page = html(interrupted, { ...data, unconfirmedRefunds });
+      expect(page).toContain('could not carry on with the booking');
+      expect(page.split('action="?/checkRefund&amp;')).toHaveLength(2);
+      expect(page).toContain(`name="refundId" value="${refund.refundId}"`);
+      expect(page).not.toContain('settleRefund');
+    }
+  });
+
+  it('says when the refunds could not be read', () => {
+    expect(html(undefined, { ...data, unconfirmedRefunds: null })).toContain(
+      'Refunds to check are temporarily unavailable'
+    );
+  });
+});
+
 describe('staff cancellation review and progress SSR', () => {
   const selected = {
     id: '00000000-0000-4000-8000-000000000001',

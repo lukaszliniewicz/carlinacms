@@ -29,6 +29,7 @@ import {
   paymentsSettlements,
   paymentsTransitionAudits
 } from './db-schema';
+import { isAttestedAbsentRefund, refundReopening } from './refund-absence';
 
 type Obligation = typeof paymentsObligations.$inferSelect;
 type Attempt = typeof paymentsCollectionAttempts.$inferSelect;
@@ -40,6 +41,9 @@ interface RefundView {
   readonly requestId: string;
   readonly amountMinor: number;
   readonly state: string;
+  readonly providerRefundReference: string | null;
+  readonly updatedAt: Date;
+  readonly reopenedId: string | null;
 }
 
 const ACTOR = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
@@ -173,13 +177,17 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         settlementId: paymentsRefunds.settlementId,
         requestId: paymentsRefunds.requestId,
         amountMinor: paymentsRefunds.amountMinor,
-        state: paymentsRefunds.state
+        state: paymentsRefunds.state,
+        providerRefundReference: paymentsRefunds.providerRefundReference,
+        updatedAt: paymentsRefunds.updatedAt,
+        reopenedId: paymentsTransitionAudits.id
       })
       .from(paymentsRefunds)
       .innerJoin(
         paymentsSettlements,
         eq(paymentsSettlements.id, paymentsRefunds.settlementId)
       )
+      .leftJoin(paymentsTransitionAudits, refundReopening)
       .where(
         and(
           inArray(
@@ -621,15 +629,23 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         return Object.freeze({
           ok: true as const,
           state: 'paid' as const,
-          refundedMinor: 0
+          refundedMinor: 0,
+          refunds: Object.freeze([])
         });
       try {
         const initial = await readOwnRefunds(request);
         if (!initial) return refundFailure('unavailable');
         let unavailable = false;
+        let absentSince: Date | null = null;
         if (refundExecution) {
           for (const refund of initial) {
-            if (refund.state !== 'requested' && refund.state !== 'processing')
+            // A refund attested absent is asked about again: if the provider
+            // turns out to have it, the provider is right.
+            if (
+              refund.state !== 'requested' &&
+              refund.state !== 'processing' &&
+              !isAttestedAbsentRefund(refund)
+            )
               continue;
             try {
               const execution = await refundExecution.executeRefund({
@@ -638,6 +654,15 @@ export function createPaymentsPriceAdjustmentProvider(options: {
                 correlationId: request.correlationId
               });
               if (execution?.ok) continue;
+              if (execution?.code === 'absent') {
+                // Nothing has touched the row since the refund was claimed.
+                if (
+                  refund.state === 'processing' &&
+                  (absentSince === null || refund.updatedAt < absentSince)
+                )
+                  absentSince = refund.updatedAt;
+                continue;
+              }
               if (
                 execution?.code === 'pending' ||
                 execution?.code === 'failed' ||
@@ -654,7 +679,13 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         if (!fresh) return refundFailure('unavailable');
         let pending = false;
         let succeededMinor = 0;
+        let attestedAt: Date | null = null;
         for (const refund of fresh) {
+          if (
+            isAttestedAbsentRefund(refund) &&
+            (attestedAt === null || refund.updatedAt > attestedAt)
+          )
+            attestedAt = refund.updatedAt;
           if (refund.state === 'requested' || refund.state === 'processing') {
             pending = true;
           } else if (refund.state === 'succeeded') {
@@ -663,13 +694,38 @@ export function createPaymentsPriceAdjustmentProvider(options: {
             succeededMinor = next;
           }
         }
+        const refunds = Object.freeze(
+          fresh.map((refund) =>
+            Object.freeze({
+              refundId: refund.id,
+              amountMinor: refund.amountMinor,
+              state:
+                refund.state === 'succeeded'
+                  ? ('paid' as const)
+                  : refund.state === 'requested' ||
+                      refund.state === 'processing'
+                    ? ('pending' as const)
+                    : ('failed' as const),
+              attestedAbsentBefore: refund.reopenedId !== null
+            })
+          )
+        );
+        const attestation =
+          attestedAt === null
+            ? {}
+            : { attestedAbsentAt: attestedAt.toISOString() };
         if (pending) {
           return unavailable
             ? refundFailure('unavailable')
             : Object.freeze({
                 ok: true as const,
                 state: 'pending' as const,
-                refundedMinor: succeededMinor
+                refundedMinor: succeededMinor,
+                refunds,
+                ...attestation,
+                ...(absentSince === null
+                  ? {}
+                  : { absentSince: absentSince.toISOString() })
               });
         }
         const allSucceeded = fresh.every(
@@ -678,7 +734,9 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         return Object.freeze({
           ok: true as const,
           state: allSucceeded ? ('paid' as const) : ('failed' as const),
-          refundedMinor: succeededMinor
+          refundedMinor: succeededMinor,
+          refunds,
+          ...attestation
         });
       } catch {
         return refundFailure('unavailable');

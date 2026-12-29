@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { TransactionalMailDeliveryAdapter } from '@carlinacms/core/mail-delivery';
 import type {
+  PaymentCancellationAcceptedRefund,
   PaymentCancellationCompletionContract,
-  PaymentCancellationFailedRefund
+  PaymentCancellationRefund
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import {
@@ -29,6 +30,11 @@ import {
   BOOKING_REFUND_NOTICE_RETENTION_MS,
   sendBookingRefundFailureNotice
 } from './refund-failure-notice';
+import {
+  isLatestBookingRefundReport,
+  outstandingBookingRefundReports,
+  type BookingRefundReport
+} from './refund-reports';
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
@@ -43,6 +49,9 @@ export const BOOKING_REFUND_NOTICE_HANDLER_KEY = `${BOOKING_CANCELLATION_OWNER}:
 /** One row per refund that did not reach the guest, on the cancellation request. */
 export const BOOKING_REFUND_FAILED_ACTION =
   'booking.reservation.cancellation.refund-failed';
+/** One row for each of those that the provider turned out to have after all. */
+export const BOOKING_REFUND_FOUND_ACTION =
+  'booking.reservation.cancellation.refund-found';
 
 export const BOOKING_CANCELLATION_ENTITY = 'booking_cancellation_request';
 
@@ -76,6 +85,85 @@ export async function enqueueBookingRefundReview(
     },
     { now: () => now }
   );
+}
+
+type RefundNotice = 'failure' | 'unconfirmed' | 'found';
+
+/** Queue one staff email about a refund. Repeating the call adds nothing. */
+export async function enqueueBookingRefundNotice(
+  tx: Transaction,
+  row: Pick<RequestRow, 'id' | 'correlationId'>,
+  refund: PaymentCancellationRefund,
+  now: Date,
+  about: RefundNotice,
+  occurrence = 1
+): Promise<void> {
+  const { amountMinor, currency, refundId } = refund;
+  await enqueueDurableWorkInTransaction(
+    tx,
+    {
+      owner: BOOKING_CANCELLATION_OWNER,
+      topic: BOOKING_REFUND_NOTICE_TOPIC,
+      deduplicationKey: `booking:refund-${about}:${refundId}${occurrence > 1 ? `:${occurrence}` : ''}`,
+      payload: {
+        contractVersion: NOTICE_CONTRACT,
+        cancellationId: row.id,
+        refundId,
+        amountMinor,
+        currency,
+        ...(about === 'failure' ? {} : { about }),
+        ...(occurrence > 1 ? { occurrence } : {})
+      },
+      payloadClassification: 'internal',
+      correlationId: row.correlationId,
+      maxAttempts: BOOKING_REFUND_NOTICE_ATTEMPTS,
+      availableAt: now,
+      retentionExpiresAt: new Date(
+        now.getTime() + BOOKING_REFUND_NOTICE_RETENTION_MS
+      )
+    },
+    { now: () => now }
+  );
+}
+
+/** What was recorded about a cancellation's refunds, by refund. */
+export async function readBookingRefundEvents(
+  database: Pick<BookingDatabase, 'select'>,
+  cancellationId: string
+) {
+  const rows = await database
+    .select({ action: auditEvents.action, payload: auditEvents.payload })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.entityType, BOOKING_CANCELLATION_ENTITY),
+        eq(auditEvents.entityId, cancellationId),
+        inArray(auditEvents.action, [
+          BOOKING_REFUND_FAILED_ACTION,
+          BOOKING_REFUND_FOUND_ACTION
+        ])
+      )
+    );
+  const events = new Map<
+    string,
+    {
+      readonly refund: PaymentCancellationRefund;
+      failed: number;
+      found: number;
+    }
+  >();
+  for (const { action, payload } of rows) {
+    const refund = payload as PaymentCancellationRefund;
+    const event = events.get(refund.refundId) ?? {
+      refund,
+      failed: 0,
+      found: 0
+    };
+    if (action === BOOKING_REFUND_FAILED_ACTION) event.failed += 1;
+    else event.found += 1;
+    events.set(refund.refundId, event);
+  }
+  return events;
 }
 
 export interface BookingRefundReviewOptions {
@@ -115,8 +203,9 @@ function payloadOf(
 
 /**
  * Two jobs follow a cancellation's refunds. The review asks the payment
- * provider again, soon at first and daily later, until a returned refund can
- * no longer be expected. The notice tells staff about one that came back.
+ * provider again, soon at first and daily later, until a returned refund, or
+ * one that staff gave up, can no longer be expected. The notice tells staff
+ * about one that came back, is missing or was found.
  */
 export function createBookingRefundReviewHandlerRegistry(
   options: BookingRefundReviewOptions
@@ -135,10 +224,11 @@ export function createBookingRefundReviewHandlerRegistry(
     return row;
   }
 
-  /** Record each failed refund once, together with the email it causes. */
-  async function recordFailures(
+  /** Record what became of each refund once, with the email it causes. */
+  async function recordOutcomes(
     row: RequestRow,
-    refunds: readonly PaymentCancellationFailedRefund[]
+    failed: readonly PaymentCancellationRefund[],
+    accepted: readonly PaymentCancellationAcceptedRefund[]
   ): Promise<void> {
     await retryBookingTransaction(() =>
       database.transaction(async (tx) => {
@@ -148,29 +238,19 @@ export function createBookingRefundReviewHandlerRegistry(
           .where(eq(bookingCancellationRequests.id, row.id))
           .limit(1)
           .for('update');
-        const recorded = await tx
-          .select({ payload: auditEvents.payload })
-          .from(auditEvents)
-          .where(
-            and(
-              eq(auditEvents.entityType, BOOKING_CANCELLATION_ENTITY),
-              eq(auditEvents.entityId, row.id),
-              eq(auditEvents.action, BOOKING_REFUND_FAILED_ACTION)
-            )
-          );
-        const known = new Set(
-          recorded.map(
-            ({ payload }) =>
-              (payload as { refundId?: unknown } | null)?.refundId
-          )
-        );
+        const events = await readBookingRefundEvents(tx, row.id);
         const now = await bookingDatabaseNow(tx);
-        for (const refund of refunds) {
-          if (known.has(refund.refundId)) continue;
+        const record = async (
+          refund: PaymentCancellationRefund,
+          { occurrence, outcome, superseded }: BookingRefundReport
+        ) => {
+          const failure = outcome === 'refund-failed';
           await tx.insert(auditEvents).values({
             id: randomUUID(),
             actorId: 'booking-cancellation-worker',
-            action: BOOKING_REFUND_FAILED_ACTION,
+            action: failure
+              ? BOOKING_REFUND_FAILED_ACTION
+              : BOOKING_REFUND_FOUND_ACTION,
             entityType: BOOKING_CANCELLATION_ENTITY,
             entityId: row.id,
             createdAt: now,
@@ -180,34 +260,33 @@ export function createBookingRefundReviewHandlerRegistry(
               amountMinor: refund.amountMinor,
               currency: refund.currency,
               surface: 'system',
-              outcome: 'refund-failed'
+              outcome
             }
           });
-          if (!communication) continue;
-          await enqueueDurableWorkInTransaction(
-            tx,
-            {
-              owner: BOOKING_CANCELLATION_OWNER,
-              topic: BOOKING_REFUND_NOTICE_TOPIC,
-              deduplicationKey: `booking:refund-failure:${refund.refundId}`,
-              payload: {
-                contractVersion: NOTICE_CONTRACT,
-                cancellationId: row.id,
-                refundId: refund.refundId,
-                amountMinor: refund.amountMinor,
-                currency: refund.currency
-              },
-              payloadClassification: 'internal',
-              correlationId: row.correlationId,
-              maxAttempts: BOOKING_REFUND_NOTICE_ATTEMPTS,
-              availableAt: now,
-              retentionExpiresAt: new Date(
-                now.getTime() + BOOKING_REFUND_NOTICE_RETENTION_MS
-              )
-            },
-            { now: () => now }
-          );
-        }
+          if (communication && !superseded)
+            await enqueueBookingRefundNotice(
+              tx,
+              row,
+              refund,
+              now,
+              failure ? 'failure' : 'found',
+              occurrence
+            );
+        };
+        const refunds = [
+          ...failed.map((refund) => ({
+            ...refund,
+            failed: true,
+            attestedAbsentBefore: false
+          })),
+          ...accepted.map((refund) => ({ ...refund, failed: false }))
+        ];
+        for (const refund of refunds)
+          for (const report of outstandingBookingRefundReports(
+            events.get(refund.refundId),
+            refund
+          ))
+            await record(refund, report);
       })
     );
   }
@@ -221,16 +300,25 @@ export function createBookingRefundReviewHandlerRegistry(
     return withLeaseHeartbeat(context, async () => {
       const row = await readRequest(cancellationId);
       const result = await cancellationCompletion.reviewRefunds?.(
-        stopRequest(row)
+        stopRequest(row),
+        { leaveAttested: row.state !== 'completed' }
       );
       if (!result?.ok) throw new DurableWorkHandlerError('handler_failed');
-      if (result.failedRefunds.length > 0)
-        await recordFailures(row, result.failedRefunds);
-      const age =
-        Date.now() -
-        (result.paidAt ? Date.parse(result.paidAt) : +row.updatedAt);
+      const accepted = result.acceptedRefunds ?? [];
+      if (result.failedRefunds.length > 0 || accepted.length > 0)
+        await recordOutcomes(row, result.failedRefunds, accepted);
+      // A bank can still return a paid refund, and the provider can still turn
+      // out to have one that a person attested absent.
+      const since = Math.max(
+        ...[result.paidAt, result.attestedAbsentAt].map((at) =>
+          at ? Date.parse(at) : 0
+        )
+      );
+      const age = Date.now() - (since || +row.updatedAt);
       const watching =
-        result.paidAt !== null && age < BOOKING_REFUND_REVIEW_WINDOW_MS;
+        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS) ||
+        // Nobody has asked about this one yet: the cancellation comes first.
+        (row.state !== 'completed' && Boolean(result.attestedAbsentAt));
       if (result.pending || watching)
         return new DurableWorkDeferral(
           Math.min(Math.max(age, BOOKING_REFUND_REVIEW_FIRST_DELAY_MS), DAY_MS)
@@ -248,9 +336,17 @@ export function createBookingRefundReviewHandlerRegistry(
       BOOKING_REFUND_NOTICE_TOPIC,
       NOTICE_CONTRACT
     );
-    const { refundId, amountMinor, currency } = payload;
+    const {
+      refundId,
+      amountMinor,
+      currency,
+      about = 'failure',
+      occurrence = 1
+    } = payload;
     if (
       !communication ||
+      (about !== 'failure' && about !== 'unconfirmed' && about !== 'found') ||
+      typeof occurrence !== 'number' ||
       typeof refundId !== 'string' ||
       !uuid.test(refundId) ||
       typeof amountMinor !== 'number' ||
@@ -259,6 +355,18 @@ export function createBookingRefundReviewHandlerRegistry(
       throw new DurableWorkHandlerError('handler_failed', { retryable: false });
     await withLeaseHeartbeat(context, async () => {
       const row = await readRequest(payload.cancellationId);
+      const reports = (await readBookingRefundEvents(database, row.id)).get(
+        refundId
+      );
+      // It can wait for hours while the mail server is down. Staff act on what
+      // it says, so one that is no longer true stays unsent.
+      if (
+        about === 'unconfirmed'
+          ? // The cancellation only completes once the refund has an outcome.
+            row.state === 'completed' || reports
+          : reports && !isLatestBookingRefundReport(reports, about, occurrence)
+      )
+        return;
       const [reservation] = await database
         .select({
           id: bookingReservations.id,
@@ -271,13 +379,14 @@ export function createBookingRefundReviewHandlerRegistry(
       if (!reservation) throw new DurableWorkHandlerError('handler_failed');
       await sendBookingRefundFailureNotice(
         { communication, mailDelivery, signal: context.signal },
-        refundId,
+        `${refundId}${about === 'failure' ? '' : `.${about}`}${occurrence > 1 ? `.${occurrence}` : ''}`,
         {
           reservationReference: reservation.id,
           arrival: reservation.arrival,
           departure: reservation.departure,
           amountMinor,
           currency,
+          outcome: about === 'failure' ? 'failed' : about,
           cause: {
             kind: 'cancellation',
             datesReleased: row.state === 'completed'

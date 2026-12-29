@@ -35,6 +35,17 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   amountMinor: 200,
   currency: 'PLN',
   state: 'requested',
+  reopenedId: null as string | null,
+  ...overrides
+});
+const reported = (
+  state: 'paid' | 'pending' | 'failed',
+  overrides: Record<string, unknown> = {}
+) => ({
+  refundId: 'refund-1',
+  amountMinor: 200,
+  state,
+  attestedAbsentBefore: false,
   ...overrides
 });
 
@@ -55,6 +66,7 @@ function refundsFixture(
   const query = {
     from: () => query,
     innerJoin: () => query,
+    leftJoin: () => query,
     where: () => query,
     limit: async () => current
   };
@@ -147,7 +159,8 @@ describe('Payments price adjustment port', () => {
     await expect(provider.advanceRefunds(applyRequest)).resolves.toEqual({
       ok: true,
       state: 'paid',
-      refundedMinor: 0
+      refundedMinor: 0,
+      refunds: []
     });
     expect(select).not.toHaveBeenCalled();
   });
@@ -176,7 +189,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      refunds: [reported('pending')]
     });
 
     const executeRefund =
@@ -188,7 +202,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      refunds: [reported('pending')]
     });
     expect(executeRefund).toHaveBeenCalledExactlyOnceWith({
       refundId: 'refund-1',
@@ -207,7 +222,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      refunds: [reported('pending')]
     });
 
     const paid = refundsFixture([row()], async () => {
@@ -217,7 +233,8 @@ describe('Payments price adjustment port', () => {
     await expect(paid.provider.advanceRefunds(refundRequest)).resolves.toEqual({
       ok: true,
       state: 'paid',
-      refundedMinor: 200
+      refundedMinor: 200,
+      refunds: [reported('paid')]
     });
 
     const failed = refundsFixture(
@@ -235,7 +252,45 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'failed',
-      refundedMinor: 100
+      refundedMinor: 100,
+      refunds: [
+        reported('failed', { amountMinor: 100 }),
+        reported('paid', { refundId: 'refund-2', amountMinor: 100 })
+      ]
+    });
+  });
+
+  it('reports each refund on its own, also one that was found again', async () => {
+    const attestedAt = new Date('2026-12-20T10:00:00.000Z');
+    const { provider } = refundsFixture(
+      [
+        row({
+          id: 'refund-1',
+          amountMinor: 150,
+          state: 'failed',
+          providerRefundReference: null,
+          updatedAt: attestedAt
+        }),
+        row({ id: 'refund-2', amountMinor: 50, reopenedId: 'receipt-1' })
+      ],
+      async ({ refundId }) => ({
+        ok: false,
+        code: refundId === 'refund-1' ? 'absent' : 'pending'
+      })
+    );
+    await expect(provider.advanceRefunds(refundRequest)).resolves.toEqual({
+      ok: true,
+      state: 'pending',
+      refundedMinor: 0,
+      refunds: [
+        reported('failed', { amountMinor: 150 }),
+        reported('pending', {
+          refundId: 'refund-2',
+          amountMinor: 50,
+          attestedAbsentBefore: true
+        })
+      ],
+      attestedAbsentAt: attestedAt.toISOString()
     });
   });
 
@@ -259,7 +314,8 @@ describe('Payments price adjustment port', () => {
       {
         ok: true,
         state: 'paid',
-        refundedMinor: 200
+        refundedMinor: 200,
+        refunds: [reported('paid')]
       }
     );
   });

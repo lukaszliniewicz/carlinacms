@@ -104,7 +104,7 @@ export async function verifyStripeRefundExecution(options: {
   const unresolved = await interrupted
     .executor()
     .executeRefund(interrupted.request);
-  assert.equal(unresolved.ok, false);
+  assert.equal(!unresolved.ok && unresolved.error.code, 'not-found');
   assert.equal(interrupted.createCalls(), 0);
   assert.equal((await interrupted.totals())?.refundedMinor, 0);
   assert.equal(

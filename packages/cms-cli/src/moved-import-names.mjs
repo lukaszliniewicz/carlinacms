@@ -313,6 +313,7 @@ export const domainContractNames = Object.freeze([
   'paymentObligationProvisioningCapability',
   'paymentPriceAdjustmentCapability',
   'paymentProviderAdapterCollection',
+  'paymentRefundSettlementCapability',
   'paymentSettlementConsumerCapability',
   'privateDomainBounds',
   'privateDomainCapabilityCatalog',

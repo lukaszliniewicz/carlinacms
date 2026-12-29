@@ -24,6 +24,7 @@ export * from './payment-provider-adapters';
 export * from './calendar-channel-capabilities';
 export * from './payment-obligation-cancellation';
 export * from './payment-price-adjustment';
+export * from './payment-refund-settlement';
 
 export type {
   PrivateDomainId,

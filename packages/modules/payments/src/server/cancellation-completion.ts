@@ -3,11 +3,13 @@ import {
   normalizePaymentCancellationCompletionRequest,
   normalizePaymentCollectionResolutionProof,
   normalizePaymentCollectionStopRequest,
+  type PaymentCancellationAbsentRefund,
+  type PaymentCancellationAcceptedRefund,
   type PaymentCancellationCompletionContract,
   type PaymentCancellationCompletionErrorCode,
   type PaymentCancellationCompletionRequest,
   type PaymentCancellationCompletionResult,
-  type PaymentCancellationFailedRefund,
+  type PaymentCancellationRefund,
   type PaymentCancellationRefundReviewResult,
   type PaymentCollectionResolutionContract,
   type PaymentCollectionStopRequest,
@@ -16,7 +18,12 @@ import {
 
 import { ownRequestId } from './cancellation-completion-evidence';
 import type { PaymentsDatabase } from './database';
-import { paymentsRefunds, paymentsSettlements } from './db-schema';
+import {
+  paymentsRefunds,
+  paymentsSettlements,
+  paymentsTransitionAudits
+} from './db-schema';
+import { isAttestedAbsentRefund, refundReopening } from './refund-absence';
 import {
   prepareCancellation,
   finishCancellation
@@ -27,9 +34,25 @@ const ACTOR = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 const MAXIMUM_REFUNDS = 256;
 const fail = (
   code: PaymentCancellationCompletionErrorCode,
-  refundFailed = false
+  refundFailed = false,
+  absentRefunds: readonly PaymentCancellationAbsentRefund[] = []
 ): PaymentCancellationCompletionResult =>
-  Object.freeze({ ok: false, code, ...(refundFailed ? { refundFailed } : {}) });
+  Object.freeze({
+    ok: false,
+    code,
+    ...(refundFailed ? { refundFailed } : {}),
+    ...(absentRefunds.length > 0 ? { absentRefunds } : {})
+  });
+const described = (refund: {
+  readonly id: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+}): PaymentCancellationRefund =>
+  Object.freeze({
+    refundId: refund.id,
+    amountMinor: refund.amountMinor,
+    currency: refund.currency
+  });
 const reviewFailure = (
   code: 'invalid-input' | 'unavailable'
 ): PaymentCancellationRefundReviewResult => Object.freeze({ ok: false, code });
@@ -68,6 +91,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
         correlationId: request.correlationId
       };
       let failed = false;
+      let attested = false;
       try {
         const result =
           await collectionResolution.resolveCollection(stopRequest);
@@ -88,22 +112,39 @@ export function createPaymentsCancellationCompletionProvider(options: {
         // decides the outcome only once every other refund has ended, and is
         // reported with any earlier answer.
         let pending = false;
+        const absent: PaymentCancellationAbsentRefund[] = [];
+        // A refund that a person attested absent is settled another way, so it
+        // neither fails the cancellation nor holds it up.
         failed = prepared.ownRefunds.some(
-          ({ state }) => state === 'failed' || state === 'cancelled'
+          (refund) =>
+            (refund.state === 'failed' || refund.state === 'cancelled') &&
+            !isAttestedAbsentRefund(refund)
         );
+        attested = prepared.ownRefunds.some(isAttestedAbsentRefund);
         for (const refund of prepared.ownRefunds) {
           if (['succeeded', 'failed', 'cancelled'].includes(refund.state))
             continue;
           if (refund.state !== 'requested' && refund.state !== 'processing')
-            return fail('conflict', failed);
-          if (!refundExecution) return fail('unavailable', failed);
+            return fail('conflict', failed || attested);
+          if (!refundExecution) return fail('unavailable', failed || attested);
           const execution = await refundExecution.executeRefund({
             refundId: refund.id,
             settlementId: refund.settlementId,
             correlationId: request.correlationId
           });
           if (execution?.ok) continue;
-          if (execution?.code === 'pending') pending = true;
+          // Nothing has touched the row of a claimed refund since its claim. If
+          // it was claimed only just now, by somebody else, it is still new.
+          if (execution?.code === 'absent' && refund.state === 'processing')
+            absent.push({
+              ...described(refund),
+              sentAt: refund.updatedAt.toISOString()
+            });
+          else if (
+            execution?.code === 'absent' ||
+            execution?.code === 'pending'
+          )
+            pending = true;
           else if (execution?.code === 'failed') failed = true;
           else
             return fail(
@@ -111,10 +152,11 @@ export function createPaymentsCancellationCompletionProvider(options: {
                 execution?.code === 'no-provider'
                 ? 'conflict'
                 : 'unavailable',
-              failed
+              failed || attested
             );
         }
-        if (pending) return fail('refund-pending', failed);
+        if (pending || absent.length > 0)
+          return fail('refund-pending', failed || attested, absent);
         if (failed) return fail('refund-failed', failed);
         const finished = await database.transaction((tx) =>
           finishCancellation(tx, request, resolution, systemActorId)
@@ -122,11 +164,12 @@ export function createPaymentsCancellationCompletionProvider(options: {
         if ('code' in finished) return fail(finished.code);
         return Object.freeze({ ok: true, proof: finished.proof });
       } catch {
-        return fail('unavailable', failed);
+        return fail('unavailable', failed || attested);
       }
     },
     async reviewRefunds(
-      input: PaymentCollectionStopRequest
+      input: PaymentCollectionStopRequest,
+      { leaveAttested = false } = {}
     ): Promise<PaymentCancellationRefundReviewResult> {
       const request = normalizePaymentCollectionStopRequest(input);
       if (!request) return reviewFailure('invalid-input');
@@ -139,13 +182,16 @@ export function createPaymentsCancellationCompletionProvider(options: {
             amountMinor: paymentsRefunds.amountMinor,
             currency: paymentsRefunds.currency,
             state: paymentsRefunds.state,
-            updatedAt: paymentsRefunds.updatedAt
+            providerRefundReference: paymentsRefunds.providerRefundReference,
+            updatedAt: paymentsRefunds.updatedAt,
+            reopenedId: paymentsTransitionAudits.id
           })
           .from(paymentsRefunds)
           .innerJoin(
             paymentsSettlements,
             eq(paymentsSettlements.id, paymentsRefunds.settlementId)
           )
+          .leftJoin(paymentsTransitionAudits, refundReopening)
           .where(
             inArray(
               paymentsSettlements.obligationId,
@@ -162,26 +208,38 @@ export function createPaymentsCancellationCompletionProvider(options: {
         let pending = false;
         let unanswered = false;
         let paidAt: Date | null = null;
-        const failedRefunds: PaymentCancellationFailedRefund[] = [];
+        let attestedAt: Date | null = null;
+        const failedRefunds: PaymentCancellationRefund[] = [];
+        const acceptedRefunds: PaymentCancellationAcceptedRefund[] = [];
         for (const refund of own) {
           const settled = refund.state === 'succeeded';
-          const execution =
-            refund.state === 'failed' || refund.state === 'cancelled'
-              ? ({ ok: false, code: 'failed' } as const)
-              : await refundExecution
-                  ?.executeRefund({
-                    refundId: refund.id,
-                    settlementId: refund.settlementId,
-                    correlationId: request.correlationId
-                  })
-                  .catch(() => undefined);
+          const attested = isAttestedAbsentRefund(refund);
+          const execution = (
+            attested
+              ? leaveAttested
+              : refund.state === 'failed' || refund.state === 'cancelled'
+          )
+            ? ({ ok: false, code: attested ? 'absent' : 'failed' } as const)
+            : await refundExecution
+                ?.executeRefund({
+                  refundId: refund.id,
+                  settlementId: refund.settlementId,
+                  correlationId: request.correlationId
+                })
+                .catch(() => undefined);
+          // It stays failed until the provider says that it has it after all.
+          if (attested && !execution?.ok && execution?.code !== 'pending') {
+            failedRefunds.push(described(refund));
+            if (execution?.code !== 'failed') {
+              if (execution?.code !== 'absent') unanswered = true;
+              if (attestedAt === null || refund.updatedAt > attestedAt)
+                attestedAt = refund.updatedAt;
+            }
+            continue;
+          }
           if (execution && !execution.ok) {
             if (execution.code === 'failed') {
-              failedRefunds.push({
-                refundId: refund.id,
-                amountMinor: refund.amountMinor,
-                currency: refund.currency
-              });
+              failedRefunds.push(described(refund));
               continue;
             }
             // Nobody can report on a refund that was paid by hand.
@@ -189,6 +247,11 @@ export function createPaymentsCancellationCompletionProvider(options: {
           }
           if (!execution?.ok && execution?.code !== 'pending')
             unanswered = true;
+          acceptedRefunds.push({
+            ...described(refund),
+            // Reopened earlier, or by the lookup just now.
+            attestedAbsentBefore: attested || refund.reopenedId !== null
+          });
           if (execution?.ok || (settled && execution?.code !== 'pending')) {
             const paid = settled ? refund.updatedAt : new Date();
             if (paidAt === null || paid > paidAt) paidAt = paid;
@@ -199,7 +262,9 @@ export function createPaymentsCancellationCompletionProvider(options: {
           pending,
           paidAt: paidAt?.toISOString() ?? null,
           unanswered,
-          failedRefunds: Object.freeze(failedRefunds)
+          failedRefunds: Object.freeze(failedRefunds),
+          acceptedRefunds: Object.freeze(acceptedRefunds),
+          attestedAbsentAt: attestedAt?.toISOString() ?? null
         });
       } catch {
         return reviewFailure('unavailable');

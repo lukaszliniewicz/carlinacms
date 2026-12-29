@@ -13,6 +13,7 @@ import {
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
   paymentPriceAdjustmentCapability,
+  paymentRefundSettlementCapability,
   paymentCollectionCapabilityV2,
   paymentCollectionPolicyCapability,
   paymentCollectionResolutionCapability,
@@ -301,6 +302,11 @@ function portContributions(options: PortOptions = {}): SiteContribution[] {
       portStub(paymentPriceAdjustmentCapability, {
         applyPriceAdjustment: vi.fn(),
         advanceRefunds: vi.fn()
+      }),
+      portStub(paymentRefundSettlementCapability, {
+        listUnconfirmedRefunds: vi.fn(),
+        checkRefund: vi.fn(),
+        settleAbsentRefund: vi.fn()
       })
     );
   }
@@ -562,6 +568,7 @@ describe('Booking contribution declarations', () => {
       [paymentCollectionStopCapability.id, true],
       [paymentCancellationInspectionCapability.id, true],
       [paymentPriceAdjustmentCapability.id, true],
+      [paymentRefundSettlementCapability.id, true],
       [paymentCollectionCapabilityV2.id, false],
       [paymentCollectionResolutionCapability.id, false],
       [paymentCancellationCompletionCapability.id, false],
@@ -574,7 +581,7 @@ describe('Booking contribution declarations', () => {
       publicReservation: true,
       payments: true
     });
-    expect(contribution.requires).toHaveLength(12);
+    expect(contribution.requires).toHaveLength(13);
     expect(contribution.provides).toHaveLength(3);
   });
 });
@@ -859,6 +866,7 @@ describe('Booking contribution bind', () => {
     expect(Object.keys(captured.cancellationOptions[0])).toEqual([
       'database',
       'communication',
+      'priceAdjustments',
       'collectionStop',
       'collectionResolution',
       'cancellationCompletion',
@@ -881,6 +889,7 @@ describe('Booking contribution bind', () => {
     expect(Object.keys(captured.cancellationOptions[0])).toEqual([
       'database',
       'communication',
+      'priceAdjustments',
       'collectionStop'
     ]);
   });
@@ -1235,7 +1244,7 @@ describe('Booking contribution reservation screen', () => {
     });
   });
 
-  it('registers the stay actions and, with payments, the cancellation actions', () => {
+  it('registers the stay actions and, with payments, the cancellation and refund actions', () => {
     const guestOnly = composeBooking(undefined, {});
     expect(
       Object.keys(guestOnly.composition.adminScreens[0].actions ?? {})
@@ -1250,7 +1259,9 @@ describe('Booking contribution reservation screen', () => {
       'previewPrice',
       'adjustPrice',
       'previewCancellation',
-      'cancelReservation'
+      'cancelReservation',
+      'checkRefund',
+      'settleRefund'
     ]);
   });
 });

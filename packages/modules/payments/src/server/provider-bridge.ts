@@ -8,7 +8,7 @@ export type PaymentsService = ReturnType<typeof createPaymentsService>;
 /**
  * The flat Payments surface a payment provider integration reads: the
  * collection service members its factories call, the provider-evidence lookup
- * its webhook ingress needs, and the four repository methods its refund
+ * its webhook ingress needs, and the five repository methods its refund
  * executor claims and settles with. Every member delegates by name.
  */
 export interface PaymentsProviderBridge {
@@ -27,6 +27,8 @@ export interface PaymentsProviderBridge {
   readonly failRefund: NonNullable<PaymentsRepository['failRefund']>;
   /** Optional on the repository; the bridge requires it, as the refund executor does. */
   readonly suspendRefund: NonNullable<PaymentsRepository['suspendRefund']>;
+  /** Optional on the repository; the bridge requires it, as the refund executor does. */
+  readonly reopenRefund: NonNullable<PaymentsRepository['reopenRefund']>;
 }
 
 /** Port for the bridge, so provider packages need no Payments repository. */
@@ -76,6 +78,7 @@ export function createPaymentsProviderBridge(options: {
     repository.suspendRefund,
     'suspendRefund'
   );
+  const reopenRefund = requiredMethod(repository.reopenRefund, 'reopenRefund');
   // Every member calls with its receiver, as the composition did before.
   const bridge: PaymentsProviderBridge = {
     findCollectionAttemptByIdempotency: (...args) =>
@@ -91,7 +94,8 @@ export function createPaymentsProviderBridge(options: {
       claimRefundDispatch.apply(repository, args),
     completeRefund: (...args) => completeRefund.apply(repository, args),
     failRefund: (...args) => failRefund.apply(repository, args),
-    suspendRefund: (...args) => suspendRefund.apply(repository, args)
+    suspendRefund: (...args) => suspendRefund.apply(repository, args),
+    reopenRefund: (...args) => reopenRefund.apply(repository, args)
   };
   return Object.freeze(bridge);
 }

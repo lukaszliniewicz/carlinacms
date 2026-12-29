@@ -57,6 +57,12 @@ no replacement refund is created. The dates stay blocked and need an operator.
 Staff hear about the failed refund at once, even while another one is still
 under way: the review below is queued with the first failure.
 
+A refund that was sent and that the provider does not have also answers
+`refund-pending`. After a day staff get an email about it and can
+[settle it](payments-refund-settlement.md). The cancellation then completes
+without that refund: the proof states its amount as `attestedAbsentMinor`, and
+staff pay the guest another way.
+
 ## Following refunds after completion
 
 A bank can return a refund up to 30 days after the provider reported it as paid.
@@ -67,7 +73,8 @@ doubling intervals up to a day, until 31 days after the last refund was paid. An
 outage postpones the review instead of ending it, and a provider that still does
 not answer at the end leaves a dead job for the operator. Refunds that no composed
 provider handles, such as manual bank transfers, are not reviewed. No webhook
-event or Dashboard setting is needed.
+event or Dashboard setting is needed. A refund that staff settled as absent is
+followed for as long, in case the provider has it after all.
 
 A returned refund reverses the ledger credit through the existing
 [failure accounting](payments-refund-failure.md). Booking records it once in the

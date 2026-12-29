@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TransactionalMailDeliveryError } from '@carlinacms/core/mail-delivery';
 import type {
-  PaymentCancellationFailedRefund,
+  PaymentCancellationRefund,
   PaymentCancellationRefundReviewResult
 } from '@carlinacms/domain-contracts';
 import {
@@ -23,6 +23,8 @@ import {
 } from '../../packages/modules/booking/src/server/cancellation-request-model';
 import { bookingRefundFailureNotice } from '../../packages/modules/booking/src/server/refund-failure-notice.text';
 import {
+  BOOKING_REFUND_FAILED_ACTION,
+  BOOKING_REFUND_FOUND_ACTION,
   BOOKING_REFUND_NOTICE_HANDLER_KEY,
   BOOKING_REFUND_NOTICE_TOPIC,
   BOOKING_REFUND_REVIEW_HANDLER_KEY,
@@ -32,12 +34,12 @@ import {
 
 const cancellationId = '11111111-1111-4111-8111-111111111111';
 const reservationId = '22222222-2222-4222-8222-222222222222';
-const refund: PaymentCancellationFailedRefund = {
+const refund: PaymentCancellationRefund = {
   refundId: '33333333-3333-4333-8333-333333333333',
   amountMinor: 20_000,
   currency: 'PLN'
 };
-const otherRefund: PaymentCancellationFailedRefund = {
+const otherRefund: PaymentCancellationRefund = {
   ...refund,
   refundId: '44444444-4444-4444-8444-444444444444'
 };
@@ -51,7 +53,7 @@ const communication = {
   retentionDays: 30
 } as const;
 
-function requestRow(): RequestRow {
+function requestRow(completed = false): RequestRow {
   const bindings = [
     {
       obligationId: '55555555-5555-4555-8555-555555555555',
@@ -83,7 +85,7 @@ function requestRow(): RequestRow {
     requestHash: hash(fields),
     actorReference: 'admin',
     correlationId: 'booking:test',
-    state: 'collection-stopped',
+    state: completed ? 'completed' : 'collection-stopped',
     lockVersion: 2,
     requestedAt: completedAt,
     updatedAt: completedAt,
@@ -96,13 +98,24 @@ function requestRow(): RequestRow {
 }
 
 /** Keeps audit rows and queued jobs, which is all the review writes. */
-function fakeDatabase(recorded: readonly string[] = []) {
-  const audits: Record<string, unknown>[] = recorded.map((refundId) => ({
-    payload: { refundId }
-  }));
+function fakeDatabase(
+  recorded: readonly string[] = [],
+  found: readonly string[] = [],
+  completed = false
+) {
+  const audits: Record<string, unknown>[] = [
+    ...recorded.map((refundId) => ({
+      action: BOOKING_REFUND_FAILED_ACTION,
+      payload: { refundId }
+    })),
+    ...found.map((refundId) => ({
+      action: BOOKING_REFUND_FOUND_ACTION,
+      payload: { refundId }
+    }))
+  ];
   const jobs: Record<string, unknown>[] = [];
   const rows = (table: unknown): unknown[] => {
-    if (table === bookingCancellationRequests) return [requestRow()];
+    if (table === bookingCancellationRequests) return [requestRow(completed)];
     if (table === bookingReservations)
       return [
         { id: reservationId, arrival: '2027-03-01', departure: '2027-03-08' }
@@ -154,11 +167,12 @@ const reviewJob = () =>
     contractVersion: 'booking-cancellation-refund-review-v1',
     cancellationId
   });
-const noticeJob = () =>
+const noticeJob = (extra: object = {}) =>
   job(BOOKING_REFUND_NOTICE_TOPIC, {
     contractVersion: 'booking-cancellation-refund-failure-notice-v1',
     cancellationId,
-    ...refund
+    ...refund,
+    ...extra
   });
 
 function answer(
@@ -180,10 +194,16 @@ function setup(
   options: {
     result?: PaymentCancellationRefundReviewResult;
     recorded?: readonly string[];
+    found?: readonly string[];
+    completed?: boolean;
     notify?: boolean;
   } = {}
 ) {
-  const store = fakeDatabase(options.recorded);
+  const store = fakeDatabase(
+    options.recorded,
+    options.found,
+    options.completed
+  );
   const reviewRefunds = vi.fn(async () => options.result ?? answer());
   const sendTransactional = vi.fn(async () => ({ acceptedAt: new Date() }));
   const registry = createBookingRefundReviewHandlerRegistry({
@@ -202,9 +222,9 @@ function setup(
         job: reviewJob(),
         renewLease
       }),
-    notice: () =>
+    notice: (extra?: object) =>
       registry[BOOKING_REFUND_NOTICE_HANDLER_KEY]!({
-        job: noticeJob(),
+        job: noticeJob(extra),
         renewLease
       })
   };
@@ -306,6 +326,158 @@ describe('Booking refund review', () => {
     });
   });
 
+  it('watches a refund that staff gave up, and corrects the record if it turns up', async () => {
+    const attestedAbsentAt = completedAt.toISOString();
+    const watching = setup({
+      result: answer({
+        paidAt: null,
+        failedRefunds: [refund],
+        attestedAbsentAt
+      }),
+      recorded: [refund.refundId]
+    });
+    await expect(watching.review()).resolves.toEqual(
+      new DurableWorkDeferral(10 * MINUTE)
+    );
+    expect(watching.jobs).toEqual([]);
+
+    const turnedUp = setup({
+      result: answer({
+        acceptedRefunds: [{ ...refund, attestedAbsentBefore: true }]
+      }),
+      recorded: [refund.refundId]
+    });
+    await expect(turnedUp.review()).resolves.toBeInstanceOf(
+      DurableWorkDeferral
+    );
+    expect(turnedUp.audits.at(-1)).toMatchObject({
+      action: BOOKING_REFUND_FOUND_ACTION,
+      payload: { ...refund, outcome: 'refund-found' }
+    });
+    expect(turnedUp.jobs).toMatchObject([
+      {
+        deduplicationKey: `booking:refund-found:${refund.refundId}`,
+        payload: { ...refund, about: 'found' }
+      }
+    ]);
+    // A second look adds nothing.
+    await turnedUp.review();
+    expect(turnedUp.jobs).toHaveLength(1);
+  });
+
+  it('reports a found refund that the bank then refuses as a new failure', async () => {
+    const { review, jobs } = setup({
+      result: answer({ paidAt: null, failedRefunds: [refund] }),
+      recorded: [refund.refundId],
+      found: [refund.refundId]
+    });
+    await review();
+    expect(jobs).toMatchObject([
+      {
+        deduplicationKey: `booking:refund-failure:${refund.refundId}:2`,
+        payload: { ...refund, occurrence: 2 }
+      }
+    ]);
+  });
+
+  it('leaves a refund that was given up alone while the cancellation is open', async () => {
+    const attestedAbsentAt = new Date(Date.now() - 60 * DAY).toISOString();
+    const result = answer({
+      paidAt: null,
+      failedRefunds: [refund],
+      attestedAbsentAt
+    });
+    const open = setup({ result, recorded: [refund.refundId] });
+    await expect(open.review()).resolves.toEqual(new DurableWorkDeferral(DAY));
+    expect(open.reviewRefunds).toHaveBeenCalledWith(expect.anything(), {
+      leaveAttested: true
+    });
+  });
+
+  it('reports a refund that was given up and found before the first look', async () => {
+    const { review, audits, jobs } = setup({
+      result: answer({
+        acceptedRefunds: [{ ...refund, attestedAbsentBefore: true }]
+      })
+    });
+    await review();
+    await review();
+    expect(audits.map(({ action }) => action)).toEqual([
+      BOOKING_REFUND_FAILED_ACTION,
+      BOOKING_REFUND_FOUND_ACTION
+    ]);
+    expect(jobs).toMatchObject([
+      { deduplicationKey: `booking:refund-found:${refund.refundId}` }
+    ]);
+  });
+
+  it('says nothing about an accepted refund that never failed', async () => {
+    const { review, audits, jobs } = setup({
+      result: answer({
+        acceptedRefunds: [{ ...refund, attestedAbsentBefore: false }]
+      })
+    });
+    await review();
+    expect(audits).toEqual([]);
+    expect(jobs).toEqual([]);
+  });
+
+  it('emails staff about an unconfirmed and a found refund', async () => {
+    const unconfirmed = setup();
+    await unconfirmed.notice({ about: 'unconfirmed' });
+    expect(unconfirmed.sendTransactional).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        subject: `Refund not confirmed: ${reservationId}`,
+        text: expect.stringContaining('mark the refund as failed'),
+        messageId: `<booking-refund-failure.${refund.refundId}.unconfirmed@example.test>`
+      }),
+      undefined
+    );
+    // By now the refund was settled and the cancellation is done.
+    const late = setup({ completed: true });
+    await late.notice({ about: 'unconfirmed' });
+    expect(late.sendTransactional).not.toHaveBeenCalled();
+
+    const found = setup({
+      completed: true,
+      recorded: [refund.refundId, refund.refundId],
+      found: [refund.refundId, refund.refundId]
+    });
+    await found.notice({ about: 'found', occurrence: 2 });
+    expect(found.sendTransactional).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        subject: `Refund found after all: ${reservationId}`,
+        text: expect.stringContaining('do not pay the guest'),
+        messageId: `<booking-refund-failure.${refund.refundId}.found.2@example.test>`
+      }),
+      undefined
+    );
+    await expect(setup().notice({ about: 'other' })).rejects.toMatchObject({
+      retryable: false
+    });
+  });
+
+  it('leaves an email unsent once it is out of date', async () => {
+    const id = refund.refundId;
+    const cases = [
+      { recorded: [id], found: [id], job: {} },
+      { recorded: [id, id], found: [id], job: {} },
+      { recorded: [id, id], found: [id], job: { about: 'found' } },
+      { recorded: [id], job: { about: 'unconfirmed' } }
+    ];
+    for (const { job: extra, ...events } of cases) {
+      const { notice, sendTransactional } = setup(events);
+      await notice(extra);
+      expect(sendTransactional).not.toHaveBeenCalled();
+    }
+    const { notice, sendTransactional } = setup({
+      recorded: [id, id],
+      found: [id]
+    });
+    await notice({ occurrence: 2 });
+    expect(sendTransactional).toHaveBeenCalledOnce();
+  });
+
   it('records the failure without an email when Booking mail is off', async () => {
     const { review, audits, jobs } = setup({
       result: answer({ failedRefunds: [refund] }),
@@ -356,7 +528,8 @@ describe('Booking refund review', () => {
       arrival: '2027-03-01',
       departure: '2027-03-08',
       amountMinor: 20_000,
-      currency: 'PLN'
+      currency: 'PLN',
+      outcome: 'failed' as const
     };
     const released = bookingRefundFailureNotice(locale, {
       ...input,
@@ -369,5 +542,19 @@ describe('Booking refund review', () => {
     expect(released.subject).toContain(reservationId);
     expect(released.text).toContain('200');
     expect(released.text).not.toBe(reserved.text);
+    const texts = (['failed', 'unconfirmed', 'found'] as const).flatMap(
+      (outcome) =>
+        (
+          [
+            { kind: 'cancellation', datesReleased: false },
+            { kind: 'price-adjustment' }
+          ] as const
+        ).map(
+          (cause) =>
+            bookingRefundFailureNotice(locale, { ...input, outcome, cause })
+              .text
+        )
+    );
+    expect(new Set(texts).size).toBe(texts.length);
   });
 });

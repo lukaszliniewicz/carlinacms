@@ -8,6 +8,7 @@ import {
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
   paymentPriceAdjustmentCapability,
+  paymentRefundSettlementCapability,
   paymentCollectionCapabilityV2,
   paymentCollectionPolicyCapability,
   paymentCollectionResolutionCapability,
@@ -37,6 +38,7 @@ import { BOOKING_PUBLIC_RESERVATION_FORM_FIELDS } from '../public/contracts';
 import { bookingCmsModule } from '../definition';
 import { createAdminBookingCancellationActions } from './admin-cancellation';
 import { createAdminBookingPriceActions } from './admin-price-adjustments';
+import { createAdminBookingRefundActions } from './admin-refund-settlement';
 import { loadAdminBookingCommunication } from './admin-communication';
 import {
   createAdminBookingReservationActions,
@@ -60,6 +62,10 @@ import {
   createBookingPriceAdjustmentService,
   type BookingPriceAdjustmentService
 } from './price-adjustments';
+import {
+  createBookingRefundSettlementService,
+  type BookingRefundSettlementService
+} from './refund-settlement';
 import type { BookingCommunicationPresentationFactory } from './communication-presentation';
 import type { BookingCommunicationTemplateResolver } from './communication-presentation';
 import { createBookingCommunicationDeliveryHandlerRegistry } from './communication-delivery';
@@ -258,6 +264,8 @@ export interface BookingServices {
         >;
         readonly cancellation: BookingCancellationService;
         readonly staffCancellation: BookingStaffCancellationBinding | undefined;
+        /** Settles refunds that the payment provider never confirmed. */
+        readonly refundSettlement: BookingRefundSettlementService;
       }
     | undefined;
   readonly publicReservation:
@@ -422,6 +430,7 @@ export function bookingContribution(
               paymentCancellationInspectionCapability
             ),
             defineCapabilityRequirement(paymentPriceAdjustmentCapability),
+            defineCapabilityRequirement(paymentRefundSettlementCapability),
             defineCapabilityRequirement(paymentCollectionCapabilityV2, false),
             defineCapabilityRequirement(
               paymentCollectionResolutionCapability,
@@ -532,7 +541,16 @@ export function bookingContribution(
         ...(payments
           ? {
               payments: context.port(paymentPriceAdjustmentCapability),
-              onRefundFailed: enqueueBookingPriceRefundNotice
+              onRefundFailed: (tx, row, now, change) =>
+                enqueueBookingPriceRefundNotice(
+                  tx,
+                  row,
+                  now,
+                  'failure',
+                  change
+                ),
+              onRefundFound: (tx, row, now, change) =>
+                enqueueBookingPriceRefundNotice(tx, row, now, 'found', change)
             }
           : {})
       });
@@ -561,6 +579,7 @@ export function bookingContribution(
         const cancellation = createBookingCancellationService({
           database,
           communication,
+          priceAdjustments,
           collectionStop: context.port(paymentCollectionStopCapability),
           ...(hosted
             ? {
@@ -588,7 +607,11 @@ export function bookingContribution(
           repository: paymentRepository,
           settlementConsumer,
           cancellation,
-          staffCancellation
+          staffCancellation,
+          refundSettlement: createBookingRefundSettlementService({
+            database,
+            payments: context.port(paymentRefundSettlementCapability)
+          })
         });
         entries.push(
           entry(
@@ -821,6 +844,7 @@ export function bookingContribution(
     operations: (lazy) =>
       createBookingOperationRegistrations(lazy.services.admin, {
         priceAdjustments: () => lazy.resolve().priceAdjustments,
+        refundSettlement: () => lazy.resolve().payments?.refundSettlement,
         communicationStatus: (input) =>
           listBookingCommunicationDeliveryStatus(
             lazy.database<BookingDatabase>(),
@@ -926,7 +950,7 @@ export function bookingContribution(
           requireAdmin(event.locals);
           const [reservations, communicationDelivery] = await Promise.all([
             loadAdminBookingReservations(event, lazy.operationRegistry, {
-              ...(payments ? { cancellation: true } : {})
+              ...(payments ? { cancellation: true, refunds: true } : {})
             }),
             loadAdminBookingCommunication(event, lazy.operationRegistry)
           ]);
@@ -936,7 +960,12 @@ export function bookingContribution(
           ...createAdminBookingReservationActions(lazy.operationRegistry),
           ...createAdminBookingPriceActions(lazy.operationRegistry),
           ...(payments
-            ? createAdminBookingCancellationActions(lazy.operationRegistry)
+            ? {
+                ...createAdminBookingCancellationActions(
+                  lazy.operationRegistry
+                ),
+                ...createAdminBookingRefundActions(lazy.operationRegistry)
+              }
             : {})
         }
       }

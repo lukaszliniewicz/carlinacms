@@ -334,6 +334,16 @@ const onePriceTarget = (value: {
   readonly intakeId?: string | undefined;
 }) => (value.reservationId === undefined) !== (value.intakeId === undefined);
 
+const refundTarget = {
+  reservationId: requestId.describe(
+    'From booking_reservation_refund_unconfirmed_list.'
+  ),
+  refundId: requestId.describe(
+    'From booking_reservation_refund_unconfirmed_list.'
+  ),
+  requestId
+};
+
 export const bookingMcpInputSchemas = {
   'booking.communication.status.list': z.strictObject({
     limit: z.number().int().min(1).max(100).optional()
@@ -393,6 +403,18 @@ export const bookingMcpInputSchemas = {
       operatorAttested: z.literal(true)
     })
     .refine(onePriceTarget),
+  'booking.reservation.refund.unconfirmed.list': z.strictObject({
+    limit: listLimit100.optional()
+  }),
+  'booking.reservation.refund.check': z.strictObject(refundTarget),
+  'booking.reservation.refund.settle': z.strictObject({
+    ...refundTarget,
+    operatorAttested: z
+      .literal(true)
+      .describe(
+        'A person looked up the payment in the payment provider dashboard and it shows no such refund.'
+      )
+  }),
   'booking.resource.list': z.strictObject({ limit: listLimit100.optional() }),
   'booking.resource.read': z.strictObject({ resourceId: id }),
   'booking.resource.create': z.strictObject({

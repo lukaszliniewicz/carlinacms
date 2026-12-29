@@ -24,13 +24,14 @@ is not composed, never both. An installation constraint (`beforeInvoke`)
 goes in the contribution's `mcp` option. Existing credentials are not changed: every
 Booking scope must be granted deliberately.
 
-All 42 private Booking operations have strict MCP schemas and adapters,
+All 45 private Booking operations have strict MCP schemas and adapters,
 plus a `booking_capabilities` tool. Names are the site's agent prefix followed by
 the operation ID with dots/hyphens replaced by underscores. Dedicated
 `booking:read`, `booking:write` and `booking:attest` scopes are
 administrator-only and absent from every preset. Write includes read access.
-The five operator-attested commands (requesting a cancellation, changing a
-price after booking, publishing a reservation policy, check-in and completion)
+The six operator-attested commands (requesting a cancellation, changing a
+price after booking, settling a lost refund, publishing a reservation policy,
+check-in and completion)
 need `booking:attest` instead of `booking:write`, and their tools require `operatorAttested: true`; a
 `booking:attest` access token lives 15 minutes. Authentication/revocation continues
 through the existing MCP endpoint. No REST adapter or public protocol is added.
@@ -42,13 +43,15 @@ versioned mutations. Tool success envelopes retain the domain result under `data
 including its `replayed` flag; failures set MCP `isError` and return bounded codes.
 Unexpected provider/database errors are not serialized.
 
-Policy publication, cancellation requests, price changes, check-in and completion require
-`operatorAttested: true`. The agent must obtain the actual operator decision or
+Policy publication, cancellation requests, price changes, settling a lost refund,
+check-in and completion require `operatorAttested: true`. The agent must obtain the actual operator decision or
 observation; the flag is an explicit assertion of intent, not proof that the agent
 observed a physical event. Cancellation additionally requires the reviewed refund
 basis points and current reservation version; domain evidence is reassessed by
 the existing durable workflow. A [price change](booking-price-adjustments.md)
-requires the total and the refund its preview showed. The flag is removed before domain validation.
+requires the total and the refund its preview showed. To
+[settle a lost refund](payments-refund-settlement.md), a person has to have looked
+the payment up in the provider's dashboard. The flag is removed before domain validation.
 Booking audit events preserve `surface: mcp` and the authenticated administrator.
 Payments service actors retain the authenticated administrator role/identity;
 its transition ledger still classifies that actor as `admin`.

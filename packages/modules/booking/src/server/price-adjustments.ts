@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   normalizePaymentPriceAdjustmentProof,
   type PaymentPriceAdjustmentContract,
+  type PaymentPriceAdjustmentRefund,
+  type PaymentPriceAdjustmentRefundResult,
   type PaymentPriceAdjustmentRequest
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -36,13 +38,13 @@ import {
   type BookingPriceChange,
   type BookingPricePlan
 } from './price-adjustment-model';
+import { outstandingBookingRefundReports } from './refund-reports';
 import {
   lockedBookingPriceEvidence,
   type BookingPriceAdjustmentRow,
   type BookingPriceEvidence,
   type BookingPriceTransaction
 } from './repository-internals/price-adjustment-evidence';
-import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
 export const BOOKING_PRICE_ADJUSTMENT_OWNER = 'carlinacms.booking';
@@ -69,6 +71,18 @@ export type BookingPriceAdvanceResult =
         readonly createdAt: string;
         /** Payments could not say what became of the refund. */
         readonly refundUnanswered: boolean;
+        /** Since when a refund has been sent that the provider does not have. */
+        readonly refundAbsentSince?: string;
+        /**
+         * Since when a refund has been given up that may still turn up at the
+         * provider. Whoever follows the adjustment asks again for a while.
+         */
+        readonly watchedSince?: string;
+        /**
+         * A refund was given up, and what became of it is not final yet,
+         * however long that takes.
+         */
+        readonly askAgain: boolean;
       };
     };
 
@@ -255,16 +269,84 @@ function ledgerRequest(
   };
 }
 
+/** One of an adjustment's refunds, and which report of its kind this is. */
+export interface BookingPriceRefundReport {
+  readonly refundId: string;
+  readonly amountMinor: number;
+  readonly occurrence: number;
+}
+
+type BookingPriceRefundListener = (
+  tx: BookingPriceTransaction,
+  row: BookingPriceAdjustmentRow,
+  now: Date,
+  report: BookingPriceRefundReport
+) => Promise<void>;
+
+/** What was recorded about an adjustment's refunds that failed or were found. */
+export async function readBookingPriceRefundReports(
+  database: Pick<BookingDatabase, 'select'>,
+  adjustmentId: string
+) {
+  const rows = await database
+    .select({ payload: auditEvents.payload })
+    .from(auditEvents)
+    .where(
+      and(
+        eq(auditEvents.entityType, ENTITY),
+        eq(auditEvents.entityId, adjustmentId),
+        eq(auditEvents.action, ACTION)
+      )
+    );
+  const refunds = new Map<
+    string,
+    { readonly amountMinor: number; failed: number; found: number }
+  >();
+  let count = 0;
+  let failedTogether = false;
+  for (const { payload } of rows) {
+    const { amountMinor, outcome, refundId } = (payload ?? {}) as {
+      readonly amountMinor?: number;
+      readonly outcome?: unknown;
+      readonly refundId?: string;
+    };
+    if (outcome !== 'refund-failed' && outcome !== 'refund-found') continue;
+    count += 1;
+    // Up to 0.17 one event stood for every refund that had failed.
+    if (refundId === undefined) {
+      failedTogether = true;
+      continue;
+    }
+    const reports = refunds.get(refundId) ?? {
+      amountMinor: amountMinor ?? 0,
+      failed: 0,
+      found: 0
+    };
+    if (outcome === 'refund-failed') reports.failed += 1;
+    else reports.found += 1;
+    refunds.set(refundId, reports);
+  }
+  return {
+    count,
+    failedTogether,
+    refunds,
+    /** What staff were told that the guest does not get through the provider. */
+    missingMinor: [...refunds.values()].reduce(
+      (total, { amountMinor, failed, found }) =>
+        failed > found ? total + amountMinor : total,
+      0
+    )
+  };
+}
+
 export interface BookingPriceAdjustmentServiceOptions {
   readonly database: BookingDatabase;
   /** Without it only reservations taken without site payments can change price. */
   readonly payments?: PaymentPriceAdjustmentContract;
-  /** Called in the transaction that records a refund as failed. */
-  readonly onRefundFailed?: (
-    tx: BookingPriceTransaction,
-    row: BookingPriceAdjustmentRow,
-    now: Date
-  ) => Promise<void>;
+  /** Called in the transaction that records that a refund failed. */
+  readonly onRefundFailed?: BookingPriceRefundListener;
+  /** Called in the transaction that records that a failed refund exists. */
+  readonly onRefundFound?: BookingPriceRefundListener;
 }
 
 /**
@@ -276,7 +358,7 @@ export interface BookingPriceAdjustmentServiceOptions {
 export function createBookingPriceAdjustmentService(
   options: BookingPriceAdjustmentServiceOptions
 ) {
-  const { database, payments, onRefundFailed } = options;
+  const { database, payments, onRefundFailed, onRefundFound } = options;
 
   /** An adjustment with its booking, which may have become a reservation. */
   async function locked(tx: BookingPriceTransaction, id: string) {
@@ -296,7 +378,13 @@ export function createBookingPriceAdjustmentService(
         : { intakeId: named.intakeId }
     );
     const row = evidence?.adjustments.find((entry) => entry.id === id);
-    return evidence && row ? { evidence, row } : null;
+    return evidence && row
+      ? {
+          evidence,
+          row,
+          reports: await readBookingPriceRefundReports(tx, row.id)
+        }
+      : null;
   }
 
   async function finish(id: string, applied: boolean, rejection?: string) {
@@ -365,35 +453,67 @@ export function createBookingPriceAdjustmentService(
     );
   }
 
-  async function recordRefund(
-    id: string,
-    refundState: 'pending' | 'paid' | 'failed',
-    refundedMinor: number
-  ) {
-    await retryBookingTransaction(() =>
+  /**
+   * Take over what the ledger says about the refunds, and report each one that
+   * failed or that was found after it had been given up. Returns false if
+   * somebody else recorded something after `seen`, because the answer may then
+   * be the older one.
+   */
+  async function recordRefunds(
+    seen: NonNullable<Awaited<ReturnType<typeof observe>>>,
+    refunds: Extract<PaymentPriceAdjustmentRefundResult, { ok: true }>
+  ): Promise<boolean> {
+    return retryBookingTransaction(() =>
       database.transaction(async (tx) => {
-        const [row] = await tx
-          .select()
-          .from(bookingReservationAdjustments)
-          .where(eq(bookingReservationAdjustments.id, id))
-          .limit(1)
-          .for('update');
+        const current = await locked(tx, seen.row.id);
+        if (!current) return false;
+        const { evidence, reports, row } = current;
         if (
-          !row ||
-          row.state !== 'applied' ||
-          row.refundState !== 'pending' ||
-          (refundState === 'pending' && row.refundedMinor === refundedMinor)
+          row.refundState !== seen.row.refundState ||
+          row.refundedMinor !== seen.row.refundedMinor ||
+          evidence.refundsFixed !== seen.evidence.refundsFixed ||
+          reports.count !== seen.reports.count
         )
-          return;
-        const now = await bookingDatabaseNow(tx);
-        await tx
-          .update(bookingReservationAdjustments)
-          .set({ refundState, refundedMinor, updatedAt: now })
-          .where(eq(bookingReservationAdjustments.id, id));
-        if (refundState === 'pending') return;
-        await audit(tx, row, now, `refund-${refundState}`, WORKER);
-        if (refundState === 'failed')
-          await onRefundFailed?.(tx, { ...row, refundedMinor }, now);
+          return false;
+        const { now } = evidence;
+        // A cancellation has settled the booking with this refund as failed, so
+        // the row keeps saying so. Staff still need to know if it is found.
+        const fixed = evidence.refundsFixed && row.refundState === 'failed';
+        if (
+          !fixed &&
+          (row.refundState !== refunds.state ||
+            row.refundedMinor !== refunds.refundedMinor)
+        )
+          await tx
+            .update(bookingReservationAdjustments)
+            .set({
+              refundState: refunds.state,
+              refundedMinor: refunds.refundedMinor,
+              updatedAt: now
+            })
+            .where(eq(bookingReservationAdjustments.id, row.id));
+        for (const refund of refunds.refunds) {
+          const { amountMinor, attestedAbsentBefore, refundId } = refund;
+          const failed = refund.state === 'failed';
+          if (failed && reports.failedTogether) continue;
+          for (const report of outstandingBookingRefundReports(
+            reports.refunds.get(refundId),
+            { failed, attestedAbsentBefore }
+          )) {
+            const { occurrence, outcome, superseded } = report;
+            await audit(tx, row, now, outcome, WORKER, 'system', {
+              refundId,
+              amountMinor
+            });
+            if (superseded) continue;
+            await (
+              outcome === 'refund-failed' ? onRefundFailed : onRefundFound
+            )?.(tx, row, now, { refundId, amountMinor, occurrence });
+          }
+        }
+        if (row.refundState === 'pending' && refunds.state === 'paid')
+          await audit(tx, row, now, 'refund-paid', WORKER);
+        return true;
       })
     );
   }
@@ -405,10 +525,16 @@ export function createBookingPriceAdjustmentService(
   }
 
   /** Carry an adjustment as far as it goes now. Safe to repeat at any point. */
-  async function advance(id: string): Promise<BookingPriceAdvanceResult> {
+  async function advance(
+    id: string,
+    attempts = 3
+  ): Promise<BookingPriceAdvanceResult> {
     const down = { ok: false, code: 'unavailable' } as const;
     try {
       let refundUnanswered = false;
+      let refundAbsentSince: string | undefined;
+      let watchedSince: string | undefined;
+      let askAgain = false;
       let seen = await observe(id);
       if (!seen) return { ok: false, code: 'not-found' };
       if (seen.row.state === 'pending') {
@@ -424,16 +550,37 @@ export function createBookingPriceAdjustmentService(
         seen = await observe(id);
         if (!seen) return down;
       }
-      if (seen.row.state === 'applied' && seen.row.refundState === 'pending') {
+      // Between the end of a cancellation in the ledger and its end here, the
+      // ledger has to stay as the cancellation left it, or it could not repeat
+      // its last step. A refund that was given up is asked about afterwards.
+      const waiting =
+        seen.row.refundState === 'failed' &&
+        seen.evidence.ended === 'cancelled' &&
+        seen.evidence.refundsFixed &&
+        seen.evidence.reservation?.state !== 'cancelled';
+      if (waiting) askAgain = true;
+      else if (
+        seen.row.state === 'applied' &&
+        (seen.row.refundState === 'failed' ||
+          seen.row.refundState === 'pending')
+      ) {
         if (!payments) return down;
+        const givenUp = seen.row.refundState === 'failed';
         const refunds = await payments.advanceRefunds(
           ledgerRequest(seen.row, seen.evidence)
         );
         if (refunds.ok) {
-          await recordRefund(id, refunds.state, refunds.refundedMinor);
+          if (!(await recordRefunds(seen, refunds)))
+            return attempts > 1 ? await advance(id, attempts - 1) : down;
           seen = await observe(id);
           if (!seen) return down;
-        } else refundUnanswered = true;
+          refundAbsentSince = refunds.absentSince;
+          watchedSince = refunds.attestedAbsentAt;
+          askAgain = givenUp && refunds.state === 'pending';
+        } else {
+          refundUnanswered = true;
+          askAgain = givenUp;
+        }
       }
       return {
         ok: true,
@@ -443,12 +590,51 @@ export function createBookingPriceAdjustmentService(
           refundState: seen.row
             .refundState as BookingPriceAdjustment['refundState'],
           createdAt: seen.row.createdAt.toISOString(),
-          refundUnanswered
+          refundUnanswered,
+          ...(refundAbsentSince === undefined ? {} : { refundAbsentSince }),
+          ...(watchedSince === undefined ? {} : { watchedSince }),
+          askAgain
         }
       };
     } catch {
       return down;
     }
+  }
+
+  /**
+   * Bring a reservation's refunds in line with the ledger before a cancellation
+   * counts on them. Call it once the ledger has stopped the collection: from
+   * then on it reopens no refund that was given up.
+   */
+  async function concludeRefunds(
+    reservationId: string
+  ): Promise<'ended' | 'pending' | 'unavailable'> {
+    const rows = await database
+      .select({ id: bookingReservationAdjustments.id })
+      .from(bookingReservationAdjustments)
+      .where(
+        and(
+          eq(bookingReservationAdjustments.reservationId, reservationId),
+          eq(bookingReservationAdjustments.state, 'applied'),
+          inArray(bookingReservationAdjustments.refundState, [
+            'pending',
+            'failed'
+          ])
+        )
+      )
+      .orderBy(asc(bookingReservationAdjustments.sequence));
+    let pending = false;
+    for (const { id } of rows) {
+      const result = await advance(id);
+      if (!result.ok) return 'unavailable';
+      // Without an answer some refund is still open in the ledger.
+      if (
+        result.value.refundUnanswered ||
+        result.value.refundState === 'pending'
+      )
+        pending = true;
+    }
+    return pending ? 'pending' : 'ended';
   }
 
   async function read(
@@ -484,7 +670,8 @@ export function createBookingPriceAdjustmentService(
   return Object.freeze({
     awaiting,
     read,
-    advance,
+    advance: (id: string) => advance(id),
+    concludeRefunds,
 
     async preview(
       raw: unknown
@@ -673,7 +860,10 @@ async function audit(
   now: Date,
   outcome: string,
   actorId: string,
-  surface = 'system'
+  surface = 'system',
+  refund: Partial<
+    Pick<PaymentPriceAdjustmentRefund, 'refundId' | 'amountMinor'>
+  > = {}
 ) {
   await tx.insert(auditEvents).values({
     id: randomUUID(),
@@ -695,6 +885,7 @@ async function audit(
       requestHash: row.requestHash,
       surface,
       outcome,
+      ...refund,
       version: 1
     }
   });
