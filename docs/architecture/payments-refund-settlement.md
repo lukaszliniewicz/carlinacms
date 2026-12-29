@@ -36,8 +36,10 @@ have the refund does the screen offer the attestation.
 
 A refusal gives the reason `too-early`, `already-settled` or `refused`. If the
 provider cannot be asked, the answer is `unavailable` and nothing changes. With
-the reason `interrupted` the provider did answer, and the site stopped before it
-could carry on. The same request can be sent again.
+the reason `interrupted` the provider did answer, and the booking could not
+carry on: the site stopped, or the background job was running at that moment and
+may have looked too early. The same request can be sent again. By then a settled
+refund has left the list, so the screen offers to ask about it once more.
 
 Once the refund has an outcome, the background job that waited for it runs
 again, also if it had used up its attempts. That job, and not the person's
@@ -85,7 +87,13 @@ ten minutes at first, later once a day. If Stripe has it, a
 `payments.refund.reopen` receipt puts it back to `processing` with its
 reference, and its state at Stripe is recorded like that of any other refund.
 Staff get an email that asks them not to pay the guest twice, also when the
-refund turns up before the site has reported its failure.
+refund turns up before the site has reported its failure, or while the bank is
+still working on it.
+
+Each refund is reported on its own, so one that is found and another that fails
+are two emails with their own amounts. An email can wait for hours while the mail
+server is down. One that is out of date by then stays unsent: staff never get
+the request to pay the guest after the refund was found.
 
 - The ledger does not reopen a refund while another refund has reserved the
   amount. The site asks about it again until the 31 days are over.
@@ -97,9 +105,12 @@ refund turns up before the site has reported its failure.
   real outcome.
 - From that stop until Booking has completed the cancellation, the site does not
   ask about a refund that was given up, whether it belongs to the cancellation or
-  to an earlier price change. A cancellation that was interrupted between the
-  ledger and Booking can therefore repeat its last step. The questions start
-  again afterwards, also if the 31 days are over by then.
+  to an earlier price change. The questions start again afterwards, also if the
+  31 days are over by then.
+- Once the ledger has completed a cancellation, it repeats the same answer until
+  Booking has it. A lookup that began earlier can still find a refund in between.
+  The ledger records it, and the completed cancellation goes on counting it as it
+  did.
 
 ## Other providers
 

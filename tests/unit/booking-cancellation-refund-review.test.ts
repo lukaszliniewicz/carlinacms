@@ -438,7 +438,11 @@ describe('Booking refund review', () => {
     await late.notice({ about: 'unconfirmed' });
     expect(late.sendTransactional).not.toHaveBeenCalled();
 
-    const found = setup({ completed: true });
+    const found = setup({
+      completed: true,
+      recorded: [refund.refundId, refund.refundId],
+      found: [refund.refundId, refund.refundId]
+    });
     await found.notice({ about: 'found', occurrence: 2 });
     expect(found.sendTransactional).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -451,6 +455,27 @@ describe('Booking refund review', () => {
     await expect(setup().notice({ about: 'other' })).rejects.toMatchObject({
       retryable: false
     });
+  });
+
+  it('leaves an email unsent once it is out of date', async () => {
+    const id = refund.refundId;
+    const cases = [
+      { recorded: [id], found: [id], job: {} },
+      { recorded: [id, id], found: [id], job: {} },
+      { recorded: [id, id], found: [id], job: { about: 'found' } },
+      { recorded: [id], job: { about: 'unconfirmed' } }
+    ];
+    for (const { job: extra, ...events } of cases) {
+      const { notice, sendTransactional } = setup(events);
+      await notice(extra);
+      expect(sendTransactional).not.toHaveBeenCalled();
+    }
+    const { notice, sendTransactional } = setup({
+      recorded: [id, id],
+      found: [id]
+    });
+    await notice({ occurrence: 2 });
+    expect(sendTransactional).toHaveBeenCalledOnce();
   });
 
   it('records the failure without an email when Booking mail is off', async () => {

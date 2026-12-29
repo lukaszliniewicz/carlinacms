@@ -360,6 +360,18 @@ export async function verifyPaymentsPriceAdjustment(
       .orderBy(asc(paymentsRefunds.id));
   }
 
+  /** An obligation's only refund, as an adjustment has to report it. */
+  async function reported(
+    obligationId: string,
+    amountMinor: number,
+    state: 'paid' | 'pending' | 'failed'
+  ) {
+    const refunds = await refundsFor(obligationId);
+    assert.equal(refunds.length, 1);
+    const [{ id }] = refunds as [RefundRow];
+    return [{ refundId: id, amountMinor, state, attestedAbsentBefore: false }];
+  }
+
   function receiptHash(request: PaymentPriceAdjustmentRequest) {
     const normalized = normalizePaymentPriceAdjustmentRequest(request);
     assert.ok(normalized, 'request must normalize');
@@ -711,9 +723,28 @@ export async function verifyPaymentsPriceAdjustment(
   }
   const overflowMode: ExecutionMode = 'paid';
   const overflowProvider = providerWith(makeRefundExecutor(() => overflowMode));
+  const overflowAdvanced = await overflowProvider.advanceRefunds(
+    refundOverflowRequest
+  );
+  assert.ok(overflowAdvanced.ok);
   assert.deepEqual(
-    await overflowProvider.advanceRefunds(refundOverflowRequest),
-    { ok: true, state: 'paid', refundedMinor: 500, failedMinor: 0 }
+    {
+      ...overflowAdvanced,
+      refunds: [...overflowAdvanced.refunds].sort((left, right) =>
+        left.refundId < right.refundId ? -1 : 1
+      )
+    },
+    {
+      ok: true,
+      state: 'paid',
+      refundedMinor: 500,
+      refunds: overflowRows.map(({ id, amountMinor }) => ({
+        refundId: id,
+        amountMinor,
+        state: 'paid',
+        attestedAbsentBefore: false
+      }))
+    }
   );
   const overflowPaid = await obligationOf(refundOverflowId);
   assert.equal(overflowPaid.settledMinor, 700);
@@ -940,7 +971,7 @@ export async function verifyPaymentsPriceAdjustment(
     ok: true,
     state: 'pending',
     refundedMinor: 0,
-    failedMinor: 0
+    refunds: await reported(pendingPaidId, 200, 'pending')
   });
   let pendingMode: ExecutionMode = 'pending';
   const pendingProvider = providerWith(makeRefundExecutor(() => pendingMode));
@@ -948,14 +979,14 @@ export async function verifyPaymentsPriceAdjustment(
     ok: true,
     state: 'pending',
     refundedMinor: 0,
-    failedMinor: 0
+    refunds: await reported(pendingPaidId, 200, 'pending')
   });
   pendingMode = 'no-provider';
   assert.deepEqual(await pendingProvider.advanceRefunds(pendingPaidRequest), {
     ok: true,
     state: 'pending',
     refundedMinor: 0,
-    failedMinor: 0
+    refunds: await reported(pendingPaidId, 200, 'pending')
   });
   pendingMode = 'unavailable';
   const pendingUnavailable: PaymentPriceAdjustmentRefundResult =
@@ -966,7 +997,7 @@ export async function verifyPaymentsPriceAdjustment(
     ok: true,
     state: 'paid',
     refundedMinor: 200,
-    failedMinor: 0
+    refunds: await reported(pendingPaidId, 200, 'paid')
   });
   const pendingPaidAfter = await obligationOf(pendingPaidId);
   assert.equal(pendingPaidAfter.settledMinor, 400);
@@ -994,7 +1025,7 @@ export async function verifyPaymentsPriceAdjustment(
     ok: true,
     state: 'failed',
     refundedMinor: 0,
-    failedMinor: failedRefundRequest.refundMinor
+    refunds: await reported(failedRefundId, 150, 'failed')
   });
   const failedRefundAfter = await obligationOf(failedRefundId);
   assert.equal(failedRefundAfter.settledMinor, 300);
@@ -1024,7 +1055,7 @@ export async function verifyPaymentsPriceAdjustment(
     ok: true,
     state: 'paid',
     refundedMinor: 100,
-    failedMinor: 0
+    refunds: await reported(endedId, 100, 'paid')
   });
   const endedAfter = await obligationOf(endedId);
   assert.equal(endedAfter.settledMinor, 200);

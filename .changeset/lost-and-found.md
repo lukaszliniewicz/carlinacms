@@ -23,7 +23,8 @@ sends it when it carries on. If the lost refund turns up at Stripe within 31
 days, the site records it and emails staff. Cancellations now also send the
 email about an unconfirmed refund that price changes already had. If a price
 change returns money from two payments, staff now hear about each failed refund
-with its own amount.
+with its own amount. An email about a refund that has to wait for the mail server
+stays unsent if it is no longer true by then.
 
 Agents get the same through `booking_reservation_refund_unconfirmed_list`,
 `booking_reservation_refund_check` and `booking_reservation_refund_settle`; the
@@ -32,7 +33,8 @@ last one needs `booking:attest`.
 Payments provides the new `payments.refund-settlement` capability, which Booking
 requires when it takes payments. The Stripe refund executor answers `not-found`
 instead of `unavailable` for a refund that was sent and that Stripe does not
-have. A site with its own refund executor can answer `absent` in that case. See
+have. A site with its own refund executor can answer `absent` in that case. A site
+with its own price adjustment provider has to list the `refunds` in its answer. See
 `docs/architecture/payments-refund-settlement.md`.
 
 Migration: None.

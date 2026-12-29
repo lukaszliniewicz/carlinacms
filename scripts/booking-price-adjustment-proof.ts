@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq, isNull, like } from 'drizzle-orm';
 import type {
   PaymentAttemptResolutionContract,
   PaymentPriceAdjustmentContract,
@@ -877,6 +877,21 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(price.adjustments.length, 1);
   }
 
+  /** The only email that says which of a price change's refunds failed. */
+  async function failureNoticeOf(adjustmentId: string) {
+    const refunds = await paymentsDatabase
+      .select({ id: paymentsRefunds.id })
+      .from(paymentsRefunds)
+      .where(
+        like(
+          paymentsRefunds.requestId,
+          `price-adjustment-refund:${adjustmentId}:%`
+        )
+      );
+    assert.equal(refunds.length, 1);
+    return `booking:price-refund-failure:${refunds[0]!.id}`;
+  }
+
   // The bank refuses the refund: staff are told, and the price stays lowered.
   {
     const guest = await stay('refused', true);
@@ -892,7 +907,7 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal(failed.payments?.refundedMinor, 0);
     await work(
       BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY,
-      `booking:price-refund-failure:${own.id}`
+      await failureNoticeOf(own.id)
     );
     assert.equal(sent.length, 1);
     assert.equal(sent[0]!.to, 'staff@example.test');

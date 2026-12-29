@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import {
   normalizePaymentCancellationCompletionRequest,
   normalizePaymentCollectionResolutionProof,
@@ -23,10 +23,7 @@ import {
   paymentsSettlements,
   paymentsTransitionAudits
 } from './db-schema';
-import {
-  isAttestedAbsentRefund,
-  PAYMENTS_REFUND_REOPENING_ACTION
-} from './refund-absence';
+import { isAttestedAbsentRefund, refundReopening } from './refund-absence';
 import {
   prepareCancellation,
   finishCancellation
@@ -136,14 +133,18 @@ export function createPaymentsCancellationCompletionProvider(options: {
             correlationId: request.correlationId
           });
           if (execution?.ok) continue;
-          // Only a refund claimed earlier can be absent, and nothing has
-          // touched its row since the claim.
-          if (execution?.code === 'absent')
+          // Nothing has touched the row of a claimed refund since its claim. If
+          // it was claimed only just now, by somebody else, it is still new.
+          if (execution?.code === 'absent' && refund.state === 'processing')
             absent.push({
               ...described(refund),
               sentAt: refund.updatedAt.toISOString()
             });
-          else if (execution?.code === 'pending') pending = true;
+          else if (
+            execution?.code === 'absent' ||
+            execution?.code === 'pending'
+          )
+            pending = true;
           else if (execution?.code === 'failed') failed = true;
           else
             return fail(
@@ -190,17 +191,7 @@ export function createPaymentsCancellationCompletionProvider(options: {
             paymentsSettlements,
             eq(paymentsSettlements.id, paymentsRefunds.settlementId)
           )
-          .leftJoin(
-            paymentsTransitionAudits,
-            and(
-              eq(paymentsTransitionAudits.entityType, 'payments_refund'),
-              eq(paymentsTransitionAudits.entityId, paymentsRefunds.id),
-              eq(
-                paymentsTransitionAudits.action,
-                PAYMENTS_REFUND_REOPENING_ACTION
-              )
-            )
-          )
+          .leftJoin(paymentsTransitionAudits, refundReopening)
           .where(
             inArray(
               paymentsSettlements.obligationId,

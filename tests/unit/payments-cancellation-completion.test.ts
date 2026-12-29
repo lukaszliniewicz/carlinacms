@@ -110,6 +110,58 @@ describe('Payments cancellation completion port', () => {
     expect(executeRefund).not.toHaveBeenCalled();
   });
 
+  it('dates a missing refund from its own claim, never from the plan', async () => {
+    const claimedAt = new Date('2026-12-01T10:00:00.000Z');
+    const attempt = async (state: 'requested' | 'processing') => {
+      const { provider, transaction, resolveCollection, executeRefund } =
+        fixture();
+      resolveCollection.mockResolvedValue({
+        ok: true,
+        proof: {
+          cancellationId: request.cancellationId,
+          bindings: [binding],
+          correlationId: request.correlationId,
+          proofVersion: 'payment-collection-resolution-v1',
+          stoppedAt: '2026-09-28T12:00:01.000Z',
+          resolvedAt: '2026-09-28T12:00:02.000Z',
+          attemptsHash: 'b'.repeat(64)
+        }
+      });
+      transaction.mockResolvedValue({
+        ownRefunds: [
+          {
+            id: 'refund-1',
+            settlementId: 'settlement-1',
+            amountMinor: 250,
+            currency: 'PLN',
+            state,
+            providerRefundReference: null,
+            updatedAt: claimedAt
+          }
+        ]
+      });
+      executeRefund.mockResolvedValue({ ok: false, code: 'absent' });
+      return provider.completeCancellation(request);
+    };
+    await expect(attempt('processing')).resolves.toEqual({
+      ok: false,
+      code: 'refund-pending',
+      absentRefunds: [
+        {
+          refundId: 'refund-1',
+          amountMinor: 250,
+          currency: 'PLN',
+          sentAt: claimedAt.toISOString()
+        }
+      ]
+    });
+    // Another worker has claimed it since this one read the plan.
+    await expect(attempt('requested')).resolves.toEqual({
+      ok: false,
+      code: 'refund-pending'
+    });
+  });
+
   describe('refund review', () => {
     const stop = {
       cancellationId: request.cancellationId,

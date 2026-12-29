@@ -29,7 +29,7 @@ import {
   paymentsSettlements,
   paymentsTransitionAudits
 } from './db-schema';
-import { isAttestedAbsentRefund } from './refund-absence';
+import { isAttestedAbsentRefund, refundReopening } from './refund-absence';
 
 type Obligation = typeof paymentsObligations.$inferSelect;
 type Attempt = typeof paymentsCollectionAttempts.$inferSelect;
@@ -43,6 +43,7 @@ interface RefundView {
   readonly state: string;
   readonly providerRefundReference: string | null;
   readonly updatedAt: Date;
+  readonly reopenedId: string | null;
 }
 
 const ACTOR = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
@@ -178,13 +179,15 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         amountMinor: paymentsRefunds.amountMinor,
         state: paymentsRefunds.state,
         providerRefundReference: paymentsRefunds.providerRefundReference,
-        updatedAt: paymentsRefunds.updatedAt
+        updatedAt: paymentsRefunds.updatedAt,
+        reopenedId: paymentsTransitionAudits.id
       })
       .from(paymentsRefunds)
       .innerJoin(
         paymentsSettlements,
         eq(paymentsSettlements.id, paymentsRefunds.settlementId)
       )
+      .leftJoin(paymentsTransitionAudits, refundReopening)
       .where(
         and(
           inArray(
@@ -627,7 +630,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
           ok: true as const,
           state: 'paid' as const,
           refundedMinor: 0,
-          failedMinor: 0
+          refunds: Object.freeze([])
         });
       try {
         const initial = await readOwnRefunds(request);
@@ -676,7 +679,6 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         if (!fresh) return refundFailure('unavailable');
         let pending = false;
         let succeededMinor = 0;
-        let failedMinor = 0;
         let attestedAt: Date | null = null;
         for (const refund of fresh) {
           if (
@@ -690,12 +692,24 @@ export function createPaymentsPriceAdjustmentProvider(options: {
             const next = safeAdd(succeededMinor, refund.amountMinor);
             if (next === null) return refundFailure('unavailable');
             succeededMinor = next;
-          } else {
-            const next = safeAdd(failedMinor, refund.amountMinor);
-            if (next === null) return refundFailure('unavailable');
-            failedMinor = next;
           }
         }
+        const refunds = Object.freeze(
+          fresh.map((refund) =>
+            Object.freeze({
+              refundId: refund.id,
+              amountMinor: refund.amountMinor,
+              state:
+                refund.state === 'succeeded'
+                  ? ('paid' as const)
+                  : refund.state === 'requested' ||
+                      refund.state === 'processing'
+                    ? ('pending' as const)
+                    : ('failed' as const),
+              attestedAbsentBefore: refund.reopenedId !== null
+            })
+          )
+        );
         const attestation =
           attestedAt === null
             ? {}
@@ -707,7 +721,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
                 ok: true as const,
                 state: 'pending' as const,
                 refundedMinor: succeededMinor,
-                failedMinor,
+                refunds,
                 ...attestation,
                 ...(absentSince === null
                   ? {}
@@ -721,7 +735,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
           ok: true as const,
           state: allSucceeded ? ('paid' as const) : ('failed' as const),
           refundedMinor: succeededMinor,
-          failedMinor,
+          refunds,
           ...attestation
         });
       } catch {

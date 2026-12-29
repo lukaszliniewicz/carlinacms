@@ -1663,14 +1663,15 @@ export async function requeueDurableWork(jobId: string, at = new Date()) {
 /**
  * Let an owner's job run now, for example once a person has removed what held
  * it up. A dead job gets a new start, and one that waits for its next attempt
- * becomes due. Returns false when there is neither, or when the payload of the
- * dead one is gone; a job that is due, running or done is left alone.
+ * becomes due. A job that is due already or done stays as it is, and so does a
+ * dead one whose payload is gone. A `running` job cannot be told, and it may
+ * have looked before the change: ask again once it has ended.
  */
 export async function requeueDurableWorkInTransaction(
   transaction: DrizzleTransactionLike,
   job: { readonly owner: string; readonly deduplicationKey: string },
   runtime: DurableWorkRuntime = systemDurableWorkRuntime
-): Promise<boolean> {
+): Promise<'requeued' | 'running' | 'unchanged'> {
   const at = asDate(runtime.now(), 'runtime.now()');
   const selection = and(
     eq(
@@ -1682,7 +1683,15 @@ export async function requeueDurableWorkInTransaction(
       requireNonEmpty(job.deduplicationKey, 'deduplicationKey', 191)
     )
   );
-  if (await requeueDeadDurableWork(transaction, selection, at)) return true;
+  const [current] = await (transaction as any)
+    .select({ status: durableOutboxJobs.status })
+    .from(durableOutboxJobs)
+    .where(selection)
+    .limit(1)
+    .for('update');
+  if (current?.status === 'processing') return 'running';
+  if (await requeueDeadDurableWork(transaction, selection, at))
+    return 'requeued';
   const result = await (transaction as any)
     .update(durableOutboxJobs)
     .set({ availableAt: at, updatedAt: at })
@@ -1693,7 +1702,7 @@ export async function requeueDurableWorkInTransaction(
         gt(durableOutboxJobs.availableAt, at)
       )
     );
-  return affectedRowCount(result) === 1;
+  return affectedRowCount(result) === 1 ? 'requeued' : 'unchanged';
 }
 
 /**

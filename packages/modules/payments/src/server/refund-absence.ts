@@ -45,6 +45,38 @@ export function isAttestedAbsentRefund(
   return refund.state === 'failed' && refund.providerRefundReference === null;
 }
 
+/** Joins the receipt of a refund that was found after its attestation. */
+export const refundReopening = and(
+  eq(paymentsTransitionAudits.entityType, 'payments_refund'),
+  eq(paymentsTransitionAudits.entityId, paymentsRefunds.id),
+  eq(paymentsTransitionAudits.action, PAYMENTS_REFUND_REOPENING_ACTION)
+);
+
+/**
+ * The refund as a cancellation counted it that completed at `completedAt`. One
+ * that was given up by then and found later still counts as given up, so that
+ * the completed cancellation can repeat its answer.
+ */
+export async function refundAsCompleted(
+  tx: Transaction,
+  refund: RefundRow,
+  completedAt: Date
+): Promise<RefundRow> {
+  const reopening = await auditByRequest(tx, reopeningRequestId(refund.id));
+  const reopenedAt = timestamp(reopening?.occurredAt);
+  if (
+    reopening?.action !== PAYMENTS_REFUND_REOPENING_ACTION ||
+    !reopenedAt ||
+    reopenedAt < completedAt
+  )
+    return refund;
+  const attestation = await auditByRequest(tx, absenceRequestId(refund.id));
+  const updatedAt = timestamp(attestation?.occurredAt);
+  return updatedAt
+    ? { ...refund, state: 'failed', providerRefundReference: null, updatedAt }
+    : refund;
+}
+
 /** The attestation that ended this refund, or null if it does not match. */
 export async function refundAbsenceReceipt(
   tx: Transaction,

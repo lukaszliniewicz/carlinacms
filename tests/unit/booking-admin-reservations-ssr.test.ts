@@ -206,9 +206,19 @@ describe('unconfirmed refund SSR', () => {
     expect(
       html({ refundSettlement: { ...settlement, error: 'too-early' } })
     ).toContain('less than a day ago');
-    expect(
-      html({ refundSettlement: { ...settlement, error: 'interrupted' } }, page)
-    ).toContain('its background job has to be retried');
+  });
+
+  it('offers another look after an interruption, once and in either case', () => {
+    const interrupted = {
+      refundSettlement: { ...settlement, error: 'interrupted' as const }
+    };
+    for (const unconfirmedRefunds of [[], [refund]]) {
+      const page = html(interrupted, { ...data, unconfirmedRefunds });
+      expect(page).toContain('could not carry on with the booking');
+      expect(page.split('action="?/checkRefund&amp;')).toHaveLength(2);
+      expect(page).toContain(`name="refundId" value="${refund.refundId}"`);
+      expect(page).not.toContain('settleRefund');
+    }
   });
 
   it('says when the refunds could not be read', () => {

@@ -30,7 +30,11 @@ import {
   paymentsTransitionAudits
 } from './db-schema';
 import { createPaymentsReconciliationFingerprint } from './reconciliation-evidence';
-import { isAttestedAbsentRefund, refundAbsenceReceipt } from './refund-absence';
+import {
+  isAttestedAbsentRefund,
+  refundAbsenceReceipt,
+  refundAsCompleted
+} from './refund-absence';
 
 export type Settlement = typeof paymentsSettlements.$inferSelect;
 export type Refund = typeof paymentsRefunds.$inferSelect;
@@ -112,7 +116,8 @@ function terminalReceipt(row: Audit): RefundTuple['terminalReceipt'] {
 async function refundTuple(
   tx: Transaction,
   row: Refund,
-  settlement: Settlement
+  settlement: Settlement,
+  completedAt: Date | null
 ): Promise<RefundTuple | null> {
   if (
     !UUID.test(row.id) ||
@@ -182,9 +187,11 @@ async function refundTuple(
     if (
       !receipt ||
       !HASH.test(receipt.requestHash) ||
-      failures.length ||
-      completions.length ||
-      suspensions.length
+      // What became of it once it was found came after the completion.
+      audits.some(
+        ({ occurredAt }) =>
+          !completedAt || (timestamp(occurredAt) ?? 0) < completedAt
+      )
     )
       return null;
   } else if (row.state === 'failed' || row.state === 'cancelled') {
@@ -227,7 +234,11 @@ async function refundTuple(
   });
 }
 
-/** Root, attempt, settlement, refund and dispute locks are acquired in that order. */
+/**
+ * Root, attempt, settlement, refund and dispute locks are acquired in that
+ * order. Once the cancellation has completed, a refund that was given up by
+ * then and found later still counts as it did.
+ */
 export async function lockedCancellationSnapshot(
   tx: Transaction,
   request: PaymentCancellationCompletionRequest,
@@ -267,6 +278,12 @@ export async function lockedCancellationSnapshot(
   const ownRefunds: Refund[] = [];
   const base: RefundTuple[] = [];
   const actual: RefundTuple[] = [];
+  const completion = await auditByRequest(
+    tx,
+    completeRequestId(request.cancellationId, request.bindings[0]!.obligationId)
+  );
+  const completedAt = completion ? timestamp(completion.occurredAt) : null;
+  const succeededNow = new Map<string, number>();
   let gross = 0,
     priorSuccess = 0,
     refunded = 0,
@@ -361,8 +378,16 @@ export async function lockedCancellationSnapshot(
       if (refunds.length + refundRows.length > 256)
         return { code: 'unavailable' };
       let settlementActive = 0;
-      for (const refund of refundRows) {
-        const tuple = await refundTuple(tx, refund, settlement);
+      for (const row of refundRows) {
+        if (row.state === 'succeeded')
+          succeededNow.set(
+            binding.obligationId,
+            (succeededNow.get(binding.obligationId) ?? 0) + row.amountMinor
+          );
+        const refund = completedAt
+          ? await refundAsCompleted(tx, row, completedAt)
+          : row;
+        const tuple = await refundTuple(tx, refund, settlement, completedAt);
         if (!tuple) return { code: 'conflict' };
         const isOwn =
           refund.requestId ===
@@ -418,16 +443,7 @@ export async function lockedCancellationSnapshot(
         .for('update')
     )[0];
     if (!obligation) return { code: 'not-found' };
-    const sum = refunds
-      .filter(
-        (row) =>
-          settlements.some(
-            (settlement) =>
-              settlement.id === row.settlementId &&
-              settlement.obligationId === binding.obligationId
-          ) && row.state === 'succeeded'
-      )
-      .reduce((total, row) => total + row.amountMinor, 0);
+    const sum = succeededNow.get(binding.obligationId) ?? 0;
     if (!Number.isSafeInteger(sum) || obligation.refundedMinor !== sum)
       return { code: 'conflict' };
   }

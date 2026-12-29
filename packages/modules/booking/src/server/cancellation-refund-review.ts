@@ -30,6 +30,11 @@ import {
   BOOKING_REFUND_NOTICE_RETENTION_MS,
   sendBookingRefundFailureNotice
 } from './refund-failure-notice';
+import {
+  isLatestBookingRefundReport,
+  outstandingBookingRefundReports,
+  type BookingRefundReport
+} from './refund-reports';
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
@@ -121,10 +126,7 @@ export async function enqueueBookingRefundNotice(
   );
 }
 
-/**
- * What was recorded about a cancellation's refunds, by refund. One that failed
- * can be found after all, and can then fail at the bank, so the counts decide.
- */
+/** What was recorded about a cancellation's refunds, by refund. */
 export async function readBookingRefundEvents(
   database: Pick<BookingDatabase, 'select'>,
   cancellationId: string
@@ -240,9 +242,7 @@ export function createBookingRefundReviewHandlerRegistry(
         const now = await bookingDatabaseNow(tx);
         const record = async (
           refund: PaymentCancellationRefund,
-          outcome: 'refund-failed' | 'refund-found',
-          occurrence: number,
-          notify = true
+          { occurrence, outcome, superseded }: BookingRefundReport
         ) => {
           const failure = outcome === 'refund-failed';
           await tx.insert(auditEvents).values({
@@ -263,7 +263,7 @@ export function createBookingRefundReviewHandlerRegistry(
               outcome
             }
           });
-          if (communication && notify)
+          if (communication && !superseded)
             await enqueueBookingRefundNotice(
               tx,
               row,
@@ -273,23 +273,20 @@ export function createBookingRefundReviewHandlerRegistry(
               occurrence
             );
         };
-        for (const refund of failed) {
-          const event = events.get(refund.refundId);
-          if (!event || event.failed === event.found)
-            await record(refund, 'refund-failed', (event?.failed ?? 0) + 1);
-        }
-        for (const refund of accepted) {
-          const { failed: failures, found } = events.get(refund.refundId) ?? {
-            failed: 0,
-            found: 0
-          };
-          // Staff gave it up, and it was found before this job came to it.
-          const missed =
-            refund.attestedAbsentBefore && failures === 0 && found === 0;
-          if (missed) await record(refund, 'refund-failed', 1, false);
-          if (missed || failures > found)
-            await record(refund, 'refund-found', found + 1);
-        }
+        const refunds = [
+          ...failed.map((refund) => ({
+            ...refund,
+            failed: true,
+            attestedAbsentBefore: false
+          })),
+          ...accepted.map((refund) => ({ ...refund, failed: false }))
+        ];
+        for (const refund of refunds)
+          for (const report of outstandingBookingRefundReports(
+            events.get(refund.refundId),
+            refund
+          ))
+            await record(refund, report);
       })
     );
   }
@@ -358,8 +355,18 @@ export function createBookingRefundReviewHandlerRegistry(
       throw new DurableWorkHandlerError('handler_failed', { retryable: false });
     await withLeaseHeartbeat(context, async () => {
       const row = await readRequest(payload.cancellationId);
-      // The cancellation can only have completed once the refund was settled.
-      if (about === 'unconfirmed' && row.state === 'completed') return;
+      const reports = (await readBookingRefundEvents(database, row.id)).get(
+        refundId
+      );
+      // It can wait for hours while the mail server is down. Staff act on what
+      // it says, so one that is no longer true stays unsent.
+      if (
+        about === 'unconfirmed'
+          ? // The cancellation only completes once the refund has an outcome.
+            row.state === 'completed' || reports
+          : reports && !isLatestBookingRefundReport(reports, about, occurrence)
+      )
+        return;
       const [reservation] = await database
         .select({
           id: bookingReservations.id,

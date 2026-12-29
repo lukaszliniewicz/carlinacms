@@ -205,17 +205,22 @@ export function createPaymentsRefundSettlementProvider(options: {
     return Number(total?.amountMinor ?? 0);
   }
 
-  async function answer(
+  /**
+   * Reads nothing, so that an outcome that has been recorded is reported even
+   * if the database is gone a moment later.
+   */
+  function answer(
     row: SentRefund,
+    unsentMinor: number,
     state: PaymentRefundSettlementState | 'conflict' | 'unavailable',
     replayed = false
-  ): Promise<PaymentRefundSettlementResult> {
+  ): PaymentRefundSettlementResult {
     if (state === 'conflict' || state === 'unavailable') return failure(state);
     return Object.freeze({
       ok: true,
       state,
       refund: describe(row),
-      unsentMinor: await unsentWith(row),
+      unsentMinor,
       replayed
     });
   }
@@ -272,7 +277,8 @@ export function createPaymentsRefundSettlementProvider(options: {
       try {
         const row = await sentRefund(input);
         if (!row) return failure('not-found');
-        return await answer(row, await lookUp(row));
+        const unsentMinor = await unsentWith(row);
+        return answer(row, unsentMinor, await lookUp(row));
       } catch {
         return failure('unavailable');
       }
@@ -294,10 +300,11 @@ export function createPaymentsRefundSettlementProvider(options: {
       try {
         const row = await sentRefund(input);
         if (!row) return failure('not-found');
+        const unsentMinor = await unsentWith(row);
         const state = await lookUp(row);
         // A refund the provider has is never given up, whoever attests it.
         if (state !== 'absent' && state !== 'settled')
-          return await answer(row, state);
+          return answer(row, unsentMinor, state);
         const outcome = await retryTransaction(
           () =>
             database.transaction((tx) =>
@@ -315,14 +322,14 @@ export function createPaymentsRefundSettlementProvider(options: {
           }
         );
         if (outcome === 'settled' || outcome === 'replayed')
-          return await answer(row, 'settled', outcome === 'replayed');
+          return answer(row, unsentMinor, 'settled', outcome === 'replayed');
         if (outcome !== 'conflict') return failure(outcome);
         // Somebody else recorded the provider's answer after the lookup.
         const current = await sentRefund(input);
         return current &&
           current.state !== 'processing' &&
           !isAttestedAbsentRefund(current)
-          ? await answer(current, await lookUp(current))
+          ? answer(current, unsentMinor, await lookUp(current))
           : failure('conflict');
       } catch {
         return failure('unavailable');

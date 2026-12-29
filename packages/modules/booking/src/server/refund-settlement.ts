@@ -145,14 +145,18 @@ export function createBookingRefundSettlementService(
         )
       );
 
-  /** Let the job that waited for a refund run now, also if it had given up. */
+  /**
+   * Let the job that waited for a refund run now, also if it had given up.
+   * Returns false while it is running: it may have looked too early, and this
+   * may be its last attempt.
+   */
   async function restart(
     tx: Transaction,
     purpose: PaymentUnconfirmedRefund['purpose'],
     now: Date
-  ): Promise<void> {
-    if (purpose.kind === 'other') return;
-    await requeueDurableWorkInTransaction(
+  ): Promise<boolean> {
+    if (purpose.kind === 'other') return true;
+    const job = await requeueDurableWorkInTransaction(
       tx,
       purpose.kind === 'cancellation'
         ? {
@@ -165,25 +169,26 @@ export function createBookingRefundSettlementService(
           },
       { now: () => now }
     );
+    return job !== 'running';
   }
 
   /**
    * Record who did it and restart what waited for the outcome. A repeated
-   * request makes up for one that stopped before this.
+   * request makes up for one that stopped before this, or that returned false.
    */
   async function carryOn(
     { refundId, requestId, reservationId }: BookingRefundSettlementInput,
     actor: BookingAdminActor,
     action: 'check' | 'settle',
     result: Extract<PaymentRefundSettlementResult, { ok: true }>
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { amountMinor, currency, purpose } = result.refund;
     const event = {
       action: `booking.reservation.refund.${action}`,
       entityType: 'booking_reservation',
       entityId: reservationId
     };
-    await retryBookingTransaction(() =>
+    return retryBookingTransaction(() =>
       database.transaction(async (tx) => {
         const now = await bookingDatabaseNow(tx);
         const events = await tx
@@ -216,7 +221,7 @@ export function createBookingRefundSettlementService(
               version: 1
             }
           });
-        if (result.state !== 'absent') await restart(tx, purpose, now);
+        return result.state === 'absent' || (await restart(tx, purpose, now));
       })
     );
   }
@@ -246,17 +251,28 @@ export function createBookingRefundSettlementService(
               requestId,
               actorId: actor.userId
             });
+      let carriesOn = true;
       try {
-        if (result.ok) await carryOn(input, actor, action, result);
+        if (result.ok) carriesOn = await carryOn(input, actor, action, result);
         else if (result.code === 'already-settled') {
           // Whoever settled it may have been interrupted before the restart.
           const settled = await payments.checkRefund(target);
-          if (settled.ok && settled.state !== 'absent')
-            await database.transaction(async (tx) =>
-              restart(tx, settled.refund.purpose, await bookingDatabaseNow(tx))
+          if (!settled.ok) carriesOn = settled.code !== 'unavailable';
+          else if (settled.state !== 'absent')
+            carriesOn = await retryBookingTransaction(() =>
+              database.transaction(async (tx) =>
+                restart(
+                  tx,
+                  settled.refund.purpose,
+                  await bookingDatabaseNow(tx)
+                )
+              )
             );
         }
       } catch {
+        carriesOn = false;
+      }
+      if (!carriesOn)
         // The refund may have ended by now, so this is not a plain failure.
         return failure(
           503,
@@ -264,7 +280,6 @@ export function createBookingRefundSettlementService(
           'The refund was looked up, but the booking could not carry on with the outcome. Send the same request again.',
           'interrupted'
         );
-      }
       if (!result.ok) return refusal(result.code);
       const { amountMinor, currency } = result.refund;
       return {

@@ -222,7 +222,7 @@ export const reservationsAdminText = defineInterfaceText({
     refundErrorRefused:
       'The payment records did not allow this, and nothing was changed. Refresh the page and check again.',
     refundErrorInterrupted:
-      'The payment provider answered, but the site could not carry on with the booking. If nothing has changed in an hour, its background job has to be retried.',
+      'The payment provider answered, but the site could not carry on with the booking. Ask the payment provider again in a minute.',
     refundErrorUnavailable:
       'The payment provider could not be asked, so nothing was changed. Try again later.',
     communicationTitle: 'Booking messages',
@@ -467,7 +467,7 @@ export const reservationsAdminText = defineInterfaceText({
     refundErrorRefused:
       'Zapisy płatności na to nie pozwoliły i nic nie zmieniono. Odśwież stronę i sprawdź ponownie.',
     refundErrorInterrupted:
-      'Operator płatności odpowiedział, ale strona nie mogła dokończyć zmian w rezerwacji. Jeśli za godzinę nic się nie zmieni, trzeba ponowić jej zadanie w tle.',
+      'Operator płatności odpowiedział, ale strona nie mogła dokończyć zmian w rezerwacji. Za minutę zapytaj go ponownie.',
     refundErrorUnavailable:
       'Nie udało się zapytać operatora płatności, więc nic nie zmieniono. Spróbuj ponownie później.',
     communicationTitle: 'Wiadomości dotyczące rezerwacji',
@@ -722,7 +722,7 @@ export const reservationsAdminText = defineInterfaceText({
     refundErrorRefused:
       'Die Zahlungsdaten ließen das nicht zu und es wurde nichts geändert. Laden Sie die Seite neu und prüfen Sie noch einmal.',
     refundErrorInterrupted:
-      'Der Zahlungsanbieter hat geantwortet, aber die Website konnte die Buchung nicht weiterbearbeiten. Hat sich nach einer Stunde nichts geändert, muss ihre Hintergrundaufgabe wiederholt werden.',
+      'Der Zahlungsanbieter hat geantwortet, aber die Website konnte die Buchung nicht weiterbearbeiten. Fragen Sie ihn in einer Minute erneut ab.',
     refundErrorUnavailable:
       'Der Zahlungsanbieter konnte nicht abgefragt werden, daher wurde nichts geändert. Versuchen Sie es später noch einmal.',
     communicationTitle: 'Buchungsnachrichten',

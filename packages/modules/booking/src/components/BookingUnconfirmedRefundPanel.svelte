@@ -68,11 +68,22 @@
   <input type="hidden" name="requestId" value={requestId} />
 {/snippet}
 
+{#snippet check(refundId: string)}
+  <form method="POST" action={action('checkRefund')}>
+    {@render target(refundId, data.mutationRequestId)}
+    <button type="submit">{t('refundCheck')}</button>
+  </form>
+{/snippet}
+
 {#if refunds.length || outcome}
   <section class="refunds" aria-labelledby="unconfirmed-refunds">
     <h3 id="unconfirmed-refunds">{t('refundTitle')}</h3>
     {#if outcome?.error}
       <p class="error" role="alert">{t(errorKeys[outcome.error])}</p>
+      <!-- A refund that has been settled is no longer listed below. -->
+      {#if outcome.error === 'interrupted' && !refunds.some(({ refundId }) => refundId === outcome.refundId)}
+        {@render check(outcome.refundId)}
+      {/if}
     {:else if outcome?.result && outcome.result.state !== 'absent'}
       <p class="status" role="status">
         {t(stateKeys[outcome.result.state], {
@@ -135,10 +146,7 @@
             <button type="submit">{t('refundSettle')}</button>
           </form>
         {:else}
-          <form method="POST" action={action('checkRefund')}>
-            {@render target(refund.refundId, data.mutationRequestId)}
-            <button type="submit">{t('refundCheck')}</button>
-          </form>
+          {@render check(refund.refundId)}
         {/if}
       </article>
     {/each}

@@ -20,7 +20,9 @@ import {
   BOOKING_PRICE_ADJUSTMENT_CONTRACT,
   BOOKING_PRICE_ADJUSTMENT_OWNER,
   BOOKING_PRICE_ADJUSTMENT_TOPIC,
-  type BookingPriceAdjustmentService
+  readBookingPriceRefundReports,
+  type BookingPriceAdjustmentService,
+  type BookingPriceRefundReport
 } from './price-adjustments';
 import {
   BOOKING_REFUND_REVIEW_FIRST_DELAY_MS,
@@ -32,6 +34,7 @@ import {
   BOOKING_REFUND_UNCONFIRMED_MS,
   sendBookingRefundFailureNotice
 } from './refund-failure-notice';
+import { isLatestBookingRefundReport } from './refund-reports';
 import type {
   BookingPriceAdjustmentRow,
   BookingPriceTransaction
@@ -45,35 +48,29 @@ const LONGEST_REFUND_WAIT_MS = 60 * 60_000;
 const LONGEST_WATCH_WAIT_MS = 24 * 60 * 60_000;
 
 /**
- * Queue the staff email about a price refund that failed, that nobody can
- * account for yet, or that was found after it had been given up. Except for the
- * last, the text follows what is true when it is sent.
+ * Queue the staff email about a price refund that failed or that was found
+ * after it had been given up, or about a price change with refunds that nobody
+ * can account for yet.
  */
 export async function enqueueBookingPriceRefundNotice(
   tx: BookingPriceTransaction,
   row: Pick<BookingPriceAdjustmentRow, 'id' | 'correlationId'>,
   now: Date,
-  about: 'failure' | 'unconfirmed' | 'found' = 'failure',
-  {
-    amountMinor,
-    occurrence = 1
-  }: { readonly amountMinor?: number; readonly occurrence?: number } = {}
+  about: 'failure' | 'unconfirmed' | 'found',
+  refund?: BookingPriceRefundReport
 ): Promise<void> {
+  const occurrence = refund?.occurrence ?? 1;
   await enqueueDurableWorkInTransaction(
     tx,
     {
       owner: BOOKING_PRICE_ADJUSTMENT_OWNER,
       topic: NOTICE_TOPIC,
-      deduplicationKey: `booking:price-refund-${about}:${row.id}${occurrence > 1 ? `:${occurrence}` : ''}`,
+      deduplicationKey: `booking:price-refund-${about}:${refund?.refundId ?? row.id}${occurrence > 1 ? `:${occurrence}` : ''}`,
       payload: {
         contractVersion: BOOKING_PRICE_ADJUSTMENT_CONTRACT,
         adjustmentId: row.id,
-        ...(amountMinor === undefined
-          ? {}
-          : about === 'found'
-            ? { foundMinor: amountMinor }
-            : { failedMinor: amountMinor }),
-        ...(occurrence > 1 ? { occurrence } : {})
+        about,
+        ...(refund ? { refund: { ...refund } } : {})
       },
       payloadClassification: 'internal',
       correlationId: row.correlationId,
@@ -172,10 +169,10 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
 
   const notice: DurableWorkHandler = async (context) => {
     const id = adjustmentId(context.job, NOTICE_TOPIC);
-    const { failedMinor, foundMinor, occurrence } = context.job.payload as {
-      readonly failedMinor?: number;
-      readonly foundMinor?: number;
-      readonly occurrence?: number;
+    // Up to 0.17 the job said nothing but which price change it was about.
+    const { about, refund } = context.job.payload as {
+      readonly about?: 'failure' | 'unconfirmed' | 'found';
+      readonly refund?: BookingPriceRefundReport;
     };
     await withLeaseHeartbeat(context, async () => {
       const [found] = await database
@@ -198,25 +195,38 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
       if (!found) throw new DurableWorkHandlerError('handler_failed');
       const { adjustment, arrival, departure, reservationReference } = found;
       const { refundState } = adjustment;
-      const turnedUp = foundMinor !== undefined;
-      if (!turnedUp && refundState !== 'failed' && refundState !== 'pending')
-        return;
-      const outcome = turnedUp
-        ? 'found'
-        : refundState === 'failed' || failedMinor !== undefined
-          ? 'failed'
-          : 'unconfirmed';
+      const reports = await readBookingPriceRefundReports(database, id);
+      // It can wait for hours while the mail server is down. Staff act on what
+      // it says, so one that is no longer true stays unsent.
+      const current =
+        refund && (about === 'failure' || about === 'found')
+          ? isLatestBookingRefundReport(
+              reports.refunds.get(refund.refundId),
+              about,
+              refund.occurrence
+            )
+          : refundState === 'pending' ||
+            (refundState === 'failed' && about !== 'unconfirmed');
+      if (!current) return;
+      const outcome =
+        about === 'found'
+          ? 'found'
+          : refund || refundState === 'failed'
+            ? 'failed'
+            : 'unconfirmed';
+      const occurrence = refund?.occurrence ?? 1;
       await sendBookingRefundFailureNotice(
         { communication, mailDelivery, signal: context.signal },
-        `${id}${outcome === 'failed' ? '' : `.${outcome}`}${occurrence ? `.${occurrence}` : ''}`,
+        `${refund?.refundId ?? id}${outcome === 'failed' ? '' : `.${outcome}`}${occurrence > 1 ? `.${occurrence}` : ''}`,
         {
           reservationReference,
           arrival,
           departure,
           amountMinor:
-            foundMinor ??
-            failedMinor ??
-            adjustment.refundMinor - adjustment.refundedMinor,
+            refund?.amountMinor ??
+            adjustment.refundMinor -
+              adjustment.refundedMinor -
+              reports.missingMinor,
           currency: adjustment.currency,
           outcome,
           cause: { kind: 'price-adjustment' }

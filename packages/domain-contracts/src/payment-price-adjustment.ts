@@ -55,17 +55,22 @@ export type PaymentPriceAdjustmentResult =
  * still under way and at least one ended without paying the guest; no
  * replacement refund is ever created.
  */
+/** One of the refunds that an adjustment reserved, as the ledger has it now. */
+export interface PaymentPriceAdjustmentRefund {
+  readonly refundId: string;
+  readonly amountMinor: number;
+  readonly state: 'paid' | 'pending' | 'failed';
+  /** It had been attested absent before the provider turned out to have it. */
+  readonly attestedAbsentBefore: boolean;
+}
+
 export type PaymentPriceAdjustmentRefundResult =
   | {
       readonly ok: true;
       readonly state: 'paid' | 'pending' | 'failed';
       readonly refundedMinor: number;
-      /**
-       * The part that the guest will not get this way, because a refund failed
-       * or a person attested that it does not exist. Absent from a provider
-       * that only reports it once every refund has ended.
-       */
-      readonly failedMinor?: number;
+      /** Every refund on its own: one can fail while another is found. */
+      readonly refunds: readonly PaymentPriceAdjustmentRefund[];
       /**
        * With `pending`: since when a refund has been sent that the provider
        * says it does not have. It may still turn up.
