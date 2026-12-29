@@ -165,11 +165,9 @@ export function createBookingCancellationPreflight(options: {
         )
           return { ok: false, code: 'unavailable' };
       }
-      // The policy applies to what the guest paid for the present price.
-      // Money a price adjustment returned is settled business on both sides.
+      // The policy applies to what the guest paid for the present price, so
+      // money returned by a price adjustment stays out of it.
       const { priceRefundedMinor } = before;
-      if (priceRefundedMinor > recordedRefundedMinor)
-        return { ok: false, code: 'unavailable' };
       const policyPaidMinor = recordedSettledMinor - priceRefundedMinor;
       const assessment = assessBookingCancellationPolicy({
         quoteSnapshot: before.quote.snapshot,
@@ -202,6 +200,15 @@ export function createBookingCancellationPreflight(options: {
               : {})
           })
         : assessment.value;
+      // What the guest should have back altogether, as the completion asks
+      // Payments for it: a fixed amount is kept from everything paid.
+      const refundTargetMinor =
+        policy.refundBasisPoints === null
+          ? Math.max(
+              0,
+              recordedSettledMinor - (policy.refundRule?.amountMinor ?? 0)
+            )
+          : policy.policyRefundMinor + priceRefundedMinor;
       return Object.freeze({
         ok: true,
         executionAvailable: false,
@@ -218,11 +225,7 @@ export function createBookingCancellationPreflight(options: {
           (row) => row.unresolvedRefundCount > 0 || row.openDisputeCount > 0
         )
           ? null
-          : Math.max(
-              0,
-              policy.policyRefundMinor -
-                (recordedRefundedMinor - priceRefundedMinor)
-            )
+          : Math.max(0, refundTargetMinor - recordedRefundedMinor)
       });
     } catch {
       return { ok: false, code: 'unavailable' };

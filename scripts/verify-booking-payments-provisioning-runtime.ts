@@ -3432,6 +3432,16 @@ try {
     createFixture: (prefix, fixtureResourceId) =>
       fixture(prefix, 48 * 3_600, fixtureResourceId)
   });
+  const { verifyBookingPriceAdjustments } =
+    await import('./booking-price-adjustment-proof');
+  await verifyBookingPriceAdjustments({
+    bookingDatabase,
+    paymentsDatabase,
+    admin,
+    bookingPayments,
+    createFixture: (prefix, fixtureResourceId) =>
+      fixture(prefix, 48 * 3_600, fixtureResourceId)
+  });
   console.log('Booking/Payments provisioning runtime verifier passed.');
 } catch (error) {
   failure = { error };
