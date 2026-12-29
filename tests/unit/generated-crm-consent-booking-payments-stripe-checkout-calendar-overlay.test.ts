@@ -95,7 +95,7 @@ describe('generated Calendar booking profile', () => {
       });
       expect(manifest.scripts['booking:worker']).toBeUndefined();
       expect(adoption.owners['@carlinacms/module-booking'].schemaVersion).toBe(
-        23
+        24
       );
       expect(
         adoption.owners['@carlinacms/integration-altcha'].adoptedMigrations
