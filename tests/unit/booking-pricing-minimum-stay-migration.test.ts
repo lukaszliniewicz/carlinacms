@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vitest';
 const root = 'packages/modules/booking/';
 const read = (file: string) => readFileSync(root + file, 'utf8');
 const manifest = JSON.parse(read('migrations/manifest.json'));
-const migration = manifest.migrations.at(-1);
+const migration = manifest.migrations.find(
+  (entry: { id: string }) => entry.id === '@carlinacms/module-booking:0023'
+);
 
 describe('Booking minimum-stay date matching migration', () => {
   it('appends schema 23 with immutable artifacts and complete cumulative adoption', () => {
-    expect(manifest.schemaVersion).toBe(23);
+    expect(manifest.schemaVersion).toBe(24);
     expect(migration).toMatchObject({
       id: '@carlinacms/module-booking:0023',
       introducedIn: '0.7.7',
@@ -28,7 +30,7 @@ describe('Booking minimum-stay date matching migration', () => {
       ).toBe(artifact.checksum);
     }
     expect(migration.adoption.coversPostflightOf).toEqual(
-      manifest.migrations.map((entry: { id: string }) => entry.id)
+      manifest.migrations.slice(0, 23).map((entry: { id: string }) => entry.id)
     );
     expect(read(migration.safety.postflight.file)).toBe(
       read(migration.adoption.postflight.file)

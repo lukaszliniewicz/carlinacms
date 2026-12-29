@@ -125,13 +125,13 @@ describe('Booking communication-dispatch schema foundation', () => {
     expect(packageJson.carlinacms).toEqual({
       role: 'module',
       releaseTrain: 'platform',
-      schemaVersion: 23,
+      schemaVersion: 24,
       migrationManifest: 'migrations/manifest.json'
     });
-    expect(manifest.schemaVersion).toBe(23);
+    expect(manifest.schemaVersion).toBe(24);
     expect(manifest.migrations.map((item) => item.id)).toEqual(
       Array.from(
-        { length: 23 },
+        { length: 24 },
         (_, index) =>
           `@carlinacms/module-booking:${String(index + 1).padStart(4, '0')}`
       )

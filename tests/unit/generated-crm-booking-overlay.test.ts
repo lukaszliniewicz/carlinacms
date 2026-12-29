@@ -201,7 +201,7 @@ describe('generated CRM and Booking creation profile', () => {
         'tsx scripts/durable-work-worker.ts'
       );
       expect(manifest.carlinacms.schema.owners).toMatchObject({
-        '@carlinacms/module-booking': 23,
+        '@carlinacms/module-booking': 24,
         '@carlinacms/module-crm': 6
       });
       expect(adoption.owners['@carlinacms/sveltekit'].schemaVersion).toBe(11);
@@ -211,7 +211,7 @@ describe('generated CRM and Booking creation profile', () => {
             (owner as { readonly adoptedMigrations?: readonly string[] })
               .adoptedMigrations ?? []
         )
-      ).toHaveLength(39);
+      ).toHaveLength(40);
       expect(
         adoption.owners['@carlinacms/sveltekit'].adoptedMigrations
       ).toEqual([
@@ -227,7 +227,7 @@ describe('generated CRM and Booking creation profile', () => {
         '@carlinacms/sveltekit:0010'
       ]);
       expect(adoption.owners['@carlinacms/module-booking']).toEqual({
-        schemaVersion: 23,
+        schemaVersion: 24,
         mode: 'site-history',
         sourceJournal: 'drizzle/meta/_journal.json',
         adoptedMigrations: [
@@ -253,7 +253,8 @@ describe('generated CRM and Booking creation profile', () => {
           '@carlinacms/module-booking:0020',
           '@carlinacms/module-booking:0021',
           '@carlinacms/module-booking:0022',
-          '@carlinacms/module-booking:0023'
+          '@carlinacms/module-booking:0023',
+          '@carlinacms/module-booking:0024'
         ]
       });
       expect(

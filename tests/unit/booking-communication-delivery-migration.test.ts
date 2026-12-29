@@ -21,8 +21,8 @@ describe('Booking communication delivery safety migration', () => {
       ),
       readFile(path.join(root, 'package.json'), 'utf8').then(JSON.parse)
     ]);
-    expect(manifest.schemaVersion).toBe(23);
-    expect(packageJson.carlinacms.schemaVersion).toBe(23);
+    expect(manifest.schemaVersion).toBe(24);
+    expect(packageJson.carlinacms.schemaVersion).toBe(24);
     const migration = manifest.migrations.find(
       (item: { id: string }) => item.id === '@carlinacms/module-booking:0018'
     );

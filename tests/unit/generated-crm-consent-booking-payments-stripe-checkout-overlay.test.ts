@@ -250,7 +250,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
       });
       expect(
         manifest.carlinacms.schema.owners['@carlinacms/module-booking']
-      ).toBe(23);
+      ).toBe(24);
       expect(
         manifest.carlinacms.schema.owners['@carlinacms/integration-altcha']
       ).toBe(1);
@@ -261,7 +261,7 @@ describe('generated CRM, Consent, Booking, Payments, and Stripe Checkout creatio
         adoption.owners['@carlinacms/module-booking'].adoptedMigrations
       ).toEqual(
         Array.from(
-          { length: 23 },
+          { length: 24 },
           (_, index) =>
             `@carlinacms/module-booking:${String(index + 1).padStart(4, '0')}`
         )

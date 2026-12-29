@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "owner": "@carlinacms/module-booking",
-  "schemaVersion": 23,
+  "schemaVersion": 24,
   "migrations": [
     {
       "id": "@carlinacms/module-booking:0001",
@@ -1220,6 +1220,71 @@
         "postflight": {
           "file": "migrations/0023-minimum-stay-date-match.adoption-postflight.sql",
           "checksum": "148f105018d8d6aab121810759a8452e012450bbe136c642000201261cf4b568"
+        }
+      }
+    },
+    {
+      "id": "@carlinacms/module-booking:0024",
+      "introducedIn": "0.16.0",
+      "file": "migrations/0024-reservation-price-adjustments.sql",
+      "dependsOn": [
+        "@carlinacms/module-booking:0023"
+      ],
+      "description": "Add the bounded schedule-item adjustment column and ordered immutable reservation price-adjustment ledger with lifecycle, refund, amount, hash, sequence and foreign-key guards; refuse rollback while adjustment rows or non-zero schedule adjustments exist.",
+      "checksum": "c5c5d5b2ebab72b391781eb367f5240193782869f2bb32dcc186e8dd1eed8441",
+      "safety": {
+        "backup": {
+          "required": true,
+          "maxAgeHours": 24,
+          "restoreVerificationRequired": true
+        },
+        "preflight": {
+          "file": "migrations/0024-reservation-price-adjustments.preflight.sql",
+          "checksum": "ab5d0d9e2af71ada5d42c69f05ffcb2533bed200d3bf6cb426aff1a5165f1af3"
+        },
+        "postflight": {
+          "file": "migrations/0024-reservation-price-adjustments.postflight.sql",
+          "checksum": "4e9d23aa507c9d9e542ede0ec6944f839bf5fccafc0fa4f2c5ce0b93623da4e8"
+        },
+        "rollback": {
+          "file": "migrations/0024-reservation-price-adjustments.rollback.sql",
+          "checksum": "62c6eb8d28dd9312e8cf92070eeb6ee263fdbf7d4e7801cfe483503d6c3faed8"
+        },
+        "postRollback": {
+          "file": "migrations/0024-reservation-price-adjustments.post-rollback.sql",
+          "checksum": "ca8d196e333d6c18eeafa8f646fa55b3ecb80ee28e656440598a012142158666"
+        }
+      },
+      "adoption": {
+        "coversPostflightOf": [
+          "@carlinacms/module-booking:0001",
+          "@carlinacms/module-booking:0002",
+          "@carlinacms/module-booking:0003",
+          "@carlinacms/module-booking:0004",
+          "@carlinacms/module-booking:0005",
+          "@carlinacms/module-booking:0006",
+          "@carlinacms/module-booking:0007",
+          "@carlinacms/module-booking:0008",
+          "@carlinacms/module-booking:0009",
+          "@carlinacms/module-booking:0010",
+          "@carlinacms/module-booking:0011",
+          "@carlinacms/module-booking:0012",
+          "@carlinacms/module-booking:0013",
+          "@carlinacms/module-booking:0014",
+          "@carlinacms/module-booking:0015",
+          "@carlinacms/module-booking:0016",
+          "@carlinacms/module-booking:0017",
+          "@carlinacms/module-booking:0018",
+          "@carlinacms/module-booking:0019",
+          "@carlinacms/module-booking:0020",
+          "@carlinacms/module-booking:0021",
+          "@carlinacms/module-booking:0022",
+          "@carlinacms/module-booking:0023",
+          "@carlinacms/module-booking:0024"
+        ],
+        "postflight": {
+          "file": "migrations/0024-reservation-price-adjustments.adoption-postflight.sql",
+          "checksum": "4e9d23aa507c9d9e542ede0ec6944f839bf5fccafc0fa4f2c5ce0b93623da4e8"
         }
       }
     }

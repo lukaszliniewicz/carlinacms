@@ -16,7 +16,7 @@ const rollback = read(migration.safety.rollback.file);
 
 describe('Booking stay discount migration contract', () => {
   it('appends the synchronized 0.7.4 schema-22 migration with exact checksums', () => {
-    expect(manifest.schemaVersion).toBe(23);
+    expect(manifest.schemaVersion).toBe(24);
     expect(migration).toMatchObject({
       id: '@carlinacms/module-booking:0022',
       introducedIn: '0.7.4',

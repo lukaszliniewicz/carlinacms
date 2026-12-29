@@ -38,8 +38,8 @@ describe('CRM starter expectation profiles', () => {
       createStarterProfile('crm-consent-booking-payments-stripe-checkout'),
       calendar
     ]) {
-      expect(profile.installedBookingSchemaVersion).toBe(23);
-      expect(profile.adoptedBookingSchemaVersion).toBe(23);
+      expect(profile.installedBookingSchemaVersion).toBe(24);
+      expect(profile.adoptedBookingSchemaVersion).toBe(24);
     }
 
     expect(crm.expectedAdoptionMigrationCount).toBe(16);
@@ -65,13 +65,13 @@ describe('CRM starter expectation profiles', () => {
         )
       ).toEqual([]);
     }
-    expect(booking.expectedAdoptionMigrationCount).toBe(39);
+    expect(booking.expectedAdoptionMigrationCount).toBe(40);
     expect(booking.includesBooking).toBe(true);
     expect(booking.includesPayments).toBe(false);
-    expect(payments.expectedAdoptionMigrationCount).toBe(51);
+    expect(payments.expectedAdoptionMigrationCount).toBe(52);
     expect(payments.includesPayments).toBe(true);
     expect(payments.isStripeCheckout).toBe(false);
-    expect(calendar.expectedAdoptionMigrationCount).toBe(53);
+    expect(calendar.expectedAdoptionMigrationCount).toBe(54);
     expect(calendar.includesCalendar).toBe(true);
     expect(calendar.isStripeCheckout).toBe(true);
     expect(calendar.expectedCrmSourceFiles).toContain(

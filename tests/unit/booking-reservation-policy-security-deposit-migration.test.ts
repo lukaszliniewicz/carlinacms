@@ -57,11 +57,11 @@ describe('Booking reservation-policy security-deposit migration v20', () => {
       readBooking('package.json').then(JSON.parse),
       readBooking('migrations/manifest.json').then(JSON.parse)
     ]);
-    expect(packageJson.carlinacms.schemaVersion).toBe(23);
-    expect(manifest.schemaVersion).toBe(23);
+    expect(packageJson.carlinacms.schemaVersion).toBe(24);
+    expect(manifest.schemaVersion).toBe(24);
     expect(manifest.migrations.map((item: { id: string }) => item.id)).toEqual(
       Array.from(
-        { length: 23 },
+        { length: 24 },
         (_, index) =>
           `@carlinacms/module-booking:${String(index + 1).padStart(4, '0')}`
       )
@@ -229,10 +229,10 @@ describe('Booking reservation-policy security-deposit migration v20', () => {
     ]) {
       const feature = await profileManifest(profile);
       const booking = feature.schema.owners['@carlinacms/module-booking'];
-      expect(booking.schemaVersion).toBe(23);
-      expect(booking.adoptedMigrations).toHaveLength(23);
+      expect(booking.schemaVersion).toBe(24);
+      expect(booking.adoptedMigrations).toHaveLength(24);
       expect(booking.adoptedMigrations.at(-1)).toBe(
-        '@carlinacms/module-booking:0023'
+        '@carlinacms/module-booking:0024'
       );
     }
   });

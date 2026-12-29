@@ -81,12 +81,12 @@ describe('Booking retained-deposit and resolution migration v21', () => {
     ]);
 
     expect(packageJson.version).toBe(corePackageJson.version);
-    expect(packageJson.carlinacms.schemaVersion).toBe(23);
+    expect(packageJson.carlinacms.schemaVersion).toBe(24);
     expect(manifest.owner).toBe(owner);
-    expect(manifest.schemaVersion).toBe(23);
+    expect(manifest.schemaVersion).toBe(24);
     expect(manifest.migrations.map((item: { id: string }) => item.id)).toEqual(
       Array.from(
-        { length: 23 },
+        { length: 24 },
         (_, index) => `${owner}:${String(index + 1).padStart(4, '0')}`
       )
     );
@@ -146,7 +146,7 @@ describe('Booking retained-deposit and resolution migration v21', () => {
     for (const profile of profiles) {
       const feature = await profileManifest(profile);
       const booking = feature.schema.owners[owner];
-      expect(booking.schemaVersion, profile).toBe(23);
+      expect(booking.schemaVersion, profile).toBe(24);
       expect(booking.adoptedMigrations, profile).toEqual(migrationIds);
     }
   });
@@ -237,8 +237,9 @@ describe('Booking retained-deposit and resolution migration v21', () => {
     expect(combinedRuntime).not.toContain(
       "'0021-reservation-policy-retained-deposit.sql'"
     );
+    // A pinned file would miss what later migrations add.
     expect(starterVerifier).toContain(
-      "'0021-reservation-policy-retained-deposit.adoption-postflight.sql'"
+      'migrations.at(-1).adoption.postflight.file'
     );
 
     expect(rollback).toContain(
