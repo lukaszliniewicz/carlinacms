@@ -29,6 +29,7 @@ import {
   bookingPaymentSettlementReceipts,
   bookingPrivacyActionBlockers,
   bookingPrivacyActions,
+  bookingReservationAdjustments,
   bookingReservationGuestSnapshots,
   bookingReservationIntakes,
   bookingReservationLegalReceiptSnapshots,
@@ -878,6 +879,24 @@ async function exportRows(
           .limit(request.maxRecords + 1)
           .for('update');
   const payment = await lockBookingPayments(tx, intakeIds);
+  const adjustments =
+    reservations.length === 0
+      ? []
+      : await tx
+          .select()
+          .from(bookingReservationAdjustments)
+          .where(
+            inArray(
+              bookingReservationAdjustments.reservationId,
+              reservations.map((row) => row.id)
+            )
+          )
+          .orderBy(
+            asc(bookingReservationAdjustments.reservationId),
+            asc(bookingReservationAdjustments.sequence)
+          )
+          .limit(request.maxRecords + 1)
+          .for('update');
   // Privacy enters with intake rows already locked, then takes payment hold ->
   // schedule -> item -> receipt -> case locks before the legal-hold, outbox,
   // and dispatch locks. It exports immutable dispatch/payment metadata, never
@@ -896,6 +915,7 @@ async function exportRows(
     guests.length > request.maxRecords ||
     wishes.length > request.maxRecords ||
     legal.length > request.maxRecords ||
+    adjustments.length > request.maxRecords ||
     payment.holds.length > request.maxRecords ||
     payment.schedules.length > request.maxRecords ||
     payment.items.length > request.maxRecords ||
@@ -980,6 +1000,34 @@ async function exportRows(
           [
             'cancelledAt',
             row.cancelledAt === null ? undefined : dateText(row.cancelledAt)
+          ]
+        ])
+      });
+    for (const row of adjustments)
+      pushRecords({
+        recordType: 'booking.price-adjustment',
+        recordId: text(row.id),
+        fields: fields([
+          ['reservationId', text(row.reservationId)],
+          ['sequence', row.sequence],
+          ['kind', text(row.kind)],
+          ['basisPoints', row.basisPoints ?? undefined],
+          ['deltaMinor', row.deltaMinor],
+          ['totalMinor', row.totalMinor],
+          ['currency', text(row.currency)],
+          ['adults', row.adults],
+          ['children', row.children],
+          ['pets', row.pets],
+          // A note may span lines, which the export contract does not carry.
+          ['reason', row.reason?.replace(/\s+/gu, ' ') || undefined],
+          ['state', text(row.state)],
+          ['refundMinor', row.refundMinor],
+          ['refundState', text(row.refundState)],
+          ['refundedMinor', row.refundedMinor],
+          ['createdAt', dateText(row.createdAt)],
+          [
+            'appliedAt',
+            row.appliedAt === null ? undefined : dateText(row.appliedAt)
           ]
         ])
       });
@@ -1125,6 +1173,7 @@ async function exportRows(
           ],
           ['amountMinor', row.amountMinor],
           ['settledAmountMinor', row.settledAmountMinor],
+          ['adjustedMinor', row.adjustedMinor],
           ['requiredToConfirm', Boolean(row.requiredToConfirm)],
           ['state', text(row.state)],
           ['lockVersion', row.lockVersion],
@@ -1741,7 +1790,7 @@ function validPaymentRetentionEvidence(
           !expected ||
           row.position !== position ||
           row.kind !== expected.kind ||
-          row.amountMinor !== expected.amountMinor ||
+          row.amountMinor - row.adjustedMinor !== expected.amountMinor ||
           row.requiredToConfirm !== expected.requiredToConfirm ||
           row.ownerReference !== `booking:${schedule.id}:${position}` ||
           row.obligationCreateRequestId !==
@@ -2953,6 +3002,22 @@ async function anonymize(
             );
           if (affectedRowCount(updated) !== 1)
             throw new BookingPrivacyConflict();
+        }
+        if (intakeIds.length > 0) {
+          // The amounts stay as financial evidence; the note is free text and
+          // may say something about the guest.
+          await tx
+            .update(bookingReservationAdjustments)
+            .set({ reason: null })
+            .where(
+              inArray(
+                bookingReservationAdjustments.reservationId,
+                tx
+                  .select({ id: bookingReservations.id })
+                  .from(bookingReservations)
+                  .where(inArray(bookingReservations.intakeId, intakeIds))
+              )
+            );
         }
         // No active hold was observed while the family rows were locked. Old
         // inactive mappings are now unnecessary and contain no legal evidence.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookingCancellationPanel from './BookingCancellationPanel.svelte';
+  import BookingPricePanel from './BookingPricePanel.svelte';
   import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import type {
@@ -21,6 +22,7 @@
   } = $props();
   const selected = $derived(data.selected);
   const price = $derived(data.price);
+  const party = $derived(data.currentPrice ?? price);
   const t = useInterfaceText(reservationsAdminText);
   const format = useInterfaceFormat();
   type ReservationsAdminTextKey = InterfaceTextKey<
@@ -45,6 +47,7 @@
     'action-unavailable': 'errorActionUnavailable',
     forbidden: 'errorForbidden',
     'cancellation-unavailable': 'cancellationUnavailable',
+    'cancellation-price-pending': 'cancellationPricePending',
     'cancellation-changed': 'cancellationChanged'
   } as const satisfies Record<string, ReservationsAdminTextKey>;
   function errorText(code: string) {
@@ -220,15 +223,15 @@
           <dl class="guests">
             <div>
               <dt>{t('adults')}</dt>
-              <dd>{format.number(price.adults)}</dd>
+              <dd>{format.number(party?.adults ?? price.adults)}</dd>
             </div>
             <div>
               <dt>{t('children')}</dt>
-              <dd>{format.number(price.children)}</dd>
+              <dd>{format.number(party?.children ?? price.children)}</dd>
             </div>
             <div>
               <dt>{t('pets')}</dt>
-              <dd>{format.number(price.pets)}</dd>
+              <dd>{format.number(party?.pets ?? price.pets)}</dd>
             </div>
           </dl>
           <section class="price" aria-labelledby="reservation-price">
@@ -253,6 +256,7 @@
             </dl>
             <p>{t('priceHint')}</p>
           </section>
+          <BookingPricePanel {data} {form} />
         {/if}
         {#if price && !data.error && selected.state === 'confirmed' && !data.canCheckIn && !data.cancellation?.progress && !data.cancellation?.error}
           <p class="scope-note">{t('checkInHint')}</p>

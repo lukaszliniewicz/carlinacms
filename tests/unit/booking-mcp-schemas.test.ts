@@ -52,6 +52,20 @@ const validInputs = {
     reviewedRefundBasisPoints: 5_000,
     operatorAttested: true
   },
+  'booking.reservation.price.read': { reservationId },
+  'booking.reservation.price.preview': {
+    reservationId,
+    change: { kind: 'guests', adults: 3, children: 0, pets: 0 }
+  },
+  'booking.reservation.price.adjust': {
+    reservationId,
+    change: { kind: 'discount', basisPoints: 1_000 },
+    reason: 'Loyal guest',
+    reviewedTotalMinor: 90_000,
+    reviewedRefundMinor: 0,
+    requestId,
+    operatorAttested: true
+  },
   'booking.resource.list': {},
   'booking.resource.read': { resourceId: 'resource-1' },
   'booking.resource.create': {
@@ -207,6 +221,9 @@ const operationIds = [
   'booking.reservation.cancellation.read',
   'booking.reservation.cancellation.preview',
   'booking.reservation.cancellation.request',
+  'booking.reservation.price.read',
+  'booking.reservation.price.preview',
+  'booking.reservation.price.adjust',
   'booking.resource.list',
   'booking.resource.read',
   'booking.resource.create',

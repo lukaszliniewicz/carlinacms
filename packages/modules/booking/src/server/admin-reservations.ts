@@ -13,6 +13,7 @@ import type {
   BookingReservationDetail,
   BookingReservationSummary
 } from '../types';
+import type { BookingReservationPrice } from '../price-adjustment-types';
 import type { BookingResult, BookingQuoteDetail } from './contracts';
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,35}$/u;
@@ -141,9 +142,17 @@ export async function loadAdminBookingReservations(
     const cancellation = options.cancellation
       ? await loadAdminBookingCancellation(registry, selected.id, context)
       : undefined;
+    const currentPrice = await registry.invoke<
+      BookingResult<BookingReservationPrice>
+    >(
+      'booking.reservation.price.read',
+      { reservationId: selected.id },
+      context
+    );
     return {
       ...page,
       selected,
+      currentPrice: currentPrice.ok ? currentPrice.data : null,
       ...(cancellation ? { cancellation } : {}),
       canCheckIn:
         !cancellation?.progress &&

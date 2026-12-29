@@ -14,6 +14,7 @@ import {
 } from './cancellation-request-model';
 import type { BookingDatabase } from './database';
 import { readBookingCancellationEvidence } from './repository-internals/cancellation-evidence';
+import { hasUnfinishedBookingPriceAdjustment } from './repository-internals/price-adjustment-evidence';
 
 export interface BookingCancellationPreflightRequest {
   readonly reservationId: string;
@@ -25,7 +26,12 @@ export type BookingCancellationPreflightResult =
   | {
       readonly ok: false;
       readonly code:
-        'invalid-input' | 'unavailable' | 'changed' | 'unsupported-policy';
+        | 'invalid-input'
+        | 'unavailable'
+        | 'changed'
+        | 'unsupported-policy'
+        /** A price adjustment or its refund is still being carried out. */
+        | 'price-adjustment-pending';
     }
   | {
       readonly ok: true;
@@ -119,7 +125,16 @@ export function createBookingCancellationPreflight(options: {
         options.database,
         request
       );
-      if (!before) return { ok: false, code: 'unavailable' };
+      if (!before)
+        return {
+          ok: false,
+          code: (await hasUnfinishedBookingPriceAdjustment(
+            options.database,
+            request.reservationId
+          ))
+            ? 'price-adjustment-pending'
+            : 'unavailable'
+        };
       const response = await options.payments.inspectCancellation(
         before.request
       );
@@ -150,11 +165,17 @@ export function createBookingCancellationPreflight(options: {
         )
           return { ok: false, code: 'unavailable' };
       }
+      // The policy applies to what the guest paid for the present price.
+      // Money a price adjustment returned is settled business on both sides.
+      const { priceRefundedMinor } = before;
+      if (priceRefundedMinor > recordedRefundedMinor)
+        return { ok: false, code: 'unavailable' };
+      const policyPaidMinor = recordedSettledMinor - priceRefundedMinor;
       const assessment = assessBookingCancellationPolicy({
         quoteSnapshot: before.quote.snapshot,
         quoteSnapshotHash: before.quote.snapshotHash,
         evaluatedAt: after.readAt,
-        amountPaidMinor: recordedSettledMinor,
+        amountPaidMinor: policyPaidMinor,
         currency: before.quote.resourceCurrency
       });
       if (
@@ -175,7 +196,7 @@ export function createBookingCancellationPreflight(options: {
                     mode: 'retain-fixed-minor' as const,
                     amountMinor: 0
                   }),
-                  policyRefundMinor: recordedSettledMinor,
+                  policyRefundMinor: policyPaidMinor,
                   policyRetainedMinor: 0
                 }
               : {})
@@ -197,7 +218,11 @@ export function createBookingCancellationPreflight(options: {
           (row) => row.unresolvedRefundCount > 0 || row.openDisputeCount > 0
         )
           ? null
-          : Math.max(0, policy.policyRefundMinor - recordedRefundedMinor)
+          : Math.max(
+              0,
+              policy.policyRefundMinor -
+                (recordedRefundedMinor - priceRefundedMinor)
+            )
       });
     } catch {
       return { ok: false, code: 'unavailable' };

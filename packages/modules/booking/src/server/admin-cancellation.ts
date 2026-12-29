@@ -141,7 +141,10 @@ export function createAdminBookingCancellationActions(
           );
         if (!result.ok)
           return fail(result.code === 'unavailable' ? 503 : 409, {
-            error: 'cancellation-unavailable' as const
+            error:
+              result.code === 'price-adjustment-pending'
+                ? ('cancellation-price-pending' as const)
+                : ('cancellation-unavailable' as const)
           });
         const preview: BookingAdminCancellationPreview = {
           reservationId,

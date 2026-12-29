@@ -1,6 +1,7 @@
 import type { BookingCommunicationPresentationFactory } from './communication-presentation';
 import { projectBookingQuoteCommercialTermsForDisplay } from './quote-commercial-terms';
 import {
+  confirmingAmountSettled,
   paymentItemInstruction,
   rehydratePaymentScheduleEvidence
 } from './repository-internals/payment-schedule-evidence';
@@ -382,6 +383,8 @@ function settlementReconciliationCode(
       ? 'inactive-hold'
       : 'late-settlement';
   }
+  // A price adjustment released this payment, so nothing was due any more.
+  if (item.state === 'bound-expired') return 'late-settlement';
   const remaining = item.amountMinor - item.settledAmountMinor;
   if (
     !Number.isSafeInteger(remaining) ||
@@ -2837,8 +2840,8 @@ export function createBookingPaymentRepository(
           const confirmed = items.some(
             (item) =>
               item.requiredToConfirm &&
-              item.state === 'settled' &&
-              item.settledAmountMinor === item.amountMinor &&
+              ['settled', 'partial'].includes(item.state) &&
+              confirmingAmountSettled(item) &&
               receipts.some(
                 (receipt) =>
                   receipt.scheduleItemId === item.id &&

@@ -12,6 +12,7 @@ import {
   partyDirectoryCapability,
   paymentCancellationCompletionCapability,
   paymentCancellationInspectionCapability,
+  paymentPriceAdjustmentCapability,
   paymentCollectionCapabilityV2,
   paymentCollectionPolicyCapability,
   paymentCollectionResolutionCapability,
@@ -36,6 +37,10 @@ import { publicProtocolAbuseProofCapability } from '@carlinacms/sveltekit/server
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations/registry';
 
 import { BOOKING_CANCELLATION_HANDLER_KEY } from '../../packages/modules/booking/src/server/cancellation-delivery';
+import {
+  BOOKING_PRICE_ADJUSTMENT_HANDLER_KEY,
+  BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY
+} from '../../packages/modules/booking/src/server/price-adjustment-delivery';
 import {
   BOOKING_REFUND_NOTICE_HANDLER_KEY,
   BOOKING_REFUND_REVIEW_HANDLER_KEY
@@ -292,6 +297,10 @@ function portContributions(options: PortOptions = {}): SiteContribution[] {
       portStub(paymentCollectionStopCapability, { stopCollection: vi.fn() }),
       portStub(paymentCancellationInspectionCapability, {
         inspectCancellation: vi.fn()
+      }),
+      portStub(paymentPriceAdjustmentCapability, {
+        applyPriceAdjustment: vi.fn(),
+        advanceRefunds: vi.fn()
       })
     );
   }
@@ -393,6 +402,7 @@ const bookingStorageProbes = [
   'select 1 from `booking_quotes` limit 1',
   'select 1 from `booking_holds` limit 1',
   'select 1 from `booking_reservations` limit 1',
+  'select 1 from `booking_reservation_adjustments` limit 1',
   'select 1 from `booking_reservation_policies` limit 1',
   'select 1 from `booking_reservation_intakes` limit 1',
   'select 1 from `booking_reservation_guest_snapshots` limit 1',
@@ -551,6 +561,7 @@ describe('Booking contribution declarations', () => {
       [paymentObligationProvisioningCapability.id, true],
       [paymentCollectionStopCapability.id, true],
       [paymentCancellationInspectionCapability.id, true],
+      [paymentPriceAdjustmentCapability.id, true],
       [paymentCollectionCapabilityV2.id, false],
       [paymentCollectionResolutionCapability.id, false],
       [paymentCancellationCompletionCapability.id, false],
@@ -563,7 +574,7 @@ describe('Booking contribution declarations', () => {
       publicReservation: true,
       payments: true
     });
-    expect(contribution.requires).toHaveLength(11);
+    expect(contribution.requires).toHaveLength(12);
     expect(contribution.provides).toHaveLength(3);
   });
 });
@@ -627,7 +638,7 @@ describe('Booking contribution composition', () => {
   });
 
   it('stops the Booking probe at the first missing table', async () => {
-    const failing = bookingStorageProbes[13];
+    const failing = bookingStorageProbes[14];
     const execute = vi.fn<(query: SQL) => Promise<unknown>>(async (query) => {
       if (probeSql(query) === failing) {
         throw new Error('booking_privacy_actions is missing');
@@ -647,7 +658,7 @@ describe('Booking contribution composition', () => {
       }
     ]);
     expect(execute.mock.calls.map(([query]) => probeSql(query))).toEqual(
-      bookingStorageProbes.slice(0, 14)
+      bookingStorageProbes.slice(0, 15)
     );
     expect(JSON.stringify(contributions)).not.toContain(
       'booking_privacy_actions'
@@ -816,6 +827,10 @@ describe('Booking contribution bind', () => {
       [...BOOKING_COMMUNICATION_HANDLER_KEYS],
       [...BOOKING_SCHEDULED_COMMUNICATION_HANDLER_KEYS],
       [BOOKING_CANCELLATION_HANDLER_KEY],
+      [
+        BOOKING_PRICE_ADJUSTMENT_HANDLER_KEY,
+        BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY
+      ],
       [BOOKING_PAYMENT_PROVISIONING_HANDLER_KEY]
     ]);
   });
@@ -1224,7 +1239,7 @@ describe('Booking contribution reservation screen', () => {
     const guestOnly = composeBooking(undefined, {});
     expect(
       Object.keys(guestOnly.composition.adminScreens[0].actions ?? {})
-    ).toEqual(['checkIn', 'complete']);
+    ).toEqual(['checkIn', 'complete', 'previewPrice', 'adjustPrice']);
 
     const paying = composeBooking({ payments: true }, { payments: true });
     expect(
@@ -1232,6 +1247,8 @@ describe('Booking contribution reservation screen', () => {
     ).toEqual([
       'checkIn',
       'complete',
+      'previewPrice',
+      'adjustPrice',
       'previewCancellation',
       'cancelReservation'
     ]);

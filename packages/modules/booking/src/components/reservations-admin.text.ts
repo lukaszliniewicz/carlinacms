@@ -35,6 +35,63 @@ export const reservationsAdminText = defineInterfaceText({
     total: 'Booking total',
     priceHint:
       'The price saved when this booking was made. This is not a payment balance.',
+    priceChanges: 'Price after booking',
+    priceNow: 'Price now',
+    pricePaid: 'Paid',
+    priceRefunded: 'Refunded after price changes',
+    priceOutstanding: 'Still to pay',
+    priceReadError:
+      'The present price and payments are temporarily unavailable. Refresh before taking another action.',
+    priceCharge: 'Extra charge',
+    priceGuests: 'Change of guests',
+    pricePending: 'This price change is still being carried out.',
+    pricePendingHint:
+      'The next change can be made once this one has finished. Refresh to see its progress.',
+    priceRejected: 'Not carried out. The price stayed as it was.',
+    priceRefundPaid: 'Refunded: {amount}',
+    priceRefundPending: 'Refund not finished yet: {amount}',
+    priceRefundFailed:
+      'A refund of {amount} did not reach the guest. Agree another way to pay the guest.',
+    priceGiveDiscount: 'Give a discount',
+    priceAddCharge: 'Add a charge',
+    priceChangeGuests: 'Change the guests',
+    priceAmount: 'Amount',
+    priceUnit: 'Unit',
+    pricePercent: '% of the price now',
+    priceOwnChange: 'Your own price change',
+    priceOwnChangeHint:
+      'Leave this empty to use the price rules saved with this booking. Start with a minus sign to lower the price, or enter 0 to keep it.',
+    priceReason: 'Reason, for staff only',
+    pricePreview: 'Check the new price',
+    priceReview: 'Check before changing the price',
+    priceNewParty: 'New guests',
+    priceNew: 'New price',
+    priceNewOutstanding: 'Still to pay after the change',
+    priceNewRefund: 'To be refunded to the guest',
+    priceGuestNotTold:
+      'The guest is not told automatically. To undo a change later, make the opposite one.',
+    priceAttest:
+      'This change is agreed with the guest, and any refund shown here may be paid out.',
+    priceApply: 'Change the price',
+    priceDiscard: 'Discard',
+    priceErrorInvalid:
+      'Check the amounts and the number of guests, and give a reason.',
+    priceErrorCancelled:
+      'The reservation is cancelled or being cancelled, so its price can no longer change.',
+    priceErrorPrivacy:
+      'The price cannot change because the guest data of this reservation is restricted or erased.',
+    priceErrorBelowZero: 'The reduction is larger than the price.',
+    priceErrorParty:
+      'The price rules saved with this booking do not cover these guests. Enter your own price change.',
+    priceErrorNoChange: 'This would change neither the price nor the guests.',
+    priceErrorReleased:
+      'An earlier discount cancelled the remaining payment of this booking, so nothing more can be collected through the site.',
+    priceErrorOutdated:
+      'The price or the payments changed in the meantime. Check the new price again.',
+    priceErrorPaying:
+      'The guest is paying right now. Try again when that payment has ended.',
+    priceErrorRefused:
+      'The payment records did not allow this change, and nothing was changed. Refresh and check them first.',
     checkIn: 'Record check-in',
     complete: 'Complete stay',
     checkInHint:
@@ -60,6 +117,8 @@ export const reservationsAdminText = defineInterfaceText({
       'This action requires an administrator and a form submitted from this site.',
     cancellationUnavailable:
       'Cancellation cannot be reviewed for this reservation at the moment. It requires a confirmed, payment-backed booking and verified payment records.',
+    cancellationPricePending:
+      'A price change or its refund is still being carried out. Cancel the reservation once that has finished.',
     cancellationChanged:
       'The reservation or cancellation policy has changed. Refresh the page and review cancellation again.',
     cancellationTitle: 'Cancel reservation',
@@ -164,6 +223,62 @@ export const reservationsAdminText = defineInterfaceText({
     discount: 'Rabat',
     total: 'Łączna cena rezerwacji',
     priceHint: 'Cena zapisana podczas rezerwacji. Nie jest to saldo płatności.',
+    priceChanges: 'Cena po rezerwacji',
+    priceNow: 'Obecna cena',
+    pricePaid: 'Zapłacono',
+    priceRefunded: 'Zwrócono po zmianach ceny',
+    priceOutstanding: 'Pozostało do zapłaty',
+    priceReadError:
+      'Obecna cena i płatności są chwilowo niedostępne. Odśwież stronę przed wykonaniem kolejnej czynności.',
+    priceCharge: 'Dopłata',
+    priceGuests: 'Zmiana liczby gości',
+    pricePending: 'Ta zmiana ceny jest jeszcze w toku.',
+    pricePendingHint:
+      'Kolejną zmianę można wprowadzić po zakończeniu tej. Odśwież stronę, aby sprawdzić postęp.',
+    priceRejected: 'Nie wprowadzono. Cena pozostała bez zmian.',
+    priceRefundPaid: 'Zwrócono: {amount}',
+    priceRefundPending: 'Zwrot jeszcze niezakończony: {amount}',
+    priceRefundFailed:
+      'Zwrot {amount} nie dotarł do gościa. Uzgodnij z gościem inny sposób wypłaty.',
+    priceGiveDiscount: 'Udziel rabatu',
+    priceAddCharge: 'Dodaj dopłatę',
+    priceChangeGuests: 'Zmień liczbę gości',
+    priceAmount: 'Kwota',
+    priceUnit: 'Jednostka',
+    pricePercent: '% obecnej ceny',
+    priceOwnChange: 'Własna zmiana ceny',
+    priceOwnChangeHint:
+      'Pozostaw puste, aby zastosować zasady cenowe zapisane przy rezerwacji. Obniżkę poprzedź znakiem minus; wpisz 0, aby zachować cenę.',
+    priceReason: 'Powód, widoczny tylko dla personelu',
+    pricePreview: 'Sprawdź nową cenę',
+    priceReview: 'Sprawdź przed zmianą ceny',
+    priceNewParty: 'Nowa liczba gości',
+    priceNew: 'Nowa cena',
+    priceNewOutstanding: 'Do zapłaty po zmianie',
+    priceNewRefund: 'Do zwrotu gościowi',
+    priceGuestNotTold:
+      'Gość nie otrzyma automatycznej wiadomości. Aby później cofnąć zmianę, wprowadź odwrotną.',
+    priceAttest:
+      'Zmiana jest uzgodniona z gościem, a podany tu zwrot można wypłacić.',
+    priceApply: 'Zmień cenę',
+    priceDiscard: 'Odrzuć',
+    priceErrorInvalid: 'Sprawdź kwoty i liczbę gości oraz podaj powód.',
+    priceErrorCancelled:
+      'Rezerwacja jest anulowana lub w trakcie anulowania, więc jej ceny nie można już zmienić.',
+    priceErrorPrivacy:
+      'Ceny nie można zmienić, ponieważ dane gościa tej rezerwacji są ograniczone lub usunięte.',
+    priceErrorBelowZero: 'Obniżka jest większa niż cena.',
+    priceErrorParty:
+      'Zasady cenowe zapisane przy rezerwacji nie obejmują takiej liczby gości. Podaj własną zmianę ceny.',
+    priceErrorNoChange: 'Nie zmieniłoby to ani ceny, ani liczby gości.',
+    priceErrorReleased:
+      'Wcześniejszy rabat anulował pozostałą płatność za tę rezerwację, więc strona nie może już pobrać kolejnych kwot.',
+    priceErrorOutdated:
+      'Cena lub płatności zmieniły się w międzyczasie. Sprawdź nową cenę ponownie.',
+    priceErrorPaying:
+      'Gość właśnie dokonuje płatności. Spróbuj ponownie po jej zakończeniu.',
+    priceErrorRefused:
+      'Ewidencja płatności nie pozwoliła na tę zmianę i niczego nie zmieniono. Odśwież stronę i najpierw ją sprawdź.',
     checkIn: 'Odnotuj przyjazd',
     complete: 'Zakończ pobyt',
     checkInHint:
@@ -189,6 +304,8 @@ export const reservationsAdminText = defineInterfaceText({
       'Ta czynność wymaga konta administratora i formularza wysłanego z tej witryny.',
     cancellationUnavailable:
       'Nie można teraz sprawdzić warunków anulowania tej rezerwacji. Wymagana jest potwierdzona rezerwacja powiązana z płatnościami oraz zweryfikowana ewidencja płatności.',
+    cancellationPricePending:
+      'Zmiana ceny lub wynikający z niej zwrot jest jeszcze w toku. Anuluj rezerwację po jej zakończeniu.',
     cancellationChanged:
       'Rezerwacja lub warunki anulowania uległy zmianie. Odśwież stronę i ponownie sprawdź warunki anulowania.',
     cancellationTitle: 'Anulowanie rezerwacji',
@@ -298,6 +415,64 @@ export const reservationsAdminText = defineInterfaceText({
     total: 'Gesamtpreis der Buchung',
     priceHint:
       'Der beim Buchen gespeicherte Preis. Dies ist kein Zahlungssaldo.',
+    priceChanges: 'Preis nach der Buchung',
+    priceNow: 'Aktueller Preis',
+    pricePaid: 'Bezahlt',
+    priceRefunded: 'Nach Preisänderungen erstattet',
+    priceOutstanding: 'Noch zu zahlen',
+    priceReadError:
+      'Der aktuelle Preis und die Zahlungen sind vorübergehend nicht verfügbar. Aktualisieren Sie die Seite, bevor Sie fortfahren.',
+    priceCharge: 'Aufpreis',
+    priceGuests: 'Geänderte Gästezahl',
+    pricePending: 'Diese Preisänderung wird noch ausgeführt.',
+    pricePendingHint:
+      'Die nächste Änderung ist möglich, sobald diese abgeschlossen ist. Aktualisieren Sie die Seite, um den Stand zu sehen.',
+    priceRejected: 'Nicht ausgeführt. Der Preis blieb unverändert.',
+    priceRefundPaid: 'Erstattet: {amount}',
+    priceRefundPending: 'Rückerstattung noch nicht abgeschlossen: {amount}',
+    priceRefundFailed:
+      'Eine Rückerstattung von {amount} hat den Gast nicht erreicht. Vereinbaren Sie mit dem Gast einen anderen Weg.',
+    priceGiveDiscount: 'Rabatt gewähren',
+    priceAddCharge: 'Aufpreis hinzufügen',
+    priceChangeGuests: 'Gästezahl ändern',
+    priceAmount: 'Betrag',
+    priceUnit: 'Einheit',
+    pricePercent: '% des aktuellen Preises',
+    priceOwnChange: 'Eigene Preisänderung',
+    priceOwnChangeHint:
+      'Lassen Sie das Feld leer, um die mit der Buchung gespeicherten Preisregeln anzuwenden. Beginnen Sie für eine Senkung mit einem Minuszeichen, oder geben Sie 0 ein, um den Preis beizubehalten.',
+    priceReason: 'Grund, nur für das Personal',
+    pricePreview: 'Neuen Preis prüfen',
+    priceReview: 'Vor der Preisänderung prüfen',
+    priceNewParty: 'Neue Gästezahl',
+    priceNew: 'Neuer Preis',
+    priceNewOutstanding: 'Nach der Änderung noch zu zahlen',
+    priceNewRefund: 'An den Gast zu erstatten',
+    priceGuestNotTold:
+      'Der Gast wird nicht automatisch benachrichtigt. Um eine Änderung später rückgängig zu machen, nehmen Sie die umgekehrte vor.',
+    priceAttest:
+      'Diese Änderung ist mit dem Gast vereinbart, und eine hier angezeigte Rückerstattung darf ausgezahlt werden.',
+    priceApply: 'Preis ändern',
+    priceDiscard: 'Verwerfen',
+    priceErrorInvalid:
+      'Prüfen Sie die Beträge und die Gästezahl, und geben Sie einen Grund an.',
+    priceErrorCancelled:
+      'Die Reservierung ist storniert oder wird storniert, daher kann ihr Preis nicht mehr geändert werden.',
+    priceErrorPrivacy:
+      'Der Preis kann nicht geändert werden, weil die Gastdaten dieser Reservierung eingeschränkt oder gelöscht sind.',
+    priceErrorBelowZero: 'Die Senkung ist größer als der Preis.',
+    priceErrorParty:
+      'Die mit der Buchung gespeicherten Preisregeln decken diese Gästezahl nicht ab. Geben Sie eine eigene Preisänderung ein.',
+    priceErrorNoChange:
+      'Damit würden sich weder der Preis noch die Gästezahl ändern.',
+    priceErrorReleased:
+      'Ein früherer Rabatt hat die restliche Zahlung dieser Buchung aufgehoben, daher kann die Website nichts mehr einziehen.',
+    priceErrorOutdated:
+      'Der Preis oder die Zahlungen haben sich inzwischen geändert. Prüfen Sie den neuen Preis erneut.',
+    priceErrorPaying:
+      'Der Gast bezahlt gerade. Versuchen Sie es erneut, wenn diese Zahlung abgeschlossen ist.',
+    priceErrorRefused:
+      'Die Zahlungsaufzeichnungen ließen diese Änderung nicht zu, und es wurde nichts geändert. Aktualisieren Sie die Seite und prüfen Sie sie zuerst.',
     checkIn: 'Anreise erfassen',
     complete: 'Aufenthalt abschließen',
     checkInHint:
@@ -323,6 +498,8 @@ export const reservationsAdminText = defineInterfaceText({
       'Diese Aktion erfordert eine Administratorrolle und ein Formular, das von dieser Website gesendet wurde.',
     cancellationUnavailable:
       'Die Stornierung dieser Reservierung kann derzeit nicht geprüft werden. Erforderlich sind eine bestätigte, zahlungsgebundene Buchung und überprüfte Zahlungsaufzeichnungen.',
+    cancellationPricePending:
+      'Eine Preisänderung oder ihre Rückerstattung ist noch nicht abgeschlossen. Stornieren Sie die Reservierung danach.',
     cancellationChanged:
       'Die Reservierung oder die Stornobedingungen wurden geändert. Aktualisieren Sie die Seite und prüfen Sie die Stornierung erneut.',
     cancellationTitle: 'Reservierung stornieren',

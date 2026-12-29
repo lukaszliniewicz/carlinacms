@@ -138,7 +138,8 @@ function paymentDueMatches(
 /**
  * Public payment reads must treat the immutable schedule snapshot and its
  * rows as one evidence set.  A partial or drifted projection is never turned
- * into a browser-visible payment status.
+ * into a browser-visible payment status. Price adjustments move a row's amount
+ * and account for the whole move in `adjustedMinor`.
  */
 export function rehydratePaymentScheduleEvidence(
   schedule: typeof bookingPaymentSchedules.$inferSelect,
@@ -178,7 +179,8 @@ export function rehydratePaymentScheduleEvidence(
         !expected ||
         candidate.position !== position ||
         candidate.kind !== expected.kind ||
-        candidate.amountMinor !== expected.amountMinor ||
+        candidate.amountMinor - candidate.adjustedMinor !==
+          expected.amountMinor ||
         candidate.requiredToConfirm !== expected.requiredToConfirm
       )
         return true;
@@ -193,4 +195,21 @@ export function rehydratePaymentScheduleEvidence(
     })
     ? snapshot
     : null;
+}
+
+/**
+ * Whether an item that had to be paid to confirm the reservation was paid. A
+ * price raised afterwards reopens the item without undoing the confirmation,
+ * so only the amount agreed at booking counts.
+ */
+export function confirmingAmountSettled(
+  item: Pick<
+    typeof bookingPaymentScheduleItems.$inferSelect,
+    'amountMinor' | 'adjustedMinor' | 'settledAmountMinor'
+  >
+): boolean {
+  return (
+    item.settledAmountMinor >=
+    item.amountMinor - Math.max(0, item.adjustedMinor)
+  );
 }

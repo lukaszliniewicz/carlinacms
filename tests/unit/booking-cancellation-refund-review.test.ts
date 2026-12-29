@@ -21,7 +21,7 @@ import {
   hash,
   type RequestRow
 } from '../../packages/modules/booking/src/server/cancellation-request-model';
-import { bookingRefundFailureNotice } from '../../packages/modules/booking/src/server/cancellation-refund-notice.text';
+import { bookingRefundFailureNotice } from '../../packages/modules/booking/src/server/refund-failure-notice.text';
 import {
   BOOKING_REFUND_NOTICE_HANDLER_KEY,
   BOOKING_REFUND_NOTICE_TOPIC,
@@ -360,11 +360,11 @@ describe('Booking refund review', () => {
     };
     const released = bookingRefundFailureNotice(locale, {
       ...input,
-      datesReleased: true
+      cause: { kind: 'cancellation', datesReleased: true }
     });
     const reserved = bookingRefundFailureNotice(locale, {
       ...input,
-      datesReleased: false
+      cause: { kind: 'cancellation', datesReleased: false }
     });
     expect(released.subject).toContain(reservationId);
     expect(released.text).toContain('200');

@@ -624,11 +624,18 @@ const moduleAdminParity: Readonly<Record<string, readonly string[]>> = {
     'booking_reservation_read',
     'booking_quote_read',
     'booking_reservation_cancellation_read',
+    'booking_reservation_price_read',
     'booking_communication_status_list'
   ],
   'booking.admin.reservations.screen#checkIn': ['booking_reservation_check_in'],
   'booking.admin.reservations.screen#complete': [
     'booking_reservation_complete'
+  ],
+  'booking.admin.reservations.screen#previewPrice': [
+    'booking_reservation_price_preview'
+  ],
+  'booking.admin.reservations.screen#adjustPrice': [
+    'booking_reservation_price_adjust'
   ],
   'booking.admin.reservations.screen#previewCancellation': [
     'booking_reservation_cancellation_preview'

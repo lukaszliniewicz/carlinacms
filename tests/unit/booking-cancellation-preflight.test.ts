@@ -159,6 +159,7 @@ function setup(refundedMinor = 1000) {
     },
     request: { bindings: [bound], correlationId: input.correlationId },
     fingerprint: 'unchanged',
+    priceRefundedMinor: 0,
     scheduleId: 'schedule',
     readAt: observedAt
   };
@@ -257,6 +258,18 @@ describe('Booking cancellation preflight', () => {
     const result = await inspect(input);
     expect(result.ok && result.policy.policyRefundMinor).toBe(0);
     expect(result.ok && result.policy.localDate).toBe('2026-09-11');
+  });
+  it('leaves money returned by a price adjustment out of the policy on both sides', async () => {
+    // 10000 was paid and 1000 of it returned with a discount: half of the
+    // remaining 9000 is due, and none of the earlier 1000 counts towards it.
+    const { inspect, evidence } = setup();
+    read.mockResolvedValue({ ...evidence, priceRefundedMinor: 1000 });
+    const result = await inspect(input);
+    expect(result).toMatchObject({
+      ok: true,
+      policy: { policyRefundMinor: 4500 },
+      indicatedAdditionalRefundMinor: 4500
+    });
   });
   it('refuses a changed Booking evidence set after the payment call', async () => {
     const { inspect, evidence } = setup();

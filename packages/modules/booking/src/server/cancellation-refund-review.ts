@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import {
-  TransactionalMailDeliveryError,
-  type TransactionalMailDeliveryAdapter
-} from '@carlinacms/core/mail-delivery';
+import type { TransactionalMailDeliveryAdapter } from '@carlinacms/core/mail-delivery';
 import type {
   PaymentCancellationCompletionContract,
   PaymentCancellationFailedRefund
@@ -27,7 +24,11 @@ import {
   uuid,
   type RequestRow
 } from './cancellation-request-model';
-import { bookingRefundFailureNotice } from './cancellation-refund-notice.text';
+import {
+  BOOKING_REFUND_NOTICE_ATTEMPTS,
+  BOOKING_REFUND_NOTICE_RETENTION_MS,
+  sendBookingRefundFailureNotice
+} from './refund-failure-notice';
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
@@ -45,15 +46,12 @@ export const BOOKING_REFUND_FAILED_ACTION =
 
 export const BOOKING_CANCELLATION_ENTITY = 'booking_cancellation_request';
 
-/** About 80 minutes, so that a mail outage does not lose the only email. */
-const NOTICE_ATTEMPTS = 24;
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 export const BOOKING_REFUND_REVIEW_FIRST_DELAY_MS = 10 * MINUTE_MS;
 /** Banks can return a refund for up to 30 days; the extra day covers the last check. */
 export const BOOKING_REFUND_REVIEW_WINDOW_MS = 31 * DAY_MS;
 const REVIEW_RETENTION_MS = 120 * DAY_MS;
-const NOTICE_RETENTION_MS = 30 * DAY_MS;
 
 type Transaction = Parameters<Parameters<BookingDatabase['transaction']>[0]>[0];
 
@@ -201,9 +199,11 @@ export function createBookingRefundReviewHandlerRegistry(
               },
               payloadClassification: 'internal',
               correlationId: row.correlationId,
-              maxAttempts: NOTICE_ATTEMPTS,
+              maxAttempts: BOOKING_REFUND_NOTICE_ATTEMPTS,
               availableAt: now,
-              retentionExpiresAt: new Date(now.getTime() + NOTICE_RETENTION_MS)
+              retentionExpiresAt: new Date(
+                now.getTime() + BOOKING_REFUND_NOTICE_RETENTION_MS
+              )
             },
             { now: () => now }
           );
@@ -269,33 +269,21 @@ export function createBookingRefundReviewHandlerRegistry(
         .where(eq(bookingReservations.id, row.reservationId))
         .limit(1);
       if (!reservation) throw new DurableWorkHandlerError('handler_failed');
-      try {
-        await mailDelivery.sendTransactional(
-          {
-            to: communication.internalRecipient,
-            ...bookingRefundFailureNotice(communication.internalLocale, {
-              reservationReference: reservation.id,
-              arrival: reservation.arrival,
-              departure: reservation.departure,
-              amountMinor,
-              currency,
-              datesReleased: row.state === 'completed'
-            }),
-            idempotencyKey: `booking:refund-failure:${refundId}`,
-            messageId: `<booking-refund-failure.${refundId}@${communication.messageIdDomain}>`
-          },
-          context.signal ? { signal: context.signal } : undefined
-        );
-      } catch (error) {
-        // An unreachable mail server also counts as an uncertain send. Staff
-        // reading this twice is better than nobody reading it.
-        throw new DurableWorkHandlerError('handler_failed', {
-          retryable: !(
-            error instanceof TransactionalMailDeliveryError &&
-            error.outcome === 'permanent'
-          )
-        });
-      }
+      await sendBookingRefundFailureNotice(
+        { communication, mailDelivery, signal: context.signal },
+        refundId,
+        {
+          reservationReference: reservation.id,
+          arrival: reservation.arrival,
+          departure: reservation.departure,
+          amountMinor,
+          currency,
+          cause: {
+            kind: 'cancellation',
+            datesReleased: row.state === 'completed'
+          }
+        }
+      );
     });
   };
 

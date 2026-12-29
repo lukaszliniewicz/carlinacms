@@ -167,6 +167,31 @@ export const bookingCmsModule = {
       }
     ),
     operation(
+      'booking.reservation.price.read',
+      'query',
+      'Read the present price, party, payments and price adjustments of a reservation.',
+      { action: 'admin.booking.reservation-price-read' }
+    ),
+    operation(
+      'booking.reservation.price.preview',
+      'query',
+      'Preview a discount, a charge or a changed party on a reservation, with its effect on the balance and refunds.',
+      { action: 'admin.booking.reservation-price-preview' }
+    ),
+    operation(
+      'booking.reservation.price.adjust',
+      'command',
+      'Change the price or party of a reservation after booking; money due back is refunded.',
+      {
+        action: 'admin.booking.reservation-price-adjust',
+        attested: true,
+        automationReason:
+          'Staff agree every price change with the guest and authorize the refund it may cause.',
+        auditAction: 'booking.reservation.price.adjust',
+        entityType: 'booking_reservation_adjustment'
+      }
+    ),
+    operation(
       'booking.resource.list',
       'query',
       'List private booking resources.',

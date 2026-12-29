@@ -6,12 +6,16 @@ export interface BookingRefundFailureNoticeInput {
   readonly departure: string;
   readonly amountMinor: number;
   readonly currency: string;
-  readonly datesReleased: boolean;
+  /** What the refund was for, and for a cancellation whether it completed. */
+  readonly cause:
+    | { readonly kind: 'cancellation'; readonly datesReleased: boolean }
+    | { readonly kind: 'price-adjustment' };
 }
 
 interface NoticeText {
   readonly subject: string;
   readonly intro: string;
+  readonly priceIntro: string;
   readonly booking: string;
   readonly arrival: string;
   readonly departure: string;
@@ -26,6 +30,8 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
     subject: 'Refund did not reach the guest',
     intro:
       'The refund for a cancelled booking did not go through. The money is back in your account with the payment provider and the guest has not received it.',
+    priceIntro:
+      'The refund for a reduced price did not go through. The money is back in your account with the payment provider and the guest has not received it.',
     booking: 'Booking',
     arrival: 'Arrival',
     departure: 'Departure',
@@ -40,6 +46,8 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
     subject: 'Zwrot nie dotarł do gościa',
     intro:
       'Zwrot za anulowaną rezerwację nie doszedł do skutku. Środki wróciły na konto u operatora płatności, a gość ich nie otrzymał.',
+    priceIntro:
+      'Zwrot po obniżeniu ceny rezerwacji nie doszedł do skutku. Środki wróciły na konto u operatora płatności, a gość ich nie otrzymał.',
     booking: 'Rezerwacja',
     arrival: 'Przyjazd',
     departure: 'Wyjazd',
@@ -54,6 +62,8 @@ const TEXT: Readonly<Record<BookingCommunicationLocale, NoticeText>> = {
     subject: 'Rückerstattung nicht beim Gast angekommen',
     intro:
       'Die Rückerstattung für eine stornierte Buchung ist fehlgeschlagen. Das Geld liegt wieder auf Ihrem Konto beim Zahlungsanbieter; der Gast hat es nicht erhalten.',
+    priceIntro:
+      'Die Rückerstattung nach einer Preissenkung ist fehlgeschlagen. Das Geld liegt wieder auf Ihrem Konto beim Zahlungsanbieter; der Gast hat es nicht erhalten.',
     booking: 'Buchung',
     arrival: 'Anreise',
     departure: 'Abreise',
@@ -81,7 +91,7 @@ export function bookingRefundFailureNotice(
   return {
     subject: `${text.subject}: ${input.reservationReference}`,
     text: [
-      text.intro,
+      input.cause.kind === 'cancellation' ? text.intro : text.priceIntro,
       '',
       `${text.booking}: ${input.reservationReference}`,
       `${text.arrival}: ${input.arrival}`,
@@ -89,8 +99,9 @@ export function bookingRefundFailureNotice(
       `${text.amount}: ${money.format(input.amountMinor / 10 ** digits)}`,
       '',
       text.action,
-      '',
-      input.datesReleased ? text.released : text.reserved
+      ...(input.cause.kind === 'cancellation'
+        ? ['', input.cause.datesReleased ? text.released : text.reserved]
+        : [])
     ].join('\n')
   };
 }

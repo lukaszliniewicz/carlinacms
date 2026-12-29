@@ -61,6 +61,8 @@ function registry(rows: unknown[] = [row]) {
     if (id === 'booking.reservation.list') return ok(rows);
     if (id === 'booking.reservation.read') return ok(row);
     if (id === 'booking.quote.read') return ok(quote);
+    if (id === 'booking.reservation.price.read')
+      return { ok: false, status: 503, code: 'unavailable', message: '' };
     throw new Error('unexpected operation');
   });
   return { invoke };
@@ -81,7 +83,8 @@ describe('Booking staff reservation projection', () => {
     expect(operations.invoke.mock.calls.map(([id]) => id)).toEqual([
       'booking.reservation.list',
       'booking.reservation.read',
-      'booking.quote.read'
+      'booking.quote.read',
+      'booking.reservation.price.read'
     ]);
     expect(data.selected).toEqual({
       id: row.id,
