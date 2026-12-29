@@ -527,9 +527,22 @@ export async function updateOAuthGrant(
       .select()
       .from(oauthConsent)
       .where(eq(oauthConsent.id, input.id))
-      .limit(1)
-      .for('update');
-    if (!consent || !consent.userId) {
+      .limit(1);
+    // Two approvals at the same moment can leave two rows for one person, and
+    // approving again later changes only one of them.
+    const rows = consent?.userId
+      ? await tx
+          .select({ scopes: oauthConsent.scopes })
+          .from(oauthConsent)
+          .where(
+            and(
+              eq(oauthConsent.clientId, consent.clientId),
+              eq(oauthConsent.userId, consent.userId)
+            )
+          )
+          .for('update')
+      : [];
+    if (!consent?.userId || rows.length === 0) {
       return {
         ok: false,
         status: 404,
@@ -556,9 +569,15 @@ export async function updateOAuthGrant(
         code: 'agent.trusted_app_fixed'
       };
     }
-    const held = storedScopeList(consent.scopes);
+    const grants = rows.map((row) => storedScopeList(row.scopes));
+    const ever = [...new Set(grants.flat())];
+    // Only what every row grants counts as held, so changing a grant never
+    // brings back what the person has dropped.
+    const held = ever.filter((scope) =>
+      grants.every((grant) => grant.includes(scope))
+    );
     const added = chosen.filter((scope) => !held.includes(scope));
-    const removed = held.filter(
+    const removed = ever.filter(
       (scope) => isApiScope(scope) && !chosen.includes(scope)
     );
     // The app acts in the name of the person who connected it, so nobody else
@@ -588,7 +607,6 @@ export async function updateOAuthGrant(
     if (added.length === 0 && removed.length === 0) return updated;
 
     const now = new Date();
-    // Two approvals at the same moment can leave two rows for one person.
     await tx
       .update(oauthConsent)
       .set({ scopes, updatedAt: now })

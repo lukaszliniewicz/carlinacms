@@ -38,11 +38,14 @@ client sends with its refresh token. A
 client that signs in again for no more than it already holds keeps the whole
 grant without the screen; one that asks for more, or sends `prompt=consent`,
 gets the screen with the earlier choice ticked. A client an operator trusts to
-skip consent keeps the limits of its own request and registration.
+skip consent keeps the limits of its own request and registration. Reset its
+`scopes` when you set `skip_consent`: signing in with consent may have widened
+them.
 
-A site with a consent screen of its own is safe but limited: the site records
-no more than the client asked for and the account may grant, whatever that
-screen ticks. To offer the whole list, mount `AdminOAuthConsent`, or start with
+A site with a consent screen of its own is limited, because the site cannot tell
+whether that screen starts with everything ticked. Whatever it sends, the site
+records only what the client asked for and no administrator scope, so not
+publishing, bookings or payments either. To offer the whole list, mount `AdminOAuthConsent`, or start with
 `preselectedScopes` from `projectOAuthConsent` (given `askedScope` from the
 `carlina_asked_scope` parameter) and send the header
 `x-carlina-person-chose-scopes: 1` with the consent.

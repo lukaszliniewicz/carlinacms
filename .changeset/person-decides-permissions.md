@@ -19,7 +19,9 @@ person who connected an app can add to it, and agents have no tool for this.
 The list of permissions for an app password now describes each one. Before,
 several that change or delete things were described as reading.
 
-Migration: None. Connected apps keep their permissions. A site with its own
-consent screen keeps granting at most what an app asked for; to offer the whole
-list, use the platform's screen. If your own screen starts with every requested
-permission ticked, change that now: since 0.17.0 many apps ask for all of them.
+Migration: None for connected apps, which keep their permissions. A site with
+its own consent screen can no longer grant administrator permissions, such as
+publishing, bookings or payments, through that screen: it might start with
+everything ticked, and since 0.17.0 many apps ask for everything. Use the
+platform's screen, or follow "Connecting a client with OAuth" in
+`docs/agent-access.md`.

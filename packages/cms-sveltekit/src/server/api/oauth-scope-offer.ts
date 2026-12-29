@@ -1,6 +1,11 @@
 import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { storedScopeList } from './oauth-grants';
-import { API_SCOPES, filterApiScopesForRole, isApiScope } from './scopes';
+import {
+  API_SCOPES,
+  filterApiScopesForRole,
+  isAdministratorApiScope,
+  isApiScope
+} from './scopes';
 import { effectiveUserAccess } from './user-access';
 
 /**
@@ -12,7 +17,8 @@ export const ASKED_SCOPE_PARAMETER = 'carlina_asked_scope';
 /**
  * Sent by a consent screen that shows the whole offer and starts with only
  * everyday scopes ticked. A site's own screen may tick whatever the request
- * lists, so without this header it grants no more than the client asked for.
+ * lists, and a client may ask for everything. Without this header a consent
+ * therefore covers only what the client asked for, and no administrator scope.
  */
 export const PERSON_CHOSE_SCOPES_HEADER = 'x-carlina-person-chose-scopes';
 
@@ -94,7 +100,11 @@ export function limitOAuthConsent(input: OAuthConsentLimitInput): string {
   const chosen = input.scope === undefined ? asked : scopeList(input.scope);
   const allowed: readonly string[] = filterApiScopesForRole(API_SCOPES, input);
   return chosen
-    .filter((scope) => input.personChose || asked.includes(scope))
+    .filter(
+      (scope) =>
+        input.personChose ||
+        (asked.includes(scope) && !isAdministratorApiScope(scope))
+    )
     .filter((scope) => !isApiScope(scope) || allowed.includes(scope))
     .join(' ');
 }
@@ -105,6 +115,8 @@ const limitConsent = async (
   const body = ctx.body as Record<string, unknown> | undefined;
   const oauthQuery = parameter(body?.oauth_query);
   if (body?.accept !== true || oauthQuery === undefined) return;
+  // The provider refuses a malformed scope; it must not pass as an absent one.
+  if (body.scope !== undefined && typeof body.scope !== 'string') return;
   const session = await getSessionFromCtx(ctx);
   if (!session) return;
   const { role, banned, banExpires } = session.user as {

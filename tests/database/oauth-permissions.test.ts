@@ -397,6 +397,47 @@ describe('permissions of a connected app', () => {
     expect(tokens.scope).toBe('content:read');
   });
 
+  it('never brings back a permission from a second consent row', async () => {
+    const clientId = await registerClient();
+    const { location } = await authorise(clientId, 'content:read');
+    await consent(location, ['content:read']);
+    // What two approvals at the same moment leave, one of them narrowed since.
+    await pool.query(
+      `INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
+       SELECT 'stale-row', client_id, user_id, '["content:read","crm:read"]',
+              created_at, updated_at
+       FROM oauth_consent WHERE client_id = ?`,
+      [clientId]
+    );
+    const { updateOAuthGrant } =
+      await import('@carlinacms/sveltekit/server/operations');
+    const colleague = {
+      userId: 'colleague',
+      isAdmin: true,
+      canPublish: true,
+      ipAddress: '203.0.113.9',
+      surface: 'admin'
+    } as const;
+    expect(
+      await updateOAuthGrant(
+        { id: 'stale-row', scopes: ['content:read', 'crm:read'] },
+        colleague
+      )
+    ).toMatchObject({ ok: false, status: 403 });
+    expect(
+      await updateOAuthGrant(
+        { id: 'stale-row', scopes: ['content:read'] },
+        colleague
+      )
+    ).toMatchObject({ ok: true, data: { scopes: ['content:read'] } });
+    const [rows] = await pool.query(
+      'SELECT CAST(scopes AS CHAR) AS scopes FROM oauth_consent WHERE client_id = ?',
+      [clientId]
+    );
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).not.toContain('crm:read');
+  });
+
   it('leaves an app that skips consent alone', async () => {
     const clientId = await registerClient();
     const { location } = await authorise(clientId, 'content:read');

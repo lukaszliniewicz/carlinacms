@@ -340,6 +340,24 @@ describe('scopes a consent records', () => {
     expect(limitOAuthConsent(answer)).toBe(answer.scope);
   });
 
+  it('grants no administrator scope through a screen that may tick everything', () => {
+    const everything = [...API_SCOPES, 'offline_access'].join(' ');
+    for (const asked of [everything, ''])
+      expect(
+        limitOAuthConsent({
+          ...answer,
+          scope: everything,
+          oauthQuery: new URLSearchParams({
+            scope: everything,
+            carlina_asked_scope: asked
+          }).toString(),
+          personChose: false
+        })
+          .split(' ')
+          .sort()
+      ).toEqual([...DEFAULT_AGENT_SCOPES, 'offline_access'].sort());
+  });
+
   it('holds a screen that does not know the offer to what the client asked', () => {
     for (const scope of [
       answer.scope,

@@ -3,6 +3,7 @@
   import { accountText } from './account.text';
 
   /** The permissions an agent may be given, one tick box each. */
+  /* eslint-disable prefer-const -- Read-only and writable bindable props share one reactive declaration. */
   let {
     legend,
     scopes,
@@ -18,6 +19,7 @@
     name?: string;
     selected: string[];
   } = $props();
+  /* eslint-enable prefer-const */
 
   const t = useInterfaceText(accountText);
 
