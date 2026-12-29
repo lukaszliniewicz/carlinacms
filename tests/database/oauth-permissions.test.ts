@@ -229,6 +229,19 @@ async function changePermissions(
   );
 }
 
+/** As if the permissions had last changed in the second the token was issued. */
+async function changedInSecondOf(clientId: string, tokens: Tokens) {
+  const { iat } = JSON.parse(
+    Buffer.from(tokens.access_token.split('.')[1]!, 'base64url').toString()
+  ) as { iat: number };
+  await pool.query(
+    `UPDATE oauth_consent
+     SET updated_at = TIMESTAMPADD(SECOND, ?, '1970-01-01 00:00:00')
+     WHERE client_id = ?`,
+    [iat, clientId]
+  );
+}
+
 beforeAll(async () => {
   const target = new URL(testDatabaseUrl);
   pool = createPool({
@@ -315,9 +328,12 @@ describe('permissions of a connected app', () => {
     ]);
     expect(added).toMatchObject({ ok: true, code: 'agent.consent_updated' });
     expect(await access(issued)).toBe(401);
+    await changedInSecondOf(clientId, issued);
+    expect(await access(issued)).toBe(401);
     const publishing = await renew(clientId, issued);
     expect(publishing.scope.split(' ')).toContain('content:publish');
     expect(publishing.expires_in).toBe(900);
+    await changedInSecondOf(clientId, publishing);
     expect(await access(publishing)).toEqual([
       'content:publish',
       'content:read',
@@ -409,8 +425,16 @@ describe('permissions of a connected app', () => {
        FROM oauth_consent WHERE client_id = ?`,
       [clientId]
     );
-    const { updateOAuthGrant } =
+    const { listAgentCredentials, updateOAuthGrant } =
       await import('@carlinacms/sveltekit/server/operations');
+    // The screen starts from what both rows grant, so saving adds nothing.
+    const listed = await listAgentCredentials();
+    expect(
+      listed.ok &&
+        listed.data.oauthConsents
+          .filter((grant) => grant.clientId === clientId)
+          .map((grant) => grant.scopes)
+    ).toEqual([['content:read'], ['content:read']]);
     const colleague = {
       userId: 'colleague',
       isAdmin: true,

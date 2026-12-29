@@ -233,6 +233,21 @@ export async function listAgentCredentials(): Promise<
       .leftJoin(user, eq(oauthConsent.userId, user.id))
       .orderBy(desc(oauthConsent.updatedAt))
   ]);
+  const grants = consentRows.map((consent) => ({
+    ...consent,
+    scopes: storedScopeList(consent.scopes)
+  }));
+  // Should one person have two rows for an app, only what both grant counts,
+  // as when the grant is changed.
+  const heldScopes = (consent: (typeof grants)[number]) =>
+    consent.scopes.filter((scope) =>
+      grants.every(
+        (other) =>
+          other.clientId !== consent.clientId ||
+          other.userId !== consent.userId ||
+          other.scopes.includes(scope)
+      )
+    );
   return {
     ok: true,
     status: 200,
@@ -249,11 +264,11 @@ export async function listAgentCredentials(): Promise<
         rateLimitPerMinute: key.rateLimitPerMinute,
         createdAt: key.createdAt
       })),
-      oauthConsents: consentRows.map((consent) => ({
+      oauthConsents: grants.map((consent) => ({
         id: consent.id,
         clientId: consent.clientId,
         userId: consent.userId,
-        scopes: storedScopeList(consent.scopes),
+        scopes: heldScopes(consent),
         createdAt: consent.createdAt,
         updatedAt: consent.updatedAt,
         clientName: consent.clientName,
@@ -557,7 +572,8 @@ export async function updateOAuthGrant(
       })
       .from(oauthClient)
       .where(eq(oauthClient.clientId, consent.clientId))
-      .limit(1);
+      .limit(1)
+      .for('update');
     // Its access does not rest on this consent, and what one person added
     // would reach everyone who uses it.
     if (client?.skipConsent) {

@@ -291,9 +291,11 @@ async function authenticateOAuth(
       scopes = tokenScopes.filter((scope) => consented.includes(scope));
       // Permissions added since this token was issued need a new token, whose
       // lifetime follows them. Refusing this one makes the client renew it.
+      // Token times count whole seconds, so a change within the token's own
+      // second counts as later; a renewed token lacks nothing and passes.
       if (
         grant.consentUpdatedAt &&
-        issuedAt <
+        issuedAt <=
           Math.floor(new Date(grant.consentUpdatedAt).getTime() / 1000) &&
         consented.some((scope) => !tokenScopes.includes(scope))
       )
