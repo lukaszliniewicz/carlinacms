@@ -549,6 +549,10 @@ type Fixture = {
   readonly partyId: string;
   readonly itemIds: readonly string[];
 };
+/** Far enough ahead that no fixture's stay begins while this runs. */
+const firstArrival = new Date(
+  new Date().setUTCHours(0, 0, 0, 0) + 120 * 24 * 60 * 60 * 1_000
+);
 async function fixture(
   prefix: string,
   durationSeconds = 86_400,
@@ -559,7 +563,8 @@ async function fixture(
   // range made later joined Stripe cases collide with still-active payment
   // holds from earlier provisioning/privacy cases, correctly forcing the
   // product into reconciliation while obscuring the path under test.
-  const arrivalDate = new Date(Date.UTC(2027, 0, 1 + ordinal * 3));
+  const arrivalDate = new Date(firstArrival);
+  arrivalDate.setUTCDate(arrivalDate.getUTCDate() + ordinal * 3);
   const departureDate = new Date(
     arrivalDate.getTime() + 2 * 24 * 60 * 60 * 1_000
   );
@@ -1508,7 +1513,8 @@ async function afterProvisioningDeadline<T>(
     // precisely the repository's database clock.  This lets the real expiry
     // materializer observe a later time without mutating immutable hold or
     // provisioning-deadline evidence.
-    await connection.query('SET timestamp = 1798675200'); // 2026-12-31T00:00:00.000Z
+    const later = Math.floor(Date.now() / 1_000) + 3 * 24 * 60 * 60;
+    await connection.query(`SET timestamp = ${later}`);
     const database = drizzle(connection, {
       schema: { ...coreSchema, ...bookingSchema, ...paymentsSchema },
       mode: 'default'

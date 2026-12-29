@@ -323,18 +323,20 @@ try {
   );
   assert.equal(policy.ok, true);
   if (!policy.ok) throw new Error('Combined runtime policy publish failed.');
+  const ahead = (days: number) =>
+    new Date(new Date().setUTCHours(12, 0, 0, 0) + days * 24 * 60 * 60 * 1_000);
   const quote = await bookingService.issueQuote(
     {
       resourceId: resource.data.id,
       request: {
-        arrival: '2027-02-01',
-        departure: '2027-02-03',
+        arrival: ahead(120).toISOString().slice(0, 10),
+        departure: ahead(122).toISOString().slice(0, 10),
         adults: 2,
         children: 0,
         pets: 0,
         payment: 'deposit'
       },
-      offerExpiresAt: '2027-02-01T12:00:00.000Z'
+      offerExpiresAt: ahead(30).toISOString()
     },
     'combined-quote',
     bookingActor
@@ -345,7 +347,7 @@ try {
   const hold = await bookingService.createHold(
     {
       quoteId,
-      expiresAt: '2027-01-31T12:00:00.000Z'
+      expiresAt: ahead(29).toISOString()
     },
     'combined-hold',
     bookingActor
