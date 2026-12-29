@@ -43,7 +43,6 @@ import {
   type BookingPriceEvidence,
   type BookingPriceTransaction
 } from './repository-internals/price-adjustment-evidence';
-import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
 export const BOOKING_PRICE_ADJUSTMENT_OWNER = 'carlinacms.booking';
