@@ -1,5 +1,14 @@
 # @carlinacms/module-people
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`d8f6a76`](https://github.com/lukaszliniewicz/carlinacms/commit/d8f6a76f95456f8d591b99e8354506df4aa0994c)]:
+  - @carlinacms/agent@0.17.0
+  - @carlinacms/sveltekit@0.17.0
+  - @carlinacms/core@0.17.0
+
 ## 0.16.0
 
 ### Minor Changes

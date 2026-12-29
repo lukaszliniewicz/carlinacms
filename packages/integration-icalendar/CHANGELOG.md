@@ -1,5 +1,15 @@
 # @carlinacms/integration-icalendar
 
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`d8f6a76`](https://github.com/lukaszliniewicz/carlinacms/commit/d8f6a76f95456f8d591b99e8354506df4aa0994c), [`d6b3de5`](https://github.com/lukaszliniewicz/carlinacms/commit/d6b3de56e5dd3eb129f251feb364377003d6a0f9)]:
+  - @carlinacms/sveltekit@0.17.0
+  - @carlinacms/domain-contracts@0.17.0
+  - @carlinacms/module-calendar@0.17.0
+  - @carlinacms/core@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes

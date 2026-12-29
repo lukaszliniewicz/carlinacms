@@ -17,7 +17,7 @@ describe('Booking reservation price-adjustments migration', () => {
     expect(manifest.schemaVersion).toBe(24);
     expect(migration).toMatchObject({
       id: '@carlinacms/module-booking:0024',
-      introducedIn: '0.16.0',
+      introducedIn: '0.17.0',
       dependsOn: ['@carlinacms/module-booking:0023'],
       file: 'migrations/0024-reservation-price-adjustments.sql'
     });

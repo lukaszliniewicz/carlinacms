@@ -1,5 +1,25 @@
 # @carlinacms/agent
 
+## 0.17.0
+
+### Minor Changes
+
+- [#117](https://github.com/lukaszliniewicz/carlinacms/pull/117) [`d8f6a76`](https://github.com/lukaszliniewicz/carlinacms/commit/d8f6a76f95456f8d591b99e8354506df4aa0994c) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - The screen that authorises an agent lists every permission your account may
+  grant, bookings, CRM and payments included, and ticks only the ones for everyday
+  content work, which come first. Before, a client was told to ask for the content permissions alone,
+  so the others never appeared, and whatever a client did ask for arrived ticked.
+  
+  Migration: None for connected clients. To give one more permissions, sign it out
+  and in again, so that it registers anew. A site that loads `AdminOAuthConsent`
+  itself passes `preselectedScopes` from `projectOAuthConsent`; without it nothing
+  is ticked.
+
+### Patch Changes
+
+- Updated dependencies [[`d8f6a76`](https://github.com/lukaszliniewicz/carlinacms/commit/d8f6a76f95456f8d591b99e8354506df4aa0994c)]:
+  - @carlinacms/sveltekit@0.17.0
+  - @carlinacms/core@0.17.0
+
 ## 0.16.0
 
 ### Patch Changes
