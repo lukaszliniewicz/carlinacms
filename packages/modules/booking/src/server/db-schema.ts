@@ -2091,7 +2091,14 @@ export const bookingPaymentScheduleItems = mysqlTable(
       fsp: 6
     }),
     boundAt: datetime('bound_at', { mode: 'date', fsp: 6 }),
-    settledAt: datetime('settled_at', { mode: 'date', fsp: 6 })
+    settledAt: datetime('settled_at', { mode: 'date', fsp: 6 }),
+    /**
+     * How far `amountMinor` has moved from the schedule snapshot through price
+     * adjustments: the snapshot's amount is always `amountMinor - adjustedMinor`.
+     */
+    adjustedMinor: bigint('adjusted_minor', { mode: 'number' })
+      .notNull()
+      .default(0)
   },
   (table) => [
     foreignKey({
@@ -2165,6 +2172,116 @@ export const bookingPaymentScheduleItems = mysqlTable(
     check(
       'booking_payment_schedule_items_lock_ck',
       sql`${table.lockVersion} >= 1`
+    ),
+    check(
+      'booking_payment_schedule_items_adjusted_ck',
+      sql`${table.adjustedMinor} BETWEEN -9007199254740991 AND 9007199254740991`
+    )
+  ]
+);
+
+/**
+ * Changes to a confirmed reservation's price or party, in order. The quote and
+ * the schedule snapshot keep what was first agreed; the reservation's price now
+ * is the total of its latest row that was not rejected. A mistake is corrected
+ * by a further row, never by editing one.
+ */
+export const bookingReservationAdjustments = mysqlTable(
+  'booking_reservation_adjustments',
+  {
+    id: varchar('id', { length: 36 }).primaryKey(),
+    reservationId: varchar('reservation_id', { length: 36 }).notNull(),
+    /** 1 for a reservation's first adjustment; rejected ones keep theirs. */
+    sequence: int('sequence', { unsigned: true }).notNull(),
+    kind: exactAscii('kind', { length: 16 }).notNull(),
+    /** Set for a discount given as a share of the price. */
+    basisPoints: int('basis_points', { unsigned: true }),
+    deltaMinor: bigint('delta_minor', { mode: 'number' }).notNull(),
+    /** The whole price once this adjustment applies. */
+    totalMinor: bigint('total_minor', {
+      mode: 'number',
+      unsigned: true
+    }).notNull(),
+    currency: exactAscii('currency', { length: 3 }).notNull(),
+    /** The party once this adjustment applies, also when it is unchanged. */
+    adults: int('adults', { unsigned: true }).notNull(),
+    children: int('children', { unsigned: true }).notNull(),
+    pets: int('pets', { unsigned: true }).notNull(),
+    /** Staff wording; cleared when the guest's data is erased. */
+    reason: varchar('reason', { length: 500 }),
+    state: exactAscii('state', { length: 16 }).notNull(),
+    rejectionCode: exactAscii('rejection_code', { length: 32 }),
+    /** The schedule item whose amount changes, if one does. */
+    scheduleItemId: varchar('schedule_item_id', { length: 36 }),
+    /** The part of `deltaMinor` that changes what is still to be paid. */
+    itemDeltaMinor: bigint('item_delta_minor', { mode: 'number' }).notNull(),
+    /** Nothing was paid on the item and nothing is left to pay. */
+    itemReleased: boolean('item_released').notNull(),
+    /** The part of a reduction that returns money already paid. */
+    refundMinor: bigint('refund_minor', {
+      mode: 'number',
+      unsigned: true
+    }).notNull(),
+    refundState: exactAscii('refund_state', { length: 16 }).notNull(),
+    refundedMinor: bigint('refunded_minor', {
+      mode: 'number',
+      unsigned: true
+    })
+      .notNull()
+      .default(0),
+    requestId: exactAscii('request_id', { length: 128 }).notNull(),
+    requestHash: exactAsciiFixed('request_hash', { length: 64 }).notNull(),
+    actorReference: exactAscii('actor_reference', { length: 120 }).notNull(),
+    correlationId: exactAscii('correlation_id', { length: 120 }).notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 6 }).notNull(),
+    appliedAt: datetime('applied_at', { mode: 'date', fsp: 6 }),
+    updatedAt: datetime('updated_at', { mode: 'date', fsp: 6 }).notNull()
+  },
+  (table) => [
+    foreignKey({
+      name: 'booking_reservation_adjustments_reservation_fk',
+      columns: [table.reservationId],
+      foreignColumns: [bookingReservations.id]
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    foreignKey({
+      name: 'booking_reservation_adjustments_item_fk',
+      columns: [table.scheduleItemId],
+      foreignColumns: [bookingPaymentScheduleItems.id]
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    uniqueIndex('booking_reservation_adjustments_sequence_unique').on(
+      table.reservationId,
+      table.sequence
+    ),
+    uniqueIndex('booking_reservation_adjustments_request_unique').on(
+      table.requestId
+    ),
+    check(
+      'booking_reservation_adjustments_kind_ck',
+      sql`${table.kind} IN ('discount', 'charge', 'guests')`
+    ),
+    check(
+      'booking_reservation_adjustments_state_ck',
+      sql`(${table.state} = 'pending' AND ${table.appliedAt} IS NULL AND ${table.rejectionCode} IS NULL) OR (${table.state} = 'applied' AND ${table.appliedAt} IS NOT NULL AND ${table.rejectionCode} IS NULL) OR (${table.state} = 'rejected' AND ${table.appliedAt} IS NULL AND ${table.rejectionCode} IS NOT NULL)`
+    ),
+    check(
+      'booking_reservation_adjustments_refund_ck',
+      sql`(${table.refundState} = 'none' AND ${table.refundMinor} = 0 AND ${table.refundedMinor} = 0) OR (${table.refundState} = 'pending' AND ${table.refundMinor} > 0 AND ${table.refundedMinor} <= ${table.refundMinor}) OR (${table.refundState} = 'paid' AND ${table.refundMinor} > 0 AND ${table.refundedMinor} = ${table.refundMinor}) OR (${table.refundState} = 'failed' AND ${table.refundMinor} > 0 AND ${table.refundedMinor} < ${table.refundMinor})`
+    ),
+    check(
+      'booking_reservation_adjustments_amounts_ck',
+      sql`${table.deltaMinor} BETWEEN -9007199254740991 AND 9007199254740991 AND ${table.totalMinor} <= 9007199254740991 AND ${table.itemDeltaMinor} BETWEEN -9007199254740991 AND 9007199254740991 AND ${table.refundMinor} <= 9007199254740991`
+    ),
+    check(
+      'booking_reservation_adjustments_hash_ck',
+      sql`${table.requestHash} REGEXP '^[0-9a-f]{64}$'`
+    ),
+    check(
+      'booking_reservation_adjustments_sequence_ck',
+      sql`${table.sequence} >= 1`
     )
   ]
 );
