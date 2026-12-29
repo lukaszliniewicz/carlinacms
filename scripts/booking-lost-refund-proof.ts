@@ -1397,7 +1397,7 @@ export async function verifyLostBookingRefunds(world: {
           deduplicationKey: job
         })
       ),
-      true
+      'requeued'
     );
     await Promise.all([1, 2].map(() => work(job).catch(() => undefined)));
     assert.equal(await work(job), undefined);
