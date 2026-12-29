@@ -204,6 +204,11 @@ export function createPaymentsCancellationCompletionProvider(options: {
         const failedRefunds: PaymentCancellationRefund[] = [];
         const acceptedRefunds: PaymentCancellationAcceptedRefund[] = [];
         for (const refund of own) {
+          // Only the cancellation itself sends a refund.
+          if (refund.state === 'requested') {
+            pending = true;
+            continue;
+          }
           const settled = refund.state === 'succeeded';
           const attested = isAttestedAbsentRefund(refund);
           const unpaid = isUnpaidRefund(refund);

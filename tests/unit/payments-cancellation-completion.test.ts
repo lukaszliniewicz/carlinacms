@@ -428,6 +428,22 @@ describe('Payments cancellation completion port', () => {
       );
     });
 
+    it('waits for a refund that was not sent yet without sending it', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', {
+          state: 'requested',
+          providerRefundReference: null
+        })
+      ]);
+      await expect(review()).resolves.toMatchObject({
+        pending: true,
+        unanswered: false,
+        failedRefunds: [],
+        acceptedRefunds: []
+      });
+      expect(executeRefund).not.toHaveBeenCalled();
+    });
+
     it('remembers that a refund found earlier had been given up', async () => {
       const { review, executeRefund } = reviewing([
         refundRow('refund-1', { reopenedId: 'receipt' })

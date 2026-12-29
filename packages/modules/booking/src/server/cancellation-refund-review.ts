@@ -60,7 +60,8 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 export const BOOKING_REFUND_REVIEW_FIRST_DELAY_MS = 10 * MINUTE_MS;
 /** Banks can return a refund for up to 30 days; the extra day covers the last check. */
 export const BOOKING_REFUND_REVIEW_WINDOW_MS = 31 * DAY_MS;
-const REVIEW_RETENTION_MS = 120 * DAY_MS;
+/** The cancellation's own job can be retried for a year; its refunds follow. */
+const REVIEW_RETENTION_MS = 365 * DAY_MS + 2 * BOOKING_REFUND_REVIEW_WINDOW_MS;
 
 type Transaction = Parameters<Parameters<BookingDatabase['transaction']>[0]>[0];
 
