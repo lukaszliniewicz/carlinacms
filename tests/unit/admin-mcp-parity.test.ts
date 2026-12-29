@@ -287,6 +287,10 @@ const adminParity: Readonly<Record<string, CoreParityEntry>> = {
     uiRole: 'admin',
     operations: { 'credential.revoke': 'admin' }
   },
+  'admin.agent-access#updateOAuth': {
+    browser:
+      'A person decides what a connected app may do; an agent that could would widen its own access.'
+  },
   'admin.agent-access#revokeOAuth': {
     uiRole: 'admin',
     operations: { 'credential.oauth-grant.revoke': 'admin' }

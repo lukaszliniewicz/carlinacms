@@ -126,6 +126,7 @@ export {
   listAgentCredentials,
   revokeAppPassword,
   revokeOAuthGrant,
+  updateOAuthGrant,
   type CredentialActor,
   type CredentialOperationContract,
   type CredentialResult,
@@ -134,5 +135,7 @@ export {
   type ListedApiKey,
   type ListedOAuthConsent,
   type RevokedAppPassword,
-  type RevokedOAuthGrant
+  type RevokedOAuthGrant,
+  type UpdatedOAuthGrant,
+  type UpdateOAuthGrantInput
 } from './credential-operations';

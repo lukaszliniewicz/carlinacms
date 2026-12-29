@@ -13,26 +13,59 @@ tables directly.
 | `credential.list` | query | `list_agent_credentials` | automatic |
 | `credential.create` | command | `create_app_password` | human-confirmed, operator attestation |
 | `credential.revoke` | command | `revoke_app_password` | automatic |
+| `credential.oauth-grant.update` | command | none | human-only |
 | `credential.oauth-grant.revoke` | command | `revoke_oauth_grant` | automatic |
 
-All four require the `credentials:manage` scope and an administrator
-credential, for whom the tools are registered with the other core operation
-tools. The scope is administrator-only and belongs to no preset, so no
+The four with an MCP tool require the `credentials:manage` scope and an
+administrator credential, for whom the tools are registered with the other core
+operation tools. The scope is administrator-only and belongs to no preset, so no
 credential holds it by default. The operations declare no REST adapter: the
 administration screen and MCP are the supported surfaces.
 
 ## Connecting a client with OAuth
 
-A client that calls `/api/mcp` without a credential is told which scopes to ask
-for. The site names every scope, because a person can only grant what the client
-asked for. The consent screen then lists the ones this account may grant and
-ticks only the everyday content scopes (`DEFAULT_AGENT_SCOPES`) and staying
-signed in. Booking, CRM, payments, publishing and user access are granted only
-when the person ticks them.
+The person decides what a client may do, whatever the client asks for. Before
+the OAuth provider reads an authorisation request, the site widens it to every
+scope (`offerEveryOAuthScope`), and the consent screen lists the ones this
+account may grant. It ticks the everyday content scopes the client asked for
+(`DEFAULT_AGENT_SCOPES`) and staying signed in, and marks the rest of the
+client's request as asked for. Booking, CRM, payments, publishing and user
+access are granted only when the person ticks them.
 
-A client may ask for less, and then only those scopes are listed. A client that
-registered with fewer scopes keeps that limit; sign it out, so that it registers
-again, before asking for more.
+The token carries what the person chose, and its `scope` tells the client. A
+renewed token follows the grant too, so the site ignores a scope list that a
+client sends with its refresh token. A
+client that signs in again for no more than it already holds keeps the whole
+grant without the screen; one that asks for more, or sends `prompt=consent`,
+gets the screen with the earlier choice ticked. A client an operator trusts to
+skip consent keeps the limits of its own request and registration.
+
+A site with a consent screen of its own is safe but limited: the site records
+no more than the client asked for and the account may grant, whatever that
+screen ticks. To offer the whole list, mount `AdminOAuthConsent`, or start with
+`preselectedScopes` from `projectOAuthConsent` (given `askedScope` from the
+`carlina_asked_scope` parameter) and send the header
+`x-carlina-person-chose-scopes: 1` with the consent.
+
+## Changing what a connected app may do
+
+An administrator changes a grant under "Connected apps" on `/admin/api-keys`.
+The app does not sign in again:
+
+- A removed permission stops working on the next request.
+- After one is added, the app's current token is refused once, so the app
+  renews it. The new token carries the added scope, and with it the shorter
+  lifetime of the sensitive ones (`SHORT_LIVED_API_SCOPE_EXPIRATIONS`). An app
+  that was not allowed to stay signed in has no refresh token and signs in
+  again.
+- Only the person who connected an app can add to it, because it acts in their
+  name. Any administrator can take permissions away.
+- Agents have no tool for this: one that could widen a grant could widen its
+  own. Each change writes an `oauth-consent.update` audit event with the scopes
+  added and removed.
+
+The person's role stays the ceiling. It is checked on every request, so a scope
+their account no longer covers stops working at once.
 
 ## Creating an app password
 

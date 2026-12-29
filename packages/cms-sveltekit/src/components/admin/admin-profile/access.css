@@ -169,6 +169,11 @@
   background: var(--cms-admin-warning-surface);
 }
 
+.scope-asked {
+  color: var(--cms-admin-link);
+  font-weight: 600;
+}
+
 .oauth-consent-note {
   color: var(--cms-admin-muted);
   line-height: 1.55;
@@ -188,6 +193,28 @@
   padding: 0.85rem 0;
   border-top: 1px solid var(--cms-admin-line);
   background: var(--cms-admin-panel);
+}
+
+.connected-app-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.api-key-list article:has(> .connected-app-permissions) {
+  flex-wrap: wrap;
+}
+
+.api-key-list article:has(> .connected-app-permissions) > div:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.connected-app-permissions {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 1rem;
 }
 
 .api-key-list h3,

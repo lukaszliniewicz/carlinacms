@@ -91,8 +91,9 @@ export function createMcpEndpoint(options: McpEndpointOptions) {
       request,
       getClientAddress(),
       [],
-      // A person can only grant what the client asked for, so the challenge
-      // names every scope. The consent screen ticks the everyday ones.
+      // The consent screen offers every scope whatever the client asks for.
+      // Naming them all here also brings that screen back when a person signs
+      // a client in again, so they can change what they chose.
       [...API_SCOPES]
     );
     if (!authentication.ok) return withCors(authentication.response, origin);

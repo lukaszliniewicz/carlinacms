@@ -133,7 +133,18 @@ describe('people and agent access in Polish', () => {
             clientId: 'client-1',
             clientName: 'My agent app',
             userName: 'Anna Kowalska',
-            scopes: ['content:read']
+            scopes: ['content:read', 'offline_access'],
+            choosableScopes: ['content:read', 'content:publish'],
+            canAdd: true
+          },
+          {
+            id: 'consent-2',
+            clientId: 'client-2',
+            clientName: 'Their agent app',
+            userName: 'Ben Nowak',
+            scopes: ['content:read'],
+            choosableScopes: ['content:read'],
+            canAdd: false
           }
         ],
         keys: [
@@ -172,8 +183,37 @@ describe('people and agent access in Polish', () => {
     expect(codeTexts).toContain('content:write');
     expect(codeTexts).toContain('content:publish');
     expect(target.textContent).toContain(
-      'Publikowanie sprawdzonej wersji roboczej'
+      'Publikowanie sprawdzonych wersji roboczych w publicznej witrynie.'
     );
+    const open = (index: number) =>
+      flushSync(() =>
+        [...target.querySelectorAll('button')]
+          .filter(
+            (button) => button.textContent?.trim() === 'Zmień uprawnienia'
+          )
+          .at(index)!
+          .click()
+      );
+    open(0);
+    const panel = target.querySelector<HTMLFormElement>(
+      'form[action="?/updateOAuth"]'
+    )!;
+    const boxes = [
+      ...panel.querySelectorAll<HTMLInputElement>('input[name="scopes"]')
+    ];
+    expect(boxes.map((box) => [box.value, box.checked])).toEqual([
+      ['content:read', true],
+      ['content:publish', false]
+    ]);
+    expect(
+      panel.querySelector<HTMLInputElement>('input[name="id"]')?.value
+    ).toBe('consent-1');
+    // Opening another app's permissions replaces the first panel.
+    open(0);
+    expect(
+      target.querySelectorAll('form[action="?/updateOAuth"]')
+    ).toHaveLength(1);
+    expect(target.textContent).toContain('Tę aplikację połączyła inna osoba');
     // The renamed preset must still choose its scopes.
     const fullAccess = [...target.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Pełny dostęp')

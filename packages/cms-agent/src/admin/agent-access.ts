@@ -4,6 +4,7 @@ import { engineAdminScreenIds } from '@carlinacms/sveltekit/admin/screen-ids';
 import type { AdminScreen } from '@carlinacms/sveltekit/server/admin/router';
 import {
   API_SCOPES,
+  isApiScope,
   type ApiScope
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { AGENT_SCOPE_PROFILES } from '@carlinacms/sveltekit/server/api/scopes';
@@ -96,7 +97,16 @@ export async function loadAgentAccess(
   if (!result.ok) return { keys: [], oauthConsents: [], ...shared };
   return {
     keys: result.data.keys,
-    oauthConsents: result.data.oauthConsents,
+    // Only the person who connected an app can add to what it may do; any
+    // administrator can take permissions away.
+    oauthConsents: result.data.oauthConsents.map((consent) => ({
+      ...consent,
+      choosableScopes:
+        consent.userId === access.user.id
+          ? API_SCOPES
+          : consent.scopes.filter(isApiScope),
+      canAdd: consent.userId === access.user.id
+    })),
     ...shared
   };
 }
@@ -171,6 +181,36 @@ export function createAgentAccessActions(registry: ServerOperationRegistry) {
         success: true,
         message: 'App password revoked.',
         code: 'agent.revoked'
+      };
+    },
+    updateOAuth: async (event: {
+      request: Request;
+      locals: App.Locals;
+      getClientAddress(): string;
+    }) => {
+      const data = await event.request.formData();
+      const result = await registry.invoke<
+        CredentialOperationContract['credential.oauth-grant.update']['result']
+      >(
+        'credential.oauth-grant.update',
+        {
+          id: String(data.get('id') ?? ''),
+          scopes: data.getAll('scopes').map(String)
+        },
+        context(event)
+      );
+      if (!result.ok) {
+        return fail(result.status, {
+          success: false,
+          message: result.message,
+          code: result.code
+        });
+      }
+      return {
+        success: true,
+        message:
+          'Permissions changed. The app uses them from its next request; some apps show new tools only after a restart.',
+        code: 'agent.consent_updated'
       };
     },
     revokeOAuth: async (event: {

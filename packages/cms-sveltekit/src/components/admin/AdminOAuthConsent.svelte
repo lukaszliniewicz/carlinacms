@@ -7,6 +7,7 @@
     useServerText
   } from '@carlinacms/sveltekit/i18n/use-interface-text.svelte';
   import { accountText } from './account.text';
+  import ScopeChoices from './ScopeChoices.svelte';
 
   const {
     data
@@ -21,6 +22,7 @@
       };
       requestedScopes: readonly string[];
       preselectedScopes?: readonly string[];
+      askedScopes?: readonly string[];
       privilegedWithheld?: boolean;
     };
   } = $props();
@@ -28,67 +30,19 @@
   const t = useInterfaceText(accountText);
   const serverText = useServerText();
 
-  // Without a preselection nothing is ticked: a client asks for every scope.
+  // Without a preselection nothing is ticked: every scope is on offer.
   const initialScopes = () => [...(data.preselectedScopes ?? [])];
   let selected = $state<string[]>(initialScopes());
   let busy = $state(false);
   let message = $state('');
 
-  const scopeKeys = {
-    'schema:read': 'scopeSchemaRead',
-    'content:read': 'scopeContentRead',
-    'content:write': 'scopeContentWrite',
-    'translations:write': 'scopeTranslationsWrite',
-    'content:publish': 'scopeContentPublish',
-    'content:delete': 'scopeContentDelete',
-    'media:read': 'scopeMediaRead',
-    'media:write': 'scopeMediaWrite',
-    'site:read': 'scopeSiteRead',
-    'site:write': 'scopeSiteWrite',
-    'users:read': 'scopeUsersRead',
-    'users:write': 'scopeUsersWrite',
-    'crm:read': 'scopeCrmRead',
-    'crm:write': 'scopeCrmWrite',
-    'crm:privacy': 'scopeCrmPrivacy',
-    'booking:read': 'scopeBookingRead',
-    'booking:write': 'scopeBookingWrite',
-    'booking:attest': 'scopeBookingAttest',
-    'payments:read': 'scopePaymentsRead',
-    'payments:write': 'scopePaymentsWrite',
-    'payments:refund': 'scopePaymentsRefund',
-    'consent:read': 'scopeConsentRead',
-    'consent:write': 'scopeConsentWrite',
-    'consent:publish': 'scopeConsentPublish',
-    'calendar:read': 'scopeCalendarRead',
-    'calendar:write': 'scopeCalendarWrite',
-    'credentials:manage': 'scopeCredentialsManage',
-    offline_access: 'scopeOfflineAccess'
-  } as const;
-
-  const scopeDescription = (scope: string) => {
-    const key = scopeKeys[scope as keyof typeof scopeKeys];
-    return key ? t(key) : scope;
-  };
-  // Everything beyond everyday content work is marked: administrator scopes,
-  // site and media writes, and any scope this screen does not know.
-  const everydayScopes = new Set([
-    'schema:read',
-    'content:read',
-    'content:write',
-    'translations:write',
-    'media:read',
-    'site:read',
-    'offline_access'
-  ]);
-  const highPrivilege = (scope: string) => !everydayScopes.has(scope);
-
   const decide = async (accept: boolean) => {
     busy = true;
     message = '';
-    const result = await authClient.oauth2.consent({
-      accept,
-      scope: selected.join(' ')
-    });
+    const result = await authClient.oauth2.consent(
+      { accept, scope: selected.join(' ') },
+      { headers: { 'x-carlina-person-chose-scopes': '1' } }
+    );
     busy = false;
     if (result.error) {
       message = serverText({
@@ -146,18 +100,12 @@
     </p>
   {/if}
 
-  <fieldset class="scope-grid oauth-scope-grid">
-    <legend>{t('requestedPermissions')}</legend>
-    {#each data.requestedScopes as scope (scope)}
-      <label class={{ 'high-privilege': highPrivilege(scope) }}>
-        <input type="checkbox" value={scope} bind:group={selected} />
-        <span>
-          <strong>{scope}</strong>
-          <small>{scopeDescription(scope)}</small>
-        </span>
-      </label>
-    {/each}
-  </fieldset>
+  <ScopeChoices
+    legend={t('requestedPermissions')}
+    scopes={data.requestedScopes}
+    askedScopes={data.askedScopes}
+    bind:selected
+  />
 
   <p class="oauth-consent-note">
     <ShieldCheck aria-hidden="true" />
