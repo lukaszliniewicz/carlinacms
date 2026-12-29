@@ -140,13 +140,17 @@ export interface DraftSession {
   dispose(): void;
 }
 
+/**
+ * `acknowledgedRevision` is the draft whose removals the editor has seen and
+ * accepted. The acceptance does not reach a draft edited since.
+ */
 type Requested =
-  | { kind: 'save'; auto?: boolean; acknowledgeRemovedMarkup?: boolean }
+  | { kind: 'save'; auto?: boolean; acknowledgedRevision?: number }
   | {
       kind: 'publish';
       intent?: PairIntent;
       reviewDecision: ReviewDecision;
-      acknowledgeRemovedMarkup?: boolean;
+      acknowledgedRevision?: number;
     }
   | { kind: 'unpublish' };
 
@@ -214,6 +218,7 @@ export function createDraftSession<Payload, PairPayload = never>(
   let removedMarkup = $state.raw<readonly EditorIssue[]>([]);
   let refusedForMarkup = $state.raw<{
     request: Exclude<Requested, { kind: 'unpublish' }>;
+    revision: number;
     issues: readonly EditorIssue[];
   } | null>(null);
   /** True only while the session reloads the page after the editor asked. */
@@ -333,7 +338,8 @@ export function createDraftSession<Payload, PairPayload = never>(
   const refuse = (
     request: Requested,
     outcome: Extract<DraftOutcome, { kind: 'refused' }>,
-    pair: boolean
+    pair: boolean,
+    revisionAtSend: number
   ) => {
     const split = refusalIssues(outcome.body, request.kind === 'publish', pair);
     draftIssues = split.draft;
@@ -341,7 +347,11 @@ export function createDraftSession<Payload, PairPayload = never>(
     refusedForMarkup =
       request.kind !== 'unpublish' &&
       outcome.body.code === 'page.markup_removal_unacknowledged'
-        ? { request, issues: removedMarkupFromResponse(outcome.body) }
+        ? {
+            request,
+            revision: revisionAtSend,
+            issues: removedMarkupFromResponse(outcome.body)
+          }
         : null;
     status = 'error';
     const refusal = outcome.body.message;
@@ -399,7 +409,8 @@ export function createDraftSession<Payload, PairPayload = never>(
       request.kind === 'publish' ? request.reviewDecision : '';
     const decisions = {
       ...(reviewDecision ? { reviewDecision } : {}),
-      ...(request.kind !== 'unpublish' && request.acknowledgeRemovedMarkup
+      ...(request.kind !== 'unpublish' &&
+      request.acknowledgedRevision === revisionAtSend
         ? { acknowledgeRemovedMarkup: true }
         : {})
     };
@@ -453,7 +464,7 @@ export function createDraftSession<Payload, PairPayload = never>(
       if (request.kind === 'unpublish') acceptUnpublish(outcome);
       else accept(outcome, revisionAtSend, pair, request.kind === 'publish');
     } else if (outcome.kind === 'refused') {
-      refuse(request, outcome, pair);
+      refuse(request, outcome, pair, revisionAtSend);
     } else if (outcome.kind === 'conflict') {
       enterConflict(request, outcome);
     } else {
@@ -586,15 +597,11 @@ export function createDraftSession<Payload, PairPayload = never>(
     },
     acceptMarkupRemoval() {
       const refused = refusedForMarkup;
-      if (disposed || conflict || !refused) return;
-      const request = { ...refused.request, acknowledgeRemovedMarkup: true };
-      if (request.kind === 'save') request.auto = false;
-      cancelTimer();
-      if (busy) {
-        queued = request;
-        return;
-      }
-      void send(request);
+      if (disposed || conflict || busy || !refused) return;
+      void send({
+        ...refused.request,
+        acknowledgedRevision: refused.revision
+      });
     },
     loadNewer() {
       if (disposed) return;
@@ -654,7 +661,8 @@ export function createDraftSession<Payload, PairPayload = never>(
       noteRemovedMarkup(outcome.body);
     } else if (outcome.kind === 'refused') {
       if (editedDraft) revision = 1;
-      refuse(request, outcome, false);
+      // The page came back with the refused draft in it.
+      refuse(request, outcome, false, 1);
     } else if (outcome.kind === 'conflict') {
       if (editedDraft) revision = 1;
       enterConflict(request, outcome);

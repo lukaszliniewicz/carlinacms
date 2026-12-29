@@ -116,11 +116,14 @@ const excerptOf = (html: string) => {
   return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
 };
 
-const textRuns = (html: string) =>
-  html
+/** What a block says and shows: its pieces of text and its media. */
+const contentOf = (html: string) => [
+  ...html
     .split(/<[^<>]*>/)
     .map((text) => text.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+    .filter(Boolean),
+  ...[...html.matchAll(/\ssrc="([^"]+)"/g)].map(([, source]) => source)
+];
 
 /** Whether cleaning leaves the element one and the same block. */
 function survives(element: TopLevelElement, cleaned: string): boolean {
@@ -140,7 +143,7 @@ interface StoredBlock {
   readonly html: string;
   readonly element: TopLevelElement;
   readonly content: string;
-  readonly texts: readonly string[];
+  readonly parts: readonly string[];
 }
 
 function storedBlock(original: TopLevelElement): StoredBlock {
@@ -153,15 +156,15 @@ function storedBlock(original: TopLevelElement): StoredBlock {
     html: original.html,
     element,
     content: blockContent(element),
-    texts: textRuns(element.html)
+    parts: contentOf(element.html)
   };
 }
 
-/** Whether at least half of the block's text is among `texts`. */
-const mostlyIn = (block: StoredBlock, texts: ReadonlySet<string>) =>
-  block.texts.length > 0 &&
-  block.texts.filter((text) => texts.has(text)).length * 2 >=
-    block.texts.length;
+/** Whether at least half of the block's content is among `parts`. */
+const mostlyIn = (block: StoredBlock, parts: ReadonlySet<string>) =>
+  block.parts.length > 0 &&
+  block.parts.filter((part) => parts.has(part)).length * 2 >=
+    block.parts.length;
 
 /**
  * Cleans the whole text once, keeping layout, and then holds every block that
@@ -215,11 +218,11 @@ export function cleanSubmittedRichText(
     const id = blockId(element);
     const named = id ? storedById.get(id) : undefined;
     if (named) return open.has(named) ? named : undefined;
-    const texts = new Set(textRuns(element.html));
+    const parts = new Set(contentOf(element.html));
     return [...open].find(
       (block) =>
         !(block.id && submittedIds.has(block.id)) &&
-        (block.content === blockContent(element) || mostlyIn(block, texts))
+        (block.content === blockContent(element) || mostlyIn(block, parts))
     );
   };
 
@@ -228,17 +231,17 @@ export function cleanSubmittedRichText(
     string,
     { html: string; lost: Set<string>; index: number }
   >();
-  /** Text that was not in the same block before. */
-  const newText = new Set<string>();
+  /** Content that was not in the same block before. */
+  const newContent = new Set<string>();
   let cursor = 0;
   for (const element of elements) {
-    for (const text of textRuns(source.slice(cursor, element.start)))
-      newText.add(text);
+    for (const part of contentOf(source.slice(cursor, element.start)))
+      newContent.add(part);
     cursor = element.end;
     const id = blockId(element);
-    const before = id ? storedById.get(id)?.texts : undefined;
-    for (const text of textRuns(element.html))
-      if (!before?.includes(text)) newText.add(text);
+    const before = id ? storedById.get(id)?.parts : undefined;
+    for (const part of contentOf(element.html))
+      if (!before?.includes(part)) newContent.add(part);
 
     const cleaned = cleanAgainst(element.html, storedContent);
     const lost = missingMarkup(element.html, cleaned);
@@ -257,7 +260,7 @@ export function cleanSubmittedRichText(
       confirm: dissolved && origin !== undefined
     });
   }
-  for (const text of textRuns(source.slice(cursor))) newText.add(text);
+  for (const part of contentOf(source.slice(cursor))) newContent.add(part);
 
   // An editor that does not know some markup drops it before it submits, so
   // the submission alone looks clean. Look for stored markup that is gone and
@@ -287,16 +290,16 @@ export function cleanSubmittedRichText(
         });
       continue;
     }
-    // The block is not in the submission. Its text says whether it was taken
-    // apart or deleted; deleting a block needs no comment.
-    if (block.texts.length && !mostlyIn(block, newText)) continue;
+    // The block is not in the submission. Whether its content is still there
+    // says if it was taken apart or deleted; a deletion needs no comment.
+    if (!mostlyIn(block, newContent)) continue;
     const dissolved = !survives(element, strict);
     removed.push({
       ...(id ? { blockId: id } : {}),
       excerpt: excerptOf(element.html),
       markup: shownMarkup(fragile),
       dissolved,
-      confirm: dissolved && block.texts.length > 0
+      confirm: dissolved
     });
   }
 

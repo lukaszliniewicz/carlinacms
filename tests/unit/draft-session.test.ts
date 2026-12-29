@@ -884,6 +884,29 @@ describe('draft session and removed markup', () => {
     expect(calls[2].request.acknowledgeRemovedMarkup).toBeUndefined();
   });
 
+  it('does not let an acceptance cover edits made after the refusal', async () => {
+    const { session, calls } = setup();
+    session.save();
+    session.markChanged();
+    calls[0].resolve(refusal([entry]));
+    await flush();
+    session.acceptMarkupRemoval();
+    expect(calls[1].request.acknowledgeRemovedMarkup).toBeUndefined();
+
+    // Refused again for the draft as it is now, which can be accepted.
+    calls[1].resolve(refusal([entry]));
+    await flush();
+    session.acceptMarkupRemoval();
+    expect(calls[2].request.acknowledgeRemovedMarkup).toBe(true);
+
+    // A failure on the way keeps the acceptance, but only for that draft.
+    calls[2].reject(new Error('offline'));
+    await flush();
+    session.markChanged();
+    session.save();
+    expect(calls[3].request.acknowledgeRemovedMarkup).toBeUndefined();
+  });
+
   it('keeps what a save removed through later saves until it is dismissed', async () => {
     const { session, calls, state } = setup();
     state.pair = true;
@@ -1133,6 +1156,41 @@ describe('draft session started from an earlier answer', () => {
     expect(session.leaveRequiresConfirmation()).toBe(true);
     expect(session.canRetry).toBe(false);
     session.dispose();
+  });
+
+  it('lets a loss the page came back with be accepted, for that draft only', () => {
+    const start = () =>
+      setup({
+        initial: {
+          request: 'save',
+          outcome: {
+            kind: 'refused',
+            status: 0,
+            body: {
+              success: false,
+              code: 'page.markup_removal_unacknowledged',
+              message: 'Nothing was saved.',
+              removedMarkup: [
+                {
+                  code: 'page.block_taken_apart',
+                  message: 'The block does not stay whole.',
+                  params: { block: 'Cards', markup: '<div>' }
+                }
+              ]
+            }
+          }
+        }
+      });
+    const accepted = start();
+    accepted.session.acceptMarkupRemoval();
+    expect(accepted.calls[0].request.acknowledgeRemovedMarkup).toBe(true);
+    accepted.session.dispose();
+
+    const edited = start();
+    edited.session.markChanged();
+    edited.session.acceptMarkupRemoval();
+    expect(edited.calls[0].request.acknowledgeRemovedMarkup).toBeUndefined();
+    edited.session.dispose();
   });
 
   it('starts in conflict after a save that met a newer version', async () => {

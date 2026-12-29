@@ -2450,11 +2450,12 @@
     };
   };
 
-  /** A sealed block: its layout as an inert preview, and why it is sealed. */
+  /** A sealed block: a look at its layout, and why it is sealed. */
   const keptBlockView = (node: ProseMirrorNode) => {
     const dom = document.createElement('div');
     dom.className = 'editor-data-block';
     dom.contentEditable = 'false';
+    dom.setAttribute('role', 'group');
     dom.setAttribute('aria-label', t('keptBlock'));
     const note = document.createElement('div');
     note.className = 'editor-data-block-label';
@@ -2462,7 +2463,7 @@
     note.textContent = t('keptBlockHelp');
     const preview = document.createElement('div');
     preview.className = 'editor-data-block-preview';
-    preview.inert = true;
+    // Not inert: it holds nothing to operate, and a screen reader reads it.
     preview.append(keptBlockPreview(keptBlocks.get(node.attrs.key) ?? ''));
     if (!readonly) dom.append(note);
     dom.append(preview);

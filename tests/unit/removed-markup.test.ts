@@ -7,6 +7,12 @@ import {
 import { coreCmsModule } from '@carlinacms/core/core-module';
 import { topLevelElements } from '@carlinacms/core/block-markup';
 import {
+  publishPagePairBodySchema,
+  publishPagePairInputSchema,
+  updatePagePairBodySchema,
+  updatePagePairInputSchema
+} from '@carlinacms/sveltekit/server/api/contracts';
+import {
   cleanSubmittedRichText,
   markupRefusal,
   markupWarnings
@@ -16,6 +22,7 @@ import {
   reportSeededMarkup,
   seededMarkupProblems
 } from '@carlinacms/sveltekit/server/content/seed-markup';
+import { pagePairOperationInput } from '@carlinacms/sveltekit/server/operations/page-operations';
 import { translateServerText } from '@carlinacms/sveltekit/i18n/server-text';
 
 const card = (index: number) =>
@@ -138,6 +145,17 @@ describe('cleaning a submitted body', () => {
 
   it('says nothing when a block is deleted on purpose', () => {
     expect(cleanSubmittedRichText(paragraph, page).removed).toEqual([]);
+    // Without text, its pictures tell a deletion from a lost layout.
+    const pictures =
+      '<div class="wall" data-block-id="w"><img src="/media/1" alt="" /></div>';
+    const stored = paragraph + pictures;
+    expect(cleanSubmittedRichText(paragraph, stored).removed).toEqual([]);
+    expect(
+      cleanSubmittedRichText(
+        `${paragraph}<img src="/media/1" alt="" />`,
+        stored
+      ).removed
+    ).toMatchObject([{ blockId: 'w', dissolved: true, confirm: true }]);
   });
 
   it('reports a class an editor dropped before it submitted', () => {
@@ -281,5 +299,40 @@ describe('seeded markup', () => {
     expect(warn).not.toHaveBeenCalled();
     reportSeededMarkup(seeded(page) as never, registry);
     expect(warn).toHaveBeenCalledOnce();
+  });
+});
+
+describe('acknowledging a loss for a page pair', () => {
+  const draft = (id: string) => ({
+    id,
+    lockVersion: 1,
+    h1: 'Title',
+    introduction: 'Introduction',
+    bodyHtml: page
+  });
+  const body = {
+    source: draft('source'),
+    target: draft('target'),
+    acknowledgeRemovedMarkup: true
+  };
+  const call = { pageGroupId: 'group', idempotencyKey: 'pair-acknowledged-1' };
+
+  it('reaches the operation through REST and MCP, for a save and a publish', () => {
+    const intent = 'publish-both' as const;
+    for (const parsed of [
+      updatePagePairBodySchema.parse(body),
+      updatePagePairInputSchema.parse({ ...body, ...call }),
+      publishPagePairBodySchema.parse({ ...body, intent }),
+      publishPagePairInputSchema.parse({ ...body, ...call, intent })
+    ])
+      expect(
+        pagePairOperationInput({
+          pageGroupId: 'group',
+          source: { ...parsed.source },
+          target: { ...parsed.target },
+          intent,
+          acknowledgeRemovedMarkup: parsed.acknowledgeRemovedMarkup
+        })
+      ).toMatchObject({ acknowledgeRemovedMarkup: true });
   });
 });
