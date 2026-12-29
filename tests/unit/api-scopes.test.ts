@@ -119,6 +119,20 @@ describe('API scope policy', () => {
     expect(Object.keys(AGENT_SCOPE_PROFILES)).toContain('full-content');
   });
 
+  it('lists every scope an administrator may grant and ticks only the defaults', () => {
+    const everything = [...API_SCOPES, 'offline_access'];
+    const projection = projectOAuthConsent({
+      requestedScope: everything.join(' '),
+      clientUri: null,
+      isAdmin: true
+    });
+    const ticked = [...DEFAULT_AGENT_SCOPES, 'offline_access'];
+    expect(projection.preselectedScopes).toEqual(ticked);
+    // The ticked scopes lead the list, so none of them hides at its end.
+    expect(projection.requestedScopes.slice(0, ticked.length)).toEqual(ticked);
+    expect([...projection.requestedScopes].sort()).toEqual(everything.sort());
+  });
+
   it('projects consent scopes and client URIs identically for every mount', () => {
     expect(
       projectOAuthConsent({
@@ -128,6 +142,7 @@ describe('API scope policy', () => {
       })
     ).toEqual({
       requestedScopes: ['content:read', 'offline_access'],
+      preselectedScopes: ['content:read', 'offline_access'],
       privilegedWithheld: true,
       clientUri: 'https://client.example/path'
     });
@@ -139,6 +154,7 @@ describe('API scope policy', () => {
       })
     ).toEqual({
       requestedScopes: ['crm:read', 'crm:write', 'crm:privacy'],
+      preselectedScopes: [],
       privilegedWithheld: false,
       clientUri: null
     });
@@ -152,6 +168,7 @@ describe('API scope policy', () => {
       })
     ).toEqual({
       requestedScopes: ['content:publish'],
+      preselectedScopes: [],
       privilegedWithheld: true,
       clientUri: 'https://client.example/path'
     });
@@ -170,6 +187,7 @@ describe('API scope policy', () => {
       expect(source).toContain('projectOAuthConsent');
       expect(source).toContain('clientUri: client.client_uri');
       expect(source).toContain('requestedScopes: consent.requestedScopes');
+      expect(source).toContain('preselectedScopes: consent.preselectedScopes');
       expect(source).toContain(
         'privilegedWithheld: consent.privilegedWithheld'
       );

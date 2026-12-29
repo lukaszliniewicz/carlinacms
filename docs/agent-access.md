@@ -21,6 +21,19 @@ tools. The scope is administrator-only and belongs to no preset, so no
 credential holds it by default. The operations declare no REST adapter: the
 administration screen and MCP are the supported surfaces.
 
+## Connecting a client with OAuth
+
+A client that calls `/api/mcp` without a credential is told which scopes to ask
+for. The site names every scope, because a person can only grant what the client
+asked for. The consent screen then lists the ones this account may grant and
+ticks only the everyday content scopes (`DEFAULT_AGENT_SCOPES`) and staying
+signed in. Booking, CRM, payments, publishing and user access are granted only
+when the person ticks them.
+
+A client may ask for less, and then only those scopes are listed. A client that
+registered with fewer scopes keeps that limit; sign it out, so that it registers
+again, before asking for more.
+
 ## Creating an app password
 
 `create_app_password` is a high-impact command. It requires

@@ -11,7 +11,6 @@ import * as authSchema from '@carlinacms/sveltekit/server/db/auth-schema.generat
 import { createSmtpMailDelivery } from '@carlinacms/sveltekit/server/mail';
 import {
   API_SCOPES,
-  DEFAULT_AGENT_SCOPES,
   SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { agentResourceAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';
@@ -130,7 +129,8 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']
         },
-        clientRegistrationDefaultScopes: DEFAULT_AGENT_SCOPES,
+        // A client that registers without a scope may ask for any of these, as the
+        // MCP challenge tells it to. The consent screen decides what it gets.
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
         scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS }
       })
