@@ -147,7 +147,8 @@ describe('Payments price adjustment port', () => {
     await expect(provider.advanceRefunds(applyRequest)).resolves.toEqual({
       ok: true,
       state: 'paid',
-      refundedMinor: 0
+      refundedMinor: 0,
+      failedMinor: 0
     });
     expect(select).not.toHaveBeenCalled();
   });
@@ -176,7 +177,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      failedMinor: 0
     });
 
     const executeRefund =
@@ -188,7 +190,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      failedMinor: 0
     });
     expect(executeRefund).toHaveBeenCalledExactlyOnceWith({
       refundId: 'refund-1',
@@ -207,7 +210,8 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'pending',
-      refundedMinor: 0
+      refundedMinor: 0,
+      failedMinor: 0
     });
 
     const paid = refundsFixture([row()], async () => {
@@ -217,7 +221,8 @@ describe('Payments price adjustment port', () => {
     await expect(paid.provider.advanceRefunds(refundRequest)).resolves.toEqual({
       ok: true,
       state: 'paid',
-      refundedMinor: 200
+      refundedMinor: 200,
+      failedMinor: 0
     });
 
     const failed = refundsFixture(
@@ -235,7 +240,35 @@ describe('Payments price adjustment port', () => {
     ).resolves.toEqual({
       ok: true,
       state: 'failed',
-      refundedMinor: 100
+      refundedMinor: 100,
+      failedMinor: 100
+    });
+  });
+
+  it('says which part has failed while the rest is still under way', async () => {
+    const attestedAt = new Date('2026-12-20T10:00:00.000Z');
+    const { provider } = refundsFixture(
+      [
+        row({
+          id: 'refund-1',
+          amountMinor: 150,
+          state: 'failed',
+          providerRefundReference: null,
+          updatedAt: attestedAt
+        }),
+        row({ id: 'refund-2', amountMinor: 50 })
+      ],
+      async ({ refundId }) => ({
+        ok: false,
+        code: refundId === 'refund-1' ? 'absent' : 'pending'
+      })
+    );
+    await expect(provider.advanceRefunds(refundRequest)).resolves.toEqual({
+      ok: true,
+      state: 'pending',
+      refundedMinor: 0,
+      failedMinor: 150,
+      attestedAbsentAt: attestedAt.toISOString()
     });
   });
 
@@ -259,7 +292,8 @@ describe('Payments price adjustment port', () => {
       {
         ok: true,
         state: 'paid',
-        refundedMinor: 200
+        refundedMinor: 200,
+        failedMinor: 0
       }
     );
   });

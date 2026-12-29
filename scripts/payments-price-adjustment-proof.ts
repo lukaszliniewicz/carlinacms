@@ -713,7 +713,7 @@ export async function verifyPaymentsPriceAdjustment(
   const overflowProvider = providerWith(makeRefundExecutor(() => overflowMode));
   assert.deepEqual(
     await overflowProvider.advanceRefunds(refundOverflowRequest),
-    { ok: true, state: 'paid', refundedMinor: 500 }
+    { ok: true, state: 'paid', refundedMinor: 500, failedMinor: 0 }
   );
   const overflowPaid = await obligationOf(refundOverflowId);
   assert.equal(overflowPaid.settledMinor, 700);
@@ -939,20 +939,23 @@ export async function verifyPaymentsPriceAdjustment(
   assert.deepEqual(await provider.advanceRefunds(pendingPaidRequest), {
     ok: true,
     state: 'pending',
-    refundedMinor: 0
+    refundedMinor: 0,
+    failedMinor: 0
   });
   let pendingMode: ExecutionMode = 'pending';
   const pendingProvider = providerWith(makeRefundExecutor(() => pendingMode));
   assert.deepEqual(await pendingProvider.advanceRefunds(pendingPaidRequest), {
     ok: true,
     state: 'pending',
-    refundedMinor: 0
+    refundedMinor: 0,
+    failedMinor: 0
   });
   pendingMode = 'no-provider';
   assert.deepEqual(await pendingProvider.advanceRefunds(pendingPaidRequest), {
     ok: true,
     state: 'pending',
-    refundedMinor: 0
+    refundedMinor: 0,
+    failedMinor: 0
   });
   pendingMode = 'unavailable';
   const pendingUnavailable: PaymentPriceAdjustmentRefundResult =
@@ -962,7 +965,8 @@ export async function verifyPaymentsPriceAdjustment(
   assert.deepEqual(await pendingProvider.advanceRefunds(pendingPaidRequest), {
     ok: true,
     state: 'paid',
-    refundedMinor: 200
+    refundedMinor: 200,
+    failedMinor: 0
   });
   const pendingPaidAfter = await obligationOf(pendingPaidId);
   assert.equal(pendingPaidAfter.settledMinor, 400);
@@ -989,7 +993,8 @@ export async function verifyPaymentsPriceAdjustment(
   assert.deepEqual(await failedProvider.advanceRefunds(failedRefundRequest), {
     ok: true,
     state: 'failed',
-    refundedMinor: 0
+    refundedMinor: 0,
+    failedMinor: failedRefundRequest.refundMinor
   });
   const failedRefundAfter = await obligationOf(failedRefundId);
   assert.equal(failedRefundAfter.settledMinor, 300);
@@ -1018,7 +1023,8 @@ export async function verifyPaymentsPriceAdjustment(
   assert.deepEqual(await endedProvider.advanceRefunds(endedRequest), {
     ok: true,
     state: 'paid',
-    refundedMinor: 100
+    refundedMinor: 100,
+    failedMinor: 0
   });
   const endedAfter = await obligationOf(endedId);
   assert.equal(endedAfter.settledMinor, 200);

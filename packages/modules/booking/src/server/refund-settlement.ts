@@ -246,8 +246,9 @@ export function createBookingRefundSettlementService(
               requestId,
               actorId: actor.userId
             });
-      if (!result.ok) {
-        if (result.code === 'already-settled') {
+      try {
+        if (result.ok) await carryOn(input, actor, action, result);
+        else if (result.code === 'already-settled') {
           // Whoever settled it may have been interrupted before the restart.
           const settled = await payments.checkRefund(target);
           if (settled.ok && settled.state !== 'absent')
@@ -255,10 +256,6 @@ export function createBookingRefundSettlementService(
               restart(tx, settled.refund.purpose, await bookingDatabaseNow(tx))
             );
         }
-        return refusal(result.code);
-      }
-      try {
-        await carryOn(input, actor, action, result);
       } catch {
         // The refund may have ended by now, so this is not a plain failure.
         return failure(
@@ -268,6 +265,7 @@ export function createBookingRefundSettlementService(
           'interrupted'
         );
       }
+      if (!result.ok) return refusal(result.code);
       const { amountMinor, currency } = result.refund;
       return {
         ok: true,

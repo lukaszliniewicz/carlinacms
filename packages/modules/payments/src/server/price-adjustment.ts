@@ -626,7 +626,8 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         return Object.freeze({
           ok: true as const,
           state: 'paid' as const,
-          refundedMinor: 0
+          refundedMinor: 0,
+          failedMinor: 0
         });
       try {
         const initial = await readOwnRefunds(request);
