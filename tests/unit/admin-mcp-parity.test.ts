@@ -624,6 +624,7 @@ const moduleAdminParity: Readonly<Record<string, readonly string[]>> = {
     'booking_reservation_read',
     'booking_quote_read',
     'booking_reservation_cancellation_read',
+    'booking_reservation_awaiting_list',
     'booking_reservation_price_read',
     'booking_communication_status_list'
   ],

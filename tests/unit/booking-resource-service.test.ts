@@ -781,7 +781,7 @@ describe('Booking resource foundation', () => {
       { id: 'core', version: '^1.0.0' },
       { id: 'crm', version: '^1.0.0' }
     ]);
-    expect(bookingCmsModule.operations).toHaveLength(46);
+    expect(bookingCmsModule.operations).toHaveLength(47);
     expect(
       bookingCmsModule.operations
         .filter((operation) =>
@@ -899,6 +899,7 @@ describe('Booking resource foundation', () => {
       'booking.reservation.cancellation.read',
       'booking.reservation.cancellation.preview',
       'booking.reservation.cancellation.request',
+      'booking.reservation.awaiting.list',
       'booking.reservation.price.read',
       'booking.reservation.price.preview',
       'booking.reservation.price.adjust',

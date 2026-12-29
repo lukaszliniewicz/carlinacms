@@ -6,6 +6,19 @@ export interface BookingPriceParty {
   readonly pets: number;
 }
 
+/** A booking: its reservation, or its intake while no payment has made one. */
+export type BookingPriceTarget =
+  | { readonly reservationId: string; readonly intakeId?: undefined }
+  | { readonly intakeId: string; readonly reservationId?: undefined };
+
+/** Which booking an answer is about. An intake keeps naming it later on. */
+interface BookingPriceSubject {
+  /** Null while the booking waits for its first payment. */
+  readonly reservationId: string | null;
+  /** Null for an old reservation that was taken without an intake. */
+  readonly intakeId: string | null;
+}
+
 export type BookingPriceAdjustmentChange =
   | { readonly kind: 'discount'; readonly amountMinor: number }
   /** A share of the present price, in hundredths of a per cent. */
@@ -45,6 +58,8 @@ export type BookingPriceBlock =
   | 'adjustment-pending'
   /** The reservation is cancelled or its cancellation has begun. */
   | 'cancelled'
+  /** The booking was not paid in time, so it never became a reservation. */
+  | 'expired'
   /** The guest's data is restricted or erased. */
   | 'privacy';
 
@@ -52,6 +67,8 @@ export type BookingPriceBlock =
 export type BookingPriceRefusal =
   | BookingPriceBlock
   | 'below-zero'
+  /** The guest has been asked for the first payment, so it cannot change. */
+  | 'first-payment'
   | 'party-not-priced'
   | 'no-change'
   /** The last payment was released, so nothing more can be collected on it. */
@@ -63,9 +80,9 @@ export type BookingPriceRefusal =
   | 'payments-refused';
 
 /** A reservation's present price and party, and how it got there. */
-export interface BookingReservationPrice extends BookingPriceParty {
-  readonly reservationId: string;
-  readonly reservationState: BookingReservationState;
+export interface BookingReservationPrice
+  extends BookingPriceSubject, BookingPriceParty {
+  readonly reservationState: BookingReservationState | 'awaiting-payment';
   readonly currency: string;
   /** The price of the accepted quote. */
   readonly quotedTotalMinor: number;
@@ -81,8 +98,8 @@ export interface BookingReservationPrice extends BookingPriceParty {
   readonly blockedBy?: BookingPriceBlock;
 }
 
-export interface BookingPriceAdjustmentPreview extends BookingPriceParty {
-  readonly reservationId: string;
+export interface BookingPriceAdjustmentPreview
+  extends BookingPriceSubject, BookingPriceParty {
   readonly currency: string;
   readonly previousTotalMinor: number;
   readonly deltaMinor: number;
@@ -93,4 +110,20 @@ export interface BookingPriceAdjustmentPreview extends BookingPriceParty {
     readonly outstandingMinor: number;
     readonly refundMinor: number;
   } | null;
+}
+
+/** A booking that becomes a reservation once its first payment arrives. */
+export interface BookingAwaitingPayment extends BookingPriceParty {
+  readonly intakeId: string;
+  readonly resourceLabel: string;
+  readonly timezone: string;
+  readonly arrival: string;
+  readonly departure: string;
+  readonly currency: string;
+  readonly totalMinor: number;
+  readonly paidMinor: number;
+  /** What must still arrive by `payBy` for the booking to be confirmed. */
+  readonly dueMinor: number;
+  readonly payBy: string;
+  readonly createdAt: string;
 }

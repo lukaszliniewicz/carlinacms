@@ -167,21 +167,27 @@ export const bookingCmsModule = {
       }
     ),
     operation(
+      'booking.reservation.awaiting.list',
+      'query',
+      'List bookings that wait for their first payment, the most urgent first.',
+      { action: 'admin.booking.reservation-awaiting-list' }
+    ),
+    operation(
       'booking.reservation.price.read',
       'query',
-      'Read the present price, party, payments and price adjustments of a reservation.',
+      'Read the present price, party, payments and price adjustments of a booking.',
       { action: 'admin.booking.reservation-price-read' }
     ),
     operation(
       'booking.reservation.price.preview',
       'query',
-      'Preview a discount, a charge or a changed party on a reservation, with its effect on the balance and refunds.',
+      'Preview a discount, a charge or a changed party on a booking, with its effect on the balance and refunds.',
       { action: 'admin.booking.reservation-price-preview' }
     ),
     operation(
       'booking.reservation.price.adjust',
       'command',
-      'Change the price or party of a reservation after booking; money due back is refunded.',
+      'Change the price or party of a booking after it was made; money due back is refunded.',
       {
         action: 'admin.booking.reservation-price-adjust',
         attested: true,

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateBookingPricing } from '@carlinacms/module-booking/pricing';
 import {
+  bookingPricePlanTouchesFirstPayment,
   calculateBookingPriceChange,
   normalizeBookingPriceAdjustment,
+  normalizeBookingPriceTarget,
   planBookingPriceChange,
   type BookingPriceItem
 } from '../../packages/modules/booking/src/server/price-adjustment-model';
@@ -146,6 +148,7 @@ describe('where a price change lands', () => {
     position: 0,
     amountMinor: 20_000,
     settledAmountMinor: 20_000,
+    requiredToConfirm: true,
     state: 'settled'
   };
   const balance: BookingPriceItem = {
@@ -153,6 +156,7 @@ describe('where a price change lands', () => {
     position: 1,
     amountMinor: 70_000,
     settledAmountMinor: 0,
+    requiredToConfirm: false,
     state: 'bound'
   };
   const plan = (
@@ -215,6 +219,22 @@ describe('where a price change lands', () => {
     expect(plan(5_000, { state: 'bound-expired' })).toBeNull();
   });
 
+  it('leaves the first payment alone until it has arrived', () => {
+    const first = { ...deposit, settledAmountMinor: 0, state: 'bound' };
+    const touches = (delta: number, items: BookingPriceItem[]) =>
+      bookingPricePlanTouchesFirstPayment(
+        planBookingPriceChange(delta, items)!,
+        items
+      );
+    expect(touches(-70_000, [first, balance])).toBe(false);
+    expect(touches(5_000, [first, balance])).toBe(false);
+    expect(touches(-70_001, [first, balance])).toBe(true);
+    // Everything is due at once.
+    expect(touches(-1, [first])).toBe(true);
+    expect(touches(1, [first])).toBe(true);
+    expect(touches(0, [first])).toBe(false);
+  });
+
   it('plans nothing without payments or without a price effect', () => {
     for (const result of [plan(-10_000, {}, []), plan(0)])
       expect(result).toEqual({
@@ -255,6 +275,26 @@ describe('price adjustment input', () => {
       { ...input, change: { kind: 'guests', adults: 0, children: 2, pets: 0 } }
     ])
       expect(normalizeBookingPriceAdjustment(change)).toBeNull();
+  });
+
+  it('takes exactly one name for a booking', () => {
+    const { reservationId, ...rest } = input;
+    const intakeId = '00000000-0000-4000-8000-000000000003';
+    expect(normalizeBookingPriceTarget({ intakeId })).toEqual({ intakeId });
+    expect(
+      normalizeBookingPriceAdjustment({ ...rest, intakeId })
+    ).toMatchObject({ intakeId, requestId: input.requestId });
+    for (const target of [
+      {},
+      { intakeId: 'intake-1' },
+      { intakeId, reservationId },
+      { intakeId, limit: 1 }
+    ]) {
+      expect(normalizeBookingPriceTarget(target)).toBeNull();
+      expect(
+        normalizeBookingPriceAdjustment({ ...rest, ...target })
+      ).toBeNull();
+    }
   });
 
   it('reads amounts the way staff type them', () => {

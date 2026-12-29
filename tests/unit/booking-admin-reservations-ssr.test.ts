@@ -234,6 +234,7 @@ describe('changing the price after booking SSR', () => {
   };
   const currentPrice: BookingReservationPrice = {
     reservationId: id,
+    intakeId: null,
     reservationState: 'confirmed',
     currency: 'PLN',
     quotedTotalMinor: 50_000,
@@ -310,6 +311,7 @@ describe('changing the price after booking SSR', () => {
       requestId: '00000000-0000-4000-8000-000000000004',
       result: {
         reservationId: id,
+        intakeId: null,
         currency: 'PLN',
         previousTotalMinor: 43_000,
         deltaMinor: 4_000,
@@ -348,7 +350,7 @@ describe('changing the price after booking SSR', () => {
       {},
       {
         priceDraft: {
-          reservationId: id,
+          bookingId: id,
           kind: 'charge',
           values: { amount: '12,345', reason: 'Extra bed' },
           error: 'invalid'
@@ -359,6 +361,63 @@ describe('changing the price after booking SSR', () => {
     expect(body.match(/value="12,345"/gu)).toHaveLength(1);
     expect(body.match(/value="Extra bed"/gu)).toHaveLength(1);
     expect(body.match(/<details[^>]* open/gu)).toHaveLength(1);
+  });
+
+  it('shows a booking that waits for its first payment', () => {
+    const intakeId = '00000000-0000-4000-8000-000000000005';
+    const awaiting = {
+      intakeId,
+      resourceLabel: 'Garden <i>suite</i>',
+      timezone: 'Europe/Warsaw',
+      arrival: '2026-11-01',
+      departure: '2026-11-03',
+      adults: 2,
+      children: 1,
+      pets: 0,
+      currency: 'PLN',
+      totalMinor: 50_000,
+      paidMinor: 0,
+      dueMinor: 20_000,
+      payBy: '2026-10-05T10:00:00.000Z',
+      createdAt: '2026-10-01T10:00:00.000Z'
+    };
+    const body = html(
+      {
+        selected: undefined,
+        price: undefined,
+        awaiting: [awaiting],
+        selectedAwaiting: awaiting,
+        currentPrice: {
+          ...currentPrice,
+          reservationId: null,
+          intakeId,
+          reservationState: 'awaiting-payment',
+          adjustments: []
+        }
+      },
+      {
+        priceDraft: {
+          bookingId: intakeId,
+          kind: 'discount',
+          values: { amount: '400' },
+          error: 'first-payment'
+        }
+      }
+    );
+    expect(body).toContain(`?intakeId=${intakeId}#reservation-detail`);
+    expect(body).toContain('Garden &lt;i>suite&lt;/i>');
+    expect(body).toMatch(/First payment<\/dt>\s*<dd[^>]*>PLN\s200\.00/u);
+    expect(body).toMatch(/Payment due by[\s\S]*?12:00/u);
+    expect(body).toContain('This would change the first payment');
+    expect(body).toContain(`name="intakeId" value="${intakeId}"`);
+    expect(body).toContain(`?/previewPrice&amp;intakeId=${intakeId}`);
+    expect(body).not.toContain('name="requestId"');
+    expect(html({ awaiting: null })).toContain(
+      'Bookings waiting for payment are temporarily unavailable.'
+    );
+    expect(html({ awaiting: [] })).not.toContain(
+      'Waiting for the first payment'
+    );
   });
 
   it('offers no change while one is under way, or when the price is unknown', () => {

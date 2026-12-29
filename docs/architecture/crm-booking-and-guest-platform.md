@@ -719,7 +719,7 @@ Deposit modes are `none`, fixed minor-unit amount, or percentage with an
 explicit rounding rule. The schedule may include deposit, balance, add-on,
 adjustment, and refund obligations. An optional full-payment discount is
 calculated by the pricing engine before provider checkout. Staff can
-[change the price of a confirmed reservation](booking-price-adjustments.md)
+[change the price of a booking](booking-price-adjustments.md)
 later, whether or not it was paid.
 
 Phase 6 starts with a provider-neutral Payments module and a separate optional

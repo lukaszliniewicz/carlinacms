@@ -1,7 +1,9 @@
-import { and, asc, eq, gt, or } from 'drizzle-orm';
+import { and, asc, eq, gt, or, type SQL } from 'drizzle-orm';
+import type { BookingPriceTarget } from '../../price-adjustment-types';
 import type { BookingDatabase } from '../database';
 import {
   bookingCancellationRequests,
+  bookingPaymentHolds,
   bookingPaymentScheduleItems,
   bookingPaymentSchedules,
   bookingQuotes,
@@ -25,13 +27,17 @@ type ScheduleRow = typeof bookingPaymentSchedules.$inferSelect;
 type ItemRow = typeof bookingPaymentScheduleItems.$inferSelect;
 
 export interface BookingPriceEvidence {
-  readonly reservation: typeof bookingReservations.$inferSelect;
+  /** Null while the booking waits for its first payment. */
+  readonly reservation: typeof bookingReservations.$inferSelect | null;
+  /** Null for an old reservation that was taken without an intake. */
+  readonly intakeId: string | null;
   readonly quote: BookingQuoteDetail;
   /** Null for a reservation taken without payments through the site. */
   readonly schedule: ScheduleRow | null;
   readonly items: readonly ItemRow[];
   readonly adjustments: readonly BookingPriceAdjustmentRow[];
-  readonly cancelling: boolean;
+  /** Set once nothing more can be agreed or collected on the booking. */
+  readonly ended: 'cancelled' | 'expired' | null;
   readonly privacyActive: boolean;
   readonly now: Date;
 }
@@ -92,32 +98,156 @@ export async function unfinishedBookingPriceIncrease(
   return rows.length > 0;
 }
 
-export function lockedBookingPriceAdjustments(
-  tx: BookingPriceTransaction,
-  reservationId: string
-): Promise<BookingPriceAdjustmentRow[]> {
+function lockedAdjustments(tx: BookingPriceTransaction, booking: SQL) {
   return tx
     .select()
     .from(bookingReservationAdjustments)
-    .where(eq(bookingReservationAdjustments.reservationId, reservationId))
+    .where(booking)
     .orderBy(asc(bookingReservationAdjustments.sequence))
     .for('update');
 }
 
+export function lockedBookingPriceAdjustments(
+  tx: BookingPriceTransaction,
+  reservationId: string
+): Promise<BookingPriceAdjustmentRow[]> {
+  return lockedAdjustments(
+    tx,
+    eq(bookingReservationAdjustments.reservationId, reservationId)
+  );
+}
+
 /**
- * Read and lock everything a reservation's price rests on, in the shared
- * order: resource, reservation, intake, quote, schedule, items. Null when the
- * reservation does not exist; throws when the stored evidence disagrees.
+ * The first payment has made a reservation of the booking: its price changes
+ * go with it. Returns the last one in force, which holds the price and party.
+ */
+export async function adoptBookingPriceAdjustments(
+  tx: BookingPriceTransaction,
+  intakeId: string,
+  reservationId: string
+): Promise<BookingPriceAdjustmentRow | undefined> {
+  const rows = await lockedAdjustments(
+    tx,
+    eq(bookingReservationAdjustments.intakeId, intakeId)
+  );
+  if (rows.length === 0) return undefined;
+  await tx
+    .update(bookingReservationAdjustments)
+    .set({ reservationId })
+    .where(eq(bookingReservationAdjustments.intakeId, intakeId));
+  return rows.filter((row) => row.state === 'applied').at(-1);
+}
+
+async function lockedQuote(
+  tx: BookingPriceTransaction,
+  booking: Parameters<typeof verifiedReservationQuote>[0]
+) {
+  const [row] = await tx
+    .select()
+    .from(bookingQuotes)
+    .where(eq(bookingQuotes.id, booking.quoteId))
+    .limit(1)
+    .for('update');
+  if (!row) throw new Error('booking price evidence has no quote');
+  const now = await bookingDatabaseNow(tx);
+  return { quote: verifiedReservationQuote(booking, row, now), now };
+}
+
+async function lockedSchedule(
+  tx: BookingPriceTransaction,
+  paymentHoldId: string,
+  quote: BookingQuoteDetail
+) {
+  const [schedule] = await tx
+    .select()
+    .from(bookingPaymentSchedules)
+    .where(eq(bookingPaymentSchedules.paymentHoldId, paymentHoldId))
+    .limit(1)
+    .for('update');
+  if (
+    !schedule ||
+    schedule.quoteId !== quote.id ||
+    schedule.quoteSnapshotHash !== quote.snapshotHash ||
+    schedule.currency !== quote.resourceCurrency
+  )
+    throw new Error('booking price evidence has no matching schedule');
+  const items = await tx
+    .select()
+    .from(bookingPaymentScheduleItems)
+    .where(eq(bookingPaymentScheduleItems.scheduleId, schedule.id))
+    .orderBy(asc(bookingPaymentScheduleItems.position))
+    .for('update');
+  if (
+    !rehydratePaymentScheduleEvidence(schedule, items) ||
+    // Only a booking that ran out of time can lack an obligation.
+    (schedule.state !== 'expired' && items.some((item) => !item.obligationId))
+  )
+    throw new Error('booking price evidence has a drifted schedule');
+  return { schedule, items };
+}
+
+/** A booking whose first payment is due; null if the intake is not one. */
+async function awaitingPriceEvidence(
+  tx: BookingPriceTransaction,
+  intakeId: string
+): Promise<BookingPriceEvidence | null> {
+  const [intake] = await tx
+    .select()
+    .from(bookingReservationIntakes)
+    .where(eq(bookingReservationIntakes.id, intakeId))
+    .limit(1)
+    .for('update');
+  if (!intake?.paymentHoldId || intake.state !== 'prepared') return null;
+  const [hold] = await tx
+    .select()
+    .from(bookingPaymentHolds)
+    .where(eq(bookingPaymentHolds.id, intake.paymentHoldId))
+    .limit(1)
+    .for('update');
+  if (!hold) throw new Error('booking price evidence has no payment hold');
+  const { now, quote } = await lockedQuote(tx, intake);
+  const { items, schedule } = await lockedSchedule(tx, hold.id, quote);
+  const expired = hold.state !== 'active' || hold.expiresAt <= now;
+  if (!expired && schedule.state !== 'collectable')
+    throw new Error('booking price evidence is still being prepared');
+  return {
+    reservation: null,
+    intakeId,
+    quote,
+    schedule,
+    items,
+    adjustments: await lockedAdjustments(
+      tx,
+      eq(bookingReservationAdjustments.intakeId, intakeId)
+    ),
+    ended: expired ? 'expired' : null,
+    privacyActive: intake.privacyState === 'active',
+    now
+  };
+}
+
+/**
+ * Read and lock everything a booking's price rests on, in the shared order:
+ * resource, reservation, intake, hold, quote, schedule, items. An intake leads
+ * to its reservation once there is one. Null when there is no such booking;
+ * throws when the stored evidence disagrees.
  */
 export async function lockedBookingPriceEvidence(
   tx: BookingPriceTransaction,
-  reservationId: string
+  target: BookingPriceTarget
 ): Promise<BookingPriceEvidence | null> {
-  const [hint] = await tx
-    .select({ resourceId: bookingReservations.resourceId })
-    .from(bookingReservations)
-    .where(eq(bookingReservations.id, reservationId))
-    .limit(1);
+  const [hint] =
+    target.intakeId === undefined
+      ? await tx
+          .select({ resourceId: bookingReservations.resourceId })
+          .from(bookingReservations)
+          .where(eq(bookingReservations.id, target.reservationId))
+          .limit(1)
+      : await tx
+          .select({ resourceId: bookingReservationIntakes.resourceId })
+          .from(bookingReservationIntakes)
+          .where(eq(bookingReservationIntakes.id, target.intakeId))
+          .limit(1);
   if (!hint) return null;
   await tx
     .select({ id: bookingResources.id })
@@ -128,10 +258,17 @@ export async function lockedBookingPriceEvidence(
   const [reservation] = await tx
     .select()
     .from(bookingReservations)
-    .where(eq(bookingReservations.id, reservationId))
+    .where(
+      target.intakeId === undefined
+        ? eq(bookingReservations.id, target.reservationId)
+        : eq(bookingReservations.intakeId, target.intakeId)
+    )
     .limit(1)
     .for('update');
-  if (!reservation) return null;
+  if (!reservation)
+    return target.intakeId === undefined
+      ? null
+      : awaitingPriceEvidence(tx, target.intakeId);
   reservationSummary(reservation);
   const [intake] = reservation.intakeId
     ? await tx
@@ -141,63 +278,29 @@ export async function lockedBookingPriceEvidence(
         .limit(1)
         .for('update')
     : [];
-  const [quoteRow] = await tx
-    .select()
-    .from(bookingQuotes)
-    .where(eq(bookingQuotes.id, reservation.quoteId))
-    .limit(1)
-    .for('update');
-  if (!quoteRow) throw new Error('booking price evidence has no quote');
-  const now = await bookingDatabaseNow(tx);
-  const quote = verifiedReservationQuote(reservation, quoteRow, now);
-
-  let schedule: ScheduleRow | null = null;
-  let items: ItemRow[] = [];
-  if (reservation.paymentHoldId) {
-    const [row] = await tx
-      .select()
-      .from(bookingPaymentSchedules)
-      .where(
-        eq(bookingPaymentSchedules.paymentHoldId, reservation.paymentHoldId)
-      )
-      .limit(1)
-      .for('update');
-    if (
-      !row ||
-      row.state !== 'confirmed' ||
-      row.quoteId !== reservation.quoteId ||
-      row.quoteSnapshotHash !== reservation.quoteSnapshotHash ||
-      row.currency !== quote.resourceCurrency
-    )
-      throw new Error('booking price evidence has no confirmed schedule');
-    schedule = row;
-    items = await tx
-      .select()
-      .from(bookingPaymentScheduleItems)
-      .where(eq(bookingPaymentScheduleItems.scheduleId, row.id))
-      .orderBy(asc(bookingPaymentScheduleItems.position))
-      .for('update');
-    if (
-      !rehydratePaymentScheduleEvidence(row, items) ||
-      items.some((item) => !item.obligationId)
-    )
-      throw new Error('booking price evidence has a drifted schedule');
-  }
-  const adjustments = await lockedBookingPriceAdjustments(tx, reservationId);
+  const { now, quote } = await lockedQuote(tx, reservation);
+  const payments = reservation.paymentHoldId
+    ? await lockedSchedule(tx, reservation.paymentHoldId, quote)
+    : null;
+  if (payments && payments.schedule.state !== 'confirmed')
+    throw new Error('booking price evidence has no confirmed schedule');
+  const adjustments = await lockedBookingPriceAdjustments(tx, reservation.id);
   const [cancellation] = await tx
     .select({ id: bookingCancellationRequests.id })
     .from(bookingCancellationRequests)
-    .where(eq(bookingCancellationRequests.reservationId, reservationId))
+    .where(eq(bookingCancellationRequests.reservationId, reservation.id))
     .limit(1)
     // A plain read would miss a request committed while this waited for locks.
     .for('update');
   return {
     reservation,
+    intakeId: reservation.intakeId,
     quote,
-    schedule,
-    items,
+    schedule: payments?.schedule ?? null,
+    items: payments?.items ?? [],
     adjustments,
-    cancelling: reservation.state === 'cancelled' || cancellation !== undefined,
+    ended:
+      reservation.state === 'cancelled' || cancellation ? 'cancelled' : null,
     privacyActive: !intake || intake.privacyState === 'active',
     now
   };

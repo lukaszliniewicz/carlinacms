@@ -19,15 +19,25 @@
     form?: BookingAdminReservationActionData | null;
   } = $props();
   const price = $derived(data.currentPrice);
-  const preview = $derived(
-    form?.pricePreview?.result.reservationId === price?.reservationId
-      ? form?.pricePreview
-      : undefined
+  /** The booking keeps its intake when a payment makes a reservation of it. */
+  const named = (id: string | null | undefined) =>
+    Boolean(id) && (id === price?.reservationId || id === price?.intakeId);
+  const target = $derived(
+    price?.reservationId
+      ? { name: 'reservationId', value: price.reservationId }
+      : { name: 'intakeId', value: price?.intakeId ?? '' }
   );
+  const query = $derived(
+    `${target.name}=${encodeURIComponent(target.value)}#price-changes`
+  );
+  const preview = $derived.by(() => {
+    const result = form?.pricePreview?.result;
+    return named(result?.reservationId ?? result?.intakeId)
+      ? form?.pricePreview
+      : undefined;
+  });
   const draft = $derived(
-    form?.priceDraft?.reservationId === price?.reservationId
-      ? form?.priceDraft
-      : undefined
+    named(form?.priceDraft?.bookingId) ? form?.priceDraft : undefined
   );
   const t = useInterfaceText(reservationsAdminText);
   const format = useInterfaceFormat();
@@ -42,6 +52,8 @@
     unavailable: 'errorActionUnavailable',
     'adjustment-pending': 'pricePending',
     cancelled: 'priceErrorCancelled',
+    expired: 'priceErrorExpired',
+    'first-payment': 'priceErrorFirstPayment',
     privacy: 'priceErrorPrivacy',
     'below-zero': 'priceErrorBelowZero',
     'party-not-priced': 'priceErrorParty',
@@ -90,13 +102,12 @@
       ? t('priceRefundFailed', { amount })
       : t('priceRefundPending', { amount });
   }
-  const action = (name: string) =>
-    `?/${name}&reservationId=${encodeURIComponent(price?.reservationId ?? '')}#price-changes`;
+  const action = (name: string) => `?/${name}&${query}`;
 </script>
 
 {#snippet hidden(kind: string)}
   <input type="hidden" name="kind" value={kind} />
-  <input type="hidden" name="reservationId" value={price?.reservationId} />
+  <input type="hidden" name={target.name} value={target.value} />
   <input type="hidden" name="currency" value={price?.currency} />
 {/snippet}
 
@@ -136,7 +147,8 @@
                 {format.date(entry.createdAt, {
                   dateStyle: 'medium',
                   timeStyle: 'short',
-                  timeZone: data.price?.timezone ?? 'UTC'
+                  timeZone:
+                    (data.price ?? data.selectedAwaiting)?.timezone ?? 'UTC'
                 })}
               </time>
             </p>
@@ -206,11 +218,7 @@
         <p>{preview.reason}</p>
         <p class="muted">{t('priceGuestNotTold')}</p>
         <form method="POST" action={action('adjustPrice')}>
-          <input
-            type="hidden"
-            name="reservationId"
-            value={result.reservationId}
-          />
+          <input type="hidden" name={target.name} value={target.value} />
           <input
             type="hidden"
             name="change"
@@ -238,11 +246,7 @@
             <span>{t('priceAttest')}</span>
           </label>
           <button type="submit" class="primary">{t('priceApply')}</button>
-          <a
-            href={cmsPath(
-              `/admin/booking/reservations?reservationId=${encodeURIComponent(result.reservationId)}#price-changes`
-            )}
-          >
+          <a href={cmsPath(`/admin/booking/reservations?${query}`)}>
             {t('priceDiscard')}
           </a>
         </form>

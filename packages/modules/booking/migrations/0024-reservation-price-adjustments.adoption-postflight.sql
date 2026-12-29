@@ -1877,7 +1877,7 @@ SELECT IF(
     '(adjusted_minorbetween-9007199254740991and9007199254740991)'
   )) = 1
   AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND UPPER(engine) = 'INNODB') = 1
-  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 27
+  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 28
   AND (SELECT GROUP_CONCAT(CONCAT(
     c.column_name, '=', c.ordinal_position, ':',
     CASE
@@ -1903,20 +1903,22 @@ SELECT IF(
   ) ORDER BY c.ordinal_position SEPARATOR '|')
   FROM information_schema.columns AS c
   WHERE c.table_schema = DATABASE()
-    AND c.table_name = 'booking_reservation_adjustments') = 'id=1:varchar(36):NO:<NULL>:<DEFAULT>|reservation_id=2:varchar(36):NO:<NULL>:<DEFAULT>|sequence=3:int unsigned:NO:<NULL>:<DEFAULT>|kind=4:varchar(16):NO:<NULL>:ascii:ascii_bin|basis_points=5:int unsigned:YES:<NULL>:<DEFAULT>|delta_minor=6:bigint:NO:<NULL>:<DEFAULT>|total_minor=7:bigint unsigned:NO:<NULL>:<DEFAULT>|currency=8:varchar(3):NO:<NULL>:ascii:ascii_bin|adults=9:int unsigned:NO:<NULL>:<DEFAULT>|children=10:int unsigned:NO:<NULL>:<DEFAULT>|pets=11:int unsigned:NO:<NULL>:<DEFAULT>|reason=12:varchar(500):YES:<NULL>:<DEFAULT>|state=13:varchar(16):NO:<NULL>:ascii:ascii_bin|rejection_code=14:varchar(32):YES:<NULL>:ascii:ascii_bin|schedule_item_id=15:varchar(36):YES:<NULL>:<DEFAULT>|item_delta_minor=16:bigint:NO:<NULL>:<DEFAULT>|item_released=17:tinyint(1):NO:<NULL>:<DEFAULT>|refund_minor=18:bigint unsigned:NO:<NULL>:<DEFAULT>|refund_state=19:varchar(16):NO:<NULL>:ascii:ascii_bin|refunded_minor=20:bigint unsigned:NO:0:<DEFAULT>|request_id=21:varchar(128):NO:<NULL>:ascii:ascii_bin|request_hash=22:char(64):NO:<NULL>:ascii:ascii_bin|actor_reference=23:varchar(120):NO:<NULL>:ascii:ascii_bin|correlation_id=24:varchar(120):NO:<NULL>:ascii:ascii_bin|created_at=25:datetime(6):NO:<NULL>:<DEFAULT>|applied_at=26:datetime(6):YES:<NULL>:<DEFAULT>|updated_at=27:datetime(6):NO:<NULL>:<DEFAULT>'
-  AND (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 4
-  AND (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 5
+    AND c.table_name = 'booking_reservation_adjustments') = 'id=1:varchar(36):NO:<NULL>:<DEFAULT>|reservation_id=2:varchar(36):YES:<NULL>:<DEFAULT>|intake_id=3:varchar(36):YES:<NULL>:<DEFAULT>|sequence=4:int unsigned:NO:<NULL>:<DEFAULT>|kind=5:varchar(16):NO:<NULL>:ascii:ascii_bin|basis_points=6:int unsigned:YES:<NULL>:<DEFAULT>|delta_minor=7:bigint:NO:<NULL>:<DEFAULT>|total_minor=8:bigint unsigned:NO:<NULL>:<DEFAULT>|currency=9:varchar(3):NO:<NULL>:ascii:ascii_bin|adults=10:int unsigned:NO:<NULL>:<DEFAULT>|children=11:int unsigned:NO:<NULL>:<DEFAULT>|pets=12:int unsigned:NO:<NULL>:<DEFAULT>|reason=13:varchar(500):YES:<NULL>:<DEFAULT>|state=14:varchar(16):NO:<NULL>:ascii:ascii_bin|rejection_code=15:varchar(32):YES:<NULL>:ascii:ascii_bin|schedule_item_id=16:varchar(36):YES:<NULL>:<DEFAULT>|item_delta_minor=17:bigint:NO:<NULL>:<DEFAULT>|item_released=18:tinyint(1):NO:<NULL>:<DEFAULT>|refund_minor=19:bigint unsigned:NO:<NULL>:<DEFAULT>|refund_state=20:varchar(16):NO:<NULL>:ascii:ascii_bin|refunded_minor=21:bigint unsigned:NO:0:<DEFAULT>|request_id=22:varchar(128):NO:<NULL>:ascii:ascii_bin|request_hash=23:char(64):NO:<NULL>:ascii:ascii_bin|actor_reference=24:varchar(120):NO:<NULL>:ascii:ascii_bin|correlation_id=25:varchar(120):NO:<NULL>:ascii:ascii_bin|created_at=26:datetime(6):NO:<NULL>:<DEFAULT>|applied_at=27:datetime(6):YES:<NULL>:<DEFAULT>|updated_at=28:datetime(6):NO:<NULL>:<DEFAULT>'
+  AND (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 5
+  AND (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 7
   AND (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND (index_name, non_unique, seq_in_index, column_name) IN (
     ('PRIMARY', 0, 1, 'id'),
     ('booking_reservation_adjustments_sequence_unique', 0, 1, 'reservation_id'),
     ('booking_reservation_adjustments_sequence_unique', 0, 2, 'sequence'),
+    ('booking_reservation_adjustments_intake_sequence_unique', 0, 1, 'intake_id'),
+    ('booking_reservation_adjustments_intake_sequence_unique', 0, 2, 'sequence'),
     ('booking_reservation_adjustments_request_unique', 0, 1, 'request_id'),
     ('booking_reservation_adjustments_item_fk', 1, 1, 'schedule_item_id')
-  )) = 5
+  )) = 7
   AND (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND (sub_part IS NOT NULL OR LOWER(index_type) <> 'btree')) = 0
-  AND (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 2
-  AND (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND delete_rule = 'RESTRICT' AND update_rule = 'RESTRICT') = 2
-  AND (SELECT COUNT(*) FROM information_schema.key_column_usage WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND referenced_table_name IS NOT NULL) = 2
+  AND (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments') = 3
+  AND (SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND delete_rule = 'RESTRICT' AND update_rule = 'RESTRICT') = 3
+  AND (SELECT COUNT(*) FROM information_schema.key_column_usage WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND referenced_table_name IS NOT NULL) = 3
   AND (SELECT GROUP_CONCAT(CONCAT(
     rc.constraint_name, ':', kcu.ordinal_position, ':', kcu.column_name, '>',
     kcu.referenced_table_name, '.', kcu.referenced_column_name, ':', rc.delete_rule, ':', rc.update_rule
@@ -1929,10 +1931,12 @@ SELECT IF(
    AND kcu.referenced_table_schema = DATABASE()
   WHERE rc.constraint_schema = DATABASE()
     AND rc.table_name = 'booking_reservation_adjustments'
-    AND kcu.referenced_table_name IS NOT NULL) = 'booking_reservation_adjustments_item_fk:1:schedule_item_id>booking_payment_schedule_items.id:RESTRICT:RESTRICT|booking_reservation_adjustments_reservation_fk:1:reservation_id>booking_reservations.id:RESTRICT:RESTRICT'
-  AND (SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND constraint_type = 'CHECK') = 6
-  AND @booking_0024_adjustment_enforced = 6
+    AND kcu.referenced_table_name IS NOT NULL) = 'booking_reservation_adjustments_intake_fk:1:intake_id>booking_reservation_intakes.id:RESTRICT:RESTRICT|booking_reservation_adjustments_item_fk:1:schedule_item_id>booking_payment_schedule_items.id:RESTRICT:RESTRICT|booking_reservation_adjustments_reservation_fk:1:reservation_id>booking_reservations.id:RESTRICT:RESTRICT'
+  AND (SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema = DATABASE() AND table_name = 'booking_reservation_adjustments' AND constraint_type = 'CHECK') = 7
+  AND @booking_0024_adjustment_enforced = 7
   AND (SELECT COUNT(*) FROM information_schema.check_constraints AS cc JOIN information_schema.table_constraints AS tc ON tc.constraint_schema = cc.constraint_schema AND tc.constraint_name = cc.constraint_name AND tc.constraint_type = 'CHECK' WHERE cc.constraint_schema = DATABASE() AND tc.table_name = 'booking_reservation_adjustments' AND (cc.constraint_name, LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(cc.check_clause, CHAR(96), ''), CHAR(92), ''), '_utf8mb4', ''), '_latin1', ''), '_ascii', ''), ' ', ''), CHAR(10), ''), CHAR(13), ''), CHAR(9), ''))) IN (
+    ('booking_reservation_adjustments_booking_ck', 'reservation_idisnotnullorintake_idisnotnull'),
+    ('booking_reservation_adjustments_booking_ck', '((reservation_idisnotnull)or(intake_idisnotnull))'),
     ('booking_reservation_adjustments_kind_ck', 'kindin(''discount'',''charge'',''guests'')'),
     ('booking_reservation_adjustments_kind_ck', '(kindin(''discount'',''charge'',''guests''))'),
     ('booking_reservation_adjustments_state_ck', 'state=''pending''andapplied_atisnullandrejection_codeisnullorstate=''applied''andapplied_atisnotnullandrejection_codeisnullorstate=''rejected''andapplied_atisnullandrejection_codeisnotnull'),
@@ -1946,7 +1950,7 @@ SELECT IF(
     ('booking_reservation_adjustments_hash_ck', 'regexp_like(request_hash,''^[0-9a-f]{64}$'')'),
     ('booking_reservation_adjustments_sequence_ck', 'sequence>=1'),
     ('booking_reservation_adjustments_sequence_ck', '(sequence>=1)')
-  )) = 6,
+  )) = 7,
   0, 1);
 SELECT IF(violation = 0, 1, 0) AS ok, 'booking-0024-postflight' AS message FROM booking_0024_guard;
 DROP TEMPORARY TABLE booking_0024_guard;

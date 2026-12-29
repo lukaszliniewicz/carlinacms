@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { evaluateBookingPricing } from '../pricing/evaluate';
 import type {
   BookingPriceAdjustmentChange,
-  BookingPriceParty
+  BookingPriceParty,
+  BookingPriceTarget
 } from '../price-adjustment-types';
 import type { BookingQuoteSnapshotAny } from './quote-snapshot';
 
@@ -16,21 +17,20 @@ const TOKEN = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 // Line breaks and tabs are fine in a note; other control characters are not.
 const CONTROL = /[^\P{Cc}\t\n]/u;
 
-export interface BookingPriceAdjustmentPreviewInput {
-  readonly reservationId: string;
+export type BookingPriceAdjustmentPreviewInput = BookingPriceTarget & {
   readonly change: BookingPriceAdjustmentChange;
-}
+};
 
-export interface BookingPriceAdjustmentInput extends BookingPriceAdjustmentPreviewInput {
+export type BookingPriceAdjustmentInput = BookingPriceAdjustmentPreviewInput & {
   readonly reason: string;
   /** The new whole price the operator saw in the preview. */
   readonly reviewedTotalMinor: number;
   /** The money to return that the operator saw in the preview. */
   readonly reviewedRefundMinor: number;
   readonly requestId: string;
-}
+};
 
-export function bookingPriceReservationId(value: unknown): value is string {
+export function bookingPriceId(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
 }
 
@@ -105,15 +105,33 @@ function change(value: unknown): BookingPriceAdjustmentChange | null {
   return null;
 }
 
+const TARGET = ['reservationId', 'intakeId'] as const;
+
+/** Exactly one of the two ways to name a booking. */
+function target(value: Record<string, unknown>): BookingPriceTarget | null {
+  const { intakeId, reservationId } = value;
+  if (intakeId === undefined)
+    return bookingPriceId(reservationId) ? { reservationId } : null;
+  return reservationId === undefined && bookingPriceId(intakeId)
+    ? { intakeId }
+    : null;
+}
+
+export function normalizeBookingPriceTarget(
+  value: unknown
+): BookingPriceTarget | null {
+  const input = record(value);
+  return input && only(input, [], TARGET) ? target(input) : null;
+}
+
 export function normalizeBookingPricePreview(
   value: unknown
 ): BookingPriceAdjustmentPreviewInput | null {
   const input = record(value);
-  if (!input || !only(input, ['reservationId', 'change'])) return null;
+  if (!input || !only(input, ['change'], TARGET)) return null;
+  const booking = target(input);
   const parsed = change(input.change);
-  return parsed && bookingPriceReservationId(input.reservationId)
-    ? { reservationId: input.reservationId, change: parsed }
-    : null;
+  return booking && parsed ? { ...booking, change: parsed } : null;
 }
 
 export function normalizeBookingPriceAdjustment(
@@ -122,21 +140,25 @@ export function normalizeBookingPriceAdjustment(
   const input = record(value);
   if (
     !input ||
-    !only(input, [
-      'reservationId',
-      'change',
-      'reason',
-      'reviewedTotalMinor',
-      'reviewedRefundMinor',
-      'requestId'
-    ])
+    !only(
+      input,
+      [
+        'change',
+        'reason',
+        'reviewedTotalMinor',
+        'reviewedRefundMinor',
+        'requestId'
+      ],
+      TARGET
+    )
   )
     return null;
+  const booking = target(input);
   const parsed = change(input.change);
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
   if (
+    !booking ||
     !parsed ||
-    !bookingPriceReservationId(input.reservationId) ||
     reason.length === 0 ||
     reason.length > MAX_REASON ||
     CONTROL.test(reason) ||
@@ -148,7 +170,7 @@ export function normalizeBookingPriceAdjustment(
   )
     return null;
   return {
-    reservationId: input.reservationId,
+    ...booking,
     change: parsed,
     reason,
     reviewedTotalMinor: input.reviewedTotalMinor,
@@ -257,6 +279,7 @@ export interface BookingPriceItem {
   readonly position: number;
   readonly amountMinor: number;
   readonly settledAmountMinor: number;
+  readonly requiredToConfirm: boolean;
   readonly state: string;
 }
 
@@ -317,4 +340,21 @@ export function planBookingPriceChange(
     itemReleased: lowered > 0 && lowered === item.amountMinor,
     refundMinor: reduction - lowered
   };
+}
+
+/**
+ * Whether a plan changes money the guest has already been asked for. Until the
+ * first payment arrives they hold its amount, in a reminder or a bank order
+ * under way, so only what is due later can change.
+ */
+export function bookingPricePlanTouchesFirstPayment(
+  plan: BookingPricePlan,
+  items: readonly BookingPriceItem[]
+): boolean {
+  return (
+    plan.refundMinor > 0 ||
+    items.some(
+      (item) => item.id === plan.scheduleItemId && item.requiredToConfirm
+    )
+  );
 }

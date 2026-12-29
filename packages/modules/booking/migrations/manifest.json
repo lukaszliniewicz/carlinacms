@@ -1230,8 +1230,8 @@
       "dependsOn": [
         "@carlinacms/module-booking:0023"
       ],
-      "description": "Add the bounded schedule-item adjustment column and ordered immutable reservation price-adjustment ledger with lifecycle, refund, amount, hash, sequence and foreign-key guards; refuse rollback while adjustment rows or non-zero schedule adjustments exist.",
-      "checksum": "c5c5d5b2ebab72b391781eb367f5240193782869f2bb32dcc186e8dd1eed8441",
+      "description": "Add the bounded schedule-item adjustment column and ordered immutable price-adjustment ledger for reservations and for bookings awaiting their first payment, with lifecycle, refund, amount, hash, sequence and foreign-key guards; refuse rollback while adjustment rows or non-zero schedule adjustments exist.",
+      "checksum": "462b4f545d4abb305a45b837c342813dc680c2aecaeee679b9473737df7e5599",
       "safety": {
         "backup": {
           "required": true,
@@ -1244,7 +1244,7 @@
         },
         "postflight": {
           "file": "migrations/0024-reservation-price-adjustments.postflight.sql",
-          "checksum": "4e9d23aa507c9d9e542ede0ec6944f839bf5fccafc0fa4f2c5ce0b93623da4e8"
+          "checksum": "114fd3c5641c02c35aef2bc29c77a288d85a20634043c46695f71925484cdd3f"
         },
         "rollback": {
           "file": "migrations/0024-reservation-price-adjustments.rollback.sql",
@@ -1284,7 +1284,7 @@
         ],
         "postflight": {
           "file": "migrations/0024-reservation-price-adjustments.adoption-postflight.sql",
-          "checksum": "4e9d23aa507c9d9e542ede0ec6944f839bf5fccafc0fa4f2c5ce0b93623da4e8"
+          "checksum": "114fd3c5641c02c35aef2bc29c77a288d85a20634043c46695f71925484cdd3f"
         }
       }
     }

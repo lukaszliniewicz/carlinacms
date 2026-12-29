@@ -21,6 +21,7 @@
     form?: BookingAdminReservationActionData | null;
   } = $props();
   const selected = $derived(data.selected);
+  const awaiting = $derived(data.selectedAwaiting);
   const price = $derived(data.price);
   const party = $derived(data.currentPrice ?? price);
   const t = useInterfaceText(reservationsAdminText);
@@ -41,6 +42,7 @@
   const errorKeys = {
     invalid: 'errorInvalid',
     'not-found': 'errorNotFound',
+    expired: 'errorExpired',
     unavailable: 'errorUnavailable',
     'invalid-action': 'errorInvalidAction',
     conflict: 'errorConflict',
@@ -70,21 +72,51 @@
       timeZone: 'UTC'
     });
   }
-  function instant(value: string) {
+  function instant(value: string, timeZone = price?.timezone ?? 'UTC') {
     return format.date(value, {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: price?.timezone ?? 'UTC'
+      timeZone
     });
   }
-  function money(value: number) {
-    return format.number(value / 100, {
+  function money(value: number, currency = price?.currency ?? 'EUR') {
+    const { maximumFractionDigits: digits = 2 } = new Intl.NumberFormat('en', {
       style: 'currency',
-      currency: price?.currency ?? 'EUR',
-      minimumFractionDigits: 2
-    });
+      currency
+    }).resolvedOptions();
+    return format.number(value / 10 ** digits, { style: 'currency', currency });
   }
 </script>
+
+{#snippet stayDates(stay: {
+  readonly arrival: string;
+  readonly departure: string;
+})}
+  <span class="stay">
+    <span class="sr-only">{t('arrival')} </span><time datetime={stay.arrival}>
+      {day(stay.arrival)}
+    </time><span aria-hidden="true"> → </span><span class="sr-only">
+      {t('departure')}
+    </span><time datetime={stay.departure}>
+      {day(stay.departure)}
+    </time>
+  </span>
+{/snippet}
+
+{#snippet guests(value: {
+  readonly adults: number;
+  readonly children: number;
+  readonly pets: number;
+})}
+  <dl class="guests">
+    {#each ['adults', 'children', 'pets'] as const as key (key)}
+      <div>
+        <dt>{t(key)}</dt>
+        <dd>{format.number(value[key])}</dd>
+      </div>
+    {/each}
+  </dl>
+{/snippet}
 
 <svelte:head>
   <title>{t('title')} · CarlinaCMS</title>
@@ -122,6 +154,36 @@
 
   <div class="workspace">
     <aside aria-labelledby="reservation-list-title">
+      {#if data.awaiting === null}
+        <p class="empty awaiting">{t('awaitingReadError')}</p>
+      {:else if data.awaiting?.length}
+        <section class="awaiting" aria-labelledby="awaiting-list-title">
+          <div class="list-heading">
+            <h2 id="awaiting-list-title">{t('awaiting')}</h2>
+            <p>{t('awaitingHint')}</p>
+          </div>
+          <nav class="reservation-list" aria-label={t('awaiting')}>
+            {#each data.awaiting as booking (booking.intakeId)}
+              {const current = $derived(
+                awaiting?.intakeId === booking.intakeId
+              )}
+              <a
+                href={cmsPath(
+                  `${basePath}?intakeId=${encodeURIComponent(booking.intakeId)}#reservation-detail`
+                )}
+                class={{ selected: current }}
+                aria-current={current ? 'page' : undefined}
+              >
+                {@render stayDates(booking)}
+                <span>{booking.resourceLabel}</span>
+                <span class="list-state">
+                  {t('payBy')}: {instant(booking.payBy, booking.timezone)}
+                </span>
+              </a>
+            {/each}
+          </nav>
+        </section>
+      {/if}
       <div class="list-heading">
         <h2 id="reservation-list-title">{t('stays')}</h2>
         <p>{t('pageHint')}</p>
@@ -136,17 +198,7 @@
                 ? 'page'
                 : undefined}
             >
-              <span class="stay">
-                <span class="sr-only">{t('arrival')} </span><time
-                  datetime={reservation.arrival}
-                >
-                  {day(reservation.arrival)}
-                </time><span aria-hidden="true"> → </span><span class="sr-only">
-                  {t('departure')}
-                </span><time datetime={reservation.departure}>
-                  {day(reservation.departure)}
-                </time>
-              </span>
+              {@render stayDates(reservation)}
               <span class="reference">{reservation.id}</span>
               <span class="list-state">{t(stateKeys[reservation.state])}</span>
             </a>
@@ -220,20 +272,7 @@
         </dl>
         {#if price}
           <p class="timezone">{t('timezone')}: {price.timezone}</p>
-          <dl class="guests">
-            <div>
-              <dt>{t('adults')}</dt>
-              <dd>{format.number(party?.adults ?? price.adults)}</dd>
-            </div>
-            <div>
-              <dt>{t('children')}</dt>
-              <dd>{format.number(party?.children ?? price.children)}</dd>
-            </div>
-            <div>
-              <dt>{t('pets')}</dt>
-              <dd>{format.number(party?.pets ?? price.pets)}</dd>
-            </div>
-          </dl>
+          {@render guests(party ?? price)}
           <section class="price" aria-labelledby="reservation-price">
             <h3 id="reservation-price">{t('price')}</h3>
             <dl>
@@ -306,6 +345,46 @@
         {/if}
         <p class="scope-note">{t('lifecycleNote')}</p>
         <BookingCancellationPanel {data} {form} />
+      {:else if awaiting}
+        <header class="detail-heading">
+          <span class="badge">{t('stateAwaiting')}</span>
+          <h2 id="reservation-detail" tabindex="-1">
+            {awaiting.resourceLabel}
+          </h2>
+          <p class="reference">{awaiting.intakeId}</p>
+        </header>
+        <dl class="stay-facts">
+          <div>
+            <dt>{t('arrival')}</dt>
+            <dd>
+              <time datetime={awaiting.arrival}>{day(awaiting.arrival)}</time>
+            </dd>
+          </div>
+          <div>
+            <dt>{t('departure')}</dt>
+            <dd>
+              <time datetime={awaiting.departure}>
+                {day(awaiting.departure)}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt>{t('payBy')}</dt>
+            <dd>
+              <time datetime={awaiting.payBy}>
+                {instant(awaiting.payBy, awaiting.timezone)}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt>{t('firstPayment')}</dt>
+            <dd>{money(awaiting.dueMinor, awaiting.currency)}</dd>
+          </div>
+        </dl>
+        <p class="timezone">{t('timezone')}: {awaiting.timezone}</p>
+        {@render guests(awaiting)}
+        <p class="scope-note">{t('awaitingNote')}</p>
+        <BookingPricePanel {data} {form} />
       {:else}
         <h2 id="reservation-detail" tabindex="-1" class="empty-detail">
           {t('choose')}
@@ -400,6 +479,9 @@
   aside {
     border-right: 1px solid var(--cms-admin-line);
     min-width: 0;
+  }
+  .awaiting {
+    border-bottom: 1px solid var(--cms-admin-line);
   }
   .list-heading {
     padding: 1.5rem;

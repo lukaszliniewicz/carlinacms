@@ -1,23 +1,28 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, isNull } from 'drizzle-orm';
 import type {
   PaymentAttemptResolutionContract,
   PaymentPriceAdjustmentContract,
   PaymentRefundExecutionContract
 } from '@carlinacms/domain-contracts';
-import type { BookingPriceAdjustmentChange } from '@carlinacms/module-booking/types';
+import type {
+  BookingPriceAdjustmentChange,
+  BookingPriceTarget
+} from '@carlinacms/module-booking/types';
 import type { BookingDatabase } from '@carlinacms/module-booking/server/database';
 import {
+  bookingPaymentHolds,
   bookingPaymentScheduleItems,
   bookingReservationAdjustments,
+  bookingReservationIntakes,
   bookingReservations
 } from '@carlinacms/module-booking/server/db-schema';
 import { createBookingCancellationPreflight } from '@carlinacms/module-booking/server/cancellation-preflight';
 import { createBookingCancellationService } from '@carlinacms/module-booking/server/cancellation-requests';
 import type { NormalizedBookingCommunicationDispatchConfiguration } from '@carlinacms/module-booking/server/communication-dispatch';
 import { createBookingPaymentSettlementConsumer } from '@carlinacms/module-booking/server/payment-domain';
-import type { createBookingPaymentRepository } from '@carlinacms/module-booking/server/payment-repository';
+import { createBookingPaymentRepository } from '@carlinacms/module-booking/server/payment-repository';
 import {
   BOOKING_PRICE_ADJUSTMENT_HANDLER_KEY,
   BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY,
@@ -88,13 +93,32 @@ export async function verifyBookingPriceAdjustments(options: {
     resourceId: string
   ) => Promise<{
     readonly holdId: string;
+    readonly intakeId: string;
     readonly itemIds: readonly string[];
   }>;
+  /** Let every payment hold run out. */
+  readonly expireHolds: () => Promise<number>;
 }): Promise<void> {
   const { admin, bookingDatabase, bookingPayments, paymentsDatabase } = options;
   const repository = createPaymentsRepository({ database: paymentsDatabase });
   const ledger = createPaymentsService({ repository });
-  const consumer = createBookingPaymentSettlementConsumer(bookingPayments);
+  const mail = {
+    internalRecipient: 'staff@example.test',
+    internalLocale: 'en',
+    messageIdDomain: 'example.test',
+    retentionDays: 30
+  } as const satisfies NormalizedBookingCommunicationDispatchConfiguration;
+  /** The terms that confirmation emails state. */
+  const confirmations: (object | undefined)[] = [];
+  const consumer = createBookingPaymentSettlementConsumer(
+    createBookingPaymentRepository(bookingDatabase, {
+      communication: mail,
+      communicationPresentation({ commercialTerms, recipientKind }) {
+        if (recipientKind === 'guest') confirmations.push(commercialTerms);
+        return undefined;
+      }
+    })
+  );
   const systemActorId = system.systemActorId;
 
   // The bank answers every refund the way the running scenario needs it.
@@ -184,11 +208,7 @@ export async function verifyBookingPriceAdjustments(options: {
   const handlers = createBookingPriceAdjustmentHandlerRegistry({
     database: bookingDatabase,
     service: prices,
-    communication: {
-      internalRecipient: 'staff@example.test',
-      internalLocale: 'en',
-      messageIdDomain: 'example.test'
-    } as NormalizedBookingCommunicationDispatchConfiguration,
+    communication: mail,
     mailDelivery: {
       async sendTransactional(message) {
         sent.push(message as never);
@@ -321,8 +341,8 @@ export async function verifyBookingPriceAdjustments(options: {
     return paid;
   }
 
-  /** Two nights for two at 250.00, 200.00 of it as a deposit. */
-  async function stay(label: string, paidInFull: boolean) {
+  /** Two nights for two at 250.00, 200.00 of it as a deposit still to pay. */
+  async function booked(label: string) {
     const prefix = `price-${label}-${randomUUID().slice(0, 8)}`;
     const command = () => [randomUUID(), staff] as const;
     const resource = accepted(
@@ -422,21 +442,28 @@ export async function verifyBookingPriceAdjustments(options: {
       items.map((item) => item.amountMinor),
       [20_000, 30_000]
     );
-    await (await collect(deposit.id)).settle();
-    if (paidInFull) await (await collect(balance.id)).settle();
-    const [reservation] = await bookingDatabase
-      .select()
-      .from(bookingReservations)
-      .where(eq(bookingReservations.paymentHoldId, fixture.holdId));
-    assert.equal(reservation?.state, 'confirmed');
-    const reservationId = reservation!.id;
+    const { intakeId } = fixture;
+    let target: BookingPriceTarget = { intakeId };
 
     return {
-      reservationId,
+      intakeId,
+      holdId: fixture.holdId,
+      depositId: deposit.id,
       balanceId: balance.id,
       scheduleId: balance.scheduleId,
+      /** The deposit has arrived, so there is a reservation. */
+      async confirmed() {
+        const [reservation] = await bookingDatabase
+          .select()
+          .from(bookingReservations)
+          .where(eq(bookingReservations.paymentHoldId, fixture.holdId));
+        assert.equal(reservation?.state, 'confirmed');
+        const reservationId = reservation!.id;
+        target = { reservationId };
+        return reservationId;
+      },
       async price() {
-        return accepted(await prices.read(reservationId), 'price').data;
+        return accepted(await prices.read(target), 'price').data;
       },
       /** Preview and adjust exactly as staff do. */
       async adjust(
@@ -445,12 +472,12 @@ export async function verifyBookingPriceAdjustments(options: {
         requestId: string = randomUUID()
       ) {
         const preview = accepted(
-          await prices.preview({ reservationId, change }),
+          await prices.preview({ ...target, change }),
           'preview'
         ).data;
         return service.adjust(
           {
-            reservationId,
+            ...target,
             change,
             reason: 'Agreed by phone',
             reviewedTotalMinor: preview.totalMinor,
@@ -487,6 +514,15 @@ export async function verifyBookingPriceAdjustments(options: {
         };
       }
     };
+  }
+
+  /** The same stay once its deposit, or all of it, has been paid. */
+  async function stay(label: string, paidInFull: boolean) {
+    const guest = await booked(label);
+    await (await collect(guest.depositId)).settle();
+    const reservationId = await guest.confirmed();
+    if (paidInFull) await (await collect(guest.balanceId)).settle();
+    return { ...guest, reservationId };
   }
 
   const inspection = createPaymentsCancellationInspectionProvider({
@@ -898,6 +934,198 @@ export async function verifyBookingPriceAdjustments(options: {
     assert.equal((await guest.price()).adjustments[0]?.refundState, 'paid');
     await work(BOOKING_PRICE_REFUND_NOTICE_HANDLER_KEY, notice);
     assert.equal(sent.length, 2, 'nothing left to report');
+  }
+
+  // Nothing is paid yet: what is due later changes, the deposit does not, and
+  // the reservation starts with the price agreed by then.
+  {
+    const guest = await booked('waiting');
+    const { intakeId } = guest;
+    const before = await guest.price();
+    assert.equal(before.reservationId, null);
+    assert.equal(before.intakeId, intakeId);
+    assert.equal(before.reservationState, 'awaiting-payment');
+    assert.equal(before.payments?.outstandingMinor, 50_000);
+    accepted(
+      await guest.adjust({ kind: 'discount', basisPoints: 1_000 }),
+      'discount before the deposit'
+    );
+    const larger = accepted(
+      await guest.adjust({ kind: 'guests', adults: 3, children: 1, pets: 0 }),
+      'two more guests before the deposit'
+    ).data;
+    assert.equal(larger.totalMinor, 65_000);
+    assert.deepEqual(await guest.balance(), {
+      amount: 45_000,
+      adjusted: 15_000,
+      item: 'bound',
+      obligation: 'open'
+    });
+    const [listed] = accepted(await prices.awaiting({}), 'waiting').data.filter(
+      (booking) => booking.intakeId === intakeId
+    );
+    assert.ok(listed);
+    assert.equal(listed.totalMinor, 65_000);
+    assert.equal(listed.adults, 3);
+    assert.equal(listed.dueMinor, 20_000);
+    assert.equal(listed.paidMinor, 0);
+
+    // More than is due later would reach the deposit the guest was asked for.
+    const deeper = await prices.preview({
+      intakeId,
+      change: { kind: 'discount', amountMinor: 45_001 }
+    });
+    assert.equal(!deeper.ok && deeper.reason, 'first-payment');
+    // A bank order for the deposit does not stand in the way of the balance.
+    const paying = await collect(guest.depositId);
+    accepted(
+      await guest.adjust({ kind: 'charge', amountMinor: 1_000 }),
+      'charge while the deposit is on its way'
+    );
+
+    confirmations.length = 0;
+    await paying.settle();
+    const reservationId = await guest.confirmed();
+    assert.deepEqual(
+      confirmations.map((terms) => {
+        const { balanceMinor, confirmationPaymentMinor, totalMinor } =
+          terms as Record<string, number>;
+        return { balanceMinor, confirmationPaymentMinor, totalMinor };
+      }),
+      [
+        {
+          balanceMinor: 46_000,
+          confirmationPaymentMinor: 20_000,
+          totalMinor: 66_000
+        }
+      ]
+    );
+    const after = await guest.price();
+    assert.equal(after.reservationId, reservationId);
+    assert.equal(after.reservationState, 'confirmed');
+    assert.equal(after.totalMinor, 66_000);
+    assert.equal(after.children, 1);
+    assert.equal(after.adjustments.length, 3);
+    assert.deepEqual(
+      accepted(await prices.read({ intakeId }), 'by intake').data,
+      after
+    );
+    assert.ok(
+      accepted(await prices.awaiting({}), 'waiting').data.every(
+        (booking) => booking.intakeId !== intakeId
+      )
+    );
+    assert.equal(
+      accepted(
+        await guest.adjust({ kind: 'discount', amountMinor: 1_000 }),
+        'the next change'
+      ).data.adjustments.at(-1)?.sequence,
+      4
+    );
+    await (await collect(guest.balanceId)).settle();
+    assert.equal(await cancelled({ ...guest, reservationId }), 32_500);
+  }
+
+  // The deposit alone covers a price lowered this far.
+  {
+    const guest = await booked('covered');
+    accepted(
+      await guest.adjust({ kind: 'discount', amountMinor: 30_000 }),
+      'the whole balance off'
+    );
+    assert.equal((await guest.balance()).item, 'bound-expired');
+    await (await collect(guest.depositId)).settle();
+    await guest.confirmed();
+    assert.deepEqual((await guest.price()).payments, {
+      paidMinor: 20_000,
+      refundedMinor: 0,
+      outstandingMinor: 0
+    });
+  }
+
+  // The deposit arrives while a change is under way: it is finished on the
+  // reservation.
+  {
+    const guest = await booked('overtaken');
+    const interrupted = accepted(
+      await guest.adjust(
+        { kind: 'charge', amountMinor: 4_000 },
+        serviceWith({
+          ...payments,
+          async applyPriceAdjustment(request) {
+            await payments.applyPriceAdjustment(request);
+            throw new Error('the process ends here');
+          }
+        })
+      ),
+      'interrupted before the deposit'
+    ).data;
+    assert.equal(interrupted.adjustments[0]?.state, 'pending');
+    await (await collect(guest.depositId)).settle();
+    await guest.confirmed();
+    assert.equal((await guest.price()).blockedBy, 'adjustment-pending');
+    await resume(interrupted.adjustments[0]!.id);
+    const after = await guest.price();
+    assert.equal(after.totalMinor, 54_000);
+    assert.equal(after.payments?.outstandingMinor, 34_000);
+    assert.equal((await guest.balance()).adjusted, 4_000);
+  }
+
+  // The deposit and a change arrive together, in either order.
+  {
+    const guest = await booked('together');
+    const paying = await collect(guest.depositId);
+    const { deliver } = await paying.pay();
+    const [changed, consumed] = await Promise.all([
+      guest.adjust({ kind: 'discount', amountMinor: 1_000 }),
+      deliver()
+    ]);
+    assert.ok(changed.ok && consumed.ok, JSON.stringify([changed, consumed]));
+    await guest.confirmed();
+    const after = await guest.price();
+    assert.equal(after.totalMinor, 49_000);
+    assert.equal(after.adjustments.length, 1);
+    assert.equal((await guest.balance()).amount, 29_000);
+  }
+
+  // Not paid in time: nothing can change any more, and nothing is lost.
+  {
+    const guest = await booked('late');
+    accepted(
+      await guest.adjust({ kind: 'charge', amountMinor: 4_000 }),
+      'charge before the deadline'
+    );
+    assert.ok((await options.expireHolds()) >= 1);
+    const [hold] = await bookingDatabase
+      .select({ state: bookingPaymentHolds.state })
+      .from(bookingPaymentHolds)
+      .where(eq(bookingPaymentHolds.id, guest.holdId));
+    assert.equal(hold?.state, 'expired');
+    const after = await guest.price();
+    assert.equal(after.blockedBy, 'expired');
+    assert.equal(after.totalMinor, 54_000);
+    assert.equal(after.payments?.outstandingMinor, 0);
+    const refused = await prices.preview({
+      intakeId: guest.intakeId,
+      change: { kind: 'charge', amountMinor: 1 }
+    });
+    assert.equal(!refused.ok && refused.reason, 'expired');
+    assert.equal(accepted(await prices.awaiting({}), 'none').data.length, 0);
+  }
+
+  // An intake that nobody was asked to pay for is not a booking yet.
+  {
+    const missing = await prices.read({ intakeId: randomUUID() });
+    assert.equal(!missing.ok && missing.code, 'not-found');
+    const [unpriced] = await bookingDatabase
+      .select({ id: bookingReservationIntakes.id })
+      .from(bookingReservationIntakes)
+      .where(isNull(bookingReservationIntakes.paymentHoldId))
+      .limit(1);
+    if (unpriced) {
+      const read = await prices.read({ intakeId: unpriced.id });
+      assert.equal(!read.ok && read.code, 'not-found');
+    }
   }
 
   const unfinished = await bookingDatabase

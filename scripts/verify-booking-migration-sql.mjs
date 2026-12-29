@@ -3441,6 +3441,7 @@ try {
   const v24AdjustmentDefaults = {
     id: '24242424-2424-4424-8424-242424242401',
     reservation_id: 'reservation-1',
+    intake_id: null,
     sequence: 1,
     kind: 'charge',
     basis_points: null,
@@ -3522,6 +3523,17 @@ try {
     v24AdjustmentInsertSql,
     'Booking 0024 enforces the adjustment reservation foreign key',
     v24AdjustmentValues({ reservation_id: 'missing-reservation-v24' })
+  );
+  await expectRejectNamedCheck(
+    v24AdjustmentInsertSql,
+    'Booking 0024 rejects an adjustment of no booking',
+    'booking_reservation_adjustments_booking_ck',
+    v24AdjustmentValues({ reservation_id: null })
+  );
+  await expectReject(
+    v24AdjustmentInsertSql,
+    'Booking 0024 enforces the adjustment intake foreign key',
+    v24AdjustmentValues({ intake_id: 'missing-intake-v24' })
   );
   await expectReject(
     v24AdjustmentInsertSql,

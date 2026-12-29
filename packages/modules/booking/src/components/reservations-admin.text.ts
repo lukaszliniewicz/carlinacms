@@ -11,6 +11,16 @@ export const reservationsAdminText = defineInterfaceText({
     reference: 'Reservation reference',
     find: 'Find reservation',
     empty: 'No confirmed reservations on this page.',
+    awaiting: 'Waiting for the first payment',
+    awaitingHint:
+      'These bookings become reservations once the first payment arrives.',
+    awaitingReadError:
+      'Bookings waiting for payment are temporarily unavailable. Refresh to try again.',
+    stateAwaiting: 'Waiting for payment',
+    payBy: 'Payment due by',
+    firstPayment: 'First payment',
+    awaitingNote:
+      'The guest already has the amount of the first payment, so it stays as it is. Until it arrives, only what is due later can change.',
     choose: 'Choose a reservation to see its details.',
     latest: 'Latest reservations',
     older: 'Older reservations',
@@ -78,6 +88,10 @@ export const reservationsAdminText = defineInterfaceText({
       'Check the amounts and the number of guests, and give a reason.',
     priceErrorCancelled:
       'The reservation is cancelled or being cancelled, so its price can no longer change.',
+    priceErrorExpired:
+      'This booking was not paid in time, so its price can no longer change.',
+    priceErrorFirstPayment:
+      'This would change the first payment, whose amount the guest already has. Change the price once that payment has arrived.',
     priceErrorPrivacy:
       'The price cannot change because the guest data of this reservation is restricted or erased.',
     priceErrorBelowZero: 'The reduction is larger than the price.',
@@ -105,6 +119,8 @@ export const reservationsAdminText = defineInterfaceText({
     errorInvalid:
       'Check the reservation reference or reopen the latest reservations.',
     errorNotFound: 'This reservation could not be found.',
+    errorExpired:
+      'This booking was not paid in time and did not become a reservation.',
     errorUnavailable:
       'Reservation details are temporarily unavailable. Please try again.',
     errorInvalidAction:
@@ -202,6 +218,16 @@ export const reservationsAdminText = defineInterfaceText({
     reference: 'Numer rezerwacji',
     find: 'Znajdź rezerwację',
     empty: 'Brak potwierdzonych rezerwacji na tej stronie.',
+    awaiting: 'Oczekujące na pierwszą płatność',
+    awaitingHint:
+      'Staną się potwierdzonymi rezerwacjami, gdy wpłynie pierwsza płatność.',
+    awaitingReadError:
+      'Lista oczekujących na płatność jest chwilowo niedostępna. Odśwież stronę, aby spróbować ponownie.',
+    stateAwaiting: 'Oczekuje na płatność',
+    payBy: 'Termin płatności',
+    firstPayment: 'Pierwsza płatność',
+    awaitingNote:
+      'Gość zna już kwotę pierwszej płatności, więc pozostaje ona bez zmian. Dopóki nie wpłynie, można zmienić tylko to, co jest płatne później.',
     choose: 'Wybierz rezerwację, aby zobaczyć szczegóły.',
     latest: 'Najnowsze rezerwacje',
     older: 'Starsze rezerwacje',
@@ -267,6 +293,10 @@ export const reservationsAdminText = defineInterfaceText({
     priceErrorInvalid: 'Sprawdź kwoty i liczbę gości oraz podaj powód.',
     priceErrorCancelled:
       'Rezerwacja jest anulowana lub w trakcie anulowania, więc jej ceny nie można już zmienić.',
+    priceErrorExpired:
+      'Za tę rezerwację nie zapłacono w terminie, więc jej ceny nie można już zmienić.',
+    priceErrorFirstPayment:
+      'Zmieniłoby to pierwszą płatność, której kwotę gość już zna. Zmień cenę, gdy ta płatność wpłynie.',
     priceErrorPrivacy:
       'Ceny nie można zmienić, ponieważ dane gościa tej rezerwacji są ograniczone lub usunięte.',
     priceErrorBelowZero: 'Obniżka jest większa niż cena.',
@@ -294,6 +324,8 @@ export const reservationsAdminText = defineInterfaceText({
     errorInvalid:
       'Sprawdź numer rezerwacji lub otwórz ponownie najnowsze rezerwacje.',
     errorNotFound: 'Nie znaleziono tej rezerwacji.',
+    errorExpired:
+      'Za tę rezerwację nie zapłacono w terminie, więc nie została potwierdzona.',
     errorUnavailable:
       'Szczegóły rezerwacji są chwilowo niedostępne. Spróbuj ponownie.',
     errorInvalidAction:
@@ -395,6 +427,16 @@ export const reservationsAdminText = defineInterfaceText({
     reference: 'Reservierungsnummer',
     find: 'Reservierung finden',
     empty: 'Keine bestätigten Reservierungen auf dieser Seite.',
+    awaiting: 'Warten auf die erste Zahlung',
+    awaitingHint:
+      'Diese Buchungen werden zu Reservierungen, sobald die erste Zahlung eingeht.',
+    awaitingReadError:
+      'Buchungen, die auf Zahlung warten, sind vorübergehend nicht verfügbar. Aktualisieren Sie die Seite, um es erneut zu versuchen.',
+    stateAwaiting: 'Wartet auf Zahlung',
+    payBy: 'Zahlbar bis',
+    firstPayment: 'Erste Zahlung',
+    awaitingNote:
+      'Der Gast kennt den Betrag der ersten Zahlung bereits, daher bleibt er unverändert. Bis sie eingeht, kann sich nur ändern, was später fällig ist.',
     choose: 'Wählen Sie eine Reservierung, um ihre Details zu sehen.',
     latest: 'Neueste Reservierungen',
     older: 'Ältere Reservierungen',
@@ -462,6 +504,10 @@ export const reservationsAdminText = defineInterfaceText({
       'Prüfen Sie die Beträge und die Gästezahl, und geben Sie einen Grund an.',
     priceErrorCancelled:
       'Die Reservierung ist storniert oder wird storniert, daher kann ihr Preis nicht mehr geändert werden.',
+    priceErrorExpired:
+      'Diese Buchung wurde nicht rechtzeitig bezahlt, daher kann ihr Preis nicht mehr geändert werden.',
+    priceErrorFirstPayment:
+      'Damit würde sich die erste Zahlung ändern, deren Betrag der Gast bereits kennt. Ändern Sie den Preis, sobald diese Zahlung eingegangen ist.',
     priceErrorPrivacy:
       'Der Preis kann nicht geändert werden, weil die Gastdaten dieser Reservierung eingeschränkt oder gelöscht sind.',
     priceErrorBelowZero: 'Die Senkung ist größer als der Preis.',
@@ -490,6 +536,8 @@ export const reservationsAdminText = defineInterfaceText({
     errorInvalid:
       'Prüfen Sie die Reservierungsnummer oder öffnen Sie die neuesten Reservierungen erneut.',
     errorNotFound: 'Diese Reservierung wurde nicht gefunden.',
+    errorExpired:
+      'Diese Buchung wurde nicht rechtzeitig bezahlt und wurde nicht zur Reservierung.',
     errorUnavailable:
       'Die Reservierungsdetails sind vorübergehend nicht verfügbar. Bitte versuchen Sie es erneut.',
     errorInvalidAction:

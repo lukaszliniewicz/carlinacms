@@ -15,7 +15,7 @@ import {
   bookingReservationAdjustments,
   bookingReservations
 } from './db-schema';
-import { bookingPriceReservationId as uuid } from './price-adjustment-model';
+import { bookingPriceId as uuid } from './price-adjustment-model';
 import {
   BOOKING_PRICE_ADJUSTMENT_CONTRACT,
   BOOKING_PRICE_ADJUSTMENT_OWNER,
@@ -136,6 +136,7 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
       const [found] = await database
         .select({
           adjustment: bookingReservationAdjustments,
+          reservationReference: bookingReservations.id,
           arrival: bookingReservations.arrival,
           departure: bookingReservations.departure
         })
@@ -150,7 +151,7 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
         .where(eq(bookingReservationAdjustments.id, id))
         .limit(1);
       if (!found) throw new DurableWorkHandlerError('handler_failed');
-      const { adjustment, arrival, departure } = found;
+      const { adjustment, arrival, departure, reservationReference } = found;
       const { refundState } = adjustment;
       if (refundState !== 'failed' && refundState !== 'pending') return;
       const confirmed = refundState === 'failed';
@@ -158,7 +159,7 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
         { communication, mailDelivery, signal: context.signal },
         confirmed ? id : `${id}.unconfirmed`,
         {
-          reservationReference: adjustment.reservationId,
+          reservationReference,
           arrival,
           departure,
           amountMinor: adjustment.refundMinor - adjustment.refundedMinor,

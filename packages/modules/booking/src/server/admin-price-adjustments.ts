@@ -10,6 +10,7 @@ import type {
 import type {
   BookingPriceAdjustmentChange,
   BookingPriceAdjustmentPreview,
+  BookingPriceTarget,
   BookingReservationPrice
 } from '../price-adjustment-types';
 import {
@@ -92,6 +93,16 @@ function readChange(
       };
 }
 
+/** The booking a form names, unchecked: the operation refuses a wrong one. */
+function readTarget(text: (name: string) => string) {
+  const intakeId = text('intakeId');
+  const bookingId = intakeId || text('reservationId');
+  const target: BookingPriceTarget = intakeId
+    ? { intakeId }
+    : { reservationId: bookingId };
+  return { bookingId, target };
+}
+
 /** Native same-origin staff forms: a preview first, then its confirmation. */
 export function createAdminBookingPriceActions(
   registry: ServerOperationRegistry
@@ -144,14 +155,14 @@ export function createAdminBookingPriceActions(
       const values = Object.fromEntries(
         DRAFT_FIELDS.map((name) => [name, text(name).slice(0, 500)])
       );
-      const reservationId = text('reservationId');
-      const draft = { reservationId, kind, values } as const;
+      const { bookingId, target } = readTarget(text);
+      const draft = { bookingId, kind, values } as const;
       const invalid = () =>
         respond(400, { priceDraft: { ...draft, error: 'invalid' } });
       const currency = text('currency');
       if (!/^[A-Z]{3}$/u.test(currency)) return invalid();
       const input = normalizeBookingPricePreview({
-        reservationId,
+        ...target,
         change: readChange(kind, values, currencyDigits(currency))
       });
       const reason = values.reason?.trim();
@@ -188,8 +199,9 @@ export function createAdminBookingPriceActions(
       }
       const amount = (name: string) =>
         /^\d{1,16}$/u.test(text(name)) ? Number(text(name)) : null;
+      const { bookingId, target } = readTarget(text);
       const input = normalizeBookingPriceAdjustment({
-        reservationId: text('reservationId'),
+        ...target,
         change,
         reason: text('reason'),
         reviewedTotalMinor: amount('reviewedTotalMinor'),
@@ -198,9 +210,9 @@ export function createAdminBookingPriceActions(
       });
       if (!input || text('confirmation') !== 'adjust')
         return respond(400, { error: 'invalid-action' });
-      const { reservationId } = input;
+      let booking = [target.intakeId ? 'intakeId' : 'reservationId', bookingId];
       const draft = {
-        reservationId,
+        bookingId,
         kind: input.change.kind,
         values: { reason: input.reason }
       };
@@ -209,12 +221,14 @@ export function createAdminBookingPriceActions(
           BookingPriceResult<BookingReservationPrice>
         >('booking.reservation.price.adjust', input, context);
         if (!result.ok) return refusal(result, draft);
+        const { reservationId } = result.data;
+        if (reservationId) booking = ['reservationId', reservationId];
       } catch {
         return respond(503, { priceDraft: { ...draft, error: 'unavailable' } });
       }
       redirect(
         303,
-        `/admin/booking/reservations?${new URLSearchParams({ reservationId })}#price-changes`
+        `/admin/booking/reservations?${new URLSearchParams([booking])}#price-changes`
       );
     }
   };

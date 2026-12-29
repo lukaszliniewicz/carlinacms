@@ -277,6 +277,7 @@ const bookingExportFieldKeys: Readonly<Record<string, readonly string[]>> =
     /** A later change of the agreed price or party, with the staff's reason. */
     'booking.price-adjustment': Object.freeze([
       'reservationId',
+      'intakeId',
       'sequence',
       'kind',
       'basisPoints',

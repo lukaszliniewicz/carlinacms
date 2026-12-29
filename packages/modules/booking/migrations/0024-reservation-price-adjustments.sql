@@ -4,7 +4,8 @@ ALTER TABLE booking_payment_schedule_items
   ADD CONSTRAINT booking_payment_schedule_items_adjusted_ck CHECK (adjusted_minor BETWEEN -9007199254740991 AND 9007199254740991);
 CREATE TABLE booking_reservation_adjustments (
   id VARCHAR(36) NOT NULL,
-  reservation_id VARCHAR(36) NOT NULL,
+  reservation_id VARCHAR(36) NULL,
+  intake_id VARCHAR(36) NULL,
   sequence INT UNSIGNED NOT NULL,
   kind VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   basis_points INT UNSIGNED NULL,
@@ -32,9 +33,12 @@ CREATE TABLE booking_reservation_adjustments (
   updated_at DATETIME(6) NOT NULL,
   CONSTRAINT booking_reservation_adjustments_pk PRIMARY KEY (id),
   CONSTRAINT booking_reservation_adjustments_reservation_fk FOREIGN KEY (reservation_id) REFERENCES booking_reservations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT booking_reservation_adjustments_intake_fk FOREIGN KEY (intake_id) REFERENCES booking_reservation_intakes(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT booking_reservation_adjustments_item_fk FOREIGN KEY (schedule_item_id) REFERENCES booking_payment_schedule_items(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   UNIQUE KEY booking_reservation_adjustments_sequence_unique (reservation_id, sequence),
+  UNIQUE KEY booking_reservation_adjustments_intake_sequence_unique (intake_id, sequence),
   UNIQUE KEY booking_reservation_adjustments_request_unique (request_id),
+  CONSTRAINT booking_reservation_adjustments_booking_ck CHECK (reservation_id IS NOT NULL OR intake_id IS NOT NULL),
   CONSTRAINT booking_reservation_adjustments_kind_ck CHECK (kind IN ('discount', 'charge', 'guests')),
   CONSTRAINT booking_reservation_adjustments_state_ck CHECK ((state = 'pending' AND applied_at IS NULL AND rejection_code IS NULL) OR (state = 'applied' AND applied_at IS NOT NULL AND rejection_code IS NULL) OR (state = 'rejected' AND applied_at IS NULL AND rejection_code IS NOT NULL)),
   CONSTRAINT booking_reservation_adjustments_refund_ck CHECK ((refund_state = 'none' AND refund_minor = 0 AND refunded_minor = 0) OR (refund_state = 'pending' AND refund_minor > 0 AND refunded_minor <= refund_minor) OR (refund_state = 'paid' AND refund_minor > 0 AND refunded_minor = refund_minor) OR (refund_state = 'failed' AND refund_minor > 0 AND refunded_minor < refund_minor)),

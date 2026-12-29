@@ -124,7 +124,10 @@ export function quoteDetail(
 }
 
 export function verifiedReservationQuote(
-  reservation: typeof bookingReservations.$inferSelect,
+  reservation: Pick<
+    typeof bookingReservations.$inferSelect,
+    'quoteId' | 'resourceId' | 'quoteSnapshotHash' | 'arrival' | 'departure'
+  >,
   quote: typeof bookingQuotes.$inferSelect,
   now: Date
 ): BookingQuoteDetail {

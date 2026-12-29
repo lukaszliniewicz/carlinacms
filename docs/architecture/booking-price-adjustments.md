@@ -1,11 +1,12 @@
-# Changing a reservation's price after booking
+# Changing the price after booking
 
-Staff can give a discount, add a charge or change the party of a reservation
-after it was confirmed, whether or not it has been paid. The reservations screen
-and three operations offer it, each with its MCP tool:
+Staff can give a discount, add a charge or change the party of a booking after
+it was made, whether or not it has been paid. The reservations screen and these
+operations offer it, each with its MCP tool:
 
 | Operation | Scope | What it does |
 | --- | --- | --- |
+| `booking.reservation.awaiting.list` | `booking:read` | Bookings that wait for their first payment, the most urgent first |
 | `booking.reservation.price.read` | `booking:read` | The present price, party, payments and every change so far |
 | `booking.reservation.price.preview` | `booking:read` | What a change would do to the price, the balance and refunds |
 | `booking.reservation.price.adjust` | `booking:attest` | Makes the previewed change |
@@ -23,15 +24,34 @@ of the same release, which provides the `payments.price-adjustment` capability.
   `priceChangeMinor` staff set the difference themselves, 0 included. Booking
   does not check whether the property can take the party.
 
-A reservation can be changed while it is confirmed, checked in or completed.
-A booking that still waits for its deposit, a cancelled one, one whose
-cancellation has begun and one whose guest data is restricted or erased cannot.
+A reservation can be changed while it is confirmed, checked in or completed, and
+a booking while it waits for its first payment. A cancelled reservation, one
+whose cancellation has begun, a booking that was not paid in time and one whose
+guest data is restricted or erased cannot.
 
 The quote and the payment schedule keep their original snapshots. Each change
 is a row of `booking_reservation_adjustments`, and the last one that was not
 refused holds the present total and party. What was agreed is never changed
 afterwards, so a mistake is corrected with the opposite change. Only the
 progress of a row moves on, and erasing the guest's data removes its reason.
+
+## Before the first payment
+
+A booking becomes a reservation when its first payment arrives. Until then it
+has an intake only, so the three price operations take an `intakeId` in place of
+a `reservationId`. The intake keeps naming the booking afterwards.
+
+The guest has already been told the amount of the first payment, in the payment
+instructions and in a reminder, and a bank order for it may be on its way. It
+therefore stays as it is, and only what is due later can change. A change that
+would reach the first payment is refused with the reason `first-payment`. This
+covers every change to the price of a booking that is paid in full at once; it
+can be made once the payment has arrived.
+
+The first payment moves the changes to the new reservation in the transaction
+that creates it, and the confirmation email states the price, party and balance
+agreed by then. A change that is under way at that moment is finished on the
+reservation, and the email leaves it out.
 
 ## Where the money goes
 

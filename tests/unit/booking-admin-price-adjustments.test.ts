@@ -3,13 +3,15 @@ import { createAdminBookingPriceActions } from '@carlinacms/module-booking/serve
 
 const reservationId = '00000000-0000-4000-8000-000000000001';
 const requestId = '00000000-0000-4000-8000-000000000002';
+const intakeId = '00000000-0000-4000-8000-000000000003';
 
 function event(
   fields: Record<string, string>,
   { origin = 'http://localhost', role = 'admin' } = {}
 ) {
   const body = new FormData();
-  for (const [key, value] of Object.entries({ reservationId, ...fields }))
+  const target = fields.intakeId ? {} : { reservationId };
+  for (const [key, value] of Object.entries({ ...target, ...fields }))
     body.set(key, value);
   return {
     locals: { user: { id: 'admin-1', role }, session: { id: 'session-1' } },
@@ -148,7 +150,7 @@ describe('staff price forms', () => {
   });
 
   it('makes exactly the reviewed change and returns to the reservation', async () => {
-    const invoke = vi.fn().mockResolvedValue(ok({}));
+    const invoke = vi.fn().mockResolvedValue(ok({ reservationId }));
     await expect(
       createAdminBookingPriceActions({ invoke } as never).adjustPrice(
         event(confirmed)
@@ -169,6 +171,45 @@ describe('staff price forms', () => {
       },
       expect.anything()
     );
+  });
+
+  it('names a booking without a reservation by its intake', async () => {
+    const change = { kind: 'discount', basisPoints: 1_250 };
+    const invoke = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      code: 'conflict',
+      reason: 'first-payment',
+      message: ''
+    });
+    const actions = createAdminBookingPriceActions({ invoke } as never);
+    expect(
+      await actions.previewPrice(event({ ...discount, intakeId }))
+    ).toMatchObject({
+      data: { priceDraft: { bookingId: intakeId, error: 'first-payment' } }
+    });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(
+      'booking.reservation.price.preview',
+      { intakeId, change },
+      expect.anything()
+    );
+    // The first payment may arrive before the operator confirms.
+    for (const [made, query] of [
+      [null, `intakeId=${intakeId}`],
+      [reservationId, `reservationId=${reservationId}`]
+    ] as const) {
+      invoke.mockResolvedValue(ok({ intakeId, reservationId: made }));
+      await expect(
+        actions.adjustPrice(event({ ...confirmed, intakeId }))
+      ).rejects.toMatchObject({
+        location: `/admin/booking/reservations?${query}#price-changes`
+      });
+      expect(invoke).toHaveBeenLastCalledWith(
+        'booking.reservation.price.adjust',
+        expect.objectContaining({ intakeId, change }),
+        expect.anything()
+      );
+    }
   });
 
   it('changes nothing without the confirmation, from another site or for an editor', async () => {

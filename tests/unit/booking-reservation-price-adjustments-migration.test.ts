@@ -63,7 +63,16 @@ describe('Booking reservation price-adjustments migration', () => {
       'CONSTRAINT booking_reservation_adjustments_item_fk FOREIGN KEY (schedule_item_id) REFERENCES booking_payment_schedule_items(id) ON DELETE RESTRICT ON UPDATE RESTRICT'
     );
     expect(sql).toContain(
+      'CONSTRAINT booking_reservation_adjustments_intake_fk FOREIGN KEY (intake_id) REFERENCES booking_reservation_intakes(id) ON DELETE RESTRICT ON UPDATE RESTRICT'
+    );
+    expect(sql).toContain(
+      'CONSTRAINT booking_reservation_adjustments_booking_ck CHECK (reservation_id IS NOT NULL OR intake_id IS NOT NULL)'
+    );
+    expect(sql).toContain(
       'UNIQUE KEY booking_reservation_adjustments_sequence_unique (reservation_id, sequence)'
+    );
+    expect(sql).toContain(
+      'UNIQUE KEY booking_reservation_adjustments_intake_sequence_unique (intake_id, sequence)'
     );
     expect(sql).toContain(
       'UNIQUE KEY booking_reservation_adjustments_request_unique (request_id)'
@@ -77,6 +86,7 @@ describe('Booking reservation price-adjustments migration', () => {
     expect(columns).toEqual([
       'id',
       'reservation_id',
+      'intake_id',
       'sequence',
       'kind',
       'basis_points',
@@ -108,7 +118,7 @@ describe('Booking reservation price-adjustments migration', () => {
       "column_name = 'adjusted_minor' AND ordinal_position = 25"
     );
     expect(receipt).toContain('@booking_0024_schedule_item_enforced = 12');
-    expect(receipt).toContain('@booking_0024_adjustment_enforced = 6');
+    expect(receipt).toContain('@booking_0024_adjustment_enforced = 7');
     expect(receipt).toContain("table_name = 'booking_reservation_adjustments'");
     const preflight = read(migration.safety.preflight.file);
     expect(preflight).toContain("column_name = 'adjusted_minor') = 0");

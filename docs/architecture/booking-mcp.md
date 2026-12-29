@@ -24,7 +24,7 @@ is not composed, never both. An installation constraint (`beforeInvoke`)
 goes in the contribution's `mcp` option. Existing credentials are not changed: every
 Booking scope must be granted deliberately.
 
-All 41 private Booking operations have strict MCP schemas and adapters,
+All 42 private Booking operations have strict MCP schemas and adapters,
 plus a `booking_capabilities` tool. Names are the site's agent prefix followed by
 the operation ID with dots/hyphens replaced by underscores. Dedicated
 `booking:read`, `booking:write` and `booking:attest` scopes are

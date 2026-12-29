@@ -9,13 +9,16 @@ import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { enqueueDurableWorkInTransaction } from '@carlinacms/sveltekit/server/durable-work';
 import { affectedRowCount } from '@carlinacms/sveltekit/server/db/results';
 import type {
+  BookingAwaitingPayment,
   BookingPriceAdjustment,
   BookingPriceAdjustmentPreview,
   BookingPriceBlock,
   BookingPriceRefusal,
+  BookingPriceTarget,
   BookingReservationPrice
 } from '../price-adjustment-types';
 import type { BookingReservationState } from '../types';
+import { listBookingsAwaitingPayment } from './awaiting-payment';
 import type { BookingAdminActor, BookingResult } from './contracts';
 import type { BookingDatabase } from './database';
 import {
@@ -25,10 +28,11 @@ import {
 import {
   bookingPriceAdjustmentHash,
   bookingPriceItemOutstanding,
-  bookingPriceReservationId,
+  bookingPricePlanTouchesFirstPayment,
   calculateBookingPriceChange,
   normalizeBookingPriceAdjustment,
   normalizeBookingPricePreview,
+  normalizeBookingPriceTarget,
   planBookingPriceChange,
   type BookingPriceChange,
   type BookingPricePlan
@@ -85,8 +89,11 @@ const REFUSALS: Record<BookingPriceRefusal, string> = {
   'adjustment-pending':
     'An earlier price adjustment of this reservation is still being carried out.',
   cancelled: 'The reservation is cancelled or being cancelled.',
+  expired: 'The booking was not paid in time.',
   privacy: "The guest's data is restricted or erased.",
   'below-zero': 'The reduction is larger than the price.',
+  'first-payment':
+    'The guest has already been asked for the first payment, so only what is due later can change. Change the price once that payment has arrived.',
   'party-not-priced':
     'The price rules of this booking do not cover that party. Give the price change yourself.',
   'no-change': 'This would change neither the price nor the party.',
@@ -151,7 +158,7 @@ function current(evidence: BookingPriceEvidence) {
 function blockedBy(
   evidence: BookingPriceEvidence
 ): BookingPriceBlock | undefined {
-  if (evidence.cancelling) return 'cancelled';
+  if (evidence.ended) return evidence.ended;
   if (evidence.adjustments.some((row) => row.state === 'pending'))
     return 'adjustment-pending';
   return evidence.privacyActive ? undefined : 'privacy';
@@ -160,11 +167,18 @@ function blockedBy(
 const sum = (values: readonly number[]) =>
   values.reduce((total, value) => total + value, 0);
 
+const subject = (evidence: BookingPriceEvidence) => ({
+  reservationId: evidence.reservation?.id ?? null,
+  intakeId: evidence.intakeId
+});
+
 function price(evidence: BookingPriceEvidence): BookingReservationPrice {
   const block = blockedBy(evidence);
   return {
-    reservationId: evidence.reservation.id,
-    reservationState: evidence.reservation.state as BookingReservationState,
+    ...subject(evidence),
+    reservationState: evidence.reservation
+      ? (evidence.reservation.state as BookingReservationState)
+      : 'awaiting-payment',
     currency: evidence.quote.resourceCurrency,
     quotedTotalMinor: evidence.quote.grandTotalMinor,
     ...current(evidence),
@@ -174,8 +188,8 @@ function price(evidence: BookingPriceEvidence): BookingReservationPrice {
           refundedMinor: sum(
             evidence.adjustments.map((row) => row.refundedMinor)
           ),
-          // Cancelling ends collection, whatever was still to be paid.
-          outstandingMinor: evidence.cancelling
+          // The end of a booking ends collection, whatever was still due.
+          outstandingMinor: evidence.ended
             ? 0
             : sum(evidence.items.map(bookingPriceItemOutstanding))
         }
@@ -206,7 +220,11 @@ function planned(
   );
   if (!change.ok) return { result: refused(change.code) };
   const plan = planBookingPriceChange(change.deltaMinor, evidence.items);
-  return plan ? { change, plan } : { result: refused('payment-released') };
+  if (!plan) return { result: refused('payment-released') };
+  return !evidence.reservation &&
+    bookingPricePlanTouchesFirstPayment(plan, evidence.items)
+    ? { result: refused('first-payment') }
+    : { change, plan };
 }
 
 /** Payments' view of the row; the bindings carry the amounts asked for now. */
@@ -251,7 +269,7 @@ export interface BookingPriceAdjustmentServiceOptions {
 }
 
 /**
- * Changes a confirmed reservation's price after it was booked or paid. Booking
+ * Changes a booking's price after it was made or paid. Booking
  * records what was agreed and plans where it lands; Payments changes its ledger
  * and returns money; Booking then takes over the amounts. The worker finishes
  * whatever an interrupted request leaves behind.
@@ -261,22 +279,33 @@ export function createBookingPriceAdjustmentService(
 ) {
   const { database, payments, onRefundFailed } = options;
 
+  /** An adjustment with its booking, which may have become a reservation. */
+  async function locked(tx: BookingPriceTransaction, id: string) {
+    const [named] = await tx
+      .select({
+        reservationId: bookingReservationAdjustments.reservationId,
+        intakeId: bookingReservationAdjustments.intakeId
+      })
+      .from(bookingReservationAdjustments)
+      .where(eq(bookingReservationAdjustments.id, id))
+      .limit(1);
+    if (!named) return null;
+    const evidence = await lockedBookingPriceEvidence(
+      tx,
+      named.intakeId === null
+        ? { reservationId: named.reservationId! }
+        : { intakeId: named.intakeId }
+    );
+    const row = evidence?.adjustments.find((entry) => entry.id === id);
+    return evidence && row ? { evidence, row } : null;
+  }
+
   async function finish(id: string, applied: boolean, rejection?: string) {
     await retryBookingTransaction(() =>
       database.transaction(async (tx) => {
-        const [observed] = await tx
-          .select({
-            reservationId: bookingReservationAdjustments.reservationId
-          })
-          .from(bookingReservationAdjustments)
-          .where(eq(bookingReservationAdjustments.id, id))
-          .limit(1);
-        const evidence =
-          observed &&
-          (await lockedBookingPriceEvidence(tx, observed.reservationId));
-        const row = evidence?.adjustments.find((entry) => entry.id === id);
-        if (!evidence || !row)
-          throw new Error('booking price adjustment is missing');
+        const found = await locked(tx, id);
+        if (!found) throw new Error('booking price adjustment is missing');
+        const { evidence, row } = found;
         if (row.state !== 'pending') return;
         const { now } = evidence;
         if (applied && row.scheduleItemId) {
@@ -372,22 +401,7 @@ export function createBookingPriceAdjustmentService(
 
   async function observe(id: string) {
     return retryBookingTransaction(() =>
-      database.transaction(async (tx) => {
-        const [row] = await tx
-          .select({
-            reservationId: bookingReservationAdjustments.reservationId
-          })
-          .from(bookingReservationAdjustments)
-          .where(eq(bookingReservationAdjustments.id, id))
-          .limit(1);
-        if (!row) return null;
-        const evidence = await lockedBookingPriceEvidence(
-          tx,
-          row.reservationId
-        );
-        const found = evidence?.adjustments.find((entry) => entry.id === id);
-        return evidence && found ? { evidence, row: found } : null;
-      })
+      database.transaction((tx) => locked(tx, id))
     );
   }
 
@@ -439,14 +453,13 @@ export function createBookingPriceAdjustmentService(
   }
 
   async function read(
-    reservationId: unknown
+    raw: unknown
   ): Promise<BookingPriceResult<BookingReservationPrice>> {
-    if (!bookingPriceReservationId(reservationId)) return invalid();
+    const target = normalizeBookingPriceTarget(raw);
+    if (!target) return invalid();
     try {
       const evidence = await retryBookingTransaction(() =>
-        database.transaction((tx) =>
-          lockedBookingPriceEvidence(tx, reservationId)
-        )
+        database.transaction((tx) => lockedBookingPriceEvidence(tx, target))
       );
       return evidence
         ? { ok: true, status: 200, data: price(evidence), replayed: false }
@@ -456,7 +469,21 @@ export function createBookingPriceAdjustmentService(
     }
   }
 
+  async function awaiting(input: {
+    readonly limit?: number;
+  }): Promise<BookingPriceResult<readonly BookingAwaitingPayment[]>> {
+    const { limit = 50 } = input;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) return invalid();
+    try {
+      const data = await listBookingsAwaitingPayment(database, limit);
+      return { ok: true, status: 200, data, replayed: false };
+    } catch {
+      return unavailable();
+    }
+  }
+
   return Object.freeze({
+    awaiting,
     read,
     advance,
 
@@ -468,10 +495,7 @@ export function createBookingPriceAdjustmentService(
       try {
         return await retryBookingTransaction(() =>
           database.transaction(async (tx) => {
-            const evidence = await lockedBookingPriceEvidence(
-              tx,
-              input.reservationId
-            );
+            const evidence = await lockedBookingPriceEvidence(tx, input);
             if (!evidence) return missing();
             const outcome = planned(evidence, input.change);
             if (outcome.result) return outcome.result;
@@ -483,7 +507,7 @@ export function createBookingPriceAdjustmentService(
               ok: true as const,
               status: 200 as const,
               data: {
-                reservationId: input.reservationId,
+                ...subject(evidence),
                 currency: evidence.quote.resourceCurrency,
                 previousTotalMinor: current(evidence).totalMinor,
                 deltaMinor: change.deltaMinor,
@@ -520,10 +544,7 @@ export function createBookingPriceAdjustmentService(
       try {
         recorded = await retryBookingTransaction(() =>
           database.transaction(async (tx) => {
-            const evidence = await lockedBookingPriceEvidence(
-              tx,
-              input.reservationId
-            );
+            const evidence = await lockedBookingPriceEvidence(tx, input);
             if (!evidence) return missing();
             const [prior] = await tx
               .select()
@@ -558,7 +579,7 @@ export function createBookingPriceAdjustmentService(
             const { now } = evidence;
             const row: BookingPriceAdjustmentRow = {
               id: randomUUID(),
-              reservationId: input.reservationId,
+              ...subject(evidence),
               sequence: (evidence.adjustments.at(-1)?.sequence ?? 0) + 1,
               kind: input.change.kind,
               basisPoints:
@@ -625,7 +646,11 @@ export function createBookingPriceAdjustmentService(
       // The operator should see the outcome at once. If this is interrupted or
       // Payments is down, the queued job carries on and the row stays pending.
       if (recorded.data.state === 'pending') await advance(id);
-      const result = await read(input.reservationId);
+      const result = await read(
+        input.intakeId === undefined
+          ? { reservationId: input.reservationId }
+          : { intakeId: input.intakeId }
+      );
       if (!result.ok) return result;
       const own = result.data.adjustments.find((entry) => entry.id === id);
       if (own?.state === 'rejected')
@@ -661,6 +686,7 @@ async function audit(
     // The reason stays out: audit rows outlive the guest's data.
     payload: {
       reservationId: row.reservationId,
+      intakeId: row.intakeId,
       sequence: row.sequence,
       kind: row.kind,
       deltaMinor: row.deltaMinor,

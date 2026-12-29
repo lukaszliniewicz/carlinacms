@@ -880,19 +880,14 @@ async function exportRows(
           .for('update');
   const payment = await lockBookingPayments(tx, intakeIds);
   const adjustments =
-    reservations.length === 0
+    intakeIds.length === 0
       ? []
       : await tx
           .select()
           .from(bookingReservationAdjustments)
-          .where(
-            inArray(
-              bookingReservationAdjustments.reservationId,
-              reservations.map((row) => row.id)
-            )
-          )
+          .where(inArray(bookingReservationAdjustments.intakeId, intakeIds))
           .orderBy(
-            asc(bookingReservationAdjustments.reservationId),
+            asc(bookingReservationAdjustments.intakeId),
             asc(bookingReservationAdjustments.sequence)
           )
           .limit(request.maxRecords + 1)
@@ -1008,7 +1003,11 @@ async function exportRows(
         recordType: 'booking.price-adjustment',
         recordId: text(row.id),
         fields: fields([
-          ['reservationId', text(row.reservationId)],
+          [
+            'reservationId',
+            row.reservationId === null ? undefined : text(row.reservationId)
+          ],
+          ['intakeId', text(row.intakeId)],
           ['sequence', row.sequence],
           ['kind', text(row.kind)],
           ['basisPoints', row.basisPoints ?? undefined],
@@ -3009,15 +3008,7 @@ async function anonymize(
           await tx
             .update(bookingReservationAdjustments)
             .set({ reason: null })
-            .where(
-              inArray(
-                bookingReservationAdjustments.reservationId,
-                tx
-                  .select({ id: bookingReservations.id })
-                  .from(bookingReservations)
-                  .where(inArray(bookingReservations.intakeId, intakeIds))
-              )
-            );
+            .where(inArray(bookingReservationAdjustments.intakeId, intakeIds));
         }
         // No active hold was observed while the family rows were locked. Old
         // inactive mappings are now unnecessary and contain no legal evidence.

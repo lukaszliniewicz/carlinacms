@@ -52,6 +52,7 @@ const validInputs = {
     reviewedRefundBasisPoints: 5_000,
     operatorAttested: true
   },
+  'booking.reservation.awaiting.list': { limit: 20 },
   'booking.reservation.price.read': { reservationId },
   'booking.reservation.price.preview': {
     reservationId,
@@ -221,6 +222,7 @@ const operationIds = [
   'booking.reservation.cancellation.read',
   'booking.reservation.cancellation.preview',
   'booking.reservation.cancellation.request',
+  'booking.reservation.awaiting.list',
   'booking.reservation.price.read',
   'booking.reservation.price.preview',
   'booking.reservation.price.adjust',
@@ -278,6 +280,23 @@ describe('Booking MCP input schemas', () => {
     expect(bookingMcpInputSchemas).not.toHaveProperty(
       'booking.public-reservation.prepare'
     );
+  });
+
+  it('takes a reservation or an intake for a price, never both or neither', () => {
+    for (const id of [
+      'booking.reservation.price.read',
+      'booking.reservation.price.preview',
+      'booking.reservation.price.adjust'
+    ] as const) {
+      const { reservationId: booking, ...rest } = validInputs[id];
+      const accepts = (target: object) =>
+        bookingMcpInputSchemas[id].safeParse({ ...rest, ...target }).success;
+      expect(accepts({ intakeId: booking })).toBe(true);
+      expect(accepts({ intakeId: booking, reservationId: booking })).toBe(
+        false
+      );
+      expect(accepts({})).toBe(false);
+    }
   });
 
   it('rejects forged actor, provenance, and idempotency fields', () => {

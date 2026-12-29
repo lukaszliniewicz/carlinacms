@@ -2190,8 +2190,11 @@ export const bookingReservationAdjustments = mysqlTable(
   'booking_reservation_adjustments',
   {
     id: varchar('id', { length: 36 }).primaryKey(),
-    reservationId: varchar('reservation_id', { length: 36 }).notNull(),
-    /** 1 for a reservation's first adjustment; rejected ones keep theirs. */
+    /** NULL until the first payment turns the booking into a reservation. */
+    reservationId: varchar('reservation_id', { length: 36 }),
+    /** NULL only for an old reservation that was taken without an intake. */
+    intakeId: varchar('intake_id', { length: 36 }),
+    /** 1 for a booking's first adjustment; rejected ones keep theirs. */
     sequence: int('sequence', { unsigned: true }).notNull(),
     kind: exactAscii('kind', { length: 16 }).notNull(),
     /** Set for a discount given as a share of the price. */
@@ -2246,6 +2249,13 @@ export const bookingReservationAdjustments = mysqlTable(
       .onDelete('restrict')
       .onUpdate('restrict'),
     foreignKey({
+      name: 'booking_reservation_adjustments_intake_fk',
+      columns: [table.intakeId],
+      foreignColumns: [bookingReservationIntakes.id]
+    })
+      .onDelete('restrict')
+      .onUpdate('restrict'),
+    foreignKey({
       name: 'booking_reservation_adjustments_item_fk',
       columns: [table.scheduleItemId],
       foreignColumns: [bookingPaymentScheduleItems.id]
@@ -2256,8 +2266,16 @@ export const bookingReservationAdjustments = mysqlTable(
       table.reservationId,
       table.sequence
     ),
+    uniqueIndex('booking_reservation_adjustments_intake_sequence_unique').on(
+      table.intakeId,
+      table.sequence
+    ),
     uniqueIndex('booking_reservation_adjustments_request_unique').on(
       table.requestId
+    ),
+    check(
+      'booking_reservation_adjustments_booking_ck',
+      sql`${table.reservationId} IS NOT NULL OR ${table.intakeId} IS NOT NULL`
     ),
     check(
       'booking_reservation_adjustments_kind_ck',

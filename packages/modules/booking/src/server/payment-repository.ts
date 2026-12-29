@@ -5,7 +5,10 @@ import {
   paymentItemInstruction,
   rehydratePaymentScheduleEvidence
 } from './repository-internals/payment-schedule-evidence';
-import { unfinishedBookingPriceIncrease } from './repository-internals/price-adjustment-evidence';
+import {
+  adoptBookingPriceAdjustments,
+  unfinishedBookingPriceIncrease
+} from './repository-internals/price-adjustment-evidence';
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
@@ -3703,6 +3706,11 @@ export function createBookingPaymentRepository(
               createdAt: now,
               updatedAt: now
             });
+            const agreed = await adoptBookingPriceAdjustments(
+              tx,
+              intake.id,
+              reservationId
+            );
             if (communication) {
               const quoteRow = (
                 await tx
@@ -3732,7 +3740,9 @@ export function createBookingPaymentRepository(
                 arrival: intake.arrival,
                 departure: intake.departure,
                 resourceName: quoteSnapshot.resource.label,
-                guestCount: quoteSnapshot.evaluation.request.guests,
+                guestCount: agreed
+                  ? agreed.adults + agreed.children
+                  : quoteSnapshot.evaluation.request.guests,
                 now,
                 dispatchIds: [randomUUID(), randomUUID()],
                 configuration: communication,
@@ -3742,7 +3752,8 @@ export function createBookingPaymentRepository(
                   : {
                       commercialTerms:
                         projectBookingQuoteCommercialTermsForDisplay(
-                          quoteSnapshot
+                          quoteSnapshot,
+                          agreed?.totalMinor
                         )
                     })
               });

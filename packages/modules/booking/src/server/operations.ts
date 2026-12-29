@@ -22,6 +22,7 @@ import type {
   BookingPriceAdjustmentInput,
   BookingPriceAdjustmentPreviewInput
 } from './price-adjustment-model';
+import type { BookingPriceTarget } from '../price-adjustment-types';
 import type { BookingPriceAdjustmentService } from './price-adjustments';
 import type {
   BookingAdminService,
@@ -69,8 +70,12 @@ export interface BookingOperationContract {
       >;
     };
   };
+  'booking.reservation.awaiting.list': {
+    input: { readonly limit?: number };
+    result: Awaited<ReturnType<BookingPriceAdjustmentService['awaiting']>>;
+  };
   'booking.reservation.price.read': {
-    input: { readonly reservationId?: unknown };
+    input: BookingPriceTarget;
     result: Awaited<ReturnType<BookingPriceAdjustmentService['read']>>;
   };
   'booking.reservation.price.preview': {
@@ -289,8 +294,9 @@ const priceUnavailable = () =>
   });
 const unavailablePriceAdjustments: Pick<
   BookingPriceAdjustmentService,
-  'read' | 'preview' | 'adjust'
+  'awaiting' | 'read' | 'preview' | 'adjust'
 > = {
+  awaiting: priceUnavailable,
   read: priceUnavailable,
   preview: priceUnavailable,
   adjust: priceUnavailable
@@ -347,9 +353,13 @@ export function createBookingOperationRegistrations(
       }
     ),
     ...createBookingStaffCancellationRegistrations(options.staffCancellation),
+    registration('booking.reservation.awaiting.list', (input, context) => {
+      actor(context);
+      return priceAdjustments().awaiting(input);
+    }),
     registration('booking.reservation.price.read', (input, context) => {
       actor(context);
-      return priceAdjustments().read(input.reservationId);
+      return priceAdjustments().read(input);
     }),
     registration('booking.reservation.price.preview', (input, context) => {
       actor(context);

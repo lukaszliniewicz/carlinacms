@@ -3446,7 +3446,11 @@ try {
     admin,
     bookingPayments,
     createFixture: (prefix, fixtureResourceId) =>
-      fixture(prefix, 48 * 3_600, fixtureResourceId)
+      fixture(prefix, 48 * 3_600, fixtureResourceId),
+    expireHolds: () =>
+      afterProvisioningDeadline((repository) =>
+        repository.materializeExpiredPaymentHolds(100)
+      )
   });
   console.log('Booking/Payments provisioning runtime verifier passed.');
 } catch (error) {
