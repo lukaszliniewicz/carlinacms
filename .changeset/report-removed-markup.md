@@ -30,6 +30,7 @@ published" restores the published blocks.
 - The `markup` of blocks a site registers now counts in the clean-up. The
   registry refuses a declaration that names an element or attribute a page may
   not hold, such as `script` or `onclick`.
+- Code blocks keep `data-content-block="code"`, as the block's guidance asks.
 - New sites' `db:seed` prints seeded markup that an edit would remove. An
   existing site can add
   `reportSeededMarkup(pages, siteCmsRegistry)` from
