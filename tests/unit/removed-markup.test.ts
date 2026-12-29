@@ -143,6 +143,59 @@ describe('cleaning a submitted body', () => {
       expect(cleanSubmittedRichText(block).removed, block).toEqual([]);
   });
 
+  describe('with a layout that holds one paragraph', () => {
+    const wrapped = (id: string) =>
+      `<div data-block-id="${id}"><p>Hello there</p></div>`;
+    const flat = (id: string, extra = '') =>
+      `<p data-block-id="${id}"${extra}>Hello there</p>`;
+    const report = (submitted: string, stored: string) =>
+      cleanSubmittedRichText(submitted, stored).removed;
+
+    it('refuses to flatten it under the same id', () => {
+      expect(report(flat('a'), wrapped('a'))).toMatchObject([
+        { blockId: 'a', markup: ['<div>'], dissolved: true, confirm: true }
+      ]);
+    });
+
+    it('refuses to flatten it under a new id that loses something else', () => {
+      expect(report(flat('n', ' class="unknown"'), wrapped('a'))).toMatchObject(
+        [{ markup: ['class="unknown"', '<div>'], confirm: true }]
+      );
+    });
+
+    it('does not take a twin for the block that was flattened', () => {
+      const stored = wrapped('a') + wrapped('b');
+      const lost = [{ markup: ['<div>'], dissolved: true, confirm: true }];
+      expect(report(flat('a') + wrapped('b'), stored)).toMatchObject(lost);
+      expect(report(flat('a') + wrapped('n'), stored)).toMatchObject(lost);
+      expect(report(flat('n') + wrapped('b'), stored)).toMatchObject(lost);
+      expect(
+        report(flat('q') + flat('n'), flat('q') + wrapped('a'))
+      ).toMatchObject(lost);
+    });
+
+    it('lets twins be moved, renamed and deleted', () => {
+      const plain = (html: string) =>
+        html.replace(/ data-block-id="[^"]*"/gu, '');
+      const stored = wrapped('a') + wrapped('b');
+      expect(report(wrapped('b') + wrapped('a'), stored)).toEqual([]);
+      expect(report(wrapped('n') + wrapped('m'), stored)).toEqual([]);
+      expect(report(wrapped('b'), stored)).toEqual([]);
+      expect(report(wrapped('n'), plain(stored))).toEqual([]);
+    });
+  });
+
+  it('only warns when a block that loses a class also changes kind', () => {
+    expect(
+      cleanSubmittedRichText(
+        '<h2 data-block-id="p">Opening words</h2>',
+        '<p class="unknown" data-block-id="p">Opening words</p>'
+      ).removed
+    ).toMatchObject([
+      { markup: ['class="unknown"'], dissolved: false, confirm: false }
+    ]);
+  });
+
   it('says nothing when a block is deleted on purpose', () => {
     expect(cleanSubmittedRichText(paragraph, page).removed).toEqual([]);
     // Without text, its pictures tell a deletion from a lost layout.

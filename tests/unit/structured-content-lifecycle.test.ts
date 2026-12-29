@@ -74,6 +74,59 @@ describe('structured page-content lifecycle', () => {
     );
   });
 
+  it('compares rich text with the same field of the same surface', () => {
+    const richText = (id: string, path: string) => ({
+      id,
+      moduleId: 'fixture',
+      schemaVersion: 1,
+      label: id,
+      description: 'Two surfaces whose joined paths read the same.',
+      appliesTo: { contentTypeId: 'page' },
+      fields: [
+        {
+          path,
+          kind: 'rich-text',
+          label: `Text of ${id}`,
+          localization: 'localized',
+          capabilities: {
+            value: true,
+            visibility: true,
+            order: false,
+            count: false
+          },
+          permissions: { read: 'public', write: 'editor' }
+        }
+      ]
+    });
+    const surfaces = [
+      richText('fixture.a', 'body'),
+      richText('fixture', 'a.body')
+    ];
+    const layout = '<div class="cards" data-block-id="x"><p>One</p></div>';
+    const content = (body: string) => ({
+      version: 1,
+      surfaces: {
+        'fixture.a': { schemaVersion: 1, values: { body } },
+        fixture: { schemaVersion: 1, values: { a: { body: layout } } }
+      }
+    });
+
+    const result = validatePageStructuredContent({
+      raw: content(layout),
+      current: content('<p data-block-id="p">One</p>'),
+      registry: {
+        blocks: [],
+        getEditableSurfacesFor: () => surfaces
+      } as never,
+      pageKind: 'standard',
+      mode: 'draft'
+    });
+    expect(result.removedMarkup).toHaveLength(1);
+    expect(JSON.stringify(result.payload)).not.toContain(
+      'fixture.a":{"schemaVersion":1,"values":{"body":"<div'
+    );
+  });
+
   it('sanitizes rich text and discovers media, links, and search text', () => {
     const surface = {
       id: 'fixture.promo',

@@ -160,6 +160,25 @@ function storedBlock(original: TopLevelElement): StoredBlock {
   };
 }
 
+/**
+ * What a stored block loses for good when `replacement` takes its place:
+ * markup that is gone and that no save could bring back.
+ */
+function lossOf(block: StoredBlock, replacement: string) {
+  const strict = sanitizeRichText(block.element.html);
+  const gone = missingMarkup(block.html, replacement);
+  const markup = new Set(
+    [...missingMarkup(block.html, strict)].filter((unit) => gone.has(unit))
+  );
+  return {
+    markup,
+    dissolved:
+      markup.size > 0 &&
+      !survives(block.element, strict) &&
+      !survives(block.element, replacement)
+  };
+}
+
 /** Whether at least half of the block's content is among `parts`. */
 const mostlyIn = (block: StoredBlock, parts: ReadonlySet<string>) =>
   block.parts.length > 0 &&
@@ -204,100 +223,92 @@ export function cleanSubmittedRichText(
     storedBlocks.flatMap((block) => (block.id ? [[block.id, block]] : []))
   );
   const html = cleanAgainst(submitted, storedContent);
-  const savedContent = new Set(topLevelElements(html).map(blockContent));
 
   const source = canonicalRichText(submitted);
-  const elements = topLevelElements(source);
-  const submittedIds = new Set(elements.map(blockId));
-  /** Stored blocks the save would not leave as they are. */
-  const open = new Set(
-    storedBlocks.filter(({ content }) => !savedContent.has(content))
-  );
-  /** The open stored block a submitted one stands for. */
-  const originOf = (element: TopLevelElement): StoredBlock | undefined => {
-    const id = blockId(element);
-    const named = id ? storedById.get(id) : undefined;
-    if (named) return open.has(named) ? named : undefined;
+  const entries = topLevelElements(source).map((element) => {
+    const cleaned = cleanAgainst(element.html, storedContent);
+    return {
+      element,
+      id: blockId(element),
+      cleaned,
+      pieces: topLevelElements(cleaned).map((piece) => ({
+        id: blockId(piece),
+        content: blockContent(piece)
+      }))
+    };
+  });
+  const submittedIds = new Set(entries.map(({ id }) => id));
+
+  // Pair each stored block the save leaves as it is with one submitted block,
+  // so that a lookalike cannot stand in for a block that changed.
+  const open = new Set(storedBlocks);
+  const fresh = new Set(entries.flatMap(({ pieces }) => pieces));
+  for (const pairs of [
+    (block: StoredBlock, id?: string) => block.id === id,
+    (block: StoredBlock) => !submittedIds.has(block.id),
+    () => true
+  ])
+    for (const piece of fresh) {
+      const match = [...open].find(
+        (block) => block.content === piece.content && pairs(block, piece.id)
+      );
+      if (!match) continue;
+      open.delete(match);
+      fresh.delete(piece);
+    }
+
+  /** The changed stored block that holds most of what the element holds. */
+  const sameText = (element: TopLevelElement): StoredBlock | undefined => {
     const parts = new Set(contentOf(element.html));
     return [...open].find(
       (block) =>
-        !(block.id && submittedIds.has(block.id)) &&
-        (block.content === blockContent(element) || mostlyIn(block, parts))
+        !(block.id && submittedIds.has(block.id)) && mostlyIn(block, parts)
     );
   };
 
   const removed: RemovedMarkup[] = [];
-  const submittedById = new Map<
-    string,
-    { html: string; lost: Set<string>; index: number }
-  >();
   /** Content that was not in the same block before. */
   const newContent = new Set<string>();
   let cursor = 0;
-  for (const element of elements) {
+  for (const { element, id, cleaned, pieces } of entries) {
     for (const part of contentOf(source.slice(cursor, element.start)))
       newContent.add(part);
     cursor = element.end;
-    const id = blockId(element);
-    const before = id ? storedById.get(id)?.parts : undefined;
-    for (const part of contentOf(element.html))
-      if (!before?.includes(part)) newContent.add(part);
+    const named = id ? storedById.get(id) : undefined;
+    if (!pieces.length || pieces.some((piece) => fresh.has(piece)))
+      for (const part of contentOf(element.html))
+        if (!named?.parts.includes(part)) newContent.add(part);
 
-    const cleaned = cleanAgainst(element.html, storedContent);
     const lost = missingMarkup(element.html, cleaned);
-    if (id)
-      submittedById.set(id, { html: cleaned, lost, index: removed.length });
-    if (!lost.size) continue;
-    const origin = originOf(element);
-    // Told here, so the look at the stored blocks below need not repeat it.
-    if (origin && origin.id !== id) open.delete(origin);
-    const dissolved = !survives(element, cleaned);
+    const origin = named ?? (lost.size ? sameText(element) : undefined);
+    const replaced = origin && open.delete(origin) ? origin : undefined;
+    // An editor that does not know some markup drops it before it submits, so
+    // what the stored block had counts as well as what was sent.
+    const before = replaced && lossOf(replaced, cleaned);
+    const markup = shownMarkup(new Set([...lost, ...(before?.markup ?? [])]));
+    if (!markup.length) continue;
+    const dissolved =
+      !survives(element, cleaned) || (before?.dissolved ?? false);
     removed.push({
       ...(id ? { blockId: id } : {}),
-      excerpt: excerptOf(element.html),
-      markup: shownMarkup(lost),
+      excerpt: excerptOf((lost.size ? element : replaced!.element).html),
+      markup,
       dissolved,
-      confirm: dissolved && origin !== undefined
+      confirm: dissolved && replaced !== undefined
     });
   }
   for (const part of contentOf(source.slice(cursor))) newContent.add(part);
 
-  // An editor that does not know some markup drops it before it submits, so
-  // the submission alone looks clean. Look for stored markup that is gone and
-  // that no save could bring back.
+  // The remaining blocks are not in the submission. Whether their content is
+  // still there says if a block was taken apart or deleted; a deletion needs
+  // no comment.
   for (const block of open) {
-    const { element, id } = block;
-    const strict = sanitizeRichText(element.html);
-    const fragile = missingMarkup(block.html, strict);
-    if (!fragile.size) continue;
-    const next = id ? submittedById.get(id) : undefined;
-    if (next) {
-      const gone = missingMarkup(block.html, next.html);
-      const unreported = [...fragile].filter(
-        (unit) => gone.has(unit) && !next.lost.has(unit)
-      );
-      if (!unreported.length) continue;
-      const reported = next.lost.size ? removed[next.index] : undefined;
-      const markup = shownMarkup(new Set([...next.lost, ...unreported]));
-      if (reported) removed[next.index] = { ...reported, markup };
-      else
-        removed.push({
-          ...(id ? { blockId: id } : {}),
-          excerpt: excerptOf(element.html),
-          markup,
-          dissolved: false,
-          confirm: false
-        });
-      continue;
-    }
-    // The block is not in the submission. Whether its content is still there
-    // says if it was taken apart or deleted; a deletion needs no comment.
-    if (!mostlyIn(block, newContent)) continue;
-    const dissolved = !survives(element, strict);
+    const { markup, dissolved } = lossOf(block, '');
+    if (!markup.size || !mostlyIn(block, newContent)) continue;
     removed.push({
-      ...(id ? { blockId: id } : {}),
-      excerpt: excerptOf(element.html),
-      markup: shownMarkup(fragile),
+      ...(block.id ? { blockId: block.id } : {}),
+      excerpt: excerptOf(block.element.html),
+      markup: shownMarkup(markup),
       dissolved,
       confirm: dissolved
     });

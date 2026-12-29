@@ -2488,7 +2488,6 @@
       'text/html'
     ).body.firstElementChild as HTMLElement;
     const doc = contentParser.parse(source);
-    loadedHtml = loadedBlocks(value, doc, keptBlocks);
     view = new EditorView(mount, {
       editable: () => !readonly,
       state: EditorState.create({
@@ -2612,7 +2611,13 @@
           : {})
       }
     });
-    view.dispatch(view.state.tr.setMeta('ensureBlockIds', true));
+    // Not a step to undo: the ids tell which block was loaded with which HTML.
+    view.dispatch(
+      view.state.tr
+        .setMeta('ensureBlockIds', true)
+        .setMeta('addToHistory', false)
+    );
+    loadedHtml = loadedBlocks(value, view.state.doc, keptBlocks);
     const reposition = () => {
       if (blockToolbarVisible) positionBlockToolbar(activeBlock.index);
       positionTextToolbar();

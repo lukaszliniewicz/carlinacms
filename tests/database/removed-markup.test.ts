@@ -369,6 +369,31 @@ describe('reverting to the published page', () => {
   });
 });
 
+describe('a page kind that restricts its blocks', () => {
+  it('still gets back a block it had, whatever a script beside it says', async () => {
+    const heading = '<h3 data-block-id="old">An older heading</h3>';
+    const id = await seededPage(
+      'markup-revert-restricted',
+      `<script>const template = "<div>";</script>${heading}`
+    );
+    await fixture.query(
+      "UPDATE pages SET kind = 'feature-overview' WHERE id = ?",
+      [id]
+    );
+    expect(
+      await engine.revertPageToPublished(
+        id,
+        (await draftOf(id)).lockVersion,
+        actor
+      )
+    ).toMatchObject({
+      ok: true,
+      data: { code: 'page.version_restored_without_markup' }
+    });
+    expect((await draftOf(id)).bodyHtml).toBe(heading);
+  });
+});
+
 describe('the MCP tools', () => {
   type Envelope = {
     ok: boolean;

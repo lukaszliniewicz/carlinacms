@@ -111,36 +111,24 @@ export function blocksHtml(
 
 /**
  * Finds the HTML a block was loaded with, for as long as the block is what it
- * was then. `sources` holds the sealed blocks, which never change here.
+ * was then. Every block in `doc` has its own id by now. `sources` holds the
+ * sealed blocks, which never change here.
  */
 export function loadedBlocks(
   html: string,
   doc: ProseMirrorNode,
   sources: ReadonlyMap<string, string>
 ): (node: ProseMirrorNode) => string | undefined {
-  const originals: { node: ProseMirrorNode; html: string }[] = [];
-  const byId = new Map<string, (typeof originals)[number]>();
+  const originals = new Map<string, { node: ProseMirrorNode; html: string }>();
   const elements = topLevelElements(html);
   if (elements.length === doc.childCount)
     doc.forEach((node, _offset, index) => {
-      const original = { node, html: elements[index].html };
-      if (node.attrs.blockId) byId.set(node.attrs.blockId, original);
-      else originals.push(original);
+      originals.set(node.attrs.blockId, { node, html: elements[index].html });
     });
-  /** The same block, whatever id the editor has given it since. */
-  const unchanged = (original: ProseMirrorNode, node: ProseMirrorNode) =>
-    original.type === node.type &&
-    original.content.eq(node.content) &&
-    original.hasMarkup(
-      node.type,
-      { ...node.attrs, blockId: original.attrs.blockId },
-      node.marks
-    );
   return (node) => {
     if (node.type.name === 'keptBlock') return sources.get(node.attrs.key);
-    const named = byId.get(node.attrs.blockId);
-    if (named) return unchanged(named.node, node) ? named.html : undefined;
-    return originals.find((original) => unchanged(original.node, node))?.html;
+    const original = originals.get(node.attrs.blockId);
+    return original?.node.eq(node) ? original.html : undefined;
   };
 }
 

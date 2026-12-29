@@ -84,21 +84,24 @@ function setAtPath(
   current[last] = next;
 }
 
-/** Cleans one rich-text value; `path` names the field, and an item by id. */
+/**
+ * Cleans one rich-text value. `path` holds the surface's id, the field's path
+ * and, inside a collection, the item's id and field: dots are allowed in each.
+ */
 type RichTextCleaner = (
   html: string,
-  path: string,
+  path: readonly string[],
   field: EditableFieldDefinition
 ) => string;
 
 function sanitizeField(
   field: EditableFieldDefinition,
   values: Record<string, unknown>,
-  container: string,
+  container: readonly string[],
   clean: RichTextCleaner
 ) {
   const value = valueAtPath(values, field.path);
-  const path = `${container}.${field.path}`;
+  const path = [...container, field.path];
   if (field.kind === 'rich-text' && typeof value === 'string') {
     setAtPath(values, field.path, clean(value, path, field));
     return;
@@ -115,7 +118,7 @@ function sanitizeField(
     const item = record(entry);
     if (!item) continue;
     for (const itemField of field.fields) {
-      sanitizeField(itemField, item, `${path}[${String(item.id)}]`, clean);
+      sanitizeField(itemField, item, [...path, String(item.id)], clean);
     }
   }
 }
@@ -157,7 +160,7 @@ export function normalizeStructuredContent(
     const values = record(content?.values);
     if (!definition || !values) continue;
     for (const field of definition.fields) {
-      sanitizeField(field, values, surfaceId, clean);
+      sanitizeField(field, values, [surfaceId], clean);
     }
   }
   return cloned as StructuredContentPayload;
@@ -317,7 +320,7 @@ export function validatePageStructuredContent({
   const surfaces = registry.getEditableSurfacesFor('page', pageKind);
   const storedRichText = new Map<string, string>();
   normalizeStructuredContent(stored, surfaces, (html, path) => {
-    storedRichText.set(path, html);
+    storedRichText.set(JSON.stringify(path), html);
     return html;
   });
   const removedMarkup: MarkupWarning[] = [];
@@ -325,7 +328,10 @@ export function validatePageStructuredContent({
     raw,
     surfaces,
     (html, path, field) => {
-      const cleaned = cleanSubmittedRichText(html, storedRichText.get(path));
+      const cleaned = cleanSubmittedRichText(
+        html,
+        storedRichText.get(JSON.stringify(path))
+      );
       removedMarkup.push(...markupWarnings(cleaned.removed, field.label));
       return cleaned.html;
     }

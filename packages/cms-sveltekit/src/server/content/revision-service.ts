@@ -213,6 +213,14 @@ export async function listPageRevisions(
   };
 }
 
+const revisionNotFound = () => ({
+  ok: false as const,
+  status: 404 as const,
+  code: 'page.revision_not_found',
+  message: 'Page revision not found.',
+  details: { code: 'page.revision_not_found' }
+});
+
 export async function getPageRevision(
   pageId: string,
   revisionId: string,
@@ -237,14 +245,7 @@ export async function getPageRevision(
       )
     )
     .limit(1);
-  if (!row)
-    return {
-      ok: false,
-      status: 404,
-      code: 'page.revision_not_found',
-      message: 'Page revision not found.',
-      details: { code: 'page.revision_not_found' }
-    };
+  if (!row) return revisionNotFound();
   const names = await userNamesById([row.createdBy]);
   const stored = fromJsonColumn<PageContent>(row.snapshot);
   return {
@@ -294,6 +295,8 @@ export async function restorePageRevision(
     .from(revisions)
     .where(eq(revisions.id, revisionId))
     .limit(1);
+  // The page can be deleted between the two reads.
+  if (!stored) return revisionNotFound();
   // The stored snapshot, not the cleaned one shown as a preview, so the
   // writer can say what it takes out.
   const snapshot = fromJsonColumn<PageContent>(stored.snapshot);

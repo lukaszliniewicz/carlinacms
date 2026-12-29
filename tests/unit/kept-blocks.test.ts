@@ -91,6 +91,51 @@ describe('blocks an edit does not touch', () => {
   });
 });
 
+describe('blocks that look alike', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it.each([
+    ['without ids', '', ''],
+    ['with the same id', ' data-block-id="d"', ' data-block-id="d"']
+  ])('each keep their own classes %s', async (_case, first, second) => {
+    const plain = (html: string) =>
+      html.replace(/ data-block-id="[^"]*"/gu, '');
+    const twins =
+      `<p class="first"${first}>Repeat</p>` +
+      `<p class="second"${second}>Repeat</p>`;
+    const onchange = vi.fn();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const editor = flushSync(() =>
+      mount(RichTextEditor, {
+        target: host,
+        props: { value: `<p>Other</p>${twins}`, onchange }
+      })
+    );
+    const surface = host.querySelector<HTMLElement>('.ProseMirror')!;
+    const loaded = host.querySelector<HTMLTextAreaElement>(
+      'textarea.visually-hidden'
+    )!.value;
+    expect(plain(loaded)).toBe(plain(`<p>Other</p>${twins}`));
+
+    surface.focus();
+    surface.querySelector('p')!.firstChild!.textContent = 'Other, edited';
+    await settle();
+    expect(onchange.mock.lastCall?.[0]).toBe(
+      loaded.replace('Other', 'Other, edited')
+    );
+
+    // Undoing past the edit leaves the ids, and so the classes, in place.
+    for (let step = 0; step < 3; step += 1)
+      surface.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })
+      );
+    await settle();
+    expect(onchange.mock.lastCall?.[0]).toBe(loaded);
+    await unmount(editor);
+  });
+});
+
 describe('the removed markup notice', () => {
   afterEach(() => document.body.replaceChildren());
   const issues = [

@@ -62,6 +62,7 @@ import {
   markupRefusal,
   markupWarnings
 } from './removed-markup';
+import { sanitizeStoredRichText } from './sanitize';
 import { redirectGuardedTransaction } from './redirect-lock';
 import {
   redirectHidesPageMessage,
@@ -391,7 +392,10 @@ export async function savePageMutation({
           mode: intent === 'publish' ? 'publish' : 'draft',
           actorRole: access.isAdmin ? 'admin' : 'editor',
           current: current.bodyHtml,
-          ...(storedVersion ? { stored: storedVersion.bodyHtml } : {}),
+          // Cleaned: text in a script would read as elements.
+          ...(storedVersion
+            ? { stored: sanitizeStoredRichText(storedVersion.bodyHtml) }
+            : {}),
           ...(sourcePage ? { source: sourcePage.bodyHtml } : {}),
           translationBlockState: {
             ...(fromJsonColumn<TranslationBlockState | null>(
