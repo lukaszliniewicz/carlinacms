@@ -25,6 +25,11 @@ import {
 } from '@carlinacms/sveltekit/server/content/validation';
 import { normalizeTopLevelBlockIds } from '@carlinacms/sveltekit/server/content/block-ids';
 import {
+  cleanSubmittedRichText,
+  markupRefusal,
+  markupWarnings
+} from '@carlinacms/sveltekit/server/content/removed-markup';
+import {
   reconcileTranslationMetadata,
   translationNeedsAttention
 } from '@carlinacms/sveltekit/server/content/translation-metadata';
@@ -317,7 +322,11 @@ export async function validateApiPageMutation(
     };
   }
 
-  const normalizedBody = normalizeTopLevelBlockIds(parsed.data.bodyHtml).html;
+  const cleanedBody = cleanSubmittedRichText(
+    String(proposedBodyHtml),
+    current.bodyHtml
+  );
+  const normalizedBody = normalizeTopLevelBlockIds(cleanedBody.html).html;
   const embeddedMedia = richTextMediaReferences(normalizedBody);
   const embeddedMediaIds = richTextMediaIds(embeddedMedia);
   if (embeddedMediaIds.length) {
@@ -498,7 +507,6 @@ export async function validateApiPageMutation(
   }
   const checks = await validateForPublish({
     ...parsed.data,
-    bodyHtml: normalizedBody,
     hero: heroMediaId ? `/media/${heroMediaId}` : undefined,
     socialImage: socialMediaId
       ? `/media/${socialMediaId}/social.jpg`
@@ -508,12 +516,27 @@ export async function validateApiPageMutation(
     checks.errors.push(
       'Resolve missing or outdated translation units before publishing.'
     );
+  const removedMarkup = [
+    ...markupWarnings(cleanedBody.removed),
+    ...structured.removedMarkup
+  ];
+  for (const { code, message, params } of removedMarkup) {
+    checks.warnings.push(message);
+    checks.codedWarnings.push({ code, message, params });
+  }
+  // The save would be refused for these, so the dry run is not valid either.
+  const refusal = markupRefusal(removedMarkup, input.acknowledgeRemovedMarkup);
+  if (refusal) {
+    checks.errors.push(refusal.message);
+    checks.codedErrors.push({ code: refusal.code, message: refusal.message });
+  }
   return {
     ok: true as const,
     status: 200,
     validation: {
       valid: checks.errors.length === 0,
       checks,
+      ...(removedMarkup.length ? { removedMarkup } : {}),
       currentLockVersion: current.lockVersion,
       proposed: {
         ...proposal,

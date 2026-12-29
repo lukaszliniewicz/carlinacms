@@ -4,7 +4,10 @@ import {
   operationContextFromEditor,
   type ServerOperationRegistry
 } from '@carlinacms/sveltekit/server/operations';
-import { pageOperationInvoker } from '@carlinacms/sveltekit/server/admin/pages';
+import {
+  pageOperationInvoker,
+  resultCodeParts
+} from '@carlinacms/sveltekit/server/admin/pages';
 import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
 
 type HistoryEvent = {
@@ -134,8 +137,9 @@ export function createAdminPageRevisionRestoreHandler(
         {
           page: result.data.page,
           message: result.data.message,
-          ...(typeof result.data.code === 'string'
-            ? { code: result.data.code }
+          ...resultCodeParts(result.data),
+          ...(result.data.removedMarkup
+            ? { removedMarkup: result.data.removedMarkup }
             : {})
         },
         { status: result.status }
@@ -168,8 +172,9 @@ export function createAdminPageRevertHandler(
         {
           page: result.data.page,
           message: result.data.message,
-          ...(typeof result.data.code === 'string'
-            ? { code: result.data.code }
+          ...resultCodeParts(result.data),
+          ...(result.data.removedMarkup
+            ? { removedMarkup: result.data.removedMarkup }
             : {})
         },
         { status: result.status }

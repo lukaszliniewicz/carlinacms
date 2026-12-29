@@ -51,6 +51,7 @@
   import TargetLocaleSelector from '../TargetLocaleSelector.svelte';
   import DraftConflictNotice from '../admin/DraftConflictNotice.svelte';
   import EditorIssueSummary from '../admin/EditorIssueSummary.svelte';
+  import RemovedMarkupNotice from '../admin/RemovedMarkupNotice.svelte';
   import { provideEditableEditor } from './context';
   import {
     EditDraft,
@@ -247,9 +248,11 @@
       editing.pending === 'publish' ||
       editing.pending === 'unpublish'
   );
-  const hasBlockers = $derived(
+  const hasNotices = $derived(
     editing.publishIssues.blockers.length > 0 ||
-      editing.draftIssues.blockers.length > 0
+      editing.draftIssues.blockers.length > 0 ||
+      editing.markupRefusal !== null ||
+      editing.removedMarkup.length > 0
   );
 
   const reviewPending = $derived(
@@ -468,6 +471,7 @@
       {elsewhere}
     />
   {/if}
+  <RemovedMarkupNotice session={editing} />
 {/snippet}
 
 {#snippet more()}
@@ -510,7 +514,7 @@
   onhistory={() => (historyOpen = true)}
   notice={editing.conflict
     ? conflictNotice
-    : hasBlockers
+    : hasNotices
       ? issueNotice
       : undefined}
   extra={more}

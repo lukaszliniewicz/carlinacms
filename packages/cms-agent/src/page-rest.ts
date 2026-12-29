@@ -341,7 +341,15 @@ export function handleCreatePageRest(
     (body) => ({ input: { ...body } }),
     (result) =>
       result.ok
-        ? Response.json({ page: result.page }, { status: result.status })
+        ? Response.json(
+            {
+              page: result.page,
+              ...(result.removedMarkup
+                ? { removedMarkup: result.removedMarkup }
+                : {})
+            },
+            { status: result.status }
+          )
         : resultError(result, 'The page could not be created.')
   );
 }
@@ -461,7 +469,8 @@ export function handleUpdatePagePairRest(
         source: { ...body.source },
         target: { ...body.target },
         intent: 'save',
-        reviewDecision: body.reviewDecision
+        reviewDecision: body.reviewDecision,
+        acknowledgeRemovedMarkup: body.acknowledgeRemovedMarkup
       }),
     (result) =>
       result.ok
@@ -508,7 +517,8 @@ export function handlePublishPagePairRest(
         source: { ...body.source },
         target: { ...body.target },
         intent: body.intent,
-        reviewDecision: body.reviewDecision
+        reviewDecision: body.reviewDecision,
+        acknowledgeRemovedMarkup: body.acknowledgeRemovedMarkup
       }),
     (result) =>
       result.ok

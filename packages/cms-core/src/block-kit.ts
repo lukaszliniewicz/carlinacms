@@ -265,7 +265,10 @@ export const builtInBlockKit = [
     markup: {
       tag: 'pre',
       tags: {
-        pre: { attributes: ['data-language'], classes: ['content-code-block'] },
+        pre: {
+          attributes: ['data-content-block', 'data-language'],
+          classes: ['content-code-block']
+        },
         code: { classPatterns: [/^language-[a-z0-9-]+$/] }
       }
     },

@@ -94,6 +94,27 @@ const richTextSurface = (
 });
 
 describe('registry validation of data blocks', () => {
+  it('refuses a block that declares markup a page may not hold', () => {
+    const paragraph = coreCmsModule.blocks?.[0];
+    if (!paragraph) throw new Error('The core module registers no blocks.');
+    const declaring = (tags: Record<string, { attributes?: string[] }>) => () =>
+      blocksRegistry([
+        {
+          ...paragraph,
+          id: 'fixture.cards',
+          moduleId: 'fixture',
+          kind: 'cards',
+          palette: { kind: 'cards', category: 'Text' },
+          markup: { tag: 'div', classes: ['cards'], tags }
+        }
+      ]);
+    expect(declaring({ div: {}, section: {} })).not.toThrow();
+    expect(declaring({ script: {} })).toThrow('<script>');
+    expect(declaring({ iframe: {} })).toThrow('<iframe>');
+    expect(declaring({ div: { attributes: ['onclick'] } })).toThrow('onclick');
+    expect(declaring({ div: { attributes: ['style'] } })).toThrow('style');
+  });
+
   it('accepts a data block whose metadata matches its fields', () => {
     const registry = blocksRegistry([fixtureBlock]);
 

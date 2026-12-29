@@ -107,6 +107,33 @@ capabilities and authoring guidance; the built-ins' `markup` also produces the
 body sanitiser's allowlist. Managed blocks place domain content whose records
 are edited through their own operations.
 
+### Markup a page body keeps
+
+A save cleans the submitted body. Scripts, event handlers, unsafe addresses and
+free styling always go. Beyond that, a body keeps the markup that registered
+blocks declare: the built-in kit and any block of the site's own modules, through
+its `markup` (the wrapping `tag`, its `classes`, and the inner `tags` with their
+attributes and classes). A declaration may name layout, text, links and local
+media only; the registry refuses to start with anything else.
+
+A seed or an import can write markup no block declares. Such a block stays as it
+is while nobody changes it: other blocks can be edited around it, it can be moved
+or copied, and reverting or restoring a version brings it back whole. In the
+visual editor it is a sealed block that can be moved and deleted. When a save
+does change it, the clean-up applies and the result says what went:
+
+- `removedMarkup` lists each affected block with a code (`page.markup_removed` or
+  `page.block_taken_apart`), its `blockId` and the markup, in the admin, REST and
+  MCP alike. In a page pair it has a `source` and a `target` list.
+- A save that would take apart a block already on the page is refused with 422
+  `page.markup_removal_unacknowledged` and changes nothing. Send it again with
+  `acknowledgeRemovedMarkup: true` to accept the loss. New content is never
+  refused for this; its loss is only reported.
+
+`pnpm db:seed` prints seeded blocks whose markup an edit would remove
+(`reportSeededMarkup` from `@carlinacms/sveltekit/server/content/seed-markup`).
+Declare that markup on a registered block, or make the section a data block.
+
 A **data block** is the way to give editors a custom section they can place
 anywhere in a body. Declare it with `defineDataBlock` from
 `@carlinacms/core/data-blocks`, using the editable-surface field kinds (text,

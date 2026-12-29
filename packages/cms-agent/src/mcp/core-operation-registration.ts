@@ -1200,7 +1200,11 @@ export function registerCoreMcpOperations(
           return {
             status: result.status,
             body: result.ok
-              ? success(result.page)
+              ? success(
+                  result.removedMarkup
+                    ? { ...result.page, removedMarkup: result.removedMarkup }
+                    : result.page
+                )
               : failure(
                   result.status,
                   result.message,
@@ -1225,7 +1229,7 @@ export function registerCoreMcpOperations(
     'page.update',
     {
       description:
-        'Update a draft using optimistic locking. Read and validate first; publishing is never implicit.',
+        'Update a draft using optimistic locking. Read and validate first; publishing is never implicit. Blocks sent back unchanged keep their layout. A save that would take apart a block already on the page is refused and lists the markup; any other markup removed is listed in removedMarkup.',
       inputSchema: updatePageInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: updateAnnotations
@@ -1292,7 +1296,8 @@ export function registerCoreMcpOperations(
               source: args.source,
               target: args.target,
               intent: 'save',
-              reviewDecision: args.reviewDecision
+              reviewDecision: args.reviewDecision,
+              acknowledgeRemovedMarkup: args.acknowledgeRemovedMarkup
             }),
             operationContextFromCredential(
               credential,
@@ -1373,7 +1378,7 @@ export function registerCoreMcpOperations(
     'page.revert-to-published',
     {
       description:
-        'Revert the current draft to the published page using optimistic locking. The live page is not changed.',
+        'Revert the current draft to the published page using optimistic locking. The live page is not changed. removedMarkup lists what could not come back, if anything.',
       inputSchema: pageLockInputSchema,
       outputSchema: toolEnvelopeSchema,
       annotations: updateAnnotations
@@ -1534,7 +1539,8 @@ export function registerCoreMcpOperations(
               source: args.source,
               target: args.target,
               intent: args.intent,
-              reviewDecision: args.reviewDecision
+              reviewDecision: args.reviewDecision,
+              acknowledgeRemovedMarkup: args.acknowledgeRemovedMarkup
             }),
             operationContextFromCredential(
               credential,

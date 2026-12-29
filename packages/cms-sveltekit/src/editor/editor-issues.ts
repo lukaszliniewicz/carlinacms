@@ -117,6 +117,19 @@ const codedMessages = (value: unknown): EditorIssue[] =>
       })
     : [];
 
+/**
+ * What a save took out of the page, or would take out if it was refused:
+ * one entry per block, and for a page pair the page the block is on.
+ */
+export function removedMarkupFromResponse(body: unknown): EditorIssue[] {
+  const removed = record(body)?.removedMarkup;
+  const pair = record(removed);
+  if (!pair) return codedMessages(removed);
+  return (['source', 'target'] as const).flatMap((side) =>
+    codedMessages(pair[side]).map((issue) => ({ ...issue, side }))
+  );
+}
+
 const codedFieldMessages = (value: unknown): Record<string, EditorIssue[]> =>
   Object.fromEntries(
     Object.entries(record(value) ?? {})

@@ -67,7 +67,19 @@ const heroVariantValues = heroVariantField.options.map(
   (option) => option.value
 ) as [string, ...string[]];
 
+/**
+ * Consent to a save that takes apart blocks already on the page. Without it
+ * such a save is refused with `page.markup_removal_unacknowledged`.
+ */
+const acknowledgeRemovedMarkupSchema = z
+  .boolean()
+  .optional()
+  .describe(
+    'Send true only after a save was refused with page.markup_removal_unacknowledged and the user accepted losing the listed markup.'
+  );
+
 const pageContentFields = {
+  acknowledgeRemovedMarkup: acknowledgeRemovedMarkupSchema,
   h1: z.string().min(1).max(255).optional(),
   eyebrow: z.string().max(120).optional(),
   introduction: z.string().min(1).optional(),
@@ -492,7 +504,8 @@ export const validateEditableSurfaceInputSchema = z
     surfaceId: editableSurfaceIdSchema,
     lockVersion: z.number().int().min(1),
     content: structuredSurfaceContentValueSchema,
-    translationFieldState: translationFieldStateSchema
+    translationFieldState: translationFieldStateSchema,
+    acknowledgeRemovedMarkup: acknowledgeRemovedMarkupSchema
   })
   .strict();
 
@@ -507,14 +520,16 @@ export const editableSurfaceMutationBodySchema = z
   .object({
     lockVersion: z.number().int().min(1),
     content: structuredSurfaceContentValueSchema,
-    translationFieldState: translationFieldStateSchema
+    translationFieldState: translationFieldStateSchema,
+    acknowledgeRemovedMarkup: acknowledgeRemovedMarkupSchema
   })
   .strict();
 
 export const publishPageBodySchema = z
   .object({
     lockVersion: z.number().int().min(1),
-    reviewDecision: z.literal('publish_anyway').optional()
+    reviewDecision: z.literal('publish_anyway').optional(),
+    acknowledgeRemovedMarkup: acknowledgeRemovedMarkupSchema
   })
   .strict();
 export const publishPageInputSchema = publishPageBodySchema
@@ -639,7 +654,8 @@ export const pagePairDraftBodySchema = z
 const pagePairBodyFields = {
   source: pagePairDraftBodySchema,
   target: pagePairDraftBodySchema,
-  reviewDecision: z.literal('publish_anyway').optional()
+  reviewDecision: z.literal('publish_anyway').optional(),
+  acknowledgeRemovedMarkup: acknowledgeRemovedMarkupSchema
 };
 
 export const updatePagePairBodySchema = z.object(pagePairBodyFields).strict();

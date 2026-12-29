@@ -2,6 +2,7 @@ import 'dotenv/config';
 import '../src/lib/site/application';
 import { createHash } from 'node:crypto';
 import { count, and, desc, eq } from 'drizzle-orm';
+import { reportSeededMarkup } from '@carlinacms/sveltekit/server/content/seed-markup';
 import { db, pool } from '@carlinacms/sveltekit/server/db';
 import {
   ensureSiteBaseline,
@@ -18,6 +19,7 @@ import {
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import { navigation, pages, settings } from '../src/lib/site/content';
 import { northstarSiteDefinition as siteDefinition } from '../src/lib/site/definition';
+import { northstarCmsRegistry } from '../src/lib/site/registry';
 
 const seedVersion = 'northstar:initial:1';
 const force = process.argv.includes('--force');
@@ -25,6 +27,7 @@ const force = process.argv.includes('--force');
 if (!db) {
   throw new Error('DATABASE_URL is required. Apply migrations before seeding.');
 }
+reportSeededMarkup(pages, northstarCmsRegistry);
 
 const [applied] = await db
   .select()

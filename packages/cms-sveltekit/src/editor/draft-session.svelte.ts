@@ -3,6 +3,8 @@ import {
   mergeEditorIssues,
   noEditorIssues,
   refusalIssues,
+  removedMarkupFromResponse,
+  type EditorIssue,
   type EditorIssues
 } from './editor-issues';
 import type {
@@ -85,6 +87,11 @@ export interface DraftSessionConflict extends DraftConflict {
   readonly request: DraftRequestKind;
 }
 
+export interface DraftMarkupRefusal {
+  readonly request: 'save' | 'publish';
+  readonly issues: readonly EditorIssue[];
+}
+
 export interface DraftSession {
   readonly status: DraftStatus;
   readonly pending: DraftRequestKind | null;
@@ -96,6 +103,13 @@ export interface DraftSession {
   readonly draftIssues: EditorIssues;
   readonly publishIssues: EditorIssues;
   readonly issues: EditorIssues;
+  /**
+   * What accepted saves took out of the page. It stays until it is dismissed,
+   * as the next autosave would otherwise hide it unread.
+   */
+  readonly removedMarkup: readonly EditorIssue[];
+  /** Set while the server refuses a save that would take blocks apart. */
+  readonly markupRefusal: DraftMarkupRefusal | null;
   readonly isLive: boolean;
   readonly hasUnpublishedChanges: boolean;
   readonly busy: boolean;
@@ -111,6 +125,9 @@ export interface DraftSession {
   publish(options?: PublishOptions): void;
   unpublish(): void;
   overwrite(): void;
+  dismissRemovedMarkup(): void;
+  /** Sends the refused request again and accepts losing the markup. */
+  acceptMarkupRemoval(): void;
   loadNewer(): void;
   retry(): void;
   leaveRequiresConfirmation(): boolean;
@@ -124,11 +141,12 @@ export interface DraftSession {
 }
 
 type Requested =
-  | { kind: 'save'; auto?: boolean }
+  | { kind: 'save'; auto?: boolean; acknowledgeRemovedMarkup?: boolean }
   | {
       kind: 'publish';
       intent?: PairIntent;
       reviewDecision: ReviewDecision;
+      acknowledgeRemovedMarkup?: boolean;
     }
   | { kind: 'unpublish' };
 
@@ -193,6 +211,11 @@ export function createDraftSession<Payload, PairPayload = never>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let queued: Requested | null = null;
   let lastFailed = $state.raw<Requested | null>(null);
+  let removedMarkup = $state.raw<readonly EditorIssue[]>([]);
+  let refusedForMarkup = $state.raw<{
+    request: Exclude<Requested, { kind: 'unpublish' }>;
+    issues: readonly EditorIssue[];
+  } | null>(null);
   /** True only while the session reloads the page after the editor asked. */
   let reloading = false;
   const autosaveDelay = options.autosaveDelay ?? 1400;
@@ -251,6 +274,14 @@ export function createDraftSession<Payload, PairPayload = never>(
     if (revision !== savedRevision) void send({ kind: 'save' });
   };
 
+  const noteRemovedMarkup = (body: Record<string, unknown>) => {
+    const known = removedMarkup.map((issue) => JSON.stringify(issue));
+    const added = removedMarkupFromResponse(body).filter(
+      (issue) => !known.includes(JSON.stringify(issue))
+    );
+    if (added.length) removedMarkup = [...removedMarkup, ...added];
+  };
+
   const accept = (
     outcome: Extract<DraftOutcome, { kind: 'saved' }>,
     revisionAtSend: number,
@@ -263,6 +294,8 @@ export function createDraftSession<Payload, PairPayload = never>(
     savedRevision = revisionAtSend;
     draftIssues = noEditorIssues;
     if (publishing) publishIssues = noEditorIssues;
+    refusedForMarkup = null;
+    noteRemovedMarkup(outcome.body);
     const current = revision === savedRevision;
     status = current ? 'saved' : 'dirty';
     message = '';
@@ -305,6 +338,11 @@ export function createDraftSession<Payload, PairPayload = never>(
     const split = refusalIssues(outcome.body, request.kind === 'publish', pair);
     draftIssues = split.draft;
     if (split.publish) publishIssues = split.publish;
+    refusedForMarkup =
+      request.kind !== 'unpublish' &&
+      outcome.body.code === 'page.markup_removal_unacknowledged'
+        ? { request, issues: removedMarkupFromResponse(outcome.body) }
+        : null;
     status = 'error';
     const refusal = outcome.body.message;
     message =
@@ -341,6 +379,7 @@ export function createDraftSession<Payload, PairPayload = never>(
     outcome: Extract<DraftOutcome, { kind: 'conflict' }>
   ) => {
     conflict = { ...outcome.conflict, request: request.kind };
+    refusedForMarkup = null;
     status = 'conflict';
     message = translateServerText(outcome, currentInterfaceLanguage());
     cancelTimer();
@@ -358,6 +397,12 @@ export function createDraftSession<Payload, PairPayload = never>(
     const revisionAtSend = revision;
     const reviewDecision =
       request.kind === 'publish' ? request.reviewDecision : '';
+    const decisions = {
+      ...(reviewDecision ? { reviewDecision } : {}),
+      ...(request.kind !== 'unpublish' && request.acknowledgeRemovedMarkup
+        ? { acknowledgeRemovedMarkup: true }
+        : {})
+    };
     // A publish chosen for the page pair stays a pair publish even when an
     // earlier save has meanwhile stored the source: "Publish source" must
     // never become a publish of this page alone. A publish of this page
@@ -382,14 +427,14 @@ export function createDraftSession<Payload, PairPayload = never>(
               : 'save',
           payload: options.pairPayload?.() as PairPayload,
           lockVersions: { source: sourceLockVersion, target: lockVersion },
-          ...(reviewDecision ? { reviewDecision } : {})
+          ...decisions
         });
       } else {
         outcome = await options.transport.save({
           intent: requestIntent(request),
           payload: options.payload(),
           lockVersion,
-          ...(reviewDecision ? { reviewDecision } : {})
+          ...decisions
         });
       }
     } catch {
@@ -446,6 +491,17 @@ export function createDraftSession<Payload, PairPayload = never>(
     },
     get issues() {
       return issues;
+    },
+    get removedMarkup() {
+      return removedMarkup;
+    },
+    get markupRefusal() {
+      return refusedForMarkup
+        ? {
+            request: refusedForMarkup.request.kind,
+            issues: refusedForMarkup.issues
+          }
+        : null;
     },
     get isLive() {
       return isLive;
@@ -525,6 +581,21 @@ export function createDraftSession<Payload, PairPayload = never>(
       status = 'dirty';
       session.save();
     },
+    dismissRemovedMarkup() {
+      removedMarkup = [];
+    },
+    acceptMarkupRemoval() {
+      const refused = refusedForMarkup;
+      if (disposed || conflict || !refused) return;
+      const request = { ...refused.request, acknowledgeRemovedMarkup: true };
+      if (request.kind === 'save') request.auto = false;
+      cancelTimer();
+      if (busy) {
+        queued = request;
+        return;
+      }
+      void send(request);
+    },
     loadNewer() {
       if (disposed) return;
       // The editor has already asked about discarding the edits, so the
@@ -580,6 +651,7 @@ export function createDraftSession<Payload, PairPayload = never>(
     const editedDraft = request.kind !== 'unpublish';
     if (outcome.kind === 'saved') {
       status = 'saved';
+      noteRemovedMarkup(outcome.body);
     } else if (outcome.kind === 'refused') {
       if (editedDraft) revision = 1;
       refuse(request, outcome, false);

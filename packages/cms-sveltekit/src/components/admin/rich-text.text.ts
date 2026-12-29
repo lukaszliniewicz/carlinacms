@@ -65,6 +65,9 @@ export const richTextText = defineInterfaceText({
     blockRemoved: '{label} block removed.',
     managedSection: 'Automatic section',
     managedPageSection: 'Automatic page section',
+    keptBlock: 'Block with its own layout',
+    keptBlockHelp:
+      'This block has its own layout. You can move or delete it here, but not change its text.',
     headingLevel: 'Heading {level}',
     importTooLarge:
       'This import would make the page larger than the editor limit. Shorten the Word document or import it into a new page.',
@@ -191,6 +194,9 @@ export const richTextText = defineInterfaceText({
     blockRemoved: 'Usunięto blok: {label}.',
     managedSection: 'Sekcja automatyczna',
     managedPageSection: 'Automatyczna sekcja strony',
+    keptBlock: 'Blok z własnym układem',
+    keptBlockHelp:
+      'Ten blok ma własny układ. Możesz go tu przenieść lub usunąć, ale nie zmienić jego tekstu.',
     headingLevel: 'Nagłówek {level}',
     importTooLarge:
       'Ten import sprawiłby, że strona przekroczyłaby limit edytora. Skróć dokument Word lub zaimportuj go na nową stronę.',
@@ -320,6 +326,9 @@ export const richTextText = defineInterfaceText({
     blockRemoved: 'Block entfernt: {label}.',
     managedSection: 'Automatischer Abschnitt',
     managedPageSection: 'Automatischer Seitenabschnitt',
+    keptBlock: 'Block mit eigenem Layout',
+    keptBlockHelp:
+      'Dieser Block hat ein eigenes Layout. Sie können ihn hier verschieben oder löschen, aber seinen Text nicht ändern.',
     headingLevel: 'Überschrift {level}',
     importTooLarge:
       'Durch diesen Import würde die Seite das Editorlimit überschreiten. Kürzen Sie das Word-Dokument oder importieren Sie es auf einer neuen Seite.',

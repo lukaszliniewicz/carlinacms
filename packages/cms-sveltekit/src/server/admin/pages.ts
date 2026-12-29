@@ -54,7 +54,7 @@ type InvokePageOperation = <TId extends keyof PageOperationContract>(
  * The display code and values an operation result carries, at its top
  * level or inside `details`, for the form result the admin screens read.
  */
-function resultCodeParts(result: unknown): {
+export function resultCodeParts(result: unknown): {
   code?: string;
   params?: Readonly<Record<string, string | number>>;
 } {
@@ -498,6 +498,8 @@ export function createAdminPageEditorActions(
           form.get('reviewDecision') === 'publish_anyway'
             ? ('publish_anyway' as const)
             : undefined,
+        acknowledgeRemovedMarkup:
+          form.get('acknowledgeRemovedMarkup') === 'true',
         lockVersion: form.get('lockVersion')
       };
       const slug = event.params.slug === '_home' ? '' : event.params.slug;
@@ -806,6 +808,7 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
       input?.reviewDecision === 'publish_anyway'
         ? ('publish_anyway' as const)
         : undefined;
+    const acknowledgeRemovedMarkup = input?.acknowledgeRemovedMarkup === true;
     try {
       const context = operationContextFromEditor(
         access,
@@ -821,7 +824,8 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
                 source: sourceInput,
                 target: targetInput,
                 intent: 'save',
-                reviewDecision
+                reviewDecision,
+                acknowledgeRemovedMarkup
               }),
               context
             )
@@ -833,7 +837,8 @@ export function createAdminPagePairHandler(registry: ServerOperationRegistry) {
                 target: targetInput,
                 intent: intent as
                   'publish-source' | 'publish-target' | 'publish-both',
-                reviewDecision
+                reviewDecision,
+                acknowledgeRemovedMarkup
               }),
               context
             );
@@ -926,6 +931,12 @@ export function createAdminRevisionActions(registry: ServerOperationRegistry) {
           details: result.details
         });
       }
+      if (result.data.removedMarkup)
+        return {
+          success: true,
+          message: String(result.data.message),
+          ...resultCodeParts(result.data)
+        };
       const version = Number(result.data.revisionNumber);
       return {
         success: true,

@@ -42,6 +42,7 @@ export type EditableSurfaceMutationInput = EditableSurfacePageInput & {
   content: StructuredSurfaceContent;
   lockVersion: number;
   translationFieldState?: TranslationFieldState;
+  acknowledgeRemovedMarkup?: boolean;
 };
 
 const roleRank = {
@@ -343,6 +344,7 @@ export async function validateEditableSurfaceMutation(
     {
       structuredContent: proposal.payload,
       translationFieldState: input.translationFieldState,
+      acknowledgeRemovedMarkup: input.acknowledgeRemovedMarkup,
       lockVersion: input.lockVersion
     },
     actorRole(context)
@@ -368,6 +370,7 @@ export async function updateEditableSurfaceMutation(
     {
       structuredContent: proposal.payload,
       translationFieldState: input.translationFieldState,
+      acknowledgeRemovedMarkup: input.acknowledgeRemovedMarkup,
       lockVersion: input.lockVersion
     },
     'save',
