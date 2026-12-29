@@ -53,8 +53,10 @@ operator attention and completed cancellation. A second read finds a refund that
 did not reach the guest, which the screen reports before and after completion. Only completed domain cancellation reports dates released;
 a completed old stop-only job reports operator attention while its request is
 unfinished. Missing, expired, redacted or dead jobs also require attention.
-A refresh is read-only. The UI exposes no provider override or automatic replacement
-refund, and no requeue control for old stop-only jobs.
+A refresh is read-only. A refund that the provider does not have can be
+[settled as failed](payments-refund-settlement.md) on the same screen, so that the
+cancellation completes. The UI exposes no other provider override, no automatic
+replacement refund, and no requeue control for old stop-only jobs.
 
 A pending request hides stay check-in and further cancellation controls. Existing
 domain locks remain the authority against racing forms. Manual/unpaid cancellation,

@@ -781,7 +781,7 @@ describe('Booking resource foundation', () => {
       { id: 'core', version: '^1.0.0' },
       { id: 'crm', version: '^1.0.0' }
     ]);
-    expect(bookingCmsModule.operations).toHaveLength(47);
+    expect(bookingCmsModule.operations).toHaveLength(50);
     expect(
       bookingCmsModule.operations
         .filter((operation) =>
@@ -862,7 +862,8 @@ describe('Booking resource foundation', () => {
       'booking.reservation.cancellation.request',
       'booking.reservation.check-in',
       'booking.reservation.complete',
-      'booking.reservation.price.adjust'
+      'booking.reservation.price.adjust',
+      'booking.reservation.refund.settle'
     ]);
     for (const operation of attested) {
       expect(operation.policy).toMatchObject({
@@ -903,6 +904,9 @@ describe('Booking resource foundation', () => {
       'booking.reservation.price.read',
       'booking.reservation.price.preview',
       'booking.reservation.price.adjust',
+      'booking.reservation.refund.unconfirmed.list',
+      'booking.reservation.refund.check',
+      'booking.reservation.refund.settle',
       'booking.reservation.check-in',
       'booking.reservation.complete',
       'booking.reservation.list',

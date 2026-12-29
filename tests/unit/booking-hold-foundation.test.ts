@@ -72,7 +72,7 @@ describe('Booking hold and reservation foundation', () => {
         operation.id.startsWith('booking.hold.') ||
         operation.id.startsWith('booking.reservation.')
     );
-    expect(operations).toHaveLength(17);
+    expect(operations).toHaveLength(20);
     expect(
       operations.every((operation) => {
         const policy = operation.policy;

@@ -59,8 +59,9 @@ verified failed status. No raw provider payload, failure explanation or balance
 transaction is persisted by this command.
 [Refund object](https://docs.stripe.com/api/refunds/object).
 
-An empty refund list still cannot resolve an uncertain dispatch. Its claim remains
-reserved, with no automatic reset or redispatch. A previously succeeded refund
+An empty refund list alone still cannot resolve an uncertain dispatch. Its claim
+remains reserved, with no automatic reset or redispatch, until a person
+[attests that the refund does not exist](payments-refund-settlement.md). A previously succeeded refund
 returning to `requires_action` is now [suspended](payments-refund-suspension.md):
 its contribution is reversed with the original receipt, capacity stays reserved,
 and all success completion is fenced until explicit guarded resolution. A later
@@ -70,6 +71,5 @@ coordinator.
 
 Booking's cancellation worker coordinates refunds and
 [follows them for 31 days](booking-cancellation-completion.md#following-refunds-after-completion).
-Explicit uncertain-dispatch resolution and guarded restoration after suspension
-remain separate gates. Local proofs use deterministic provider observations
+Guarded restoration after suspension remains a separate gate. Local proofs use deterministic provider observations
 against a disposable Payments database.

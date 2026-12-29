@@ -31,6 +31,12 @@ interface CompletionProofFields {
   readonly refundedMinor: number;
   readonly policyRefundMinor: number;
   readonly refundsHash: string;
+  /**
+   * The part of the policy refund whose sending was lost and which a person
+   * attested the provider does not have. Staff return it another way. Absent
+   * when there is none.
+   */
+  readonly attestedAbsentMinor?: number;
 }
 export type PaymentCancellationCompletionProof = CompletionProofFields &
   (
@@ -57,16 +63,39 @@ export type PaymentCancellationCompletionResult =
   | {
       readonly ok: false;
       readonly code: PaymentCancellationCompletionErrorCode;
-      /** A refund has failed for good, whatever the others still wait for. */
+      /**
+       * A refund has failed, or was attested absent, whatever the others
+       * still wait for.
+       */
       readonly refundFailed?: boolean;
+      /**
+       * With `refund-pending`: refunds that were sent and that the provider
+       * says it does not have. They may still turn up.
+       */
+      readonly absentRefunds?: readonly PaymentCancellationAbsentRefund[];
     };
 
-/** A refund that did not reach the guest; the provider holds the money again. */
-export interface PaymentCancellationFailedRefund {
+export interface PaymentCancellationRefund {
   readonly refundId: string;
   readonly amountMinor: number;
   readonly currency: string;
 }
+
+export interface PaymentCancellationAbsentRefund extends PaymentCancellationRefund {
+  /** When the site claimed its only attempt to send it. */
+  readonly sentAt: string;
+}
+
+export interface PaymentCancellationAcceptedRefund extends PaymentCancellationRefund {
+  /**
+   * A person had attested that the provider does not have it, so staff may
+   * have returned the money another way.
+   */
+  readonly attestedAbsentBefore: boolean;
+}
+
+/** A refund that did not reach the guest; the provider holds the money. */
+export type PaymentCancellationFailedRefund = PaymentCancellationRefund;
 
 /** What the providers now say about the refunds one cancellation created. */
 export type PaymentCancellationRefundReviewResult =
@@ -80,6 +109,13 @@ export type PaymentCancellationRefundReviewResult =
       readonly unanswered: boolean;
       /** Includes refunds the provider had first reported as paid. */
       readonly failedRefunds: readonly PaymentCancellationFailedRefund[];
+      /** Refunds the provider has accepted, whether or not they are paid yet. */
+      readonly acceptedRefunds?: readonly PaymentCancellationAcceptedRefund[];
+      /**
+       * When a person last attested that one of the failed refunds does not
+       * exist. It may still turn up; null or absent if there is none.
+       */
+      readonly attestedAbsentAt?: string | null;
     }
   | { readonly ok: false; readonly code: 'invalid-input' | 'unavailable' };
 
@@ -112,10 +148,17 @@ export type PaymentRefundExecutionResult =
       /**
        * 'pending' and 'failed' are the provider's own verified answers.
        * 'no-provider' means that nothing composed here can make or check the
-       * refund, as with money returned by a manual bank transfer.
+       * refund, as with money returned by a manual bank transfer. 'absent'
+       * means that the refund was sent once before and that the provider,
+       * having answered in full, does not have it.
        */
       readonly code:
-        'conflict' | 'unavailable' | 'pending' | 'failed' | 'no-provider';
+        | 'conflict'
+        | 'unavailable'
+        | 'pending'
+        | 'failed'
+        | 'no-provider'
+        | 'absent';
     };
 
 export interface PaymentRefundExecutionContract {
@@ -277,10 +320,14 @@ export function normalizePaymentCancellationCompletionProof(
   try {
     const request = normalizePaymentCancellationCompletionRequest(expected);
     const retained = request && 'refundRule' in request;
-    const input = readExactRecord(value, [
+    const keys = [
       ...(retained ? retentionRequestKeys : requestKeys),
       ...proofFields
-    ]);
+    ];
+    const input =
+      readExactRecord(value, keys) ??
+      readExactRecord(value, [...keys, 'attestedAbsentMinor']);
+    const attestedAbsentMinor = input?.attestedAbsentMinor;
     if (
       !input ||
       !request ||
@@ -302,6 +349,10 @@ export function normalizePaymentCancellationCompletionProof(
       typeof input.policyRefundMinor !== 'number' ||
       !Number.isSafeInteger(input.policyRefundMinor) ||
       input.policyRefundMinor < 0 ||
+      (attestedAbsentMinor !== undefined &&
+        (typeof attestedAbsentMinor !== 'number' ||
+          !Number.isSafeInteger(attestedAbsentMinor) ||
+          attestedAbsentMinor < 1)) ||
       typeof input.refundsHash !== 'string' ||
       !refundsHashPattern.test(input.refundsHash)
     ) {
@@ -319,13 +370,14 @@ export function normalizePaymentCancellationCompletionProof(
       evaluatedAt: input.evaluatedAt
     });
     const amountTotal = bindingAmountTotal(request);
+    const accountedMinor = input.refundedMinor + (attestedAbsentMinor ?? 0);
     if (
       !echo ||
       JSON.stringify(echo) !== JSON.stringify(request) ||
       amountTotal === null ||
       BigInt(input.settledMinor) > amountTotal ||
-      input.refundedMinor > input.settledMinor ||
-      input.refundedMinor < input.policyRefundMinor
+      accountedMinor > input.settledMinor ||
+      accountedMinor < input.policyRefundMinor
     ) {
       return null;
     }
@@ -346,7 +398,8 @@ export function normalizePaymentCancellationCompletionProof(
       settledMinor: input.settledMinor,
       refundedMinor: input.refundedMinor,
       policyRefundMinor: input.policyRefundMinor,
-      refundsHash: input.refundsHash
+      refundsHash: input.refundsHash,
+      ...(attestedAbsentMinor === undefined ? {} : { attestedAbsentMinor })
     };
     return 'refundRule' in request
       ? Object.freeze({

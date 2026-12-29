@@ -30,6 +30,7 @@ import {
   paymentsTransitionAudits
 } from './db-schema';
 import { createPaymentsReconciliationFingerprint } from './reconciliation-evidence';
+import { isAttestedAbsentRefund, refundAbsenceReceipt } from './refund-absence';
 
 export type Settlement = typeof paymentsSettlements.$inferSelect;
 export type Refund = typeof paymentsRefunds.$inferSelect;
@@ -174,6 +175,16 @@ async function refundTuple(
       receipt.entityId !== row.id ||
       timestamp(receipt.occurredAt)?.getTime() !== row.updatedAt.getTime() ||
       timestamp(receipt.occurredAt)! < row.requestedAt
+    )
+      return null;
+  } else if (isAttestedAbsentRefund(row)) {
+    receipt = await refundAbsenceReceipt(tx, row);
+    if (
+      !receipt ||
+      !HASH.test(receipt.requestHash) ||
+      failures.length ||
+      completions.length ||
+      suspensions.length
     )
       return null;
   } else if (row.state === 'failed' || row.state === 'cancelled') {

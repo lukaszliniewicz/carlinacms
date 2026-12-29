@@ -198,6 +198,37 @@ export const bookingCmsModule = {
       }
     ),
     operation(
+      'booking.reservation.refund.unconfirmed.list',
+      'query',
+      'List refunds that the payment provider has not confirmed for more than a day, the oldest first.',
+      { action: 'admin.booking.reservation-refund-unconfirmed-list' }
+    ),
+    operation(
+      'booking.reservation.refund.check',
+      'command',
+      'Ask the payment provider again about an unconfirmed refund and record its answer. The lookup sends no money.',
+      {
+        action: 'admin.booking.reservation-refund-check',
+        automationReason:
+          'A refund that the provider turns out to have is recorded. A waiting cancellation then carries on and sends what it has yet to send.',
+        auditAction: 'booking.reservation.refund.check',
+        entityType: 'booking_reservation'
+      }
+    ),
+    operation(
+      'booking.reservation.refund.settle',
+      'command',
+      'Mark an unconfirmed refund as failed after a person saw in the payment provider dashboard that it does not exist. A waiting cancellation then carries on and sends what it has yet to send (unsentMinor).',
+      {
+        action: 'admin.booking.reservation-refund-settle',
+        attested: true,
+        automationReason:
+          'Only a person can check the payment provider dashboard, and the guest is then paid another way.',
+        auditAction: 'booking.reservation.refund.settle',
+        entityType: 'booking_reservation'
+      }
+    ),
+    operation(
       'booking.resource.list',
       'query',
       'List private booking resources.',

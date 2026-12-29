@@ -113,7 +113,14 @@ const job = (overrides: Record<string, unknown> = {}) => ({
   ...overrides
 });
 
-const failure = { payload: { amountMinor: 80, currency: 'EUR' } };
+const failure = (refundId: string) => ({
+  action: 'booking.reservation.cancellation.refund-failed',
+  payload: { refundId, amountMinor: 80, currency: 'EUR' }
+});
+const found = (refundId: string) => ({
+  ...failure(refundId),
+  action: 'booking.reservation.cancellation.refund-found'
+});
 
 describe('Booking cancellation status projection', () => {
   it('rejects invalid IDs and duplicate or corrupt request rows', async () => {
@@ -197,11 +204,34 @@ describe('Booking cancellation status projection', () => {
 
   it('reports a refund that did not arrive ahead of the job state', async () => {
     const result = await createBookingCancellationStatusReader(
-      database([requestRow()], [job({ status: 'dead' })], [failure, failure])
+      database(
+        [requestRow()],
+        [job({ status: 'dead' })],
+        [failure('one'), failure('two')]
+      )
     )(reservationId);
     expect(result.ok && result.value).toMatchObject({
       delivery: 'refund-failed',
       failedRefund: { amountMinor: 160, currency: 'EUR' }
+    });
+  });
+
+  it('drops a failed refund once the provider turned out to have it', async () => {
+    const read = async (events: unknown[]) => {
+      const result = await createBookingCancellationStatusReader(
+        database([requestRow()], [job()], events)
+      )(reservationId);
+      return result.ok ? result.value : null;
+    };
+    expect(await read([failure('one'), found('one')])).not.toHaveProperty(
+      'failedRefund'
+    );
+    // The bank can still refuse the refund that was found.
+    expect(
+      await read([failure('one'), found('one'), failure('one')])
+    ).toMatchObject({
+      delivery: 'refund-failed',
+      failedRefund: { amountMinor: 80 }
     });
   });
 
@@ -262,7 +292,7 @@ describe('Booking cancellation status projection', () => {
       auditEvents
     ]);
     const returned = await createBookingCancellationStatusReader(
-      database([completed], [], [failure])
+      database([completed], [], [failure('one')])
     )(reservationId);
     expect(returned.ok && returned.value).toMatchObject({
       request: { state: 'completed' },

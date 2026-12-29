@@ -60,6 +60,16 @@ export type PaymentPriceAdjustmentRefundResult =
       readonly ok: true;
       readonly state: 'paid' | 'pending' | 'failed';
       readonly refundedMinor: number;
+      /**
+       * With `pending`: since when a refund has been sent that the provider
+       * says it does not have. It may still turn up.
+       */
+      readonly absentSince?: string;
+      /**
+       * With `failed`: when a person last attested that a refund does not
+       * exist at the provider. Ask again for a while; it may still turn up.
+       */
+      readonly attestedAbsentAt?: string;
     }
   | { readonly ok: false; readonly code: 'invalid-input' | 'unavailable' };
 

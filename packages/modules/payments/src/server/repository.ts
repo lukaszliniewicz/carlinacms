@@ -30,6 +30,7 @@ import type {
   PaymentsRefundDispatchResult,
   PaymentsRefundFailureResult,
   PaymentsRefundRecord,
+  PaymentsRefundReopeningResult,
   PaymentsRefundResult,
   PaymentsRefundSuspensionResult,
   PaymentsRejectProviderEventResult,
@@ -49,6 +50,7 @@ import {
 } from './db-schema';
 import { createPaymentsReconciliationFingerprint } from './reconciliation-evidence';
 import { hasPaymentsCollectionStop } from './collection-stop';
+import { refundAbsenceReceipt, reopenAbsentRefund } from './refund-absence';
 import {
   createPaymentsRefundCompletionFingerprint,
   normalizePaymentsRefundCompletionInput,
@@ -2057,6 +2059,8 @@ export function createPaymentsRepository(
             if (!requestedAt || !updatedAt || updatedAt < requestedAt)
               return { kind: 'changed-evidence' } as const;
             if (replay.prior) {
+              const absenceAttested =
+                (await refundAbsenceReceipt(tx, target!)) !== null;
               if (
                 replay.prior.previousState !== 'requested' ||
                 (targetValue.state !== 'processing' &&
@@ -2065,7 +2069,8 @@ export function createPaymentsRepository(
                   targetValue.state !== 'cancelled') ||
                 ((targetValue.state === 'failed' ||
                   targetValue.state === 'cancelled') &&
-                  targetValue.providerRefundReference === undefined)
+                  targetValue.providerRefundReference === undefined &&
+                  !absenceAttested)
               )
                 return { kind: 'changed-evidence' } as const;
               const claimedAt = databaseTimestamp(replay.prior.occurredAt);
@@ -2079,7 +2084,8 @@ export function createPaymentsRepository(
                 refund: targetValue,
                 settlement: settlementValue,
                 attempt: attemptValue,
-                claimedAt
+                claimedAt,
+                ...(absenceAttested ? { absenceAttested } : {})
               } as const;
             }
             if (
@@ -3081,6 +3087,23 @@ export function createPaymentsRepository(
                 previousState === 'succeeded' ? normalized.amountMinor : 0
             } as const;
           }),
+        commandRetry
+      );
+    },
+    async reopenRefund(input): Promise<PaymentsRefundReopeningResult> {
+      if (
+        !validId(input.refundId) ||
+        !validId(input.settlementId) ||
+        !requiredText(input.providerRefundReference, 191) ||
+        !ownerToken(input.systemActorId) ||
+        !SHA256.test(input.evidenceHash)
+      )
+        return { kind: 'conflict' };
+      return retry(
+        () =>
+          database.transaction(async (tx) => ({
+            kind: await reopenAbsentRefund(tx, input)
+          })),
         commandRetry
       );
     },

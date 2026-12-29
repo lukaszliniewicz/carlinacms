@@ -100,7 +100,8 @@ to deliver that payment again later, when it knows the new amount.
 The site [never sends a refund twice](stripe-refund-execution.md), so a refund
 whose answer was lost can stay `pending` for good. The worker keeps asking, at
 least once an hour. After a day it emails staff to look the refund up with the
-provider. The reservation cannot be cancelled until the refund turns up there.
+provider. The reservation cannot be cancelled until the refund turns up there or
+staff [settle it as failed](payments-refund-settlement.md).
 
 Bank transfers have no provider to ask: their refund stays `pending` until the
 installation records it in Payments and calls

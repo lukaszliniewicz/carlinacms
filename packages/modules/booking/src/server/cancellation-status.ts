@@ -1,15 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
-import {
-  auditEvents,
-  durableOutboxJobs
-} from '@carlinacms/sveltekit/server/db/schema/core';
-import type { PaymentCancellationFailedRefund } from '@carlinacms/domain-contracts';
+import { durableOutboxJobs } from '@carlinacms/sveltekit/server/db/schema/core';
 import type { BookingDatabase } from './database';
 import { bookingCancellationRequests } from './db-schema';
-import {
-  BOOKING_CANCELLATION_ENTITY,
-  BOOKING_REFUND_FAILED_ACTION
-} from './cancellation-refund-review';
+import { readBookingRefundEvents } from './cancellation-refund-review';
 import {
   BOOKING_CANCELLATION_OWNER,
   BOOKING_CANCELLATION_TOPIC,
@@ -84,20 +77,11 @@ export function createBookingCancellationStatusReader(options: {
       const row = first.request;
       stopRequest(row);
       const request = summary(row);
-      const failures = await database
-        .select({ payload: auditEvents.payload })
-        .from(auditEvents)
-        .where(
-          and(
-            eq(auditEvents.entityType, BOOKING_CANCELLATION_ENTITY),
-            eq(auditEvents.entityId, row.id),
-            eq(auditEvents.action, BOOKING_REFUND_FAILED_ACTION)
-          )
-        );
-      if (failures.length > 0) {
-        const refunds = failures.map(
-          ({ payload }) => payload as PaymentCancellationFailedRefund
-        );
+      const events = await readBookingRefundEvents(database, row.id);
+      const refunds = [...events.values()]
+        .filter((event) => event.failed > event.found)
+        .map((event) => event.refund);
+      if (refunds.length > 0) {
         return {
           ok: true,
           value: {

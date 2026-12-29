@@ -626,6 +626,7 @@ const moduleAdminParity: Readonly<Record<string, readonly string[]>> = {
     'booking_reservation_cancellation_read',
     'booking_reservation_awaiting_list',
     'booking_reservation_price_read',
+    'booking_reservation_refund_unconfirmed_list',
     'booking_communication_status_list'
   ],
   'booking.admin.reservations.screen#checkIn': ['booking_reservation_check_in'],
@@ -643,6 +644,12 @@ const moduleAdminParity: Readonly<Record<string, readonly string[]>> = {
   ],
   'booking.admin.reservations.screen#cancelReservation': [
     'booking_reservation_cancellation_request'
+  ],
+  'booking.admin.reservations.screen#checkRefund': [
+    'booking_reservation_refund_check'
+  ],
+  'booking.admin.reservations.screen#settleRefund': [
+    'booking_reservation_refund_settle'
   ],
   'calendar.admin.screen#load': [
     'calendar_connection_list',

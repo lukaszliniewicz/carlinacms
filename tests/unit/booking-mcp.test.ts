@@ -204,7 +204,7 @@ afterEach(async () => {
 });
 
 describe('Booking MCP operations', () => {
-  it('discovers all 42 private Booking operations and capabilities with write and attest scopes', async () => {
+  it('discovers all 45 private Booking operations and capabilities with write and attest scopes', async () => {
     const { client } = await openHarness({
       scopes: ['booking:write', 'booking:attest']
     });
@@ -214,9 +214,9 @@ describe('Booking MCP operations', () => {
     const expectedOperationIds = bookingOperations.map(({ id }) => id).sort();
     const schemaIds = Object.keys(bookingMcpInputSchemas).sort();
 
-    expect(bookingOperations).toHaveLength(42);
+    expect(bookingOperations).toHaveLength(45);
     expect(schemaIds).toEqual(expectedOperationIds);
-    expect(names).toHaveLength(43);
+    expect(names).toHaveLength(46);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(
       [
@@ -243,13 +243,13 @@ describe('Booking MCP operations', () => {
           'operator'
       )
       .map(({ id }) => id);
-    expect(attestedIds).toHaveLength(5);
+    expect(attestedIds).toHaveLength(6);
 
     const writer = await openHarness({ scopes: ['booking:write'] });
     const writerNames = (await writer.client.listTools()).tools.map(
       ({ name }) => name
     );
-    expect(writerNames).toHaveLength(38);
+    expect(writerNames).toHaveLength(40);
     for (const id of attestedIds)
       expect(writerNames).not.toContain(operationToolName(id));
 

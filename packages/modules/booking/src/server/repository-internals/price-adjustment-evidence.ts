@@ -38,6 +38,11 @@ export interface BookingPriceEvidence {
   readonly adjustments: readonly BookingPriceAdjustmentRow[];
   /** Set once nothing more can be agreed or collected on the booking. */
   readonly ended: 'cancelled' | 'expired' | null;
+  /**
+   * What the adjustments returned to the guest no longer changes here: a
+   * cancellation counts on it from the moment it has stopped the collection.
+   */
+  readonly refundsFixed: boolean;
   readonly privacyActive: boolean;
   readonly now: Date;
 }
@@ -228,6 +233,7 @@ async function awaitingPriceEvidence(
       eq(bookingReservationAdjustments.intakeId, intakeId)
     ),
     ended: expired ? 'expired' : null,
+    refundsFixed: expired,
     privacyActive: intake.privacyState === 'active',
     now
   };
@@ -293,7 +299,7 @@ export async function lockedBookingPriceEvidence(
     throw new Error('booking price evidence has no confirmed schedule');
   const adjustments = await lockedBookingPriceAdjustments(tx, reservation.id);
   const [cancellation] = await tx
-    .select({ id: bookingCancellationRequests.id })
+    .select({ state: bookingCancellationRequests.state })
     .from(bookingCancellationRequests)
     .where(eq(bookingCancellationRequests.reservationId, reservation.id))
     .limit(1)
@@ -308,6 +314,9 @@ export async function lockedBookingPriceEvidence(
     adjustments,
     ended:
       reservation.state === 'cancelled' || cancellation ? 'cancelled' : null,
+    refundsFixed:
+      reservation.state === 'cancelled' ||
+      (cancellation !== undefined && cancellation.state !== 'requested'),
     privacyActive: !intake || intake.privacyState === 'active',
     now
   };

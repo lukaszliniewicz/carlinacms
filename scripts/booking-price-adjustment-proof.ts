@@ -59,6 +59,8 @@ import {
   type DurableWorkHandlerContext
 } from '@carlinacms/sveltekit/server/durable-work';
 
+import { verifyLostBookingRefunds } from './booking-lost-refund-proof';
+
 const system = Object.freeze({
   surface: 'system' as const,
   systemActorId: 'price-adjustment-proof'
@@ -68,7 +70,7 @@ const staff = Object.freeze({
   userId: 'booking-payments-runtime-admin',
   ipAddress: '127.0.0.1'
 });
-const PROVIDER = 'price-adjustment-provider';
+const PROVIDER = 'stripe';
 const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -203,7 +205,17 @@ export async function verifyBookingPriceAdjustments(options: {
     createBookingPriceAdjustmentService({
       database: bookingDatabase,
       payments: provider,
-      onRefundFailed: enqueueBookingPriceRefundNotice
+      onRefundFailed: (tx, row, now, occurrence) =>
+        enqueueBookingPriceRefundNotice(tx, row, now, 'failure', occurrence),
+      onRefundFound: (tx, row, now, { amountMinor, occurrence }) =>
+        enqueueBookingPriceRefundNotice(
+          tx,
+          row,
+          now,
+          'found',
+          occurrence,
+          amountMinor
+        )
     });
   const prices = serviceWith(payments);
   const sent: { readonly to: string; readonly text: string }[] = [];
@@ -253,7 +265,7 @@ export async function verifyBookingPriceAdjustments(options: {
     const due = amountMinor ?? item.amountMinor - item.settledAmountMinor;
     const correlationId = `price-proof:${randomUUID()}`;
     const ids = () => ({ requestId: randomUUID(), correlationId });
-    const reference = `price-proof-attempt:${randomUUID()}`;
+    const reference = `cs_test_${randomUUID().replaceAll('-', '')}`;
     const { attempt } = accepted(
       await ledger.beginCollection(
         {
@@ -307,7 +319,7 @@ export async function verifyBookingPriceAdjustments(options: {
               attemptId: attempt.id,
               providerEventId: event.id,
               outcome: 'settled',
-              providerSettlementReference: `price-proof-settlement:${randomUUID()}`,
+              providerSettlementReference: `pi_test_${randomUUID().replaceAll('-', '')}`,
               amountMinor: due,
               currency: 'PLN',
               ...ids()
@@ -1181,5 +1193,16 @@ export async function verifyBookingPriceAdjustments(options: {
     .from(bookingReservationAdjustments)
     .where(eq(bookingReservationAdjustments.state, 'pending'));
   assert.equal(unfinished.length, 0);
+  await verifyLostBookingRefunds({
+    bookingDatabase,
+    paymentsDatabase,
+    repository,
+    systemActorId,
+    communication: mail,
+    collectionStop: stop,
+    collectionResolution,
+    paidStay: (label) => stay(label, true),
+    reviewCancellation: review
+  });
   console.log('Booking price adjustments: ledger, refund and recovery passed.');
 }

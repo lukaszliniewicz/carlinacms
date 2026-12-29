@@ -1,6 +1,7 @@
 <script lang="ts">
   import BookingCancellationPanel from './BookingCancellationPanel.svelte';
   import BookingPricePanel from './BookingPricePanel.svelte';
+  import BookingUnconfirmedRefundPanel from './BookingUnconfirmedRefundPanel.svelte';
   import { cmsPath } from '@carlinacms/sveltekit/paths';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import type {
@@ -154,6 +155,34 @@
 
   <div class="workspace">
     <aside aria-labelledby="reservation-list-title">
+      {#if data.unconfirmedRefunds === null}
+        <p class="empty awaiting">{t('refundsReadError')}</p>
+      {:else if data.unconfirmedRefunds?.length}
+        <section class="awaiting" aria-labelledby="refund-list-title">
+          <div class="list-heading">
+            <h2 id="refund-list-title">{t('refundsTitle')}</h2>
+            <p>{t('refundsHint')}</p>
+          </div>
+          <nav class="reservation-list" aria-label={t('refundsTitle')}>
+            {#each data.unconfirmedRefunds as refund (refund.refundId)}
+              <a
+                href={cmsPath(
+                  `${basePath}?reservationId=${encodeURIComponent(refund.reservationId)}#unconfirmed-refunds`
+                )}
+              >
+                {@render stayDates(refund)}
+                <span class="reference">{refund.reservationId}</span>
+                <span class="list-state">
+                  {t('refundAmount')}: {money(
+                    refund.amountMinor,
+                    refund.currency
+                  )}
+                </span>
+              </a>
+            {/each}
+          </nav>
+        </section>
+      {/if}
       {#if data.awaiting === null}
         <p class="empty awaiting">{t('awaitingReadError')}</p>
       {:else if data.awaiting?.length}
@@ -344,6 +373,7 @@
           </form>
         {/if}
         <p class="scope-note">{t('lifecycleNote')}</p>
+        <BookingUnconfirmedRefundPanel {data} {form} />
         <BookingCancellationPanel {data} {form} />
       {:else if awaiting}
         <header class="detail-heading">

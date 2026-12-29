@@ -48,7 +48,11 @@ export type StripeRefundExecutionResult =
   | Readonly<{
       ok: false;
       error: Readonly<{
-        code: 'invalid-input' | 'conflict' | 'unavailable';
+        /**
+         * `not-found`: the refund was sent once before, and Stripe, having
+         * listed every refund of the payment, does not have it.
+         */
+        code: 'invalid-input' | 'conflict' | 'unavailable' | 'not-found';
         retryable: boolean;
       }>;
     }>;
@@ -75,6 +79,8 @@ type Tuple = Readonly<{
   currency: string;
   persistedReference?: string;
   freshGrant: boolean;
+  /** Ended as failed on a person's word; only a refund at Stripe reopens it. */
+  absenceAttested: boolean;
 }>;
 type Lookup =
   | Readonly<{ ok: true; id: string | null }>
@@ -177,6 +183,7 @@ function localTuple(data: unknown, request: Request): Tuple | null {
   const providerEventId = read(settlement, 'providerEventId');
   const settledAt = read(settlement, 'settledAt');
   const claimedAt = read(data, 'claimedAt');
+  const absenceAttested = read(data, 'absenceAttested') === true;
   if (
     (kind !== 'claimed' && kind !== 'replay') ||
     read(refund, 'id') !== request.refundId ||
@@ -216,7 +223,11 @@ function localTuple(data: unknown, request: Request): Tuple | null {
     !Number.isFinite(settledAt.getTime()) ||
     !(claimedAt instanceof Date) ||
     !Number.isFinite(claimedAt.getTime()) ||
-    claimedAt < settledAt
+    claimedAt < settledAt ||
+    (absenceAttested &&
+      (kind !== 'replay' ||
+        read(refund, 'state') !== 'failed' ||
+        persistedReference !== undefined))
   )
     return null;
   return Object.freeze({
@@ -231,7 +242,8 @@ function localTuple(data: unknown, request: Request): Tuple | null {
     settlementAmountMinor: settlementAmount,
     currency,
     ...(persistedReference === undefined ? {} : { persistedReference }),
-    freshGrant: kind === 'claimed' && persistedReference === undefined
+    freshGrant: kind === 'claimed' && persistedReference === undefined,
+    absenceAttested
   });
 }
 
@@ -322,7 +334,11 @@ function validateRefund(
   return null;
 }
 
-/** At-most-once provider dispatch; replay only observes provider state. */
+/**
+ * At-most-once provider dispatch; replay only observes provider state. That
+ * holds for a refund a person attested absent as well: finding it at Stripe
+ * reopens it, and not finding it changes nothing.
+ */
 export function createStripeRefundExecutionService(
   options: StripeRefundExecutionOptions
 ) {
@@ -456,7 +472,7 @@ export function createStripeRefundExecutionService(
         return failure(lookup.id === null ? 'unavailable' : 'conflict');
       let id = lookup.id;
       if (id === null) {
-        if (!tuple.freshGrant) return failure('unavailable');
+        if (!tuple.freshGrant) return failure('not-found');
         try {
           const created = await refunds.create(
             {
@@ -493,6 +509,39 @@ export function createStripeRefundExecutionService(
         status = null;
       }
       if (status === null) return failure('conflict');
+      if (tuple.absenceAttested) {
+        let reopened: string | undefined;
+        try {
+          reopened = (
+            await options.repository.reopenRefund?.({
+              refundId: tuple.refundId,
+              settlementId: tuple.settlementId,
+              providerKey: 'stripe',
+              providerRefundReference: id,
+              amountMinor: tuple.amountMinor,
+              currency: tuple.currency,
+              evidenceHash: hash([
+                'stripe-refund-found-v1',
+                options.mode,
+                tuple.refundId,
+                tuple.settlementId,
+                tuple.paymentIntentId,
+                id,
+                tuple.amountMinor,
+                tuple.currency,
+                key
+              ]),
+              correlationId: request.correlationId,
+              systemActorId: options.systemActorId
+            })
+          )?.kind;
+        } catch {
+          return failure('unavailable');
+        }
+        if (reopened === undefined) return failure('unavailable');
+        if (reopened !== 'applied' && reopened !== 'replay')
+          return failure('conflict');
+      }
       const evidenceHash = hash([
         'stripe-refund-success-v1',
         options.mode,

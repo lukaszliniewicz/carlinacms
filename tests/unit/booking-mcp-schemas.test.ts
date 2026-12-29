@@ -6,6 +6,7 @@ import {
 
 const requestId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const reservationId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const refundId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const reservationPolicy = {
   label: 'Direct booking',
@@ -64,6 +65,14 @@ const validInputs = {
     reason: 'Loyal guest',
     reviewedTotalMinor: 90_000,
     reviewedRefundMinor: 0,
+    requestId,
+    operatorAttested: true
+  },
+  'booking.reservation.refund.unconfirmed.list': { limit: 20 },
+  'booking.reservation.refund.check': { reservationId, refundId, requestId },
+  'booking.reservation.refund.settle': {
+    reservationId,
+    refundId,
     requestId,
     operatorAttested: true
   },
@@ -226,6 +235,9 @@ const operationIds = [
   'booking.reservation.price.read',
   'booking.reservation.price.preview',
   'booking.reservation.price.adjust',
+  'booking.reservation.refund.unconfirmed.list',
+  'booking.reservation.refund.check',
+  'booking.reservation.refund.settle',
   'booking.resource.list',
   'booking.resource.read',
   'booking.resource.create',
@@ -297,6 +309,16 @@ describe('Booking MCP input schemas', () => {
       );
       expect(accepts({})).toBe(false);
     }
+  });
+
+  it('settles a refund only with the attestation', () => {
+    const schema = bookingMcpInputSchemas['booking.reservation.refund.settle'];
+    const input = validInputs['booking.reservation.refund.settle'];
+    expect(
+      schema.safeParse({ ...input, operatorAttested: false }).success
+    ).toBe(false);
+    const { operatorAttested: _, ...unattested } = input;
+    expect(schema.safeParse(unattested).success).toBe(false);
   });
 
   it('rejects forged actor, provenance, and idempotency fields', () => {

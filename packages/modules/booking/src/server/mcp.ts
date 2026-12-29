@@ -33,7 +33,9 @@ const registerOperations = createModuleMcpRegistrar({
   idempotencyKeyField: 'requestId',
   openWorld: (id) =>
     id === 'booking.reservation.cancellation.request' ||
-    id === 'booking.reservation.price.adjust'
+    id === 'booking.reservation.price.adjust' ||
+    id === 'booking.reservation.refund.check' ||
+    id === 'booking.reservation.refund.settle'
 });
 
 /**
@@ -76,6 +78,7 @@ export function registerBookingMcpOperations(
               'Cancellation requires preview, matching reservation version and reviewed refund basis points. Completion and inventory release follow the durable workflow.',
               'A price adjustment requires a preview; pass its totalMinor and refundMinor on. A reduction first lowers what the guest still owes and refunds the rest, an increase is added to what the guest owes, and a mistake is corrected with the opposite adjustment. The guest is not notified.',
               'A booking whose first payment has not arrived has an intake and no reservation yet. Its price can change through intakeId, except for the first payment, whose amount the guest already has.',
+              'The site sends each refund once. One that the payment provider has not confirmed for a day holds back the cancellation of its booking. Check it first. If it is absent, a person has to look up its paymentReference in the provider dashboard and find no refund before it is settled as failed; the guest is then paid another way, which these tools cannot do.',
               'Check-in and stay completion require an explicit operator observation.',
               'Calendar channels, payment settlement and communications are installation integrations. Invoice generation requires a separately enabled provider.'
             ]

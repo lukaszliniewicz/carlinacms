@@ -128,8 +128,19 @@ describe('Payments cancellation completion port', () => {
       amountMinor: 250,
       currency: 'PLN',
       state: 'succeeded',
+      providerRefundReference: 're_test' as string | null,
       updatedAt: paidAt,
+      reopenedId: null as string | null,
       ...overrides
+    });
+    const amount = (refundId: string) => ({
+      refundId,
+      amountMinor: 250,
+      currency: 'PLN'
+    });
+    const accepted = (refundId: string, attestedAbsentBefore = false) => ({
+      ...amount(refundId),
+      attestedAbsentBefore
     });
     function reviewing(rows: unknown[]) {
       const executeRefund =
@@ -137,6 +148,7 @@ describe('Payments cancellation completion port', () => {
       const query = {
         from: () => query,
         innerJoin: () => query,
+        leftJoin: () => query,
         where: () => query,
         limit: async () => rows
       };
@@ -163,7 +175,9 @@ describe('Payments cancellation completion port', () => {
         pending: false,
         paidAt: paidAt.toISOString(),
         unanswered: false,
-        failedRefunds: []
+        failedRefunds: [],
+        acceptedRefunds: [accepted('refund-1')],
+        attestedAbsentAt: null
       });
       expect(executeRefund).toHaveBeenCalledExactlyOnceWith({
         refundId: 'refund-1',
@@ -186,7 +200,9 @@ describe('Payments cancellation completion port', () => {
         failedRefunds: [
           { refundId: 'refund-1', amountMinor: 250, currency: 'PLN' },
           { refundId: 'refund-2', amountMinor: 250, currency: 'PLN' }
-        ]
+        ],
+        acceptedRefunds: [],
+        attestedAbsentAt: null
       });
       expect(executeRefund).toHaveBeenCalledOnce();
     });
@@ -246,9 +262,9 @@ describe('Payments cancellation completion port', () => {
         pending: false,
         paidAt: paidAt.toISOString(),
         unanswered: true,
-        failedRefunds: [
-          { refundId: 'refund-1', amountMinor: 250, currency: 'PLN' }
-        ]
+        failedRefunds: [amount('refund-1')],
+        acceptedRefunds: [accepted('refund-2')],
+        attestedAbsentAt: null
       });
     });
 
@@ -278,7 +294,66 @@ describe('Payments cancellation completion port', () => {
         pending: false,
         paidAt: null,
         unanswered: false,
-        failedRefunds: []
+        failedRefunds: [],
+        acceptedRefunds: [],
+        attestedAbsentAt: null
+      });
+    });
+
+    it.each([
+      // Still missing, or no answer: it stays failed and is watched.
+      ['absent', { failed: true, watched: true, unanswered: false }],
+      ['unavailable', { failed: true, watched: true, unanswered: true }],
+      ['conflict', { failed: true, watched: true, unanswered: true }],
+      // Found, and the bank refused it: nothing is left to watch.
+      ['failed', { failed: true, watched: false, unanswered: false }],
+      // Found and under way: the provider wins.
+      ['pending', { failed: false, watched: false, unanswered: false }]
+    ] as const)(
+      'looks up a refund that staff gave up, answered %s',
+      async (code, expected) => {
+        const { review, executeRefund } = reviewing([
+          refundRow('refund-1', {
+            state: 'failed',
+            providerRefundReference: null
+          })
+        ]);
+        executeRefund.mockResolvedValue({ ok: false, code });
+        await expect(review()).resolves.toMatchObject({
+          pending: code === 'pending',
+          unanswered: expected.unanswered,
+          failedRefunds: expected.failed ? [amount('refund-1')] : [],
+          acceptedRefunds: expected.failed ? [] : [accepted('refund-1', true)],
+          attestedAbsentAt: expected.watched ? paidAt.toISOString() : null
+        });
+        expect(executeRefund).toHaveBeenCalledOnce();
+      }
+    );
+
+    it('reports a refund that staff gave up as paid once the provider has paid it', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', {
+          state: 'failed',
+          providerRefundReference: null
+        })
+      ]);
+      executeRefund.mockResolvedValue({ ok: true });
+      const result = await review();
+      expect(result).toMatchObject({
+        failedRefunds: [],
+        acceptedRefunds: [accepted('refund-1', true)],
+        attestedAbsentAt: null
+      });
+      expect(result.ok && result.paidAt).toEqual(expect.any(String));
+    });
+
+    it('remembers that a refund found earlier had been given up', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', { reopenedId: 'receipt' })
+      ]);
+      executeRefund.mockResolvedValue({ ok: true });
+      await expect(review()).resolves.toMatchObject({
+        acceptedRefunds: [accepted('refund-1', true)]
       });
     });
   });

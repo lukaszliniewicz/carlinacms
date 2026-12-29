@@ -15,7 +15,8 @@ import {
   isNull,
   lt,
   lte,
-  sql
+  sql,
+  type SQL
 } from 'drizzle-orm';
 import { db } from './db';
 import { affectedRowCount } from './db/results';
@@ -1596,67 +1597,103 @@ export function createDurableWorkHealthRuntime(
 export const durableWorkHealthRuntime: ApplicationModuleRuntime =
   createDurableWorkHealthRuntime();
 
-export async function requeueDurableWork(jobId: string, at = new Date()) {
-  if (!db) throw new Error('DATABASE_URL is required for durable work.');
-  return (db as unknown as DrizzleLike).transaction(async (transaction) => {
-    const [job] = await (transaction as any)
-      .select()
-      .from(durableOutboxJobs)
-      .where(
-        and(
-          eq(durableOutboxJobs.id, jobId),
-          eq(durableOutboxJobs.status, 'dead'),
-          gt(durableOutboxJobs.retentionExpiresAt, at),
-          isNull(durableOutboxJobs.payloadRedactedAt)
-        )
-      )
-      .limit(1)
-      .for('update');
-    if (!job) return false;
-    const result = await (transaction as any)
-      .update(durableOutboxJobs)
+async function requeueDeadDurableWork(
+  transaction: DrizzleTransactionLike,
+  selection: SQL | undefined,
+  at: Date
+): Promise<boolean> {
+  const revivable = and(
+    selection,
+    eq(durableOutboxJobs.status, 'dead'),
+    gt(durableOutboxJobs.retentionExpiresAt, at),
+    isNull(durableOutboxJobs.payloadRedactedAt)
+  );
+  const [job] = await (transaction as any)
+    .select()
+    .from(durableOutboxJobs)
+    .where(revivable)
+    .limit(1)
+    .for('update');
+  if (!job) return false;
+  const result = await (transaction as any)
+    .update(durableOutboxJobs)
+    .set({
+      status: 'queued',
+      attempts: 0,
+      availableAt: at,
+      completedAt: null,
+      deadLetteredAt: null,
+      leaseOwner: null,
+      leaseToken: null,
+      leaseExpiresAt: null,
+      lastErrorCode: null,
+      lastErrorDiagnostic: null,
+      updatedAt: at
+    })
+    .where(and(eq(durableOutboxJobs.id, job.id), revivable));
+  if (affectedRowCount(result) !== 1) return false;
+  if (job.inboxReceiptId) {
+    await (transaction as any)
+      .update(durableInboxReceipts)
       .set({
-        status: 'queued',
-        attempts: 0,
-        availableAt: at,
-        completedAt: null,
-        deadLetteredAt: null,
-        leaseOwner: null,
-        leaseToken: null,
-        leaseExpiresAt: null,
+        status: 'accepted',
+        processedAt: null,
+        rejectedAt: null,
         lastErrorCode: null,
         lastErrorDiagnostic: null,
         updatedAt: at
       })
       .where(
         and(
-          eq(durableOutboxJobs.id, jobId),
-          eq(durableOutboxJobs.status, 'dead'),
-          gt(durableOutboxJobs.retentionExpiresAt, at),
-          isNull(durableOutboxJobs.payloadRedactedAt)
+          eq(durableInboxReceipts.id, job.inboxReceiptId),
+          eq(durableInboxReceipts.status, 'rejected')
         )
       );
-    if (affectedRowCount(result) !== 1) return false;
-    if (job.inboxReceiptId) {
-      await (transaction as any)
-        .update(durableInboxReceipts)
-        .set({
-          status: 'accepted',
-          processedAt: null,
-          rejectedAt: null,
-          lastErrorCode: null,
-          lastErrorDiagnostic: null,
-          updatedAt: at
-        })
-        .where(
-          and(
-            eq(durableInboxReceipts.id, job.inboxReceiptId),
-            eq(durableInboxReceipts.status, 'rejected')
-          )
-        );
-    }
-    return true;
-  });
+  }
+  return true;
+}
+
+export async function requeueDurableWork(jobId: string, at = new Date()) {
+  if (!db) throw new Error('DATABASE_URL is required for durable work.');
+  return (db as unknown as DrizzleLike).transaction((transaction) =>
+    requeueDeadDurableWork(transaction, eq(durableOutboxJobs.id, jobId), at)
+  );
+}
+
+/**
+ * Let an owner's job run now, for example once a person has removed what held
+ * it up. A dead job gets a new start, and one that waits for its next attempt
+ * becomes due. Returns false when there is neither, or when the payload of the
+ * dead one is gone; a job that is due, running or done is left alone.
+ */
+export async function requeueDurableWorkInTransaction(
+  transaction: DrizzleTransactionLike,
+  job: { readonly owner: string; readonly deduplicationKey: string },
+  runtime: DurableWorkRuntime = systemDurableWorkRuntime
+): Promise<boolean> {
+  const at = asDate(runtime.now(), 'runtime.now()');
+  const selection = and(
+    eq(
+      durableOutboxJobs.owner,
+      requireDurableIdentifier(job.owner, 'owner', 120)
+    ),
+    eq(
+      durableOutboxJobs.deduplicationKey,
+      requireNonEmpty(job.deduplicationKey, 'deduplicationKey', 191)
+    )
+  );
+  if (await requeueDeadDurableWork(transaction, selection, at)) return true;
+  const result = await (transaction as any)
+    .update(durableOutboxJobs)
+    .set({ availableAt: at, updatedAt: at })
+    .where(
+      and(
+        selection,
+        eq(durableOutboxJobs.status, 'queued'),
+        gt(durableOutboxJobs.availableAt, at)
+      )
+    );
+  return affectedRowCount(result) === 1;
 }
 
 /**

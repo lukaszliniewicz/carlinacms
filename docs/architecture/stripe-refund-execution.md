@@ -31,8 +31,11 @@ This is deliberately at-most-once dispatch, not guaranteed delivery. A process
 that dies after claiming but before sending can leave a processing refund with
 no provider result. Likewise, a rejected provider call does not reset the claim.
 Automatic retries must never reset it, create a replacement local refund, or use
-a new provider key to bypass the uncertainty. Such cases need explicit operator
-reconciliation; that workflow remains unimplemented.
+a new provider key to bypass the uncertainty. An executed refund that Stripe
+does not have answers `not-found`. After a day a person can
+[attest that it does not exist](payments-refund-settlement.md), which ends it as
+failed. Executing it again still only looks: if Stripe has it after all, the
+refund is reopened with its reference and its actual state is recorded.
 
 ## Provider verification and completion
 

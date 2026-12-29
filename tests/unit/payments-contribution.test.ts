@@ -10,6 +10,7 @@ import {
   paymentCancellationInspectionCapability,
   paymentObligationProvisioningCapability,
   paymentPriceAdjustmentCapability,
+  paymentRefundSettlementCapability,
   paymentProviderAdapterCollection,
   paymentSettlementConsumerCapability,
   type PaymentAttemptResolutionContract,
@@ -257,6 +258,7 @@ describe('Payments contribution', () => {
       paymentCancellationCompletionCapability,
       paymentCancellationInspectionCapability,
       paymentPriceAdjustmentCapability,
+      paymentRefundSettlementCapability,
       paymentsProviderBridgeCapability
     ]);
     expect(contribution.adds).toEqual([
@@ -453,7 +455,8 @@ describe('Payments provider bridge', () => {
     'claimRefundDispatch',
     'completeRefund',
     'failRefund',
-    'suspendRefund'
+    'suspendRefund',
+    'reopenRefund'
   ] as const;
 
   function receiverRepository(receivers: unknown[]): PaymentsRepository {
@@ -464,7 +467,7 @@ describe('Payments provider bridge', () => {
         return Promise.resolve(null);
       };
     }
-    // Only the seven bridged methods exist; the bridge reads nothing else.
+    // Only the eight bridged methods exist; the bridge reads nothing else.
     return repository as unknown as PaymentsRepository;
   }
 

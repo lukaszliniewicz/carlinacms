@@ -29,6 +29,7 @@ import {
   type Snapshot
 } from './cancellation-completion-evidence';
 import { paymentsRefunds, paymentsTransitionAudits } from './db-schema';
+import { isAttestedAbsentRefund } from './refund-absence';
 
 export type Prepared =
   | {
@@ -165,12 +166,18 @@ async function validateOwnRows(
   }
   return true;
 }
+/** What this cancellation owes and a person attested was never sent. */
+const attestedAbsentMinor = (snapshot: Snapshot) =>
+  snapshot.ownRefunds
+    .filter(isAttestedAbsentRefund)
+    .reduce((total, row) => total + row.amountMinor, 0);
 function completedProof(
   request: PaymentCancellationCompletionRequest,
   resolution: PaymentCollectionResolutionProof,
   snapshot: Snapshot,
   at: Date
 ): PaymentCancellationCompletionProof | null {
+  const absentMinor = attestedAbsentMinor(snapshot);
   return normalizePaymentCancellationCompletionProof(
     {
       ...request,
@@ -183,7 +190,8 @@ function completedProof(
       settledMinor: snapshot.gross,
       refundedMinor: snapshot.refunded,
       policyRefundMinor: snapshot.target,
-      refundsHash: digest(snapshot.actual)
+      refundsHash: digest(snapshot.actual),
+      ...(absentMinor > 0 ? { attestedAbsentMinor: absentMinor } : {})
     },
     request
   );
@@ -213,8 +221,10 @@ async function completed(
     return { code: 'conflict' };
   if (!write && receipts.length === 0) return null;
   if (
-    snapshot.ownRefunds.some((row) => row.state !== 'succeeded') ||
-    snapshot.refunded < snapshot.target
+    snapshot.ownRefunds.some(
+      (row) => row.state !== 'succeeded' && !isAttestedAbsentRefund(row)
+    ) ||
+    snapshot.refunded + attestedAbsentMinor(snapshot) < snapshot.target
   )
     return { code: 'conflict' };
   const hash = completeHash(request, resolution, plan, snapshot, actorId);

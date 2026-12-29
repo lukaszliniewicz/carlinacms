@@ -123,6 +123,11 @@ export function createPaymentsRefundDispatchService(
         if (result.kind !== 'claimed' && result.kind !== 'replay')
           return unavailable();
         const { refund, settlement, attempt, claimedAt } = result;
+        const absenceAttested =
+          result.kind === 'replay' &&
+          result.absenceAttested === true &&
+          refund?.state === 'failed' &&
+          refund.providerRefundReference === undefined;
         if (
           !refund ||
           refund.id !== value.refundId ||
@@ -138,7 +143,8 @@ export function createPaymentsRefundDispatchService(
             refund.state !== 'cancelled') ||
           (result.kind === 'replay' &&
             (refund.state === 'failed' || refund.state === 'cancelled') &&
-            refund.providerRefundReference === undefined) ||
+            refund.providerRefundReference === undefined &&
+            !absenceAttested) ||
           (refund.providerRefundReference !== undefined &&
             !reference(refund.providerRefundReference, 191)) ||
           !settlement ||
@@ -213,7 +219,8 @@ export function createPaymentsRefundDispatchService(
                   }),
               lockVersion: attempt.lockVersion
             },
-            claimedAt: new Date(claimedAt.getTime())
+            claimedAt: new Date(claimedAt.getTime()),
+            ...(absenceAttested ? { absenceAttested } : {})
           },
           replayed: result.kind === 'replay'
         };

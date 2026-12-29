@@ -111,13 +111,15 @@ function remoteRefund(override: Record<string, unknown> = {}) {
   };
 }
 
-function refusal(code: 'invalid-input' | 'conflict' | 'unavailable') {
+function refusal(
+  code: 'invalid-input' | 'conflict' | 'unavailable' | 'not-found'
+) {
   return { ok: false, error: { code, retryable: code === 'unavailable' } };
 }
 
 function fixture(
   opts: {
-    claims?: ReturnType<typeof local>[];
+    claims?: (ReturnType<typeof local> & { absenceAttested?: boolean })[];
     pages?: unknown[];
     intent?: unknown;
     observed?: unknown;
@@ -125,6 +127,7 @@ function fixture(
     completionError?: boolean;
     failureError?: boolean;
     suspensionKind?: 'applied' | 'replay' | 'unchanged' | 'conflict';
+    reopeningKind?: 'applied' | 'replay' | 'not-found' | 'conflict';
     evidence?: unknown;
   } = {}
 ) {
@@ -193,6 +196,9 @@ function fixture(
             : { reversedMinor: 0 })
         }
   );
+  const reopenRefund = vi.fn(async (_input: Record<string, unknown>) => ({
+    kind: opts.reopeningKind ?? 'applied'
+  }));
   const findCollectionAttemptProviderEvidence = vi.fn(async () =>
     opts.evidence === undefined
       ? { attempt: local().attempt, correlationId: originalCorrelationId }
@@ -203,6 +209,7 @@ function fixture(
     completeRefund,
     failRefund,
     suspendRefund,
+    reopenRefund,
     findCollectionAttemptProviderEvidence
   } as unknown as PaymentsRepository;
   const retrieveIntent = vi.fn(async () => opts.intent ?? intent());
@@ -240,6 +247,7 @@ function fixture(
     completeRefund,
     failRefund,
     suspendRefund,
+    reopenRefund,
     findCollectionAttemptProviderEvidence,
     retrieveIntent,
     list,
@@ -352,10 +360,100 @@ describe('Stripe refund execution', () => {
     replay.settlement.settledAt = new Date('2009-01-01T00:00:00Z');
     const h = fixture({ claims: [replay] });
     await expect(h.service.executeRefund(request)).resolves.toEqual(
-      refusal('unavailable')
+      refusal('not-found')
     );
     expect(h.create).not.toHaveBeenCalled();
     expect(h.completeRefund).not.toHaveBeenCalled();
+  });
+
+  describe('a refund that a person attested absent', () => {
+    const attested = () => ({
+      ...local('replay', { state: 'failed' }),
+      absenceAttested: true
+    });
+    const listed = (override: Record<string, unknown> = {}) => [
+      { object: 'list', data: [remoteRefund(override)], has_more: false }
+    ];
+
+    it('stays absent, and is not sent, while Stripe does not have it', async () => {
+      const h = fixture({ claims: [attested()] });
+      await expect(h.service.executeRefund(request)).resolves.toEqual(
+        refusal('not-found')
+      );
+      expect(h.create).not.toHaveBeenCalled();
+      expect(h.reopenRefund).not.toHaveBeenCalled();
+    });
+
+    it('is reopened before its state at Stripe is recorded', async () => {
+      const h = fixture({ claims: [attested()], pages: listed() });
+      await expect(h.service.executeRefund(request)).resolves.toMatchObject({
+        ok: true,
+        outcome: 'succeeded',
+        replayed: true
+      });
+      expect(h.create).not.toHaveBeenCalled();
+      expect(h.reopenRefund).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          refundId,
+          settlementId,
+          providerKey: 'stripe',
+          providerRefundReference: refundReference,
+          amountMinor: 500,
+          currency: 'PLN',
+          evidenceHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
+          correlationId
+        })
+      );
+      expect(h.reopenRefund.mock.invocationCallOrder[0]).toBeLessThan(
+        h.completeRefund.mock.invocationCallOrder[0]!
+      );
+    });
+
+    it('is not reopened by a refund that does not match', async () => {
+      const h = fixture({
+        claims: [attested()],
+        pages: listed(),
+        observed: remoteRefund({ amount: 499 })
+      });
+      await expect(h.service.executeRefund(request)).resolves.toEqual(
+        refusal('conflict')
+      );
+      expect(h.reopenRefund).not.toHaveBeenCalled();
+    });
+
+    it('records nothing when the ledger refuses to reopen it', async () => {
+      const h = fixture({
+        claims: [attested()],
+        pages: listed(),
+        reopeningKind: 'conflict'
+      });
+      await expect(h.service.executeRefund(request)).resolves.toEqual(
+        refusal('conflict')
+      );
+      expect(h.completeRefund).not.toHaveBeenCalled();
+    });
+
+    it('counts only on a replayed refund that failed', async () => {
+      const processing = fixture({
+        claims: [{ ...local('replay'), absenceAttested: true }],
+        pages: listed()
+      });
+      await expect(
+        processing.service.executeRefund(request)
+      ).resolves.toMatchObject({ ok: true });
+      expect(processing.reopenRefund).not.toHaveBeenCalled();
+
+      const claimed = fixture({
+        claims: [
+          { ...local('claimed', { state: 'failed' }), absenceAttested: true }
+        ]
+      });
+      await expect(
+        claimed.service.executeRefund(request)
+      ).resolves.toMatchObject({ ok: false });
+      expect(claimed.create).not.toHaveBeenCalled();
+      expect(claimed.reopenRefund).not.toHaveBeenCalled();
+    });
   });
 
   it('requires a persisted provider reference to match the fully scanned refund', async () => {

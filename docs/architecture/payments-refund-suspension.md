@@ -61,6 +61,6 @@ success after suspension.
 [Event object](https://docs.stripe.com/api/events/object).
 
 No schema or migration identity changes are required. Durable monitoring,
-explicit uncertain-dispatch resolution, guarded restoration after suspension,
+guarded restoration after suspension,
 provider test-mode rehearsal and Booking coordination remain separate gates.
 Booking cancellation and availability release remain unavailable.
