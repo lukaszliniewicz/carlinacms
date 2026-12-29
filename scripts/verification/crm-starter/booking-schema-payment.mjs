@@ -4,6 +4,12 @@ export function createBookingSchemaPaymentExpectations() {
     ['booking_reservation_adjustments', 'PRIMARY', 0, 'id'],
     [
       'booking_reservation_adjustments',
+      'booking_reservation_adjustments_intake_sequence_unique',
+      0,
+      'intake_id,sequence'
+    ],
+    [
+      'booking_reservation_adjustments',
       'booking_reservation_adjustments_item_fk',
       1,
       'schedule_item_id'
@@ -201,6 +207,15 @@ export function createBookingSchemaPaymentExpectations() {
     ]
   ];
   const bookingPaymentForeignKeys = [
+    [
+      'booking_reservation_adjustments_intake_fk',
+      'booking_reservation_adjustments',
+      'intake_id',
+      'booking_reservation_intakes',
+      'id',
+      'RESTRICT',
+      'RESTRICT'
+    ],
     [
       'booking_reservation_adjustments_item_fk',
       'booking_reservation_adjustments',
@@ -593,6 +608,7 @@ export function createBookingSchemaPaymentExpectations() {
     'booking_payment_schedule_items_timestamp_order_ck',
     'booking_payment_schedule_items_lock_ck',
     'booking_payment_schedule_items_adjusted_ck',
+    'booking_reservation_adjustments_booking_ck',
     'booking_reservation_adjustments_kind_ck',
     'booking_reservation_adjustments_state_ck',
     'booking_reservation_adjustments_refund_ck',
@@ -640,7 +656,7 @@ export function createBookingSchemaPaymentExpectations() {
     ],
     [
       'booking_reservation_adjustments',
-      'id,reservation_id,sequence,kind,basis_points,delta_minor,total_minor,currency,adults,children,pets,reason,state,rejection_code,schedule_item_id,item_delta_minor,item_released,refund_minor,refund_state,refunded_minor,request_id,request_hash,actor_reference,correlation_id,created_at,applied_at,updated_at'
+      'id,reservation_id,intake_id,sequence,kind,basis_points,delta_minor,total_minor,currency,adults,children,pets,reason,state,rejection_code,schedule_item_id,item_delta_minor,item_released,refund_minor,refund_state,refunded_minor,request_id,request_hash,actor_reference,correlation_id,created_at,applied_at,updated_at'
     ]
   ];
   const bookingPaymentTables = [
