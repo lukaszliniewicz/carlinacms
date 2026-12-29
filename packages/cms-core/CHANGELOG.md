@@ -1,5 +1,64 @@
 # @carlinacms/core
 
+## 0.18.0
+
+### Minor Changes
+
+- [#121](https://github.com/lukaszliniewicz/carlinacms/pull/121) [`500503d`](https://github.com/lukaszliniewicz/carlinacms/commit/500503d973668656eadd4ea7823ee4fb688248aa) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - You decide what a connected app may do, whatever it asks for. The screen that
+  authorises an app now lists every permission your account may grant, even when
+  the app requests a fixed few, and marks the ones it asked for. Only everyday
+  content work starts ticked. When an app you connected before asks for more, your
+  earlier choice is ticked instead.
+  
+  Under Agent access, "Change permissions" adds or removes permissions of a
+  connected app without a new sign-in. A removal counts from the app's next
+  request. After an addition the app renews its access once, so permissions that
+  publish, delete or touch payments still last 15 minutes at a time. Only the
+  person who connected an app can add to it, and agents have no tool for this.
+  
+  The list of permissions for an app password now describes each one. Before,
+  several that change or delete things were described as reading.
+  
+  Migration: None for connected apps, which keep their permissions. A site with
+  its own consent screen can no longer grant administrator permissions, such as
+  publishing, bookings or payments, through that screen: it might start with
+  everything ticked, and since 0.17.0 many apps ask for everything. Use the
+  platform's screen, or follow "Connecting a client with OAuth" in
+  `docs/agent-access.md`.
+
+- [#123](https://github.com/lukaszliniewicz/carlinacms/pull/123) [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Saving a page now says which markup the clean-up removed, and "Revert to
+  published" restores the published blocks.
+  
+  - A save, publish or pair save whose clean-up removes an element, a class or an
+    attribute returns `removedMarkup`, one coded entry per block
+    (`page.markup_removed` or `page.block_taken_apart`), and its result code says
+    so (for example `page.draft_saved_markup_removed`). The editors, REST and MCP
+    show it, and page validation reports it without saving.
+  - A save that would take apart a block already on the page is refused with 422
+    `page.markup_removal_unacknowledged`. Send `acknowledgeRemovedMarkup: true` to
+    save anyway; the editors offer a button for it. An integration that rewrites
+    such blocks needs to send it. New pages and new blocks are never refused for
+    this.
+  - A block that a save leaves unchanged keeps its layout, even when no registered
+    block declares it. The visual editor writes blocks nobody touched back as they
+    were loaded, and holds a block it has no editor for as a sealed block that can
+    be moved and deleted. It used to flatten the one and drop classes from the
+    other.
+  - Reverting to the published page and restoring a version bring back the blocks
+    as they were published. When a version holds markup a draft may not hold, such
+    as a script, the answer is `page.version_restored_without_markup` and names the
+    blocks.
+  - The `markup` of blocks a site registers now counts in the clean-up. The
+    registry refuses a declaration that names an element or attribute a page may
+    not hold, such as `script` or `onclick`.
+  - Code blocks keep `data-content-block="code"`, as the block's guidance asks.
+  - New sites' `db:seed` prints seeded markup that an edit would remove. An
+    existing site can add
+    `reportSeededMarkup(pages, siteCmsRegistry)` from
+    `@carlinacms/sveltekit/server/content/seed-markup` to its `scripts/seed.ts`.
+  
+  Migration: None.
+
 ## 0.17.0
 
 No changes in this release.

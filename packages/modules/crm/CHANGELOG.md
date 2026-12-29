@@ -1,5 +1,15 @@
 # @carlinacms/module-crm
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [[`20b3073`](https://github.com/lukaszliniewicz/carlinacms/commit/20b30739be2f15656979f5b4a593ba1c35abc341), [`a73e61e`](https://github.com/lukaszliniewicz/carlinacms/commit/a73e61e424b4812f2b8e24126d6b80b6e726f915), [`b686268`](https://github.com/lukaszliniewicz/carlinacms/commit/b686268cd1813be27b31379d0b0d92c984a51fb3), [`500503d`](https://github.com/lukaszliniewicz/carlinacms/commit/500503d973668656eadd4ea7823ee4fb688248aa), [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5)]:
+  - @carlinacms/domain-contracts@0.18.0
+  - @carlinacms/sveltekit@0.18.0
+  - @carlinacms/agent@0.18.0
+  - @carlinacms/core@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes

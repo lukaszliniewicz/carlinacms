@@ -1,5 +1,74 @@
 # @carlinacms/cli
 
+## 0.18.0
+
+### Minor Changes
+
+- [#120](https://github.com/lukaszliniewicz/carlinacms/pull/120) [`a73e61e`](https://github.com/lukaszliniewicz/carlinacms/commit/a73e61e424b4812f2b8e24126d6b80b6e726f915) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Staff can settle a Stripe refund that was lost on the way. The site sends each
+  refund once, so if it stops or loses its connection at the wrong moment, the
+  refund stays open for good. Until now that kept the dates of a cancelled
+  reservation blocked, or kept a reservation from being cancelled after a price
+  change.
+  
+  The reservations screen now lists refunds that nobody has confirmed for more
+  than a day. Staff ask Stripe about one again. If Stripe does not have it, they
+  check the Stripe dashboard, confirm that no such refund exists, and mark it as
+  failed. Staff pay the guest another way, and what waited for the refund carries
+  on. Neither step sends money. If a cancellation stopped before it had sent all
+  of its refunds, the screen says how much is still to come, and the cancellation
+  sends it when it carries on. If the lost refund turns up at Stripe within 31
+  days, the site records it and emails staff. Cancellations now also send the
+  email about an unconfirmed refund that price changes already had. If a price
+  change returns money from two payments, staff now hear about each failed refund
+  with its own amount. An email about a refund that has to wait for the mail server
+  stays unsent if it is no longer true by then.
+  
+  Agents get the same through `booking_reservation_refund_unconfirmed_list`,
+  `booking_reservation_refund_check` and `booking_reservation_refund_settle`; the
+  last one needs `booking:attest`.
+  
+  Payments provides the new `payments.refund-settlement` capability, which Booking
+  requires when it takes payments. The Stripe refund executor answers `not-found`
+  instead of `unavailable` for a refund that was sent and that Stripe does not
+  have. A site with its own refund executor can answer `absent` in that case. A site
+  with its own price adjustment provider has to list the `refunds` in its answer. See
+  `docs/architecture/payments-refund-settlement.md`.
+  
+  Migration: None.
+
+- [#123](https://github.com/lukaszliniewicz/carlinacms/pull/123) [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Saving a page now says which markup the clean-up removed, and "Revert to
+  published" restores the published blocks.
+  
+  - A save, publish or pair save whose clean-up removes an element, a class or an
+    attribute returns `removedMarkup`, one coded entry per block
+    (`page.markup_removed` or `page.block_taken_apart`), and its result code says
+    so (for example `page.draft_saved_markup_removed`). The editors, REST and MCP
+    show it, and page validation reports it without saving.
+  - A save that would take apart a block already on the page is refused with 422
+    `page.markup_removal_unacknowledged`. Send `acknowledgeRemovedMarkup: true` to
+    save anyway; the editors offer a button for it. An integration that rewrites
+    such blocks needs to send it. New pages and new blocks are never refused for
+    this.
+  - A block that a save leaves unchanged keeps its layout, even when no registered
+    block declares it. The visual editor writes blocks nobody touched back as they
+    were loaded, and holds a block it has no editor for as a sealed block that can
+    be moved and deleted. It used to flatten the one and drop classes from the
+    other.
+  - Reverting to the published page and restoring a version bring back the blocks
+    as they were published. When a version holds markup a draft may not hold, such
+    as a script, the answer is `page.version_restored_without_markup` and names the
+    blocks.
+  - The `markup` of blocks a site registers now counts in the clean-up. The
+    registry refuses a declaration that names an element or attribute a page may
+    not hold, such as `script` or `onclick`.
+  - Code blocks keep `data-content-block="code"`, as the block's guidance asks.
+  - New sites' `db:seed` prints seeded markup that an edit would remove. An
+    existing site can add
+    `reportSeededMarkup(pages, siteCmsRegistry)` from
+    `@carlinacms/sveltekit/server/content/seed-markup` to its `scripts/seed.ts`.
+  
+  Migration: None.
+
 ## 0.17.0
 
 ### Minor Changes

@@ -1,5 +1,69 @@
 # @carlinacms/domain-contracts
 
+## 0.18.0
+
+### Minor Changes
+
+- [#122](https://github.com/lukaszliniewicz/carlinacms/pull/122) [`20b3073`](https://github.com/lukaszliniewicz/carlinacms/commit/20b30739be2f15656979f5b4a593ba1c35abc341) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - A cancellation now completes when the payment provider reports one of its
+  refunds as failed. Until now the reservation stayed confirmed and its dates
+  stayed blocked, with no way for staff to finish the cancellation. The provider
+  has the money again in that case, so the site releases the dates, states the
+  unpaid amount in the financial proof and emails staff to pay the guest another
+  way. It does not send the refund again. If another refund of the same
+  cancellation is still under way, the dates wait for that one, and the
+  reservations screen shows the failed amount next to what the cancellation is
+  waiting for.
+  
+  A cancellation that had already stopped for this reason completes once its
+  failed background job is retried.
+  
+  For sites with their own adapters: the proof of
+  `payments.cancellation-completion@2` can carry `failedRefundMinor`, and
+  `refund-failed` is no longer one of its error codes. In the cancellation status,
+  `refund-failed` now means that the cancellation is complete; before that,
+  `delivery` describes the job and `failedRefund` states the amount. Until the
+  cancellation is complete, Booking calls `reviewRefunds` with `leaveEnded`, and
+  the provider then reports ended refunds from the ledger without a new lookup.
+  
+  Migration: None.
+
+- [#120](https://github.com/lukaszliniewicz/carlinacms/pull/120) [`a73e61e`](https://github.com/lukaszliniewicz/carlinacms/commit/a73e61e424b4812f2b8e24126d6b80b6e726f915) Thanks [@lukaszliniewicz](https://github.com/lukaszliniewicz)! - Staff can settle a Stripe refund that was lost on the way. The site sends each
+  refund once, so if it stops or loses its connection at the wrong moment, the
+  refund stays open for good. Until now that kept the dates of a cancelled
+  reservation blocked, or kept a reservation from being cancelled after a price
+  change.
+  
+  The reservations screen now lists refunds that nobody has confirmed for more
+  than a day. Staff ask Stripe about one again. If Stripe does not have it, they
+  check the Stripe dashboard, confirm that no such refund exists, and mark it as
+  failed. Staff pay the guest another way, and what waited for the refund carries
+  on. Neither step sends money. If a cancellation stopped before it had sent all
+  of its refunds, the screen says how much is still to come, and the cancellation
+  sends it when it carries on. If the lost refund turns up at Stripe within 31
+  days, the site records it and emails staff. Cancellations now also send the
+  email about an unconfirmed refund that price changes already had. If a price
+  change returns money from two payments, staff now hear about each failed refund
+  with its own amount. An email about a refund that has to wait for the mail server
+  stays unsent if it is no longer true by then.
+  
+  Agents get the same through `booking_reservation_refund_unconfirmed_list`,
+  `booking_reservation_refund_check` and `booking_reservation_refund_settle`; the
+  last one needs `booking:attest`.
+  
+  Payments provides the new `payments.refund-settlement` capability, which Booking
+  requires when it takes payments. The Stripe refund executor answers `not-found`
+  instead of `unavailable` for a refund that was sent and that Stripe does not
+  have. A site with its own refund executor can answer `absent` in that case. A site
+  with its own price adjustment provider has to list the `refunds` in its answer. See
+  `docs/architecture/payments-refund-settlement.md`.
+  
+  Migration: None.
+
+### Patch Changes
+
+- Updated dependencies [[`500503d`](https://github.com/lukaszliniewicz/carlinacms/commit/500503d973668656eadd4ea7823ee4fb688248aa), [`b78cadd`](https://github.com/lukaszliniewicz/carlinacms/commit/b78cadd70545062509757e967193a4bffe08ecf5)]:
+  - @carlinacms/core@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
