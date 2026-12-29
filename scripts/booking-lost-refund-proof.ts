@@ -252,17 +252,10 @@ export async function verifyLostBookingRefunds(world: {
       systemActorId,
       refundExecution
     }),
-    onRefundFailed: (tx, row, now, occurrence) =>
-      enqueueBookingPriceRefundNotice(tx, row, now, 'failure', occurrence),
-    onRefundFound: (tx, row, now, { amountMinor, occurrence }) =>
-      enqueueBookingPriceRefundNotice(
-        tx,
-        row,
-        now,
-        'found',
-        occurrence,
-        amountMinor
-      )
+    onRefundFailed: (tx, row, now, change) =>
+      enqueueBookingPriceRefundNotice(tx, row, now, 'failure', change),
+    onRefundFound: (tx, row, now, change) =>
+      enqueueBookingPriceRefundNotice(tx, row, now, 'found', change)
   });
   const cancellationCompletion = createPaymentsCancellationCompletionProvider({
     database: paymentsDatabase,
@@ -270,15 +263,31 @@ export async function verifyLostBookingRefunds(world: {
     collectionResolution: world.collectionResolution,
     refundExecution
   });
-  const cancellation = createBookingCancellationService({
-    database: bookingDatabase,
-    communication,
-    collectionStop: world.collectionStop,
-    collectionResolution: world.collectionResolution,
-    cancellationCompletion,
-    priceAdjustments: prices,
-    refundReview: true
-  });
+  const cancellationWith = (completion: typeof cancellationCompletion) =>
+    createBookingCancellationService({
+      database: bookingDatabase,
+      communication,
+      collectionStop: world.collectionStop,
+      collectionResolution: world.collectionResolution,
+      cancellationCompletion: completion,
+      priceAdjustments: prices,
+      refundReview: true
+    });
+  const cancellation = cancellationWith(cancellationCompletion);
+  /** The site stops after the ledger has completed a cancellation. */
+  async function completeInLedgerOnly(id: string) {
+    let completed = false;
+    const result = await cancellationWith({
+      ...cancellationCompletion,
+      async completeCancellation(input) {
+        const { ok } = await cancellationCompletion.completeCancellation(input);
+        completed = ok;
+        throw new Error('The site stopped.');
+      }
+    }).advanceCancellation(id);
+    assert.equal(completed, true);
+    assert.equal(result.ok, false);
+  }
   const deskWith = (execution: PaymentRefundExecutionContract) =>
     createBookingRefundSettlementService({
       database: bookingDatabase,
@@ -564,14 +573,43 @@ export async function verifyLostBookingRefunds(world: {
   /** The first attempts end without an answer, one refund at a time. */
   const loseAll = (job: string) =>
     stripe.losing(async () => {
-      for (;;) {
-        const attempt = await work(job).catch(() => undefined);
-        if (attempt instanceof DurableWorkDeferral) break;
-      }
+      let failure: unknown;
+      for (let attempt = 0; attempt < 5; attempt += 1)
+        try {
+          if ((await work(job)) instanceof DurableWorkDeferral) return;
+        } catch (error) {
+          failure = error;
+        }
+      throw new Error('The refunds were not lost.', { cause: failure });
     });
+  /**
+   * A stay whose cancellation returns money from both of its payments. The
+   * ledger takes them in the order of their obligations' IDs, and only the smaller one
+   * leaves something for the other.
+   */
+  async function splitStay(label: string) {
+    for (let attempt = 1; attempt <= 20; attempt += 1) {
+      const guest = await paidEarlier(`${label}-${attempt}`);
+      const [first] = await paymentsDatabase
+        .select({ amountMinor: paymentsSettlements.amountMinor })
+        .from(paymentsSettlements)
+        .innerJoin(
+          bookingPaymentScheduleItems,
+          eq(
+            bookingPaymentScheduleItems.obligationId,
+            paymentsSettlements.obligationId
+          )
+        )
+        .where(eq(bookingPaymentScheduleItems.scheduleId, guest.scheduleId))
+        .orderBy(paymentsSettlements.obligationId)
+        .limit(1);
+      if (first!.amountMinor < 25_000) return guest;
+    }
+    throw new Error('No stay with a split return.');
+  }
   /** A cancellation whose refunds never reached Stripe, two days ago. */
   async function lostCancellation(label: string, lose = loseAll) {
-    const guest = await paidEarlier(label);
+    const guest = await splitStay(label);
     const cancellationId = await request(guest);
     const job = cancellationJob(cancellationId);
     await lose(job);
@@ -670,7 +708,8 @@ export async function verifyLostBookingRefunds(world: {
 
     // The refund turns up once a cancellation has fixed its amounts. That one
     // counts it as failed, so it has to finish first.
-    const cancelling = cancellationJob(await request(guest));
+    const cancellationId = await request(guest);
+    const cancelling = cancellationJob(cancellationId);
     await loseAll(cancelling);
     stripe.arrive(refund.id);
     assert.ok(
@@ -679,6 +718,12 @@ export async function verifyLostBookingRefunds(world: {
     assert.equal(await stateOf(guest, refund.id), 'failed');
     for (const { id } of await refundsOf(guest))
       if (id !== refund.id) stripe.arrive(id);
+    await completeInLedgerOnly(cancellationId);
+    assert.equal(await reservationState(guest), 'confirmed');
+    assert.ok(
+      (await work(priceJob(adjustmentId))) instanceof DurableWorkDeferral
+    );
+    assert.equal(await stateOf(guest, refund.id), 'failed');
     await work(cancelling);
     assert.equal(await reservationState(guest), 'cancelled');
     assert.equal(await returned(guest), 24_000);
@@ -747,6 +792,57 @@ export async function verifyLostBookingRefunds(world: {
       assert.equal(stripe.requested(id), 1);
   }
 
+  // A price change that returns money from both payments, and loses both
+  // refunds. They are settled and found one by one, the last after the
+  // cancellation, and staff hear about each amount once.
+  {
+    const guest = await paidEarlier('two-lost-refunds');
+    const adjustmentId = accepted(
+      await stripe.losing(() =>
+        guest.adjust({ kind: 'discount', amountMinor: 35_000 }, prices)
+      ),
+      'discount'
+    ).data.adjustments[0]!.id;
+    const refunds = await refundsOf(guest);
+    const large = refunds.find(({ amountMinor }) => amountMinor === 30_000);
+    const small = refunds.find(({ amountMinor }) => amountMinor === 5_000);
+    assert.ok(large && small && refunds.length === 2);
+    await age([large.id, small.id]);
+    const job = priceJob(adjustmentId);
+    const refundState = async () =>
+      (await guest.price()).adjustments[0]?.refundState;
+    const notice = (about: 'failure' | 'found', occurrence = 1) =>
+      `booking:price-refund-${about}:${adjustmentId}${occurrence > 1 ? `:${occurrence}` : ''}`;
+
+    accepted(await desk.settle(ask(guest, large.id), staff), 'the first');
+    assert.ok((await carriesOn(job)) instanceof DurableWorkDeferral);
+    assert.equal(await refundState(), 'pending');
+    assert.match((await emailOf(notice('failure'))).text, /PLN\s*300\.00/u);
+    accepted(await desk.settle(ask(guest, small.id), staff), 'the second');
+    assert.ok((await carriesOn(job)) instanceof DurableWorkDeferral);
+    assert.equal(await refundState(), 'failed');
+    assert.match((await emailOf(notice('failure', 2))).text, /PLN\s*50\.00/u);
+
+    stripe.arrive(large.id, 'pending');
+    await work(job);
+    assert.equal(await refundState(), 'pending');
+    assert.match((await emailOf(notice('found'))).text, /PLN\s*300\.00/u);
+    stripe.arrive(large.id);
+    await work(job);
+    assert.equal(await refundState(), 'failed', 'the second is still missing');
+    assert.equal((await jobs(notice('failure', 3))).length, 0);
+
+    // Half of the 150.00 that the stay cost in the end.
+    await work(cancellationJob(await request(guest)));
+    assert.equal(await reservationState(guest), 'cancelled');
+    assert.equal(await returned(guest), 30_000 + 7_500);
+    stripe.arrive(small.id);
+    assert.equal(await work(job), undefined);
+    assert.equal(await returned(guest), 35_000 + 7_500);
+    assert.match((await emailOf(notice('found', 2))).text, /PLN\s*50\.00/u);
+    for (const { id } of refunds) assert.equal(stripe.requested(id), 1);
+  }
+
   // A price change: the refund turns up before, during and after the
   // attestation, and Stripe is right each time.
   {
@@ -811,6 +907,16 @@ export async function verifyLostBookingRefunds(world: {
     const settlements = () =>
       countOf('booking.reservation.refund.settle', after.guest.reservationId);
     assert.equal(await settlements(), 0);
+    // Somebody else tries, and the job that had given up runs again.
+    await giveUp(priceJob(after.adjustmentId));
+    assert.equal(
+      reasonOf(await desk.settle(ask(after.guest, after.refund.id), staff)),
+      'already-settled'
+    );
+    assert.equal(
+      (await jobs(priceJob(after.adjustmentId)))[0]?.status,
+      'queued'
+    );
     assert.equal(
       accepted(await desk.settle(attestation, staff), 'sent again').replayed,
       true
@@ -847,7 +953,7 @@ export async function verifyLostBookingRefunds(world: {
     const { cancellationId, guest, job, refunds } =
       await lostCancellation('lost-cancellation');
     const [first, ...rest] = refunds;
-    assert.ok(first);
+    assert.ok(first && rest.length === 1);
     assert.equal((await listed(first.id))?.purpose, 'cancellation');
     assert.ok((await work(job)) instanceof DurableWorkDeferral);
     const asked = await emailOf(`booking:refund-unconfirmed:${first.id}`);
@@ -875,16 +981,20 @@ export async function verifyLostBookingRefunds(world: {
       );
 
     await settleTogether(guest, first.id);
+    // The site stops between the two ledgers, and the refund turns up. Asked
+    // about now, it would keep the cancellation from ever completing.
+    await completeInLedgerOnly(cancellationId);
+    stripe.arrive(first.id);
+    assert.ok((await work(review)) instanceof DurableWorkDeferral);
+    assert.equal(await stateOf(guest, first.id), 'failed');
+    assert.equal(await reservationState(guest), 'confirmed');
     assert.equal(await carriesOn(job), undefined);
     assert.equal(await reservationState(guest), 'cancelled');
     assert.equal(await returned(guest), 0);
-
-    assert.ok((await work(review)) instanceof DurableWorkDeferral);
     assert.equal((await statusOf(guest))?.failedRefund?.amountMinor, 25_000);
     const failed = await emailOf(`booking:refund-failure:${first.id}`);
     assert.match(failed.text, /the dates are released/u);
 
-    stripe.arrive(first.id);
     for (let round = 0; round < 2; round += 1)
       assert.ok((await work(review)) instanceof DurableWorkDeferral);
     assert.equal(await stateOf(guest, first.id), 'succeeded');

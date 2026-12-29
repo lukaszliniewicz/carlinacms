@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import type {
   PaymentRefundSettlementContract,
-  PaymentRefundSettlementResult
+  PaymentRefundSettlementResult,
+  PaymentUnconfirmedRefund
 } from '@carlinacms/domain-contracts';
 import { auditEvents } from '@carlinacms/sveltekit/server/db/schema/core';
 import { requeueDurableWorkInTransaction } from '@carlinacms/sveltekit/server/durable-work';
@@ -24,6 +25,7 @@ import { BOOKING_PRICE_ADJUSTMENT_OWNER } from './price-adjustments';
 import { bookingDatabaseNow } from './repository-internals/database-time';
 import { retryBookingTransaction } from './repository-internals/transaction-retry';
 
+type Transaction = Parameters<Parameters<BookingDatabase['transaction']>[0]>[0];
 type Failure = Extract<BookingResult<never>, { readonly ok: false }> & {
   readonly reason?: BookingRefundSettlementRefusal;
 };
@@ -143,9 +145,31 @@ export function createBookingRefundSettlementService(
         )
       );
 
+  /** Let the job that waited for a refund run now, also if it had given up. */
+  async function restart(
+    tx: Transaction,
+    purpose: PaymentUnconfirmedRefund['purpose'],
+    now: Date
+  ): Promise<void> {
+    if (purpose.kind === 'other') return;
+    await requeueDurableWorkInTransaction(
+      tx,
+      purpose.kind === 'cancellation'
+        ? {
+            owner: BOOKING_CANCELLATION_OWNER,
+            deduplicationKey: `booking:cancellation:${purpose.cancellationId}`
+          }
+        : {
+            owner: BOOKING_PRICE_ADJUSTMENT_OWNER,
+            deduplicationKey: `booking:price-adjustment:${purpose.adjustmentId}`
+          },
+      { now: () => now }
+    );
+  }
+
   /**
-   * Record who did it and let the waiting job run now, also if it had used up
-   * its attempts. A repeated request makes up for one that stopped before this.
+   * Record who did it and restart what waited for the outcome. A repeated
+   * request makes up for one that stopped before this.
    */
   async function carryOn(
     { refundId, requestId, reservationId }: BookingRefundSettlementInput,
@@ -159,18 +183,6 @@ export function createBookingRefundSettlementService(
       entityType: 'booking_reservation',
       entityId: reservationId
     };
-    const job =
-      purpose.kind === 'cancellation'
-        ? {
-            owner: BOOKING_CANCELLATION_OWNER,
-            deduplicationKey: `booking:cancellation:${purpose.cancellationId}`
-          }
-        : purpose.kind === 'price-adjustment'
-          ? {
-              owner: BOOKING_PRICE_ADJUSTMENT_OWNER,
-              deduplicationKey: `booking:price-adjustment:${purpose.adjustmentId}`
-            }
-          : null;
     await retryBookingTransaction(() =>
       database.transaction(async (tx) => {
         const now = await bookingDatabaseNow(tx);
@@ -204,8 +216,7 @@ export function createBookingRefundSettlementService(
               version: 1
             }
           });
-        if (job && result.state !== 'absent')
-          await requeueDurableWorkInTransaction(tx, job, { now: () => now });
+        if (result.state !== 'absent') await restart(tx, purpose, now);
       })
     );
   }
@@ -235,7 +246,17 @@ export function createBookingRefundSettlementService(
               requestId,
               actorId: actor.userId
             });
-      if (!result.ok) return refusal(result.code);
+      if (!result.ok) {
+        if (result.code === 'already-settled') {
+          // Whoever settled it may have been interrupted before the restart.
+          const settled = await payments.checkRefund(target);
+          if (settled.ok && settled.state !== 'absent')
+            await database.transaction(async (tx) =>
+              restart(tx, settled.refund.purpose, await bookingDatabaseNow(tx))
+            );
+        }
+        return refusal(result.code);
+      }
       try {
         await carryOn(input, actor, action, result);
       } catch {
@@ -277,7 +298,10 @@ export function createBookingRefundSettlementService(
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         return invalid();
       try {
-        const result = await payments.listUnconfirmedRefunds({ limit });
+        const result = await payments.listUnconfirmedRefunds({
+          limit,
+          ownerPrefix: 'booking:'
+        });
         if (!result.ok) return unavailable();
         if (result.refunds.length === 0)
           return { ok: true, status: 200, data: [], replayed: false };

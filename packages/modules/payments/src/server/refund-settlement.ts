@@ -16,6 +16,7 @@ import { retryTransaction } from '@carlinacms/sveltekit/server/db/transaction-re
 import { ACTOR, timestamp } from './collection-resolution-evidence';
 import type { PaymentsDatabase } from './database';
 import {
+  paymentsObligations,
   paymentsRefunds,
   paymentsSettlements,
   paymentsTransitionAudits
@@ -31,6 +32,7 @@ import { isRetryablePaymentsTransactionError } from './repository';
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const MAXIMUM_LISTED = 100;
+const OWNER_PREFIX = /^[a-z][a-z0-9-]{0,39}:$/u;
 const OWN_REFUND =
   /^(cancellation-refund|price-adjustment-refund):([0-9a-f-]{36}):[0-9a-f-]{36}$/u;
 
@@ -137,6 +139,10 @@ export function createPaymentsRefundSettlementProvider(options: {
         eq(paymentsSettlements.id, paymentsRefunds.settlementId)
       )
       .innerJoin(
+        paymentsObligations,
+        eq(paymentsObligations.id, paymentsSettlements.obligationId)
+      )
+      .innerJoin(
         paymentsTransitionAudits,
         and(
           eq(paymentsTransitionAudits.entityType, 'payments_refund'),
@@ -219,7 +225,14 @@ export function createPaymentsRefundSettlementProvider(options: {
       input: ListInput
     ): Promise<PaymentUnconfirmedRefundListResult> {
       const limit = input?.limit;
-      if (!Number.isInteger(limit) || limit < 1 || limit > MAXIMUM_LISTED)
+      const ownerPrefix = input?.ownerPrefix;
+      if (
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > MAXIMUM_LISTED ||
+        typeof ownerPrefix !== 'string' ||
+        !OWNER_PREFIX.test(ownerPrefix)
+      )
         return Object.freeze({ ok: false, code: 'invalid-input' });
       try {
         const now = parseDatabaseUtcTimestamp(
@@ -229,6 +242,7 @@ export function createPaymentsRefundSettlementProvider(options: {
         const rows = await sentRefunds()
           .where(
             and(
+              like(paymentsObligations.ownerReference, `${ownerPrefix}%`),
               eq(paymentsRefunds.state, 'processing'),
               isNull(paymentsRefunds.providerRefundReference),
               lte(

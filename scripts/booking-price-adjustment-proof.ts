@@ -205,17 +205,10 @@ export async function verifyBookingPriceAdjustments(options: {
     createBookingPriceAdjustmentService({
       database: bookingDatabase,
       payments: provider,
-      onRefundFailed: (tx, row, now, occurrence) =>
-        enqueueBookingPriceRefundNotice(tx, row, now, 'failure', occurrence),
-      onRefundFound: (tx, row, now, { amountMinor, occurrence }) =>
-        enqueueBookingPriceRefundNotice(
-          tx,
-          row,
-          now,
-          'found',
-          occurrence,
-          amountMinor
-        )
+      onRefundFailed: (tx, row, now, change) =>
+        enqueueBookingPriceRefundNotice(tx, row, now, 'failure', change),
+      onRefundFound: (tx, row, now, change) =>
+        enqueueBookingPriceRefundNotice(tx, row, now, 'found', change)
     });
   const prices = serviceWith(payments);
   const sent: { readonly to: string; readonly text: string }[] = [];

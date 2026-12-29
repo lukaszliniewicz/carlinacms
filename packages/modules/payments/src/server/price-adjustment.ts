@@ -675,6 +675,7 @@ export function createPaymentsPriceAdjustmentProvider(options: {
         if (!fresh) return refundFailure('unavailable');
         let pending = false;
         let succeededMinor = 0;
+        let failedMinor = 0;
         let attestedAt: Date | null = null;
         for (const refund of fresh) {
           if (
@@ -688,8 +689,16 @@ export function createPaymentsPriceAdjustmentProvider(options: {
             const next = safeAdd(succeededMinor, refund.amountMinor);
             if (next === null) return refundFailure('unavailable');
             succeededMinor = next;
+          } else {
+            const next = safeAdd(failedMinor, refund.amountMinor);
+            if (next === null) return refundFailure('unavailable');
+            failedMinor = next;
           }
         }
+        const attestation =
+          attestedAt === null
+            ? {}
+            : { attestedAbsentAt: attestedAt.toISOString() };
         if (pending) {
           return unavailable
             ? refundFailure('unavailable')
@@ -697,6 +706,8 @@ export function createPaymentsPriceAdjustmentProvider(options: {
                 ok: true as const,
                 state: 'pending' as const,
                 refundedMinor: succeededMinor,
+                failedMinor,
+                ...attestation,
                 ...(absentSince === null
                   ? {}
                   : { absentSince: absentSince.toISOString() })
@@ -709,9 +720,8 @@ export function createPaymentsPriceAdjustmentProvider(options: {
           ok: true as const,
           state: allSucceeded ? ('paid' as const) : ('failed' as const),
           refundedMinor: succeededMinor,
-          ...(attestedAt === null
-            ? {}
-            : { attestedAbsentAt: attestedAt.toISOString() })
+          failedMinor,
+          ...attestation
         });
       } catch {
         return refundFailure('unavailable');

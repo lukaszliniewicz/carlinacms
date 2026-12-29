@@ -303,7 +303,8 @@ export function createBookingRefundReviewHandlerRegistry(
     return withLeaseHeartbeat(context, async () => {
       const row = await readRequest(cancellationId);
       const result = await cancellationCompletion.reviewRefunds?.(
-        stopRequest(row)
+        stopRequest(row),
+        { leaveAttested: row.state !== 'completed' }
       );
       if (!result?.ok) throw new DurableWorkHandlerError('handler_failed');
       const accepted = result.acceptedRefunds ?? [];
@@ -317,7 +318,10 @@ export function createBookingRefundReviewHandlerRegistry(
         )
       );
       const age = Date.now() - (since || +row.updatedAt);
-      const watching = since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS;
+      const watching =
+        (since > 0 && age < BOOKING_REFUND_REVIEW_WINDOW_MS) ||
+        // Nobody has asked about this one yet: the cancellation comes first.
+        (row.state !== 'completed' && Boolean(result.attestedAbsentAt));
       if (result.pending || watching)
         return new DurableWorkDeferral(
           Math.min(Math.max(age, BOOKING_REFUND_REVIEW_FIRST_DELAY_MS), DAY_MS)

@@ -54,8 +54,10 @@ export async function enqueueBookingPriceRefundNotice(
   row: Pick<BookingPriceAdjustmentRow, 'id' | 'correlationId'>,
   now: Date,
   about: 'failure' | 'unconfirmed' | 'found' = 'failure',
-  occurrence = 1,
-  amountMinor?: number
+  {
+    amountMinor,
+    occurrence = 1
+  }: { readonly amountMinor?: number; readonly occurrence?: number } = {}
 ): Promise<void> {
   await enqueueDurableWorkInTransaction(
     tx,
@@ -66,7 +68,11 @@ export async function enqueueBookingPriceRefundNotice(
       payload: {
         contractVersion: BOOKING_PRICE_ADJUSTMENT_CONTRACT,
         adjustmentId: row.id,
-        ...(amountMinor === undefined ? {} : { foundMinor: amountMinor }),
+        ...(amountMinor === undefined
+          ? {}
+          : about === 'found'
+            ? { foundMinor: amountMinor }
+            : { failedMinor: amountMinor }),
         ...(occurrence > 1 ? { occurrence } : {})
       },
       payloadClassification: 'internal',
@@ -118,11 +124,11 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
       throw new DurableWorkHandlerError('handler_failed', {
         retryable: result.code === 'unavailable'
       });
-    const { foundUnderWay, refundAbsentSince, refundUnanswered, watchedSince } =
+    const { askAgain, refundAbsentSince, refundUnanswered, watchedSince } =
       result.value;
-    // The row of a cancelled booking keeps saying that the refund failed, so
-    // one that was found then is followed here until it ends.
-    if (foundUnderWay && result.value.refundState !== 'pending')
+    // The refund of a cancelled booking keeps saying that it failed, so one that
+    // was found then is followed here until it ends.
+    if (askAgain && result.value.refundState !== 'pending')
       return new DurableWorkDeferral(LONGEST_REFUND_WAIT_MS);
     if (result.value.refundState !== 'pending') {
       // The provider may still turn out to have a refund that was given up.
@@ -166,7 +172,8 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
 
   const notice: DurableWorkHandler = async (context) => {
     const id = adjustmentId(context.job, NOTICE_TOPIC);
-    const { foundMinor, occurrence } = context.job.payload as {
+    const { failedMinor, foundMinor, occurrence } = context.job.payload as {
+      readonly failedMinor?: number;
       readonly foundMinor?: number;
       readonly occurrence?: number;
     };
@@ -196,7 +203,7 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
         return;
       const outcome = turnedUp
         ? 'found'
-        : refundState === 'failed'
+        : refundState === 'failed' || failedMinor !== undefined
           ? 'failed'
           : 'unconfirmed';
       await sendBookingRefundFailureNotice(
@@ -207,7 +214,9 @@ export function createBookingPriceAdjustmentHandlerRegistry(options: {
           arrival,
           departure,
           amountMinor:
-            foundMinor ?? adjustment.refundMinor - adjustment.refundedMinor,
+            foundMinor ??
+            failedMinor ??
+            adjustment.refundMinor - adjustment.refundedMinor,
           currency: adjustment.currency,
           outcome,
           cause: { kind: 'price-adjustment' }

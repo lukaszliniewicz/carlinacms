@@ -55,7 +55,7 @@ finished after a day. Asking again says so, and it cannot be settled.
 ## What the ledger guarantees
 
 Payments provides `payments.refund-settlement@1`. A caller names the obligations
-it owns, and any other refund is not found.
+it owns, and any other refund is neither listed nor found.
 
 - A refund is looked up only if its single dispatch was already claimed, so a
   lookup can never become the first request that sends the money.
@@ -91,11 +91,15 @@ refund turns up before the site has reported its failure.
   amount. The site asks about it again until the 31 days are over.
 - A cancellation fixes its amounts once the ledger has stopped the collection.
   A price change's refund that turns up earlier counts as what it is, and the
-  cancellation waits until the bank has finished it. From the stop until the
-  cancellation has completed, the ledger does not reopen such a refund, and the
-  cancellation counts it as failed. If it turns up after that, the price change
-  still shows it as failed, because the cancellation was calculated that way;
-  the ledger and the email have the real outcome.
+  cancellation waits until the bank has finished it. One that turns up later
+  counts as failed. The price change then goes on showing it as failed, because
+  the cancellation was calculated that way; the ledger and the email have the
+  real outcome.
+- From that stop until Booking has completed the cancellation, the site does not
+  ask about a refund that was given up, whether it belongs to the cancellation or
+  to an earlier price change. A cancellation that was interrupted between the
+  ledger and Booking can therefore repeat its last step. The questions start
+  again afterwards, also if the 31 days are over by then.
 
 ## Other providers
 

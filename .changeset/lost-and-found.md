@@ -21,7 +21,9 @@ on. Neither step sends money. If a cancellation stopped before it had sent all
 of its refunds, the screen says how much is still to come, and the cancellation
 sends it when it carries on. If the lost refund turns up at Stripe within 31
 days, the site records it and emails staff. Cancellations now also send the
-email about an unconfirmed refund that price changes already had.
+email about an unconfirmed refund that price changes already had. If a price
+change returns money from two payments, staff now hear about each failed refund
+with its own amount.
 
 Agents get the same through `booking_reservation_refund_unconfirmed_list`,
 `booking_reservation_refund_check` and `booking_reservation_refund_settle`; the

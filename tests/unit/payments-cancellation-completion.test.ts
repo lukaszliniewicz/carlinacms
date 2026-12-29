@@ -161,7 +161,11 @@ describe('Payments cancellation completion port', () => {
         collectionResolution: { resolveCollection: vi.fn() },
         refundExecution: { executeRefund }
       });
-      return { review: () => provider.reviewRefunds!(stop), executeRefund };
+      return {
+        review: (options?: { readonly leaveAttested?: boolean }) =>
+          provider.reviewRefunds!(stop, options),
+        executeRefund
+      };
     }
 
     it('asks the provider only about refunds this cancellation created', async () => {
@@ -345,6 +349,29 @@ describe('Payments cancellation completion port', () => {
         attestedAbsentAt: null
       });
       expect(result.ok && result.paidAt).toEqual(expect.any(String));
+    });
+
+    it('leaves a refund that staff gave up alone until the owner is done', async () => {
+      const { review, executeRefund } = reviewing([
+        refundRow('refund-1', {
+          state: 'failed',
+          providerRefundReference: null
+        }),
+        refundRow('refund-2', { state: 'processing' })
+      ]);
+      executeRefund.mockResolvedValue({ ok: false, code: 'pending' });
+      await expect(review({ leaveAttested: true })).resolves.toEqual({
+        ok: true,
+        pending: true,
+        paidAt: null,
+        unanswered: false,
+        failedRefunds: [amount('refund-1')],
+        acceptedRefunds: [accepted('refund-2')],
+        attestedAbsentAt: paidAt.toISOString()
+      });
+      expect(executeRefund).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ refundId: 'refund-2' })
+      );
     });
 
     it('remembers that a refund found earlier had been given up', async () => {

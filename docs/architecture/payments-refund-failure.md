@@ -60,8 +60,9 @@ transaction is persisted by this command.
 [Refund object](https://docs.stripe.com/api/refunds/object).
 
 An empty refund list alone still cannot resolve an uncertain dispatch. Its claim
-remains reserved, with no automatic reset or redispatch, until a person
-[attests that the refund does not exist](payments-refund-settlement.md). A previously succeeded refund
+remains reserved, with no automatic reset or redispatch, until a later lookup
+finds the refund and records its outcome, or a person
+[attests that it does not exist](payments-refund-settlement.md). A previously succeeded refund
 returning to `requires_action` is now [suspended](payments-refund-suspension.md):
 its contribution is reversed with the original receipt, capacity stays reserved,
 and all success completion is fenced until explicit guarded resolution. A later

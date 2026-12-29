@@ -541,23 +541,16 @@ export function bookingContribution(
         ...(payments
           ? {
               payments: context.port(paymentPriceAdjustmentCapability),
-              onRefundFailed: (tx, row, now, occurrence) =>
+              onRefundFailed: (tx, row, now, change) =>
                 enqueueBookingPriceRefundNotice(
                   tx,
                   row,
                   now,
                   'failure',
-                  occurrence
+                  change
                 ),
-              onRefundFound: (tx, row, now, { amountMinor, occurrence }) =>
-                enqueueBookingPriceRefundNotice(
-                  tx,
-                  row,
-                  now,
-                  'found',
-                  occurrence,
-                  amountMinor
-                )
+              onRefundFound: (tx, row, now, change) =>
+                enqueueBookingPriceRefundNotice(tx, row, now, 'found', change)
             }
           : {})
       });

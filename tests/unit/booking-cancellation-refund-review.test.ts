@@ -380,6 +380,20 @@ describe('Booking refund review', () => {
     ]);
   });
 
+  it('leaves a refund that was given up alone while the cancellation is open', async () => {
+    const attestedAbsentAt = new Date(Date.now() - 60 * DAY).toISOString();
+    const result = answer({
+      paidAt: null,
+      failedRefunds: [refund],
+      attestedAbsentAt
+    });
+    const open = setup({ result, recorded: [refund.refundId] });
+    await expect(open.review()).resolves.toEqual(new DurableWorkDeferral(DAY));
+    expect(open.reviewRefunds).toHaveBeenCalledWith(expect.anything(), {
+      leaveAttested: true
+    });
+  });
+
   it('reports a refund that was given up and found before the first look', async () => {
     const { review, audits, jobs } = setup({
       result: answer({

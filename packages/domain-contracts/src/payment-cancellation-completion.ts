@@ -128,9 +128,15 @@ export interface PaymentCancellationCompletionContract {
    * Ask the providers again about the refunds of a cancellation and record
    * what changed. A bank can return a refund weeks after it was reported as
    * paid. A provider without this method is not watched after completion.
+   *
+   * Pass `leaveAttested` until the owner has completed the cancellation too.
+   * A refund that was attested absent then counts as failed without a new
+   * lookup: the completion relies on it, and an owner that was interrupted
+   * after the completion has to be able to repeat it.
    */
   reviewRefunds?(
-    request: PaymentCollectionStopRequest
+    request: PaymentCollectionStopRequest,
+    options?: { readonly leaveAttested?: boolean }
   ): Promise<PaymentCancellationRefundReviewResult>;
 }
 

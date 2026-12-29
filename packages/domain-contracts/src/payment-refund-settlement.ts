@@ -82,6 +82,8 @@ export interface PaymentRefundSettlementContract {
   /** Refunds unconfirmed for longer than a provider remembers a request, oldest first. */
   listUnconfirmedRefunds(input: {
     readonly limit: number;
+    /** What the caller's owner references begin with, such as `booking:`. */
+    readonly ownerPrefix: string;
   }): Promise<PaymentUnconfirmedRefundListResult>;
   /** Asks the provider again and records what it says. */
   checkRefund(
