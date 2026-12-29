@@ -301,7 +301,7 @@ export function createBookingRefundReviewHandlerRegistry(
       const row = await readRequest(cancellationId);
       const result = await cancellationCompletion.reviewRefunds?.(
         stopRequest(row),
-        { leaveAttested: row.state !== 'completed' }
+        { recordedOnly: row.state !== 'completed' }
       );
       if (!result?.ok) throw new DurableWorkHandlerError('handler_failed');
       const accepted = result.acceptedRefunds ?? [];

@@ -25,6 +25,7 @@ import {
 } from './db-schema';
 import { isAttestedAbsentRefund, refundReopening } from './refund-absence';
 import {
+  isUnpaidRefund,
   prepareCancellation,
   finishCancellation
 } from './cancellation-completion-persistence';
@@ -91,7 +92,6 @@ export function createPaymentsCancellationCompletionProvider(options: {
         correlationId: request.correlationId
       };
       let failed = false;
-      let attested = false;
       try {
         const result =
           await collectionResolution.resolveCollection(stopRequest);
@@ -108,25 +108,18 @@ export function createPaymentsCancellationCompletionProvider(options: {
         if (prepared.code) return fail(prepared.code);
         if (prepared.proof)
           return Object.freeze({ ok: true, proof: prepared.proof });
-        // A slow or refused refund does not hold back the others. A refusal
-        // decides the outcome only once every other refund has ended, and is
-        // reported with any earlier answer.
+        // A slow or refused refund does not hold back the others. One that
+        // ended without reaching the guest is settled another way, so it
+        // neither fails the cancellation nor holds it up. It is reported with
+        // any answer that is not final.
         let pending = false;
         const absent: PaymentCancellationAbsentRefund[] = [];
-        // A refund that a person attested absent is settled another way, so it
-        // neither fails the cancellation nor holds it up.
-        failed = prepared.ownRefunds.some(
-          (refund) =>
-            (refund.state === 'failed' || refund.state === 'cancelled') &&
-            !isAttestedAbsentRefund(refund)
-        );
-        attested = prepared.ownRefunds.some(isAttestedAbsentRefund);
+        failed = prepared.ownRefunds.some(isUnpaidRefund);
         for (const refund of prepared.ownRefunds) {
-          if (['succeeded', 'failed', 'cancelled'].includes(refund.state))
-            continue;
+          if (refund.state === 'succeeded' || isUnpaidRefund(refund)) continue;
           if (refund.state !== 'requested' && refund.state !== 'processing')
-            return fail('conflict', failed || attested);
-          if (!refundExecution) return fail('unavailable', failed || attested);
+            return fail('conflict', failed);
+          if (!refundExecution) return fail('unavailable', failed);
           const execution = await refundExecution.executeRefund({
             refundId: refund.id,
             settlementId: refund.settlementId,
@@ -152,24 +145,23 @@ export function createPaymentsCancellationCompletionProvider(options: {
                 execution?.code === 'no-provider'
                 ? 'conflict'
                 : 'unavailable',
-              failed || attested
+              failed
             );
         }
         if (pending || absent.length > 0)
-          return fail('refund-pending', failed || attested, absent);
-        if (failed) return fail('refund-failed', failed);
+          return fail('refund-pending', failed, absent);
         const finished = await database.transaction((tx) =>
           finishCancellation(tx, request, resolution, systemActorId)
         );
-        if ('code' in finished) return fail(finished.code);
+        if ('code' in finished) return fail(finished.code, failed);
         return Object.freeze({ ok: true, proof: finished.proof });
       } catch {
-        return fail('unavailable', failed || attested);
+        return fail('unavailable', failed);
       }
     },
     async reviewRefunds(
       input: PaymentCollectionStopRequest,
-      { leaveAttested = false } = {}
+      { recordedOnly = false } = {}
     ): Promise<PaymentCancellationRefundReviewResult> {
       const request = normalizePaymentCollectionStopRequest(input);
       if (!request) return reviewFailure('invalid-input');
@@ -214,19 +206,26 @@ export function createPaymentsCancellationCompletionProvider(options: {
         for (const refund of own) {
           const settled = refund.state === 'succeeded';
           const attested = isAttestedAbsentRefund(refund);
-          const execution = (
-            attested
-              ? leaveAttested
-              : refund.state === 'failed' || refund.state === 'cancelled'
-          )
-            ? ({ ok: false, code: attested ? 'absent' : 'failed' } as const)
-            : await refundExecution
-                ?.executeRefund({
-                  refundId: refund.id,
-                  settlementId: refund.settlementId,
-                  correlationId: request.correlationId
-                })
-                .catch(() => undefined);
+          const recorded = settled
+            ? ({ ok: true } as const)
+            : ({
+                ok: false,
+                code: attested
+                  ? 'absent'
+                  : isUnpaidRefund(refund)
+                    ? 'failed'
+                    : 'pending'
+              } as const);
+          const execution =
+            recordedOnly || (isUnpaidRefund(refund) && !attested)
+              ? recorded
+              : await refundExecution
+                  ?.executeRefund({
+                    refundId: refund.id,
+                    settlementId: refund.settlementId,
+                    correlationId: request.correlationId
+                  })
+                  .catch(() => undefined);
           // It stays failed until the provider says that it has it after all.
           if (attested && !execution?.ok && execution?.code !== 'pending') {
             failedRefunds.push(described(refund));

@@ -38,7 +38,7 @@ export interface BookingAdminCancellation {
       | 'refund-failed'
       | 'attention'
       | 'completed';
-    /** The money that did not reach the guest, with `refund-failed`. */
+    /** Money that did not reach the guest, also before completion. */
     readonly failedRefund?: {
       readonly amountMinor: number;
       readonly currency: string;

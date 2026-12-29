@@ -216,16 +216,6 @@ describe('Booking cancellation durable delivery', () => {
     }
   );
 
-  it('does not retry a refund the provider ended', async () => {
-    const handler = handlerFor(async () => ({
-      ok: false,
-      code: 'refund-failed'
-    }));
-    await expect(
-      handler({ job: job(), renewLease: async () => undefined })
-    ).rejects.toMatchObject({ code: 'handler_failed', retryable: false });
-  });
-
   it('fails closed when the advance result has not stopped collection', async () => {
     const advanceCancellation = vi.fn(async (id: string) =>
       cancellationResult(id, 'requested')

@@ -354,12 +354,17 @@ export async function finalizeBookingCancellation(
         });
         await persistBookingCommunicationDispatches(tx, plans, now);
       }
-      // A refund that staff gave up may still turn up, so it is followed too.
-      if (
-        refundReview &&
-        proof.refundedMinor + (proof.attestedAbsentMinor ?? 0)
-      )
-        await enqueueBookingRefundReview(tx, row, now);
+      // Staff hear at once about money that did not reach the guest. A refund
+      // that they gave up may still turn up, so it is followed as well.
+      const unpaidMinor =
+        (proof.attestedAbsentMinor ?? 0) + (proof.failedRefundMinor ?? 0);
+      if (refundReview && proof.refundedMinor + unpaidMinor > 0)
+        await enqueueBookingRefundReview(
+          tx,
+          row,
+          now,
+          unpaidMinor > 0 ? 0 : undefined
+        );
       return result;
     })
   );

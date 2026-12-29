@@ -105,8 +105,9 @@ the request to pay the guest after the refund was found.
   real outcome.
 - From that stop until Booking has completed the cancellation, the site does not
   ask about a refund that was given up, whether it belongs to the cancellation or
-  to an earlier price change. The questions start again afterwards, also if the
-  31 days are over by then.
+  to an earlier price change. The same holds for the cancellation's other
+  refunds, except where the cancellation itself still waits for one. The
+  questions start again afterwards, also if the 31 days are over by then.
 - Once the ledger has completed a cancellation, it repeats the same answer until
   Booking has it. A lookup that began earlier can still find a refund in between.
   The ledger records it, and the completed cancellation goes on counting it as it

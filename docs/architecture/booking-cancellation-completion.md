@@ -36,9 +36,9 @@ using manual bank transfers must wait for verified outgoing statement evidence
 and record it through Payments completion before allowing inventory release. Its dispatch claim, observed outcome, completion and
 suspension receipts remain authoritative. A successful adapter invocation is not
 sufficient: Payments rechecks the persisted refund states, completion audits and
-ledger totals before committing aggregate completion receipts. Failed, cancelled,
-pending or suspended refunds never trigger an automatic replacement refund or
-release inventory. Existing completion audits commit to provider evidence hashes;
+ledger totals before committing aggregate completion receipts. Pending and
+suspended refunds never release inventory, and no outcome triggers an automatic
+replacement refund. Existing completion audits commit to provider evidence hashes;
 the original provider evidence is not reconstructed from ledger totals alone.
 
 ## Waiting for a slow refund
@@ -51,17 +51,30 @@ half the time the cancellation has taken so far, at least 30 seconds and at most
 an hour. The reservation stays confirmed and its dates blocked meanwhile. Outages
 and conflicts keep the ordinary attempt limit.
 
-A refund the provider ends without paying answers `refund-failed`, once no other
-refund of the cancellation is unfinished. The job stops without retrying, because
-no replacement refund is created. The dates stay blocked and need an operator.
-Staff hear about the failed refund at once, even while another one is still
-under way: the review below is queued with the first failure.
-
 A refund that was sent and that the provider does not have also answers
 `refund-pending`. After a day staff get an email about it and can
 [settle it](payments-refund-settlement.md). The cancellation then completes
 without that refund: the proof states its amount as `attestedAbsentMinor`, and
 staff pay the guest another way.
+
+## When a refund fails
+
+A refund that the provider ends without paying does not hold the cancellation up.
+The provider's verified answer is on record and it has the money again, so nobody
+has to attest anything. No replacement refund is created. Once no other refund is
+unfinished, the cancellation completes: the proof states the amount as
+`failedRefundMinor`, the dates are released, and staff pay the guest another way.
+Staff get an email about the failed refund at once, also while another refund is
+still under way, and the reservations screen shows the amount.
+
+Until Booking has completed the cancellation, the review below only reads what
+the ledger has recorded. A refund that the bank returns in the meantime is found
+afterwards. An interruption between the two completions can therefore repeat the
+last step with the same evidence.
+
+Before this rule a failed refund ended the job, and the dates stayed blocked. To
+finish such a cancellation, retry its failed background job within a year of the
+request.
 
 ## Following refunds after completion
 

@@ -18,7 +18,7 @@ export type BookingCancellationDelivery =
   | 'retrying'
   /** The bank has not finished the refund. */
   | 'refund-pending'
-  /** The refund did not reach the guest, before or after completion. */
+  /** The cancellation is complete, and money did not reach the guest. */
   | 'refund-failed'
   | 'attention'
   | 'completed';
@@ -29,7 +29,7 @@ export type BookingCancellationStatusResult =
       readonly value: {
         readonly request: BookingCancellationRequestSummary;
         readonly delivery: BookingCancellationDelivery;
-        /** The money that did not reach the guest, with `refund-failed`. */
+        /** Money that did not reach the guest, also before completion. */
         readonly failedRefund?: {
           readonly amountMinor: number;
           readonly currency: string;
@@ -81,24 +81,27 @@ export function createBookingCancellationStatusReader(options: {
       const refunds = [...events.values()]
         .filter((event) => event.failed > event.found)
         .map((event) => event.refund);
-      if (refunds.length > 0) {
+      const failed =
+        refunds.length > 0
+          ? {
+              failedRefund: {
+                amountMinor: refunds.reduce(
+                  (total, refund) => total + refund.amountMinor,
+                  0
+                ),
+                currency: refunds[0]!.currency
+              }
+            }
+          : {};
+      if (request.cancellationComplete)
         return {
           ok: true,
           value: {
             request,
-            delivery: 'refund-failed',
-            failedRefund: {
-              amountMinor: refunds.reduce(
-                (total, refund) => total + refund.amountMinor,
-                0
-              ),
-              currency: refunds[0]!.currency
-            }
+            delivery: refunds.length > 0 ? 'refund-failed' : 'completed',
+            ...failed
           }
         };
-      }
-      if (request.cancellationComplete)
-        return { ok: true, value: { request, delivery: 'completed' } };
 
       const job = rows.length === 1 ? first.job : null;
       let delivery: BookingCancellationDelivery = 'attention';
@@ -124,7 +127,7 @@ export function createBookingCancellationStatusReader(options: {
           delivery = 'retrying';
         else if (job.status === 'processing') delivery = 'processing';
       }
-      return { ok: true, value: { request, delivery } };
+      return { ok: true, value: { request, delivery, ...failed } };
     } catch {
       return { ok: false, code: 'unavailable' };
     }

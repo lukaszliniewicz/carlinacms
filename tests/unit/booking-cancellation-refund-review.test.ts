@@ -380,7 +380,7 @@ describe('Booking refund review', () => {
     ]);
   });
 
-  it('leaves a refund that was given up alone while the cancellation is open', async () => {
+  it('only reads what is recorded while the cancellation is open', async () => {
     const attestedAbsentAt = new Date(Date.now() - 60 * DAY).toISOString();
     const result = answer({
       paidAt: null,
@@ -390,7 +390,7 @@ describe('Booking refund review', () => {
     const open = setup({ result, recorded: [refund.refundId] });
     await expect(open.review()).resolves.toEqual(new DurableWorkDeferral(DAY));
     expect(open.reviewRefunds).toHaveBeenCalledWith(expect.anything(), {
-      leaveAttested: true
+      recordedOnly: true
     });
   });
 
@@ -496,7 +496,7 @@ describe('Booking refund review', () => {
         to: 'reception@example.test',
         subject: `Refund did not reach the guest: ${reservationId}`,
         text: expect.stringMatching(
-          /PLN\s200\.00[\s\S]*the dates remain reserved/u
+          /PLN\s200\.00[\s\S]*dates remain reserved until its other refunds/u
         ),
         messageId: `<booking-refund-failure.${refund.refundId}@example.test>`
       }),
