@@ -12,6 +12,10 @@ import {
   SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { projectOAuthConsent } from '@carlinacms/sveltekit/server/api/oauth-consent';
+import {
+  limitOAuthConsent,
+  offerOAuthScopes
+} from '@carlinacms/sveltekit/server/api/oauth-scope-offer';
 
 describe('API scope policy', () => {
   it('keeps booking scopes opt-in and administrator-only', () => {
@@ -133,6 +137,63 @@ describe('API scope policy', () => {
     expect([...projection.requestedScopes].sort()).toEqual(everything.sort());
   });
 
+  it('marks what the client asked for and ticks only its everyday part', () => {
+    const projection = projectOAuthConsent({
+      requestedScope: [...API_SCOPES, 'offline_access'].join(' '),
+      askedScope: 'booking:read content:read',
+      clientUri: null,
+      isAdmin: true
+    });
+    expect(projection.preselectedScopes).toEqual([
+      'content:read',
+      'offline_access'
+    ]);
+    expect(projection.askedScopes).toEqual(['content:read', 'booking:read']);
+    expect(projection.requestedScopes.slice(0, 3)).toEqual([
+      'content:read',
+      'offline_access',
+      'booking:read'
+    ]);
+    expect(projection.requestedScopes).toHaveLength(API_SCOPES.length + 1);
+  });
+
+  it('offers an editor only what an editor may grant', () => {
+    const everything = [...API_SCOPES, 'offline_access'].join(' ');
+    const editor = projectOAuthConsent({
+      requestedScope: everything,
+      askedScope: 'content:read',
+      clientUri: null,
+      isAdmin: false
+    });
+    expect([...editor.requestedScopes].sort()).toEqual(
+      [...DEFAULT_AGENT_SCOPES, 'offline_access'].sort()
+    );
+    // The client asked for nothing this account cannot give.
+    expect(editor.privilegedWithheld).toBe(false);
+    expect(
+      projectOAuthConsent({
+        requestedScope: everything,
+        askedScope: 'crm:read',
+        clientUri: null,
+        isAdmin: false
+      }).privilegedWithheld
+    ).toBe(true);
+  });
+
+  it('ticks what the person granted this client before', () => {
+    const projection = projectOAuthConsent({
+      requestedScope: [...API_SCOPES, 'offline_access'].join(' '),
+      askedScope: 'content:read content:write',
+      grantedScopes: ['content:read', 'booking:read'],
+      clientUri: null,
+      isAdmin: true
+    });
+    expect(projection.preselectedScopes).toEqual([
+      'content:read',
+      'booking:read'
+    ]);
+  });
+
   it('projects consent scopes and client URIs identically for every mount', () => {
     expect(
       projectOAuthConsent({
@@ -143,6 +204,7 @@ describe('API scope policy', () => {
     ).toEqual({
       requestedScopes: ['content:read', 'offline_access'],
       preselectedScopes: ['content:read', 'offline_access'],
+      askedScopes: [],
       privilegedWithheld: true,
       clientUri: 'https://client.example/path'
     });
@@ -155,6 +217,7 @@ describe('API scope policy', () => {
     ).toEqual({
       requestedScopes: ['crm:read', 'crm:write', 'crm:privacy'],
       preselectedScopes: [],
+      askedScopes: [],
       privilegedWithheld: false,
       clientUri: null
     });
@@ -169,6 +232,7 @@ describe('API scope policy', () => {
     ).toEqual({
       requestedScopes: ['content:publish'],
       preselectedScopes: [],
+      askedScopes: [],
       privilegedWithheld: true,
       clientUri: 'https://client.example/path'
     });
@@ -188,9 +252,132 @@ describe('API scope policy', () => {
       expect(source).toContain('clientUri: client.client_uri');
       expect(source).toContain('requestedScopes: consent.requestedScopes');
       expect(source).toContain('preselectedScopes: consent.preselectedScopes');
+      expect(source).toContain('askedScopes: consent.askedScopes');
       expect(source).toContain(
         'privilegedWithheld: consent.privilegedWithheld'
       );
     }
+  });
+});
+
+describe('scopes offered to an OAuth client', () => {
+  const request = {
+    scope: 'content:read',
+    askedScope: undefined,
+    grantedScopes: undefined,
+    consentRequired: false,
+    mayRefresh: true
+  };
+  const everything = [...API_SCOPES, 'offline_access'];
+
+  it('offers every scope at first and remembers what the client asked for', () => {
+    const offer = offerOAuthScopes(request);
+    expect(offer.scope.split(' ').sort()).toEqual([...everything].sort());
+    expect(offer.askedScope).toBe('content:read');
+    expect(
+      offerOAuthScopes({ ...request, mayRefresh: false }).scope
+    ).not.toContain('offline_access');
+  });
+
+  it('leaves the choice standing when the provider asks again after consent', () => {
+    // The person ticked less than the client asked for.
+    expect(
+      offerOAuthScopes({
+        ...request,
+        scope: 'content:read site:read',
+        askedScope: 'content:read content:write',
+        grantedScopes: ['content:read', 'site:read']
+      })
+    ).toEqual({
+      scope: 'content:read site:read',
+      askedScope: 'content:read content:write'
+    });
+  });
+
+  it('recognises an earlier grant after a sign-in on the way', () => {
+    // The first pass ran signed out, so the request already offers everything.
+    expect(
+      offerOAuthScopes({
+        ...request,
+        scope: everything.join(' '),
+        askedScope: 'content:read',
+        grantedScopes: ['content:read', 'site:read']
+      }).scope
+    ).toBe('content:read site:read');
+  });
+
+  it('opens the whole list again when the client wants more or insists', () => {
+    const granted = { ...request, grantedScopes: ['content:read'] };
+    for (const next of [
+      { ...granted, scope: 'content:read crm:read' },
+      { ...granted, consentRequired: true }
+    ])
+      expect(offerOAuthScopes(next).scope.split(' ')).toHaveLength(
+        everything.length
+      );
+  });
+
+  it('keeps an unknown scope in the request, for the provider to refuse', () => {
+    expect(
+      offerOAuthScopes({ ...request, scope: 'content:read openid' }).scope
+    ).toContain('openid');
+  });
+});
+
+describe('scopes a consent records', () => {
+  const answer = {
+    scope: 'content:read payments:refund offline_access',
+    oauthQuery: new URLSearchParams({
+      scope: [...API_SCOPES, 'offline_access'].join(' '),
+      carlina_asked_scope: 'content:read offline_access'
+    }).toString(),
+    personChose: true,
+    isAdmin: true,
+    canPublish: true
+  };
+
+  it('records what the person chose', () => {
+    expect(limitOAuthConsent(answer)).toBe(answer.scope);
+  });
+
+  it('grants no administrator scope through a screen that may tick everything', () => {
+    const everything = [...API_SCOPES, 'offline_access'].join(' ');
+    for (const asked of [everything, ''])
+      expect(
+        limitOAuthConsent({
+          ...answer,
+          scope: everything,
+          oauthQuery: new URLSearchParams({
+            scope: everything,
+            carlina_asked_scope: asked
+          }).toString(),
+          personChose: false
+        })
+          .split(' ')
+          .sort()
+      ).toEqual([...DEFAULT_AGENT_SCOPES, 'offline_access'].sort());
+  });
+
+  it('holds a screen that does not know the offer to what the client asked', () => {
+    for (const scope of [
+      answer.scope,
+      [...API_SCOPES, 'offline_access'].join(' '),
+      undefined
+    ])
+      expect(limitOAuthConsent({ ...answer, scope, personChose: false })).toBe(
+        'content:read offline_access'
+      );
+  });
+
+  it('records nothing the role does not cover', () => {
+    const editor = { ...answer, isAdmin: false, canPublish: false };
+    expect(limitOAuthConsent(editor)).toBe('content:read offline_access');
+    expect(
+      limitOAuthConsent({
+        ...editor,
+        canPublish: true,
+        scope: 'content:publish crm:read'
+      })
+    ).toBe('content:publish');
   });
 });

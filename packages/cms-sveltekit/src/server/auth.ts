@@ -13,6 +13,7 @@ import {
   API_SCOPES,
   SHORT_LIVED_API_SCOPE_EXPIRATIONS
 } from '@carlinacms/sveltekit/server/api/scopes';
+import { offerEveryOAuthScope } from '@carlinacms/sveltekit/server/api/oauth-scope-offer';
 import { agentResourceAudiences } from '@carlinacms/sveltekit/server/oauth-resource-config';
 import { resolveCmsAuthSecretConfiguration } from '@carlinacms/sveltekit/server/auth-secrets';
 import { randomBytes } from 'node:crypto';
@@ -81,6 +82,7 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         ipAddressHeaders: ['x-real-ip']
       }
     },
+    hooks: { before: offerEveryOAuthScope },
     plugins: [
       admin({
         defaultRole: 'editor',
@@ -129,8 +131,8 @@ export function createCmsAuth(siteDefinition: SiteDefinition) {
         advertisedMetadata: {
           scopes_supported: [...API_SCOPES, 'offline_access']
         },
-        // A client that registers without a scope may ask for any of these, as the
-        // MCP challenge tells it to. The consent screen decides what it gets.
+        // Any client may be granted any of these: the consent screen offers them
+        // all and the person decides (see `offerEveryOAuthScope`).
         clientRegistrationAllowedScopes: [...API_SCOPES, 'offline_access'],
         scopeExpirations: { ...SHORT_LIVED_API_SCOPE_EXPIRATIONS }
       })

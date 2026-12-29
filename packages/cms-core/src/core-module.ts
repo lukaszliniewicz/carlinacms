@@ -562,6 +562,25 @@ export const coreCmsModule = {
       }
     ),
     pageOperation(
+      'credential.oauth-grant.update',
+      'command',
+      'Change what a connected app may do without connecting it again.',
+      {
+        audiences: ['staff'],
+        role: 'admin',
+        scopes: [],
+        sideEffect: 'immediate-live',
+        idempotency: 'required',
+        optimisticLock: false,
+        dataClassification: 'restricted',
+        automation: 'human-only',
+        automationReason:
+          'An agent that could change a grant could widen its own, so a person decides in the administration screen.',
+        audit: { action: 'oauth-consent.update', entityType: 'oauth_client' }
+      },
+      { ui: { actions: ['admin.agent-access#updateOAuth'] } }
+    ),
+    pageOperation(
       'credential.oauth-grant.revoke',
       'command',
       'Revoke an OAuth grant together with its access and refresh tokens.',

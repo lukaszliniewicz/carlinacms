@@ -79,14 +79,18 @@ describe('account screens in the interface language', () => {
         siteName: 'Northstar',
         client: { id: 'client-1', name: 'My Agent' },
         requestedScopes: ['content:read', 'unknown:thing'],
-        preselectedScopes: ['content:read']
+        preselectedScopes: ['content:read'],
+        askedScopes: ['content:read']
       }
     });
 
     expect(target.querySelector('h1')?.textContent).toBe('Autoryzuj: My Agent');
-    expect(target.querySelector('legend')?.textContent).toBe(
-      'Żądane uprawnienia'
-    );
+    expect(target.querySelector('legend')?.textContent).toBe('Uprawnienia');
+    expect(
+      [...target.querySelectorAll('.scope-asked')].map(
+        (label) => label.closest('label')?.querySelector('input')?.value
+      )
+    ).toEqual(['content:read']);
     expect(target.textContent).toContain(
       'Odczyt stron, wersji roboczych, historii i stanu tłumaczeń.'
     );

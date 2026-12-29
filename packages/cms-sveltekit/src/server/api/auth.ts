@@ -30,6 +30,8 @@ import {
 } from '@carlinacms/sveltekit/server/db/schema/core';
 import { protectedResourceMetadataUrl } from '../oauth-resource-config';
 import { filterApiScopesForRole, isApiScope, type ApiScope } from './scopes';
+import { storedScopeList } from './oauth-grants';
+import { effectiveUserAccess } from './user-access';
 import { verifyAgentAccessToken } from './oauth-resource';
 import { getConfiguredSiteDefinition } from '@carlinacms/core/application-context';
 
@@ -61,24 +63,6 @@ const jsonError = (
   message: string,
   headers?: HeadersInit
 ) => Response.json({ error: { code, message } }, { status, headers });
-
-function effectiveUserAccess(
-  role: string | null,
-  banned: boolean | null,
-  banExpires: Date | null,
-  now: Date
-) {
-  const roles = String(role ?? 'editor')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-  const isAdmin = roles.includes('admin');
-  const canPublish = isAdmin || roles.includes('publisher');
-  const isEditor =
-    isAdmin || roles.includes('publisher') || roles.includes('editor');
-  const activelyBanned = Boolean(banned && (!banExpires || banExpires > now));
-  return { roles, isAdmin, canPublish, allowed: isEditor && !activelyBanned };
-}
 
 function bearerChallenge(
   request: Request,
@@ -223,17 +207,6 @@ async function authenticateAppPassword(
   });
 }
 
-/** The scopes an OAuth consent row records, stored as a JSON array. */
-function consentScopeList(value: unknown): string[] {
-  const parsed: unknown =
-    typeof value === 'string' && value.trim().startsWith('[')
-      ? fromJsonColumn<unknown>(value)
-      : value;
-  if (Array.isArray(parsed))
-    return parsed.filter((scope): scope is string => typeof scope === 'string');
-  return typeof parsed === 'string' ? parsed.split(/\s+/).filter(Boolean) : [];
-}
-
 async function authenticateOAuth(
   token: string,
   ipAddress: string
@@ -283,7 +256,8 @@ async function authenticateOAuth(
         skipConsent: oauthClient.skipConsent,
         consentId: oauthConsent.id,
         consentScopes: oauthConsent.scopes,
-        consentCreatedAt: oauthConsent.createdAt
+        consentCreatedAt: oauthConsent.createdAt,
+        consentUpdatedAt: oauthConsent.updatedAt
       })
       .from(oauthClient)
       .leftJoin(
@@ -310,8 +284,22 @@ async function authenticateOAuth(
         issuedAt < Math.floor(new Date(grant.consentCreatedAt).getTime() / 1000)
       )
         return null;
-      const consented = new Set(consentScopeList(grant.consentScopes));
-      scopes = tokenScopes.filter((scope) => consented.has(scope));
+      const consented = filterApiScopesForRole(
+        storedScopeList(grant.consentScopes).filter(isApiScope),
+        access
+      );
+      scopes = tokenScopes.filter((scope) => consented.includes(scope));
+      // Permissions added since this token was issued need a new token, whose
+      // lifetime follows them. Refusing this one makes the client renew it.
+      // Token times count whole seconds, so a change within the token's own
+      // second counts as later; a renewed token lacks nothing and passes.
+      if (
+        grant.consentUpdatedAt &&
+        issuedAt <=
+          Math.floor(new Date(grant.consentUpdatedAt).getTime() / 1000) &&
+        consented.some((scope) => !tokenScopes.includes(scope))
+      )
+        return null;
     }
     const id = `oauth:${hashApiToken(`${clientId}:${userId}`).slice(0, 30)}`;
     return {

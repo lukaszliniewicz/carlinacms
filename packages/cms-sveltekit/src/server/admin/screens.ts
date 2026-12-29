@@ -3,6 +3,8 @@ import type { ApplicationRuntime } from '@carlinacms/core/application-runtime';
 import type { ServerOperationRegistry } from '@carlinacms/sveltekit/server/operations';
 import { engineAdminScreenIds as ids } from '@carlinacms/sveltekit/admin/screen-ids';
 import { projectOAuthConsent } from '@carlinacms/sveltekit/server/api/oauth-consent';
+import { readGrantedOAuthScopes } from '@carlinacms/sveltekit/server/api/oauth-grants';
+import { ASKED_SCOPE_PARAMETER } from '@carlinacms/sveltekit/server/api/oauth-scope-offer';
 import { getConfiguredCmsAuth } from '@carlinacms/sveltekit/server/auth-context';
 import { requireEditor } from '@carlinacms/sveltekit/server/permissions';
 import {
@@ -87,6 +89,11 @@ async function loadOAuthConsent({
   });
   const consent = projectOAuthConsent({
     requestedScope: url.searchParams.get('scope'),
+    askedScope: url.searchParams.get(ASKED_SCOPE_PARAMETER),
+    grantedScopes: await readGrantedOAuthScopes(
+      client.client_id,
+      access.user.id
+    ),
     clientUri: client.client_uri,
     isAdmin: access.isAdmin,
     canPublish: access.canPublish
@@ -99,6 +106,7 @@ async function loadOAuthConsent({
     },
     requestedScopes: consent.requestedScopes,
     preselectedScopes: consent.preselectedScopes,
+    askedScopes: consent.askedScopes,
     privilegedWithheld: consent.privilegedWithheld
   };
 }

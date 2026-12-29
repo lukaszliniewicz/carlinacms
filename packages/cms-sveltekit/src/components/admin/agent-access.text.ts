@@ -40,10 +40,6 @@ export const agentAccessText = defineInterfaceText({
     fullAccessPreset: 'Full access',
     fullAccessPresetDescription: 'Includes publishing, users and site settings',
     permissions: 'Permissions',
-    scopePublishDescription:
-      'Publish a checked draft. This is a powerful permission.',
-    scopeWriteDescription: 'Create or change this kind of content.',
-    scopeReadDescription: 'Read this kind of data.',
     expiresAfter: 'Expires after',
     days: {
       one: '{count} day',
@@ -54,6 +50,13 @@ export const agentAccessText = defineInterfaceText({
     connectedAppsHeading: 'Connected apps',
     unnamedConnectedApp: 'Unnamed connected app',
     unknownPerson: 'Unknown person',
+    changePermissions: 'Change permissions',
+    changePermissionsHelp:
+      'Tick what this app may do in your name. Your own account stays the limit.',
+    onlyOwnerAddsPermissions:
+      'Another person connected this app, so you can remove permissions but not add any.',
+    savePermissions: 'Save permissions',
+    cancel: 'Cancel',
     revokeAccess: 'Revoke access',
     noConnectedApps: 'No apps are connected yet.',
     appPasswordsHeading: 'App passwords',
@@ -102,10 +105,6 @@ export const agentAccessText = defineInterfaceText({
     fullAccessPresetDescription:
       'Obejmuje publikowanie, konta i ustawienia witryny',
     permissions: 'Uprawnienia',
-    scopePublishDescription:
-      'Publikowanie sprawdzonej wersji roboczej. To silne uprawnienie.',
-    scopeWriteDescription: 'Tworzenie lub zmiana treści tego rodzaju.',
-    scopeReadDescription: 'Odczyt danych tego rodzaju.',
     expiresAfter: 'Ważne przez',
     days: {
       one: '{count} dzień',
@@ -118,6 +117,13 @@ export const agentAccessText = defineInterfaceText({
     connectedAppsHeading: 'Połączone aplikacje',
     unnamedConnectedApp: 'Nienazwana połączona aplikacja',
     unknownPerson: 'Nieznana osoba',
+    changePermissions: 'Zmień uprawnienia',
+    changePermissionsHelp:
+      'Zaznacz, co ta aplikacja może robić w Twoim imieniu. Granicą pozostają uprawnienia Twojego konta.',
+    onlyOwnerAddsPermissions:
+      'Tę aplikację połączyła inna osoba, więc możesz odebrać uprawnienia, ale nie możesz ich dodać.',
+    savePermissions: 'Zapisz uprawnienia',
+    cancel: 'Anuluj',
     revokeAccess: 'Wycofaj dostęp',
     noConnectedApps: 'Nie połączono jeszcze żadnych aplikacji.',
     appPasswordsHeading: 'Hasła aplikacji',
@@ -166,10 +172,6 @@ export const agentAccessText = defineInterfaceText({
     fullAccessPresetDescription:
       'Umfasst Veröffentlichen, Benutzer und Website-Einstellungen',
     permissions: 'Berechtigungen',
-    scopePublishDescription:
-      'Sie können einen geprüften Entwurf veröffentlichen. Diese Berechtigung ist weitreichend.',
-    scopeWriteDescription: 'Inhalte dieser Art erstellen oder ändern.',
-    scopeReadDescription: 'Daten dieser Art lesen.',
     expiresAfter: 'Gültig für',
     days: {
       one: '{count} Tag',
@@ -180,6 +182,13 @@ export const agentAccessText = defineInterfaceText({
     connectedAppsHeading: 'Verbundene Apps',
     unnamedConnectedApp: 'Unbenannte verbundene App',
     unknownPerson: 'Unbekannte Person',
+    changePermissions: 'Berechtigungen ändern',
+    changePermissionsHelp:
+      'Wählen Sie aus, was diese App in Ihrem Namen tun darf. Die Rechte Ihres eigenen Kontos bleiben die Grenze.',
+    onlyOwnerAddsPermissions:
+      'Eine andere Person hat diese App verbunden. Sie können Berechtigungen entfernen, aber keine hinzufügen.',
+    savePermissions: 'Berechtigungen speichern',
+    cancel: 'Abbrechen',
     revokeAccess: 'Zugang widerrufen',
     noConnectedApps: 'Es sind noch keine Apps verbunden.',
     appPasswordsHeading: 'App-Passwörter',

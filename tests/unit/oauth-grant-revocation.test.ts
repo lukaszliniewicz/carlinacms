@@ -128,6 +128,39 @@ describe('OAuth access after a grant is revoked', () => {
     if (result.ok) expect(result.credential.scopes).toEqual(['content:read']);
   });
 
+  it('has the client renew a token issued before permissions were added', async () => {
+    state.grant = {
+      ...state.grant,
+      consentScopes: ['content:read', 'content:write', 'booking:read'],
+      consentUpdatedAt: new Date((now - 10) * 1000)
+    };
+    const result = await authenticateApiRequest(request(), '203.0.113.9');
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.response.status).toBe(401);
+
+    // The renewed token stands, even when the client asked for less of it.
+    state.token.iat = now - 5;
+    const renewed = await authenticateApiRequest(request(), '203.0.113.9');
+    expect(renewed.ok).toBe(true);
+    if (renewed.ok)
+      expect(renewed.credential.scopes).toEqual([
+        'content:read',
+        'content:write'
+      ]);
+  });
+
+  it('keeps a token when the added permission is beyond the person', async () => {
+    state.user = { ...state.user, role: 'editor' };
+    state.grant = {
+      ...state.grant,
+      consentScopes: ['content:read', 'content:write', 'booking:read'],
+      consentUpdatedAt: new Date((now - 10) * 1000)
+    };
+    expect((await authenticateApiRequest(request(), '203.0.113.9')).ok).toBe(
+      true
+    );
+  });
+
   it('refuses a consent-bound token that carries no issue time', async () => {
     delete state.token.iat;
     expect((await authenticateApiRequest(request(), '203.0.113.9')).ok).toBe(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ScopeChoices from './ScopeChoices.svelte';
   import StatusLabel from './StatusLabel.svelte';
   import {
     useInterfaceFormat,
@@ -33,6 +34,9 @@
       readonly userName?: string | null;
       readonly userEmail?: string | null;
       readonly scopes: readonly string[];
+      /** What this administrator may leave or tick; absent hides the change. */
+      readonly choosableScopes?: readonly string[];
+      readonly canAdd?: boolean;
     }[];
     readonly keys: readonly {
       readonly id: string;
@@ -62,16 +66,19 @@
   let discoveryState = $state<'idle' | 'testing' | 'ready' | 'error'>('idle');
   let discoveryMessage = $state('');
   const client = $derived(data.connection.clients[selectedClient]);
-  const scopeDescription = (scope: string) =>
-    scope === 'content:publish'
-      ? t('scopePublishDescription')
-      : scope.endsWith(':write')
-        ? t('scopeWriteDescription')
-        : t('scopeReadDescription');
+  // One connected app at a time shows its permissions for changing.
+  let changing = $state('');
+  let changedScopes = $state<string[]>([]);
 
   function chooseProfile(profile: 'reader' | 'editor' | 'full-content') {
     selectedProfile = profile;
     selectedScopes = [...data.profiles[profile]];
+  }
+  function startChanging(consent: AgentData['oauthConsents'][number]) {
+    changedScopes = (consent.choosableScopes ?? []).filter((scope) =>
+      consent.scopes.includes(scope)
+    );
+    changing = consent.id;
   }
   async function copy(value: string, label: string) {
     await navigator.clipboard.writeText(value);
@@ -278,25 +285,12 @@
         </span>
       </button>
     </div>
-    <fieldset class="scope-grid">
-      <legend>{t('permissions')}</legend>
-      {#each data.scopes as scope (scope)}
-        <label>
-          <input
-            type="checkbox"
-            name="scopes"
-            value={scope}
-            bind:group={selectedScopes}
-          />
-          <span>
-            <strong><code>{scope}</code></strong>
-            <small>
-              {scopeDescription(scope)}
-            </small>
-          </span>
-        </label>
-      {/each}
-    </fieldset>
+    <ScopeChoices
+      legend={t('permissions')}
+      name="scopes"
+      scopes={data.scopes}
+      bind:selected={selectedScopes}
+    />
     <div class="api-key-options">
       <div class="field">
         <label for="expires">{t('expiresAfter')}</label>
@@ -340,12 +334,59 @@
           </p>
           <p><code>{format.list(consent.scopes)}</code></p>
         </div>
-        <form method="POST" action="?/revokeOAuth">
-          <input type="hidden" name="id" value={consent.id} />
-          <button class="button-secondary" type="submit">
-            {t('revokeAccess')}
-          </button>
-        </form>
+        <div class="connected-app-actions">
+          {#if consent.choosableScopes?.length && changing !== consent.id}
+            <button
+              class="button-secondary"
+              type="button"
+              onclick={() => startChanging(consent)}
+            >
+              {t('changePermissions')}
+            </button>
+          {/if}
+          <form method="POST" action="?/revokeOAuth">
+            <input type="hidden" name="id" value={consent.id} />
+            <button class="button-secondary" type="submit">
+              {t('revokeAccess')}
+            </button>
+          </form>
+        </div>
+        {#if changing === consent.id}
+          <form
+            class="connected-app-permissions"
+            method="POST"
+            action="?/updateOAuth"
+          >
+            <input type="hidden" name="id" value={consent.id} />
+            <p>
+              {consent.canAdd
+                ? t('changePermissionsHelp')
+                : t('onlyOwnerAddsPermissions')}
+            </p>
+            <ScopeChoices
+              legend={t('permissions')}
+              name="scopes"
+              scopes={consent.choosableScopes ?? []}
+              bind:selected={changedScopes}
+            />
+            <div class="oauth-consent-actions">
+              <button
+                class="button-secondary"
+                type="button"
+                onclick={() => (changing = '')}
+              >
+                {t('cancel')}
+              </button>
+              <button
+                class="button-primary"
+                type="submit"
+                disabled={changedScopes.length === 0}
+              >
+                {t('savePermissions')}
+              </button>
+            </div>
+          </form>
+        {/if}
       </article>
     {/each}
     {#if data.oauthConsents.length === 0}

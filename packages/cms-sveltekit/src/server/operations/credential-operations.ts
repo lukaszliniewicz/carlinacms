@@ -1,13 +1,15 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { getConfiguredSiteDefinition } from '@carlinacms/core/application-context';
 import {
+  API_SCOPES,
   filterApiScopesForRole,
   isApiScope,
   SHORT_LIVED_API_SCOPE_EXPIRATIONS,
   type ApiScope
 } from '@carlinacms/sveltekit/server/api/scopes';
 import { hashApiToken } from '@carlinacms/sveltekit/server/api/auth';
+import { storedScopeList } from '@carlinacms/sveltekit/server/api/oauth-grants';
 import { db } from '@carlinacms/sveltekit/server/db';
 import { ambientTransaction } from '@carlinacms/sveltekit/server/db/ambient-transaction';
 import { fromJsonColumn } from '@carlinacms/sveltekit/server/db/json';
@@ -113,6 +115,16 @@ export type RevokedOAuthGrant = {
   readonly userId: string;
 };
 
+export type UpdateOAuthGrantInput = {
+  readonly id: string;
+  /** Every permission the app keeps or gains; anything left out is removed. */
+  readonly scopes: readonly string[];
+};
+
+export type UpdatedOAuthGrant = RevokedOAuthGrant & {
+  readonly scopes: readonly string[];
+};
+
 export interface CredentialOperationContract {
   'credential.list': {
     input: Record<string, never>;
@@ -128,6 +140,10 @@ export interface CredentialOperationContract {
   'credential.revoke': {
     input: { readonly id: string };
     result: CredentialResult<RevokedAppPassword>;
+  };
+  'credential.oauth-grant.update': {
+    input: UpdateOAuthGrantInput;
+    result: CredentialResult<UpdatedOAuthGrant>;
   };
   'credential.oauth-grant.revoke': {
     input: { readonly id: string };
@@ -217,6 +233,21 @@ export async function listAgentCredentials(): Promise<
       .leftJoin(user, eq(oauthConsent.userId, user.id))
       .orderBy(desc(oauthConsent.updatedAt))
   ]);
+  const grants = consentRows.map((consent) => ({
+    ...consent,
+    scopes: storedScopeList(consent.scopes)
+  }));
+  // Should one person have two rows for an app, only what both grant counts,
+  // as when the grant is changed.
+  const heldScopes = (consent: (typeof grants)[number]) =>
+    consent.scopes.filter((scope) =>
+      grants.every(
+        (other) =>
+          other.clientId !== consent.clientId ||
+          other.userId !== consent.userId ||
+          other.scopes.includes(scope)
+      )
+    );
   return {
     ok: true,
     status: 200,
@@ -233,11 +264,11 @@ export async function listAgentCredentials(): Promise<
         rateLimitPerMinute: key.rateLimitPerMinute,
         createdAt: key.createdAt
       })),
-      oauthConsents: consentRows.map((consent) => ({
+      oauthConsents: grants.map((consent) => ({
         id: consent.id,
         clientId: consent.clientId,
         userId: consent.userId,
-        scopes: fromJsonColumn<string[]>(consent.scopes),
+        scopes: heldScopes(consent),
         createdAt: consent.createdAt,
         updatedAt: consent.updatedAt,
         clientName: consent.clientName,
@@ -483,6 +514,162 @@ export async function revokeAppPassword(
   };
 }
 
+/**
+ * Changes what a connected app may do, without connecting it again. Only a
+ * person can: an agent that could widen a grant could widen its own.
+ */
+export async function updateOAuthGrant(
+  input: UpdateOAuthGrantInput,
+  actor: CredentialActor
+): Promise<
+  CredentialOperationContract['credential.oauth-grant.update']['result']
+> {
+  if (!actor.isAdmin || actor.credentialId !== undefined)
+    return adminRequired();
+  const chosen = API_SCOPES.filter((scope) => input.scopes.includes(scope));
+  if (chosen.length === 0) {
+    return {
+      ok: false,
+      status: 400,
+      message: 'Choose at least one permission, or revoke the app instead.',
+      code: 'agent.permission_required'
+    };
+  }
+  const database = ambientTransaction() ?? db;
+  if (!database) return databaseNotConfigured();
+  return database.transaction(async (tx) => {
+    const [consent] = await tx
+      .select()
+      .from(oauthConsent)
+      .where(eq(oauthConsent.id, input.id))
+      .limit(1);
+    // Two approvals at the same moment can leave two rows for one person, and
+    // approving again later changes only one of them.
+    const rows = consent?.userId
+      ? await tx
+          .select({ scopes: oauthConsent.scopes })
+          .from(oauthConsent)
+          .where(
+            and(
+              eq(oauthConsent.clientId, consent.clientId),
+              eq(oauthConsent.userId, consent.userId)
+            )
+          )
+          .for('update')
+      : [];
+    if (!consent?.userId || rows.length === 0) {
+      return {
+        ok: false,
+        status: 404,
+        message: 'OAuth consent not found.',
+        code: 'agent.consent_not_found'
+      };
+    }
+    const [client] = await tx
+      .select({
+        scopes: oauthClient.scopes,
+        skipConsent: oauthClient.skipConsent
+      })
+      .from(oauthClient)
+      .where(eq(oauthClient.clientId, consent.clientId))
+      .limit(1)
+      .for('update');
+    // Its access does not rest on this consent, and what one person added
+    // would reach everyone who uses it.
+    if (client?.skipConsent) {
+      return {
+        ok: false,
+        status: 400,
+        message:
+          'This app is trusted to connect without consent, so its permissions cannot be changed here.',
+        code: 'agent.trusted_app_fixed'
+      };
+    }
+    const grants = rows.map((row) => storedScopeList(row.scopes));
+    const ever = [...new Set(grants.flat())];
+    // Only what every row grants counts as held, so changing a grant never
+    // brings back what the person has dropped.
+    const held = ever.filter((scope) =>
+      grants.every((grant) => grant.includes(scope))
+    );
+    const added = chosen.filter((scope) => !held.includes(scope));
+    const removed = ever.filter(
+      (scope) => isApiScope(scope) && !chosen.includes(scope)
+    );
+    // The app acts in the name of the person who connected it, so nobody else
+    // lends it more of that person's rights.
+    if (added.length > 0 && consent.userId !== actor.userId) {
+      return {
+        ok: false,
+        status: 403,
+        message:
+          'Only the person who connected this app can add permissions to it.',
+        code: 'agent.only_owner_adds_permissions'
+      };
+    }
+    // Staying signed in is the client's own arrangement and stays as it is.
+    const scopes = [...chosen, ...held.filter((scope) => !isApiScope(scope))];
+    const updated = {
+      ok: true,
+      status: 200,
+      code: 'agent.consent_updated',
+      data: {
+        id: consent.id,
+        clientId: consent.clientId,
+        userId: consent.userId,
+        scopes
+      }
+    } as const;
+    if (added.length === 0 && removed.length === 0) return updated;
+
+    const now = new Date();
+    await tx
+      .update(oauthConsent)
+      .set({ scopes, updatedAt: now })
+      .where(
+        and(
+          eq(oauthConsent.clientId, consent.clientId),
+          eq(oauthConsent.userId, consent.userId)
+        )
+      );
+    // A renewed access token takes its scopes, and with them its lifetime,
+    // from the refresh token, and the provider checks them against the client.
+    await tx
+      .update(oauthRefreshToken)
+      .set({ scopes })
+      .where(
+        and(
+          eq(oauthRefreshToken.clientId, consent.clientId),
+          eq(oauthRefreshToken.userId, consent.userId),
+          isNull(oauthRefreshToken.revoked)
+        )
+      );
+    const registered = storedScopeList(client?.scopes);
+    const unregistered = scopes.filter((scope) => !registered.includes(scope));
+    if (registered.length > 0 && unregistered.length > 0) {
+      await tx
+        .update(oauthClient)
+        .set({ scopes: [...registered, ...unregistered], updatedAt: now })
+        .where(eq(oauthClient.clientId, consent.clientId));
+    }
+    await tx.insert(auditEvents).values({
+      id: randomUUID(),
+      actorId: actor.userId,
+      action: 'oauth-consent.update',
+      entityType: 'oauth_client',
+      entityId: consent.clientId,
+      payload: {
+        consentUserId: consent.userId,
+        surface: actor.surface,
+        added,
+        removed
+      },
+      ipAddress: actor.ipAddress
+    });
+    return updated;
+  });
+}
+
 export async function revokeOAuthGrant(
   id: string,
   actor: CredentialActor
@@ -523,7 +710,15 @@ export async function revokeOAuthGrant(
           eq(oauthRefreshToken.userId, consentUserId)
         )
       );
-    await tx.delete(oauthConsent).where(eq(oauthConsent.id, consent.id));
+    // Every row this person has for the client, should there be more than one.
+    await tx
+      .delete(oauthConsent)
+      .where(
+        and(
+          eq(oauthConsent.clientId, consent.clientId),
+          eq(oauthConsent.userId, consentUserId)
+        )
+      );
     await tx.insert(auditEvents).values({
       id: randomUUID(),
       actorId: actor.userId,
@@ -577,6 +772,11 @@ export function createCredentialOperationRegistrations(
       id: 'credential.revoke',
       handler: (input: { readonly id: string }, context: OperationContext) =>
         revokeAppPassword(input.id, credentialActor(context))
+    },
+    {
+      id: 'credential.oauth-grant.update',
+      handler: (input: UpdateOAuthGrantInput, context: OperationContext) =>
+        updateOAuthGrant(input, credentialActor(context))
     },
     {
       id: 'credential.oauth-grant.revoke',
